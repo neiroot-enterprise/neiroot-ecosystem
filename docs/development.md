@@ -56,10 +56,6 @@ go fmt ./internal/contracts
 
 TypeScript приложения и генератора контрактов изолированы отдельными зависимостями. Лицензии — [dependency-licenses.md](dependency-licenses.md). Полное обновление JSON и Markdown — `node scripts/update-license-inventory.cjs`, путь к Go при необходимости передаётся через `NEIROOT_GO`. Пересборка только Markdown по сохранённому JSON и текущим прямым зависимостям lock-файлов — `node scripts/update-license-inventory.cjs --render-only`. Этот режим не вызывает Go и сохраняет дату сбора полного реестра. В таблице прямых зависимостей указаны каталог и раздел manifest, вложенные транзитивные версии остаются в JSON.
 
-~~~sh
-npm ci --prefix tools/diagrams
-node docs/diagrams/render-architecture.cjs tools/diagrams/node_modules
-node docs/diagrams/export-architecture-pdf.cjs tools/diagrams/node_modules
-~~~
+Создание UML и команда экспорта изображений описаны в [инструкции draw.io](diagrams/README.md).
 
 Общая схема содержит будущие сервисы: наличие брокера, мониторинга и резервирования на ней не означает их реализацию на первом этапе.

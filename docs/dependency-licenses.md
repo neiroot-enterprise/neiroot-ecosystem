@@ -6,6 +6,7 @@
 
 | Компонент | Версия | Лицензия |
 |---|---|---|
+| draw.io Desktop | 29.6.6 | Apache-2.0 |
 | Go | 1.27.1 | BSD-3-Clause |
 | Node.js | 24.14.1 | MIT AND bundled third-party notices |
 | Keycloak | 26.8.0 | Apache-2.0 |
@@ -75,8 +76,6 @@
 | apps/web | devDependencies | vite | 8.3.6 | MIT |
 | tools/contracts | dependencies | openapi-typescript | 7.13.0 | MIT |
 | tools/contracts | dependencies | typescript | 5.9.3 | Apache-2.0 |
-| tools/diagrams | dependencies | @viz-js/viz | 3.25.0 | MIT |
 | tools/diagrams | dependencies | sharp | 0.35.4 | Apache-2.0 |
-| tools/diagrams | dependencies | playwright | 1.62.1 | Apache-2.0 |
 
 Все npm-транзитивные пакеты включены в JSON. Лицензии BSD/MIT/Apache допускают использование при сохранении соответствующих уведомлений. При распространении артефактов сохранять LICENSE/NOTICE зависимостей и runtime; локальный реестр не заменяет их текстов.

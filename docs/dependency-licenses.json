@@ -3270,43 +3270,11 @@
     },
     {
       "workspace": "tools/diagrams",
-      "name": "@viz-js/viz",
-      "version": "3.25.0",
-      "license": "MIT",
-      "dev": false,
-      "integrity": "sha512-dM7zAYMdf7mcRz5Kdb+YJb6+qv5Rjk0rPZ18gROdpMrP/3S7RFOp8uxybeiz5RypHrE1zo1vccA8Twh4mIcLZw=="
-    },
-    {
-      "workspace": "tools/diagrams",
       "name": "detect-libc",
       "version": "2.1.2",
       "license": "Apache-2.0",
       "dev": false,
       "integrity": "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="
-    },
-    {
-      "workspace": "tools/diagrams",
-      "name": "fsevents",
-      "version": "2.3.2",
-      "license": "MIT",
-      "dev": false,
-      "integrity": "sha512-xiqMQR4xAeHTuB9uWm+fFRcIOgKBMiOBP+eXiyT7jsgVCq1bkVygt00oASowB7EdtpOHaaPgKt812P9ab+DDKA=="
-    },
-    {
-      "workspace": "tools/diagrams",
-      "name": "playwright",
-      "version": "1.62.1",
-      "license": "Apache-2.0",
-      "dev": false,
-      "integrity": "sha512-0M+L3LAD8/nm554LOla9Ayx0j0tmFZ0FBcoQ7F1VuVHpM/XpiC8RcDzBQB8W5+hA8L22THxELzeF+2WcUzvcLg=="
-    },
-    {
-      "workspace": "tools/diagrams",
-      "name": "playwright-core",
-      "version": "1.62.1",
-      "license": "Apache-2.0",
-      "dev": false,
-      "integrity": "sha512-wPYSwEBJY9GHraISXqyqtx0na0LpO3XEX7jNDhntbex7tzUS7kLnZsOlFruFJB4Hi/rhDMjXGqHewDZ68nYZVw=="
     },
     {
       "workspace": "tools/diagrams",
@@ -3455,6 +3423,12 @@
     }
   ],
   "runtime": [
+    {
+      "name": "draw.io Desktop",
+      "version": "29.6.6",
+      "license": "Apache-2.0",
+      "source": "https://github.com/jgraph/drawio-desktop/blob/v29.6.6/LICENSE"
+    },
     {
       "name": "Go",
       "version": "1.27.1",
