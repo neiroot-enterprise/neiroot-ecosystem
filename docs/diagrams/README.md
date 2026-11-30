@@ -78,9 +78,9 @@
 </details>
 
 <details>
-<summary>Платформа · Эталонный архитектурный план · редакция 3, на рассмотрении</summary>
+<summary>Платформа · Эталонный архитектурный план · редакция 4, на рассмотрении</summary>
 
-![Платформа · Эталонный архитектурный план · редакция 3, на рассмотрении](platform/reference-plan-platform.png)
+![Платформа · Эталонный архитектурный план · редакция 4, на рассмотрении](platform/reference-plan-platform.png)
 
 [Открыть PNG](platform/reference-plan-platform.png) · [Редактировать в draw.io](platform/reference-plan-platform.drawio)
 
