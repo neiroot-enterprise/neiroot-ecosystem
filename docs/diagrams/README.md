@@ -88,6 +88,8 @@
 
 ## Схемы Core
 
+**Текущая реализация — Ядро (Core) · создание предприятия.** Резервирование ID, подготовка рабочей базы и повтор запроса после сбоя. [Последовательность в draw.io](services/core/current-implementation-create-enterprise-core.drawio) · [Открыть PNG](services/core/current-implementation-create-enterprise-core.png).
+
 **Этап 3 · прекращение последнего назначения.** [Редактировать последовательность](services/core/current-plan-revoke-access-core.drawio) · [Открыть PNG](services/core/current-plan-revoke-access-core.png).
 
 ![Действующий архитектурный план ядра — увольнение при недоступном реестре](services/core/current-plan-revoke-access-core.png)

@@ -392,6 +392,12 @@ type CreateEmployeeResult struct {
 	InvitationURL string   `json:"invitationUrl,omitempty"`
 }
 
+// CreatedEnterprise defines model for CreatedEnterprise.
+type CreatedEnterprise struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // Employee defines model for Employee.
 type Employee struct {
 	AccessState     string    `json:"accessState"`
@@ -638,6 +644,11 @@ type ListOrganizationBusinessesParams struct {
 // ListOrganizationBusinessesParamsStatus defines parameters for ListOrganizationBusinesses.
 type ListOrganizationBusinessesParamsStatus string
 
+// CreateEnterpriseParams defines parameters for CreateEnterprise.
+type CreateEnterpriseParams struct {
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = TokenInput
 
@@ -694,6 +705,9 @@ type UpdateOrganizationJSONRequestBody = OrganizationUpdate
 
 // RestoreOrganizationJSONRequestBody defines body for RestoreOrganization for application/json ContentType.
 type RestoreOrganizationJSONRequestBody = RestoreCatalogInput
+
+// CreateEnterpriseJSONRequestBody defines body for CreateEnterprise for application/json ContentType.
+type CreateEnterpriseJSONRequestBody = CatalogNameInput
 
 // AsAuthenticatedSession returns the union data inside the Session as a AuthenticatedSession
 func (t Session) AsAuthenticatedSession() (AuthenticatedSession, error) {
