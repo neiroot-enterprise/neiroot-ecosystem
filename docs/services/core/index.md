@@ -1,5 +1,11 @@
 # Core
 
+**Действующий план** · [draw.io](../../diagrams/services/core/plan.drawio) · [PNG](../../diagrams/services/core/plan.png)
+
+**Реализация** · [draw.io](../../diagrams/services/core/current.drawio) · [PNG](../../diagrams/services/core/current.png)
+
+**Проект эталона для рассмотрения** · [draw.io](../../diagrams/services/core/reference-proposal-detailed.drawio) · [PNG](../../diagrams/services/core/reference-proposal-detailed.png)
+
 Работающий Go-сервис содержит модули предметной области и хранит их данные в PostgreSQL. HTTP-вызовы браузера проходят через BFF. Core проверяет идентичность и доступ к экосистеме. Модули взаимодействуют через явные порты, владеют своими таблицами и развёртываются вместе.
 
 - [Моя экосистема](modules/company/index.md) — сотрудники, справочники и назначения.

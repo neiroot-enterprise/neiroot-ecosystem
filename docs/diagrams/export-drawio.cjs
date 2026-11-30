@@ -6,9 +6,9 @@ const { execFileSync } = require('node:child_process');
 
 const version = '29.6.6';
 const release = 'https://github.com/jgraph/drawio-desktop/releases/tag/v' + version;
-const architecturePDFs = new Map([
-  ['architecture.drawio', 'neiroot-saas-architecture.pdf'],
-  ['core-architecture.drawio', 'neiroot-core-architecture.pdf'],
+const publications = new Map([
+  ['platform/plan.drawio', 'neiroot-saas-architecture.pdf'],
+  ['services/core/plan.drawio', 'neiroot-core-architecture.pdf'],
 ]);
 
 function findEditor() {
@@ -54,30 +54,16 @@ function checkEditor(executable, profile) {
   }
 }
 
-// Desktop 29.6.6 exports SVG with a transparent canvas even when the page has a fill.
-// Ask Desktop to decode the file so compressed and uncompressed editor saves work alike.
-function restoreSvgBackground(executable, profile, source, temp, svgFile) {
-  const xml = path.join(temp, 'model.xml');
-  runEditor(executable, ['--export', '--format', 'xml', '--uncompressed', '--output', xml, source], profile, 120000);
-  const model = fs.readFileSync(xml, 'utf8');
-  const color = /<mxGraphModel\b[^>]*\bbackground="(#[0-9a-f]{6})"/i.exec(model)?.[1];
-  if (color) {
-    const svg = fs.readFileSync(svgFile, 'utf8');
-    const background = '<rect width="100%" height="100%" fill="' + color + '"/>';
-    fs.writeFileSync(svgFile, svg.replace(/<svg\b[^>]*>/, tag => tag + background));
-  }
-}
-
 function exportDiagram(executable, source, profile) {
   if (path.extname(source) !== '.drawio' || !fs.statSync(source).isFile()) {
     throw new Error('Ожидался файл .drawio: ' + source);
   }
   const stem = source.slice(0, -'.drawio'.length);
   const outputs = new Map([['png', stem + '.png']]);
-  const pdf = path.dirname(source) === __dirname && architecturePDFs.get(path.basename(source));
-  if (pdf) {
+  const publication = publications.get(path.relative(__dirname, source).split(path.sep).join('/'));
+  if (publication) {
     outputs.set('svg', stem + '.svg');
-    outputs.set('pdf', path.resolve(__dirname, '../../output/pdf', pdf));
+    outputs.set('pdf', path.resolve(__dirname, '../../output/pdf', publication));
   }
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'neiroot-drawio-'));
   try {
@@ -85,9 +71,7 @@ function exportDiagram(executable, source, profile) {
       const file = path.join(temp, 'export.' + format);
       const args = ['--export', '--format', format, '--border', '16', '--output', file];
       if (format === 'pdf') args.push('--crop');
-      if (format === 'svg') args.push('--svg-theme', 'light');
       runEditor(executable, [...args, source], profile, 120000);
-      if (format === 'svg') restoreSvgBackground(executable, profile, source, temp, file);
       if (!fs.statSync(file).size) throw new Error('Пустой экспорт: ' + file);
     }
     for (const [format, destination] of outputs) {
@@ -108,7 +92,7 @@ try {
   if (args.length === 1 && args[0] === '--check') {
     console.log('draw.io Desktop ' + version);
   } else {
-    const sources = args.length ? args : [...architecturePDFs.keys()].map(name => path.join(__dirname, name));
+    const sources = args.length ? args : [...publications.keys()].map(name => path.join(__dirname, name));
     for (const source of sources) exportDiagram(executable, path.resolve(source), profile);
   }
 } catch (error) {

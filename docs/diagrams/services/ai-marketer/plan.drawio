@@ -1,0 +1,53 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile>
+  <diagram name="AI-маркетолог · Действующий план">
+    <mxGraphModel background="#182331" page="0" grid="1" connect="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" vertex="1" value="AI-маркетолог · Действующий план" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=26;fontStyle=1;fontColor=#f1f5f9;">
+          <mxGeometry x="28" y="15" width="885" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" vertex="1" value="Python · FastAPI  ·  граница сервиса, состав внутренних модулей предстоит определить" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=15;fontColor=#bdcfe0;">
+          <mxGeometry x="28" y="61" width="885" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="client" parent="1" vertex="1" value="&lt;b&gt;Потребители&lt;/b&gt;&lt;br&gt;BFF" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="32" y="123" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="svc" parent="1" vertex="1" value="&lt;b&gt;AI-маркетолог&lt;/b&gt;&lt;br&gt;Контент и кампании" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="364" y="123" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="db" parent="1" vertex="1" value="&lt;b&gt;PostgreSQL · ai_marketer&lt;/b&gt;&lt;br&gt;Данные сервиса" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;">
+          <mxGeometry x="364" y="288" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="dep" parent="1" vertex="1" value="&lt;b&gt;Провайдер моделей&lt;/b&gt;&lt;br&gt;Внешний API" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="696" y="123" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" parent="1" edge="1" source="client" target="svc" value="API" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;verticalAlign=bottom;labelPlacement=auto;noEdgeStyle=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0.0">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e1" parent="1" edge="1" source="svc" target="db" value="данные" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;labelPlacement=auto;noEdgeStyle=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0.0">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2" parent="1" edge="1" source="svc" target="dep" value="API" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;verticalAlign=bottom;labelPlacement=auto;noEdgeStyle=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0.0">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="client-glyph" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=15;fontColor=#eff4fa;fillColor=#26394a;strokeColor=#a9c3d3;strokeWidth=1.5;shape=component;jettyWidth=5;jettyHeight=3;" vertex="1" parent="client">
+          <mxGeometry x="212" y="7" width="18" height="15" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-glyph" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=15;fontColor=#eff4fa;fillColor=#26394a;strokeColor=#a9c3d3;strokeWidth=1.5;shape=component;jettyWidth=5;jettyHeight=3;" vertex="1" parent="svc">
+          <mxGeometry x="212" y="7" width="18" height="15" as="geometry" />
+        </mxCell>
+        <mxCell id="dep-glyph" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=15;fontColor=#eff4fa;fillColor=#26394a;strokeColor=#a9c3d3;strokeWidth=1.5;shape=component;jettyWidth=5;jettyHeight=3;" vertex="1" parent="dep">
+          <mxGeometry x="212" y="7" width="18" height="15" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

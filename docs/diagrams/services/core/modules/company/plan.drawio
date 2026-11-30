@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile>
+  <diagram name="Моя экосистема · Действующий план">
+    <mxGraphModel background="#182331" page="0" grid="1" connect="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" vertex="1" value="Моя экосистема · Действующий план" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=26;fontStyle=1;fontColor=#f1f5f9;">
+          <mxGeometry x="28" y="15" width="885" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" vertex="1" value="Модуль Core · Go · общая база ядра и отдельная база каждого предприятия" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=15;fontColor=#bdcfe0;">
+          <mxGeometry x="28" y="61" width="885" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="module" parent="1" vertex="1" value="&lt;b&gt;Моя экосистема&lt;/b&gt;&lt;br&gt;company&lt;hr&gt;Структура экосистемы, сотрудники и справочники&lt;hr&gt;&lt;b&gt;Разделы интерфейса&lt;/b&gt;&lt;br&gt;• Структура экосистемы&lt;br&gt;• Предприятия&lt;br&gt;• Сотрудники&lt;br&gt;• Организации&lt;br&gt;• Договоры&lt;br&gt;• Контрагенты&lt;br&gt;• Партнеры" style="fontFamily=Arial;html=1;whiteSpace=wrap;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;shape=module;jettyWidth=22;jettyHeight=9;align=left;spacingLeft=27;spacingRight=12;">
+          <mxGeometry as="geometry" x="32" y="120" width="382" height="335" />
+        </mxCell>
+        <mxCell id="scope-note" parent="1" vertex="1" value="&lt;b&gt;Согласованная модель графа&lt;/b&gt;&lt;br&gt;&lt;br&gt;Люди и предприятия — узлы графа. Связи описывают участие человека или предприятия, включая владение долей. Видимость зависит от прав пользователя." style="fontFamily=Arial;html=1;whiteSpace=wrap;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;align=left;spacingLeft=15;spacingRight=15;">
+          <mxGeometry as="geometry" x="555" y="120" width="370" height="168" />
+        </mxCell>
+        <mxCell id="db" parent="1" vertex="1" value="&lt;b&gt;Общая база ядра&lt;/b&gt;&lt;br&gt;Личная структура и реестр участия" style="fontFamily=Arial;html=1;whiteSpace=wrap;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;">
+          <mxGeometry as="geometry" x="555" y="325" width="370" height="130" />
+        </mxCell>
+        <mxCell id="module-data" parent="1" source="module" target="db" edge="1" value="личные данные" style="html=1;noEdgeStyle=1;exitX=1;exitY=0.806;entryX=0;entryY=0.5;endArrow=open;strokeColor=#a9c7df;fontColor=#e3efff;fontSize=15;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ports-note" parent="1" vertex="1" value="&lt;b&gt;Внутренние порты Core&lt;/b&gt;&lt;br&gt;Company сообщает «Настройкам» основания участия. Для рабочих операций Company запрашивает проверку конкретного действия в предприятии." style="fontFamily=Arial;html=1;whiteSpace=wrap;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;align=left;spacingLeft=15;spacingRight=15;">
+          <mxGeometry as="geometry" x="32" y="642" width="893" height="83" />
+        </mxCell>
+        <mxCell id="work-db" parent="1" vertex="1" value="&lt;b&gt;База предприятия&lt;/b&gt;&lt;br&gt;Владение, назначения и Outbox" style="fontFamily=Arial;html=1;whiteSpace=wrap;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;">
+          <mxGeometry as="geometry" x="555" y="485" width="370" height="130" />
+        </mxCell>
+        <mxCell id="work-data" parent="1" source="module" target="work-db" edge="1" value="рабочие данные" style="html=1;endArrow=block;exitX=0.7;exitY=1;entryX=0;entryY=0.5;strokeColor=#a4c8e4;fontColor=#ebf5ff;fontSize=13;labelBackgroundColor=#182331;labelPlacement=auto;">
+          
+        <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="299.4" y="550" /></Array></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

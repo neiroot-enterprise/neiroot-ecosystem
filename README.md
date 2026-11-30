@@ -18,7 +18,7 @@
 
 ## Готовые материалы
 
-- [Общая UML-схема](docs/diagrams/architecture.svg) и [схема ядра](docs/diagrams/core-architecture.svg).
+- Действующие архитектурные планы в PNG — [платформа](docs/diagrams/platform/plan.png) и [ядро](docs/diagrams/services/core/plan.png).
 - [PDF платформы](output/pdf/neiroot-saas-architecture.pdf) и [PDF ядра](output/pdf/neiroot-core-architecture.pdf).
 - [Тема интерфейса](apps/web/src/shared/styles/theme.css) и [исходный логотип](docs/design/brand/neiroot-logo-source.png).
 - [Прозрачная надпись NEIROOT](docs/design/brand/neiroot-wordmark.png) для страниц входа и шапки приложения.
