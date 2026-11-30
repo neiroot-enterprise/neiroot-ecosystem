@@ -4,7 +4,7 @@
 
 **Текущая реализация ядра** · [draw.io](../../diagrams/services/core/current-implementation-core.drawio) · [PNG](../../diagrams/services/core/current-implementation-core.png)
 
-**Эталонный архитектурный план ядра · на рассмотрении** · [draw.io](../../diagrams/services/core/reference-plan-core.drawio) · [PNG](../../diagrams/services/core/reference-plan-core.png)
+**Эталонный архитектурный план ядра · утверждённая редакция 2** · [draw.io](../../diagrams/services/core/reference-plan-core.drawio) · [PNG](../../diagrams/services/core/reference-plan-core.png)
 
 Работающий Go-сервис содержит модули предметной области и хранит их данные в PostgreSQL. HTTP-вызовы браузера проходят через BFF. Core проверяет идентичность и доступ к экосистеме. Модули взаимодействуют через явные порты, владеют своими таблицами и развёртываются вместе.
 

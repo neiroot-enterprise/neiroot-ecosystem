@@ -1,11 +1,11 @@
 <?xml version='1.0' encoding='utf-8'?>
 <mxfile host="Electron" version="29.6.6">
-  <diagram id="core-architecture" name="Эталонный архитектурный план — Ядро (Core) · На рассмотрении · редакция 2">
+  <diagram id="core-architecture" name="Эталонный архитектурный план — Ядро (Core) · Утверждён · редакция 2">
     <mxGraphModel background="#171717" page="0" grid="1" gridSize="10" guides="1" connect="1" arrows="1">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="diagram-title" parent="1" value="Эталонный архитектурный план — Ядро (Core) · На рассмотрении · редакция 2" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;text;align=left;fontSize=30;fontStyle=1;" vertex="1">
+        <mxCell id="diagram-title" parent="1" value="Эталонный архитектурный план — Ядро (Core) · Утверждён · редакция 2" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;text;align=left;fontSize=30;fontStyle=1;" vertex="1">
           <mxGeometry as="geometry" x="32" y="12" width="1500" height="48" />
         </mxCell>
         <mxCell id="diagram-note" parent="1" value="D37 · Один общий реестр для всех аккаунтов. Каждое предприятие с момента создания получает отдельную логическую базу PostgreSQL. Несколько баз могут находиться на одном сервере.&lt;br&gt;Core — один Go-микросервис с четырьмя модулями. NATS JetStream и S3 относятся к целевой интеграции." style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;text;align=left;fontSize=16;fontColor=#c4d4e4;" vertex="1">
