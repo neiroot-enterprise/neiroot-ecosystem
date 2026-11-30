@@ -1,41 +1,41 @@
 <?xml version='1.0' encoding='utf-8'?>
 <mxfile>
-  <diagram name="Текущая реализация — Ядро (Core)">
+  <diagram name="РўРµРєСѓС‰Р°СЏ СЂРµР°Р»РёР·Р°С†РёСЏ вЂ” РЇРґСЂРѕ (Core)">
     <mxGraphModel background="#182331" page="0" grid="1" connect="1">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Ядро (Core)" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=26;fontStyle=1;fontColor=#f1f5f9;">
+        <mxCell id="title" parent="1" vertex="1" value="РўРµРєСѓС‰Р°СЏ СЂРµР°Р»РёР·Р°С†РёСЏ вЂ” РЇРґСЂРѕ (Core)" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=26;fontStyle=1;fontColor=#f1f5f9;">
           <mxGeometry x="28" y="15" width="885" height="46" as="geometry" />
         </mxCell>
-        <mxCell id="note" parent="1" vertex="1" value="Устройство по коду и конфигурации. Состав меню показан в исходном порядке. Статус экранов указан внутри каждого модуля." style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=15;fontColor=#bdcfe0;">
+        <mxCell id="note" parent="1" vertex="1" value="РЈСЃС‚СЂРѕР№СЃС‚РІРѕ РїРѕ РєРѕРґСѓ Рё РєРѕРЅС„РёРіСѓСЂР°С†РёРё. РЎРѕСЃС‚Р°РІ РјРµРЅСЋ РїРѕРєР°Р·Р°РЅ РІ РёСЃС…РѕРґРЅРѕРј РїРѕСЂСЏРґРєРµ. РЎС‚Р°С‚СѓСЃ СЌРєСЂР°РЅРѕРІ СѓРєР°Р·Р°РЅ РІРЅСѓС‚СЂРё РєР°Р¶РґРѕРіРѕ РјРѕРґСѓР»СЏ." style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=15;fontColor=#bdcfe0;">
           <mxGeometry x="28" y="61" width="1400" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="core" parent="1" value="&lt;b&gt;Core · модульный монолит&lt;/b&gt;&lt;br&gt;Go · chi/net/http · PostgreSQL core" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;rounded=0;container=1;collapsible=0;fillColor=#111c2b;align=left;verticalAlign=top;spacingLeft=15;spacingTop=10;" vertex="1">
+        <mxCell id="core" parent="1" value="&lt;b&gt;Core В· РјРѕРґСѓР»СЊРЅС‹Р№ РјРѕРЅРѕР»РёС‚&lt;/b&gt;&lt;br&gt;Go В· chi/net/http В· PostgreSQL core" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;rounded=0;container=1;collapsible=0;fillColor=#111c2b;align=left;verticalAlign=top;spacingLeft=15;spacingTop=10;" vertex="1">
           <mxGeometry as="geometry" x="25" y="283" width="1500" height="1065" />
         </mxCell>
         <mxCell id="core-mark" parent="core" value="" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;shape=component;jettyWidth=6;jettyHeight=4;connectable=0;" vertex="1">
           <mxGeometry as="geometry" x="1460" y="15" width="23" height="19" />
         </mxCell>
-        <mxCell id="http" parent="core" value="&lt;b&gt;HTTP · chi/net/http&lt;/b&gt;&lt;br&gt;Маршруты и проверка токена" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;" vertex="1">
+        <mxCell id="http" parent="core" value="&lt;b&gt;HTTP В· chi/net/http&lt;/b&gt;&lt;br&gt;РњР°СЂС€СЂСѓС‚С‹ Рё РїСЂРѕРІРµСЂРєР° С‚РѕРєРµРЅР°" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;" vertex="1">
           <mxGeometry as="geometry" x="582" y="76" width="330" height="64" />
         </mxCell>
-        <mxCell id="company" parent="core" value="&lt;b&gt;Моя экосистема&lt;/b&gt;&lt;br&gt;company&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;Серверные сценарии для сотрудников, предприятий, отделов, организаций и назначений.&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;&lt;b&gt;Разделы интерфейса&lt;/b&gt;&lt;br&gt;• Структура экосистемы · заглушка&lt;br&gt;• Предприятия&lt;br&gt;• Сотрудники&lt;br&gt;• Организации&lt;br&gt;• Договоры · заглушка&lt;br&gt;• Контрагенты · заглушка&lt;br&gt;• Партнеры · заглушка&lt;/div&gt;" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;shape=module;jettyWidth=22;jettyHeight=13;spacingLeft=23;align=left;verticalAlign=top;spacingTop=17;spacingRight=10;" vertex="1">
+        <mxCell id="company" parent="core" value="&lt;b&gt;РњРѕСЏ СЌРєРѕСЃРёСЃС‚РµРјР°&lt;/b&gt;&lt;br&gt;company&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;РЎРµСЂРІРµСЂРЅС‹Рµ СЃС†РµРЅР°СЂРёРё РґР»СЏ СЃРѕС‚СЂСѓРґРЅРёРєРѕРІ, РїСЂРµРґРїСЂРёСЏС‚РёР№, РѕС‚РґРµР»РѕРІ, РѕСЂРіР°РЅРёР·Р°С†РёР№ Рё РЅР°Р·РЅР°С‡РµРЅРёР№.&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;&lt;b&gt;Р Р°Р·РґРµР»С‹ РёРЅС‚РµСЂС„РµР№СЃР°&lt;/b&gt;&lt;br&gt;вЂў РЎС‚СЂСѓРєС‚СѓСЂР° СЌРєРѕСЃРёСЃС‚РµРјС‹ В· Р·Р°РіР»СѓС€РєР°&lt;br&gt;вЂў РџСЂРµРґРїСЂРёСЏС‚РёСЏ&lt;br&gt;вЂў РЎРѕС‚СЂСѓРґРЅРёРєРё&lt;br&gt;вЂў РћСЂРіР°РЅРёР·Р°С†РёРё&lt;br&gt;вЂў Р”РѕРіРѕРІРѕСЂС‹ В· Р·Р°РіР»СѓС€РєР°&lt;br&gt;вЂў РљРѕРЅС‚СЂР°РіРµРЅС‚С‹ В· Р·Р°РіР»СѓС€РєР°&lt;br&gt;вЂў РџР°СЂС‚РЅРµСЂС‹ В· Р·Р°РіР»СѓС€РєР°&lt;/div&gt;" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;shape=module;jettyWidth=22;jettyHeight=13;spacingLeft=23;align=left;verticalAlign=top;spacingTop=17;spacingRight=10;" vertex="1">
           <mxGeometry as="geometry" x="20" y="202" width="350" height="344" />
         </mxCell>
-        <mxCell id="money" parent="core" value="&lt;b&gt;Деньги&lt;/b&gt;&lt;br&gt;money&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;Пакет и схема БД зарезервированы. Все разделы пока показывают заглушки.&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;&lt;b&gt;Разделы интерфейса&lt;/b&gt;&lt;br&gt;• Касса&lt;br&gt;• Банки&lt;br&gt;• Кредиты и займы&lt;br&gt;• Зарплата&lt;/div&gt;" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;shape=module;jettyWidth=22;jettyHeight=13;spacingLeft=23;align=left;verticalAlign=top;spacingTop=17;spacingRight=10;" vertex="1">
+        <mxCell id="money" parent="core" value="&lt;b&gt;Р”РµРЅСЊРіРё&lt;/b&gt;&lt;br&gt;money&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;РџР°РєРµС‚ Рё СЃС…РµРјР° Р‘Р” Р·Р°СЂРµР·РµСЂРІРёСЂРѕРІР°РЅС‹. Р’СЃРµ СЂР°Р·РґРµР»С‹ РїРѕРєР° РїРѕРєР°Р·С‹РІР°СЋС‚ Р·Р°РіР»СѓС€РєРё.&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;&lt;b&gt;Р Р°Р·РґРµР»С‹ РёРЅС‚РµСЂС„РµР№СЃР°&lt;/b&gt;&lt;br&gt;вЂў РљР°СЃСЃР°&lt;br&gt;вЂў Р‘Р°РЅРєРё&lt;br&gt;вЂў РљСЂРµРґРёС‚С‹ Рё Р·Р°Р№РјС‹&lt;br&gt;вЂў Р—Р°СЂРїР»Р°С‚Р°&lt;/div&gt;" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;shape=module;jettyWidth=22;jettyHeight=13;spacingLeft=23;align=left;verticalAlign=top;spacingTop=17;spacingRight=10;" vertex="1">
           <mxGeometry as="geometry" x="390" y="202" width="350" height="344" />
         </mxCell>
-        <mxCell id="sales" parent="core" value="&lt;b&gt;Продажи&lt;/b&gt;&lt;br&gt;sales&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;Пакет и схема БД зарезервированы. Все разделы пока показывают заглушки.&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;&lt;b&gt;Разделы интерфейса&lt;/b&gt;&lt;br&gt;• Счета на оплату&lt;br&gt;• Акты выполненных работ&lt;br&gt;• Номенклатура&lt;/div&gt;" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;shape=module;jettyWidth=22;jettyHeight=13;spacingLeft=23;align=left;verticalAlign=top;spacingTop=17;spacingRight=10;" vertex="1">
+        <mxCell id="sales" parent="core" value="&lt;b&gt;РџСЂРѕРґР°Р¶Рё&lt;/b&gt;&lt;br&gt;sales&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;РџР°РєРµС‚ Рё СЃС…РµРјР° Р‘Р” Р·Р°СЂРµР·РµСЂРІРёСЂРѕРІР°РЅС‹. Р’СЃРµ СЂР°Р·РґРµР»С‹ РїРѕРєР° РїРѕРєР°Р·С‹РІР°СЋС‚ Р·Р°РіР»СѓС€РєРё.&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;&lt;b&gt;Р Р°Р·РґРµР»С‹ РёРЅС‚РµСЂС„РµР№СЃР°&lt;/b&gt;&lt;br&gt;вЂў РЎС‡РµС‚Р° РЅР° РѕРїР»Р°С‚Сѓ&lt;br&gt;вЂў РђРєС‚С‹ РІС‹РїРѕР»РЅРµРЅРЅС‹С… СЂР°Р±РѕС‚&lt;br&gt;вЂў РќРѕРјРµРЅРєР»Р°С‚СѓСЂР°&lt;/div&gt;" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;shape=module;jettyWidth=22;jettyHeight=13;spacingLeft=23;align=left;verticalAlign=top;spacingTop=17;spacingRight=10;" vertex="1">
           <mxGeometry as="geometry" x="760" y="202" width="350" height="344" />
         </mxCell>
-        <mxCell id="settings" parent="core" value="&lt;b&gt;Настройки&lt;/b&gt;&lt;br&gt;settings&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;На сервере работают членство, роли, приглашения и личный порядок меню. Оба экрана пока показывают заглушки.&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;&lt;b&gt;Разделы интерфейса&lt;/b&gt;&lt;br&gt;• Поля&lt;br&gt;• Права доступа&lt;/div&gt;" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;shape=module;jettyWidth=22;jettyHeight=13;spacingLeft=23;align=left;verticalAlign=top;spacingTop=17;spacingRight=10;" vertex="1">
+        <mxCell id="settings" parent="core" value="&lt;b&gt;РќР°СЃС‚СЂРѕР№РєРё&lt;/b&gt;&lt;br&gt;settings&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;РќР° СЃРµСЂРІРµСЂРµ СЂР°Р±РѕС‚Р°СЋС‚ С‡Р»РµРЅСЃС‚РІРѕ, СЂРѕР»Рё, РїСЂРёРіР»Р°С€РµРЅРёСЏ Рё Р»РёС‡РЅС‹Р№ РїРѕСЂСЏРґРѕРє РјРµРЅСЋ. РћР±Р° СЌРєСЂР°РЅР° РїРѕРєР° РїРѕРєР°Р·С‹РІР°СЋС‚ Р·Р°РіР»СѓС€РєРё.&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;&lt;b&gt;Р Р°Р·РґРµР»С‹ РёРЅС‚РµСЂС„РµР№СЃР°&lt;/b&gt;&lt;br&gt;вЂў РџРѕР»СЏ&lt;br&gt;вЂў РџСЂР°РІР° РґРѕСЃС‚СѓРїР°&lt;/div&gt;" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;shape=module;jettyWidth=22;jettyHeight=13;spacingLeft=23;align=left;verticalAlign=top;spacingTop=17;spacingRight=10;" vertex="1">
           <mxGeometry as="geometry" x="1130" y="202" width="350" height="344" />
         </mxCell>
-        <mxCell id="db" parent="1" value="&lt;b&gt;PostgreSQL · core&lt;/b&gt;&lt;br&gt;Схемы company, money, sales, settings&lt;br&gt;Общая транзакция для company и settings · RLS" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;" vertex="1">
+        <mxCell id="db" parent="1" value="&lt;b&gt;PostgreSQL В· core&lt;/b&gt;&lt;br&gt;РЎС…РµРјС‹ РјРѕРґСѓР»РµР№ v1, Р»РёС‡РЅС‹Рµ СЌРєРѕСЃРёСЃС‚РµРјС‹ Рё СЂРµРµСЃС‚СЂ СЂР°Р·РјРµС‰РµРЅРёСЏ РїСЂРµРґРїСЂРёСЏС‚РёР№ v2" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;" vertex="1">
           <mxGeometry as="geometry" x="1096" y="1399" width="440" height="106" />
         </mxCell>
-        <mxCell id="http-company" parent="core" source="http" target="company" edge="1" value="API сотрудников и структуры" style="html=1;noEdgeStyle=1;rounded=1;strokeColor=#b9ccdc;fontColor=#b9ccdc;strokeWidth=1.5;labelBackgroundColor=#111c2b;fontSize=15;endArrow=open;exitPerimeter=0;entryPerimeter=0;exitX=0;exitY=0.5;entryX=0.5;entryY=0;">
+        <mxCell id="http-company" parent="core" source="http" target="company" edge="1" value="API СЃРѕС‚СЂСѓРґРЅРёРєРѕРІ Рё СЃС‚СЂСѓРєС‚СѓСЂС‹" style="html=1;noEdgeStyle=1;rounded=1;strokeColor=#b9ccdc;fontColor=#b9ccdc;strokeWidth=1.5;labelBackgroundColor=#111c2b;fontSize=15;endArrow=open;exitPerimeter=0;entryPerimeter=0;exitX=0;exitY=0.5;entryX=0.5;entryY=0;">
           <mxGeometry as="geometry" relative="1">
             <Array as="points">
               <mxPoint x="195" y="108" />
@@ -43,7 +43,7 @@
             <mxPoint as="offset" x="0" y="-10" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="http-settings" parent="core" source="http" target="settings" edge="1" value="API доступа и навигации" style="html=1;noEdgeStyle=1;rounded=1;strokeColor=#b9ccdc;fontColor=#b9ccdc;strokeWidth=1.5;labelBackgroundColor=#111c2b;fontSize=15;endArrow=open;exitPerimeter=0;entryPerimeter=0;exitX=1;exitY=0.5;entryX=0.5;entryY=0;">
+        <mxCell id="http-settings" parent="core" source="http" target="settings" edge="1" value="API РґРѕСЃС‚СѓРїР° Рё РЅР°РІРёРіР°С†РёРё" style="html=1;noEdgeStyle=1;rounded=1;strokeColor=#b9ccdc;fontColor=#b9ccdc;strokeWidth=1.5;labelBackgroundColor=#111c2b;fontSize=15;endArrow=open;exitPerimeter=0;entryPerimeter=0;exitX=1;exitY=0.5;entryX=0.5;entryY=0;">
           <mxGeometry as="geometry" relative="1">
             <Array as="points">
               <mxPoint x="1305" y="108" />
@@ -51,7 +51,7 @@
             <mxPoint as="offset" x="0" y="-10" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="access" parent="core" source="company" target="settings" edge="1" value="Access · проверка членства" style="html=1;noEdgeStyle=1;rounded=1;strokeColor=#a9d4bd;fontColor=#a9d4bd;strokeWidth=1.5;labelBackgroundColor=#111c2b;fontSize=15;endArrow=open;exitPerimeter=0;entryPerimeter=0;exitX=0.7;exitY=1;entryX=0.3;entryY=1;dashed=1;">
+        <mxCell id="access" parent="core" source="company" target="settings" edge="1" value="Access В· РїСЂРѕРІРµСЂРєР° С‡Р»РµРЅСЃС‚РІР°" style="html=1;noEdgeStyle=1;rounded=1;strokeColor=#a9d4bd;fontColor=#a9d4bd;strokeWidth=1.5;labelBackgroundColor=#111c2b;fontSize=15;endArrow=open;exitPerimeter=0;entryPerimeter=0;exitX=0.7;exitY=1;entryX=0.3;entryY=1;dashed=1;">
           <mxGeometry as="geometry" relative="1">
             <Array as="points">
               <mxPoint x="265" y="586" />
@@ -60,7 +60,7 @@
             <mxPoint as="offset" x="0" y="-10" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="employees" parent="core" source="settings" target="company" edge="1" value="Employees · создание и связывание сотрудника" style="html=1;noEdgeStyle=1;rounded=1;strokeColor=#a9d4bd;fontColor=#a9d4bd;strokeWidth=1.5;labelBackgroundColor=#111c2b;fontSize=15;endArrow=open;exitPerimeter=0;entryPerimeter=0;exitX=0.65;exitY=1;entryX=0.35;entryY=1;dashed=1;">
+        <mxCell id="employees" parent="core" source="settings" target="company" edge="1" value="Employees В· СЃРѕР·РґР°РЅРёРµ Рё СЃРІСЏР·С‹РІР°РЅРёРµ СЃРѕС‚СЂСѓРґРЅРёРєР°" style="html=1;noEdgeStyle=1;rounded=1;strokeColor=#a9d4bd;fontColor=#a9d4bd;strokeWidth=1.5;labelBackgroundColor=#111c2b;fontSize=15;endArrow=open;exitPerimeter=0;entryPerimeter=0;exitX=0.65;exitY=1;entryX=0.35;entryY=1;dashed=1;">
           <mxGeometry as="geometry" relative="1">
             <Array as="points">
               <mxPoint x="1357.5" y="645" />
@@ -69,28 +69,28 @@
             <mxPoint as="offset" x="0" y="-10" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="clean" parent="core" vertex="1" style="fontFamily=Arial;html=1;fontSize=17;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;container=1;collapsible=0;align=left;verticalAlign=top;spacingLeft=17;spacingTop=10;fillColor=#142132;" value="&lt;b&gt;Чистая архитектура · company и settings&lt;/b&gt;&lt;br&gt;Справочники и личное меню используют собственные сценарии, порты и адаптеры своих модулей.">
+        <mxCell id="clean" parent="core" vertex="1" style="fontFamily=Arial;html=1;fontSize=17;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;container=1;collapsible=0;align=left;verticalAlign=top;spacingLeft=17;spacingTop=10;fillColor=#142132;" value="&lt;b&gt;Р§РёСЃС‚Р°СЏ Р°СЂС…РёС‚РµРєС‚СѓСЂР° В· company Рё settings&lt;/b&gt;&lt;br&gt;РЎРїСЂР°РІРѕС‡РЅРёРєРё Рё Р»РёС‡РЅРѕРµ РјРµРЅСЋ РёСЃРїРѕР»СЊР·СѓСЋС‚ СЃРѕР±СЃС‚РІРµРЅРЅС‹Рµ СЃС†РµРЅР°СЂРёРё, РїРѕСЂС‚С‹ Рё Р°РґР°РїС‚РµСЂС‹ СЃРІРѕРёС… РјРѕРґСѓР»РµР№.">
           <mxGeometry as="geometry" x="20" y="688" width="1460" height="355" />
         </mxCell>
-        <mxCell id="inbound" parent="clean" vertex="1" style="fontFamily=Arial;html=1;fontSize=17;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;" value="&lt;b&gt;Входные HTTP-адаптеры&lt;/b&gt;&lt;br&gt;company · справочники&lt;br&gt;settings · личное меню">
+        <mxCell id="inbound" parent="clean" vertex="1" style="fontFamily=Arial;html=1;fontSize=17;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;" value="&lt;b&gt;Р’С…РѕРґРЅС‹Рµ HTTP-Р°РґР°РїС‚РµСЂС‹&lt;/b&gt;&lt;br&gt;company В· СЃРїСЂР°РІРѕС‡РЅРёРєРё&lt;br&gt;settings В· Р»РёС‡РЅРѕРµ РјРµРЅСЋ">
           <mxGeometry as="geometry" x="25" y="87" width="330" height="125" />
         </mxCell>
-        <mxCell id="application" parent="clean" vertex="1" style="fontFamily=Arial;html=1;fontSize=17;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;" value="&lt;b&gt;Сценарии и выходные порты&lt;/b&gt;&lt;br&gt;company · CatalogService → CatalogRepository&lt;br&gt;settings · NavigationService → NavigationRepository">
+        <mxCell id="application" parent="clean" vertex="1" style="fontFamily=Arial;html=1;fontSize=17;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;" value="&lt;b&gt;РЎС†РµРЅР°СЂРёРё Рё РІС‹С…РѕРґРЅС‹Рµ РїРѕСЂС‚С‹&lt;/b&gt;&lt;br&gt;company В· CatalogService в†’ CatalogRepository&lt;br&gt;settings В· NavigationService в†’ NavigationRepository">
           <mxGeometry as="geometry" x="515" y="87" width="430" height="125" />
         </mxCell>
-        <mxCell id="outbound" parent="clean" vertex="1" style="fontFamily=Arial;html=1;fontSize=17;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;" value="&lt;b&gt;Адаптеры PostgreSQL&lt;/b&gt;&lt;br&gt;company · Repository&lt;br&gt;settings · NavigationRepository">
+        <mxCell id="outbound" parent="clean" vertex="1" style="fontFamily=Arial;html=1;fontSize=17;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;" value="&lt;b&gt;РђРґР°РїС‚РµСЂС‹ PostgreSQL&lt;/b&gt;&lt;br&gt;company В· Repository&lt;br&gt;settings В· NavigationRepository">
           <mxGeometry as="geometry" x="1106" y="87" width="330" height="125" />
         </mxCell>
-        <mxCell id="domain" parent="clean" vertex="1" style="fontFamily=Arial;html=1;fontSize=17;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;" value="&lt;b&gt;Доменная проверка в каждом модуле&lt;/b&gt;&lt;br&gt;company · ValidINN&lt;br&gt;settings · ValidateNavigationOrder">
+        <mxCell id="domain" parent="clean" vertex="1" style="fontFamily=Arial;html=1;fontSize=17;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;" value="&lt;b&gt;Р”РѕРјРµРЅРЅР°СЏ РїСЂРѕРІРµСЂРєР° РІ РєР°Р¶РґРѕРј РјРѕРґСѓР»Рµ&lt;/b&gt;&lt;br&gt;company В· ValidINN&lt;br&gt;settings В· ValidateNavigationOrder">
           <mxGeometry as="geometry" x="515" y="267" width="430" height="72" />
         </mxCell>
-        <mxCell id="invokes" parent="clean" source="inbound" target="application" edge="1" value="вызывает сценарий" style="html=1;noEdgeStyle=1;strokeColor=#b9ccdc;fontColor=#d7e7f2;labelBackgroundColor=#142132;fontSize=15;exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=open;">
+        <mxCell id="invokes" parent="clean" source="inbound" target="application" edge="1" value="РІС‹Р·С‹РІР°РµС‚ СЃС†РµРЅР°СЂРёР№" style="html=1;noEdgeStyle=1;strokeColor=#b9ccdc;fontColor=#d7e7f2;labelBackgroundColor=#142132;fontSize=15;exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=open;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="implements" parent="clean" source="outbound" target="application" edge="1" value="реализует порт" style="html=1;noEdgeStyle=1;strokeColor=#b9ccdc;fontColor=#d7e7f2;labelBackgroundColor=#142132;fontSize=15;exitX=0;exitY=0.5;entryX=1;entryY=0.5;endArrow=block;endFill=0;dashed=1;">
+        <mxCell id="implements" parent="clean" source="outbound" target="application" edge="1" value="СЂРµР°Р»РёР·СѓРµС‚ РїРѕСЂС‚" style="html=1;noEdgeStyle=1;strokeColor=#b9ccdc;fontColor=#d7e7f2;labelBackgroundColor=#142132;fontSize=15;exitX=0;exitY=0.5;entryX=1;entryY=0.5;endArrow=block;endFill=0;dashed=1;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="uses-domain" parent="clean" source="application" target="domain" edge="1" value="вызывает проверку" style="html=1;noEdgeStyle=1;strokeColor=#b9ccdc;fontColor=#d7e7f2;labelBackgroundColor=#142132;fontSize=15;exitX=0.5;exitY=1;entryX=0.5;entryY=0;endArrow=open;dashed=1;">
+        <mxCell id="uses-domain" parent="clean" source="application" target="domain" edge="1" value="РІС‹Р·С‹РІР°РµС‚ РїСЂРѕРІРµСЂРєСѓ" style="html=1;noEdgeStyle=1;strokeColor=#b9ccdc;fontColor=#d7e7f2;labelBackgroundColor=#142132;fontSize=15;exitX=0.5;exitY=1;entryX=0.5;entryY=0;endArrow=open;dashed=1;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="storage" parent="1" source="outbound" target="db" edge="1" value="SQL" style="html=1;noEdgeStyle=1;rounded=1;strokeColor=#b9ccdc;fontColor=#b9ccdc;strokeWidth=1.5;labelBackgroundColor=#111c2b;fontSize=15;endArrow=open;exitPerimeter=0;entryPerimeter=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
@@ -98,29 +98,37 @@
             <mxPoint as="offset" x="25" y="0" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="bff" parent="1" vertex="1" value="&lt;b&gt;Web BFF&lt;/b&gt;&lt;br&gt;Проксирует запросы приложения" style="html=1;whiteSpace=wrap;fontFamily=Arial;align=center;verticalAlign=middle;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;">
+        <mxCell id="bff" parent="1" vertex="1" value="&lt;b&gt;Web BFF&lt;/b&gt;&lt;br&gt;РџСЂРѕРєСЃРёСЂСѓРµС‚ Р·Р°РїСЂРѕСЃС‹ РїСЂРёР»РѕР¶РµРЅРёСЏ" style="html=1;whiteSpace=wrap;fontFamily=Arial;align=center;verticalAlign=middle;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;">
           <mxGeometry as="geometry" x="365" y="113" width="330" height="76" />
         </mxCell>
         <mxCell id="bff-glyph" parent="bff" vertex="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;align=center;verticalAlign=middle;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;shape=component;jettyWidth=5;jettyHeight=3;strokeColor=#a7c4da;">
           <mxGeometry as="geometry" x="301" y="7" width="18" height="15" />
         </mxCell>
-        <mxCell id="keycloak" parent="1" vertex="1" value="&lt;b&gt;Keycloak&lt;/b&gt;&lt;br&gt;Ключи токенов и API учётных записей" style="html=1;whiteSpace=wrap;fontFamily=Arial;align=center;verticalAlign=middle;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;">
+        <mxCell id="keycloak" parent="1" vertex="1" value="&lt;b&gt;Keycloak&lt;/b&gt;&lt;br&gt;РљР»СЋС‡Рё С‚РѕРєРµРЅРѕРІ Рё API СѓС‡С‘С‚РЅС‹С… Р·Р°РїРёСЃРµР№" style="html=1;whiteSpace=wrap;fontFamily=Arial;align=center;verticalAlign=middle;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;">
           <mxGeometry as="geometry" x="872" y="113" width="375" height="76" />
         </mxCell>
         <mxCell id="keycloak-glyph" parent="keycloak" vertex="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;align=center;verticalAlign=middle;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;shape=component;jettyWidth=5;jettyHeight=3;strokeColor=#a7c4da;">
           <mxGeometry as="geometry" x="346" y="7" width="18" height="15" />
         </mxCell>
-        <mxCell id="bff-core" parent="1" edge="1" value="HTTP · бизнес-API" source="bff" target="core" style="html=1;noEdgeStyle=1;exitX=0.5;exitY=1;entryX=0.33666666666666667;entryY=0;exitPerimeter=0;entryPerimeter=0;endArrow=open;strokeColor=#b9ccdc;fontColor=#d7e7f2;fontSize=15;labelBackgroundColor=#182331;">
+        <mxCell id="bff-core" parent="1" edge="1" value="HTTP В· Р±РёР·РЅРµСЃ-API" source="bff" target="core" style="html=1;noEdgeStyle=1;exitX=0.5;exitY=1;entryX=0.33666666666666667;entryY=0;exitPerimeter=0;entryPerimeter=0;endArrow=open;strokeColor=#b9ccdc;fontColor=#d7e7f2;fontSize=15;labelBackgroundColor=#182331;">
           <mxGeometry as="geometry" relative="1">
             <mxPoint as="offset" x="86" y="0" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="core-identity" parent="1" edge="1" value="Ключи OIDC · создание учётной записи" source="core" target="keycloak" style="html=1;noEdgeStyle=1;exitX=0.6896666666666667;exitY=0;entryX=0.5;entryY=1;exitPerimeter=0;entryPerimeter=0;endArrow=open;strokeColor=#b9ccdc;fontColor=#d7e7f2;fontSize=15;labelBackgroundColor=#182331;">
+        <mxCell id="core-identity" parent="1" edge="1" value="РљР»СЋС‡Рё OIDC В· СЃРѕР·РґР°РЅРёРµ СѓС‡С‘С‚РЅРѕР№ Р·Р°РїРёСЃРё" source="core" target="keycloak" style="html=1;noEdgeStyle=1;exitX=0.6896666666666667;exitY=0;entryX=0.5;entryY=1;exitPerimeter=0;entryPerimeter=0;endArrow=open;strokeColor=#b9ccdc;fontColor=#d7e7f2;fontSize=15;labelBackgroundColor=#182331;">
           <mxGeometry as="geometry" relative="1">
             <mxPoint as="offset" x="157" y="0" />
           </mxGeometry>
         </mxCell>
-      </root>
+      <mxCell id="workspace-db" parent="1" value="&lt;b&gt;Р‘Р°Р·Р° РїСЂРµРґРїСЂРёСЏС‚РёСЏ&lt;/b&gt;&lt;br&gt;Р’РµСЂСЃРёСЏ СЃС…РµРјС‹, РІР»Р°РґРµР»РµС†, СЃРѕС‚СЂСѓРґРЅРёРєРё" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#f2f4f6;whiteSpace=wrap;strokeColor=#6489b1;strokeWidth=1.5;fillColor=#1b2a3e;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;" vertex="1">
+          <mxGeometry as="geometry" x="700" y="1399" width="360" height="106" />
+        </mxCell>
+<mxCell id="workspace-storage" parent="1" source="outbound" target="workspace-db" edge="1" value="SQL В· v2" style="html=1;noEdgeStyle=1;rounded=1;strokeColor=#b9ccdc;fontColor=#b9ccdc;strokeWidth=1.5;labelBackgroundColor=#111c2b;fontSize=15;endArrow=open;exitPerimeter=0;entryPerimeter=0;exitX=0.35;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry as="geometry" relative="1">
+
+          </mxGeometry>
+        </mxCell>
+</root>
     </mxGraphModel>
   </diagram>
 </mxfile>

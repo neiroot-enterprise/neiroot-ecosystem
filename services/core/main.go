@@ -55,10 +55,16 @@ func main() {
 	r.Get("/metrics", platform.Metrics)
 	sh := settingsHTTP.HTTP{Service: settings, Navigation: &settingsApp.NavigationService{Repo: &settingsPG.NavigationRepository{DB: db}, Tx: db, Access: settings}}
 	ch := companyHTTP.HTTP{Service: company, Catalog: &companyApp.CatalogService{Repo: &companyPG.Repository{DB: db}, Tx: db, Access: settings}}
+	node := platform.EnvDefault("ENTERPRISE_NODE_ID", "local")
+	enterprises := companyApp.EnterpriseService{
+		Registry:   companyPG.EnterpriseRegistry{Pool: db.Pool, Node: node},
+		Workspaces: companyPG.EnterpriseDatabases{AdminURL: platform.EnvDefault("ENTERPRISE_PROVISION_URL", ""), Node: node},
+	}
 	sh.Public(r)
 	r.Group(func(r chi.Router) {
 		r.Use(identity.Auth(platform.Env("OIDC_ISSUER"), platform.Env("OIDC_INTERNAL_ISSUER"), "core-api"))
 		sh.Protected(r)
+		r.Post("/api/v2/enterprises", companyHTTP.CreateEnterprise(enterprises, platform.Env("OIDC_ISSUER")))
 		r.Route("/api/v1/tenants/{tenantId:[0-9a-f-]{36}}", func(r chi.Router) { ch.Routes(r); sh.Tenant(r) })
 	})
 	platform.Run(ctx, platform.EnvDefault("LISTEN_ADDR", ":8080"), r)

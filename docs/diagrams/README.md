@@ -28,7 +28,7 @@
 
 При добавлении или обновлении схемы встраивайте PNG в раздел объекта на этой странице. Рядом размещайте ссылки на полноразмерный PNG и редактируемый файл draw.io. Со страницы архитектуры, сервиса или модуля ведите ссылку к этому разделу. Перед сдачей откройте каталог в режиме просмотра Markdown и убедитесь, что рисунок виден прямо здесь.
 
-| Объект | Действующий архитектурный план | Текущая реализация | Эталонный архитектурный план · на рассмотрении |
+| Объект | Действующий архитектурный план | Текущая реализация | Эталонный архитектурный план |
 |---|---|---|---|
 | Платформа | [draw.io](platform/current-plan-platform.drawio) · [PNG](platform/current-plan-platform.png) | [draw.io](platform/current-implementation-platform.drawio) · [PNG](platform/current-implementation-platform.png) | [draw.io](platform/reference-plan-platform.drawio) · [PNG](platform/reference-plan-platform.png) |
 | [Core — просмотр трёх схем](#схемы-core) | [draw.io](services/core/current-plan-core.drawio) · [PNG](services/core/current-plan-core.png) | [draw.io](services/core/current-implementation-core.drawio) · [PNG](services/core/current-implementation-core.png) | [draw.io](services/core/reference-plan-core.drawio) · [PNG](services/core/reference-plan-core.png) |
@@ -57,7 +57,7 @@
 
 ## Схемы платформы
 
-Редакция схем от 27 ноября подготовлена к рассмотрению на этапе 0. Решение владельцев о приёмке ещё не получено. [Личная структура и полномочия в предприятии](../api/enterprise-access-v2.md) · [Статус этапа](../work/ecosystem-architecture.md). Векторные публикации — [платформа](platform/current-plan-platform.svg) и [ядро](services/core/current-plan-core.svg).
+Архитектурный комплект этапа 0 принят 30 ноября 2026 года. [Решение D40](../decisions.md#30-ноября-2026--приёмка-этапа-0) · [Личная структура и полномочия в предприятии](../api/enterprise-access-v2.md). Векторные публикации действующих архитектурных планов — [платформа](platform/current-plan-platform.svg) и [ядро](services/core/current-plan-core.svg).
 
 <details>
 <summary>Платформа · Текущая реализация</summary>
@@ -78,15 +78,17 @@
 </details>
 
 <details>
-<summary>Платформа · Эталонный архитектурный план · редакция 4, на рассмотрении</summary>
+<summary>Платформа · Эталонный архитектурный план · утверждённая редакция 4</summary>
 
-![Платформа · Эталонный архитектурный план · редакция 4, на рассмотрении](platform/reference-plan-platform.png)
+![Платформа · Эталонный архитектурный план · утверждённая редакция 4](platform/reference-plan-platform.png)
 
 [Открыть PNG](platform/reference-plan-platform.png) · [Редактировать в draw.io](platform/reference-plan-platform.drawio)
 
 </details>
 
 ## Схемы Core
+
+**Текущая реализация — Ядро (Core) · создание предприятия.** Резервирование ID, подготовка рабочей базы и повтор запроса после сбоя. [Последовательность в draw.io](services/core/current-implementation-create-enterprise-core.drawio) · [Открыть PNG](services/core/current-implementation-create-enterprise-core.png).
 
 **Этап 3 · прекращение последнего назначения.** [Редактировать последовательность](services/core/current-plan-revoke-access-core.drawio) · [Открыть PNG](services/core/current-plan-revoke-access-core.png).
 
@@ -106,9 +108,9 @@
 
 [Открыть PNG](services/core/current-plan-core.png) · [Редактировать в draw.io](services/core/current-plan-core.drawio)
 
-### Эталонный архитектурный план Core · на рассмотрении
+### Эталонный архитектурный план Core
 
-![Эталонный архитектурный план ядра · редакция 2, на рассмотрении · общий реестр и базы отдельных предприятий](services/core/reference-plan-core.png)
+![Эталонный архитектурный план ядра · утверждённая редакция 2 · общий реестр и базы отдельных предприятий](services/core/reference-plan-core.png)
 
 [Открыть PNG](services/core/reference-plan-core.png) · [Редактировать в draw.io](services/core/reference-plan-core.drawio)
 

@@ -1,5 +1,7 @@
 name: neiroot
 x-core-env: &core-env
+  ENTERPRISE_NODE_ID: ${ENTERPRISE_NODE_ID:-local}
+  ENTERPRISE_PROVISION_URL: ${ENTERPRISE_PROVISION_URL:-}
   DATABASE_URL: postgres://core_app:${CORE_APP_PASSWORD}@postgres:5432/core?sslmode=disable
   PUBLIC_URL: https://localhost:8443
   OIDC_ISSUER: https://localhost:8443/auth/realms/neiroot

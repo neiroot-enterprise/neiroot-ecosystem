@@ -1,14 +1,14 @@
 <?xml version='1.0' encoding='utf-8'?>
 <mxfile host="Electron" version="29.6.6">
-  <diagram id="architecture" name="Эталонный архитектурный план — Платформа · На рассмотрении · редакция 4">
+  <diagram id="architecture" name="Эталонный архитектурный план — Платформа · Утверждён · редакция 4">
     <mxGraphModel background="#171717" page="0" grid="1" gridSize="10" guides="1" connect="1" arrows="1">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="diagram-title" parent="1" value="Эталонный архитектурный план — Платформа · На рассмотрении · редакция 4" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;text;align=left;fontSize=30;fontStyle=1;" vertex="1">
+        <mxCell id="diagram-title" parent="1" value="Эталонный архитектурный план — Платформа · Утверждён · редакция 4" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;text;align=left;fontSize=30;fontStyle=1;" vertex="1">
           <mxGeometry as="geometry" x="32" y="12" width="1500" height="48" />
         </mxCell>
-        <mxCell id="diagram-note" parent="1" value="Для утверждения владельцами · 23 компонента и 38 связей · архитектура развития. Первый этап: web, BFF, Core, Keycloak, PostgreSQL и Traefik.&lt;br&gt;У микросервиса своя граница данных. Стек и назначение указаны внутри компонента. Связь AI-продажника с арендой и варианты инфраструктуры требуют отдельного решения." style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;text;align=left;fontSize=16;fontColor=#c4d4e4;" vertex="1">
+        <mxCell id="diagram-note" parent="1" value="23 компонента и 38 связей · архитектура развития. Первый этап: web, BFF, Core, Keycloak, PostgreSQL и Traefik.&lt;br&gt;У микросервиса своя граница данных. Стек и назначение указаны внутри компонента. Связь AI-продажника с арендой и варианты инфраструктуры требуют отдельного решения." style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;text;align=left;fontSize=16;fontColor=#c4d4e4;" vertex="1">
           <mxGeometry as="geometry" x="32" y="63" width="1820" height="68" />
         </mxCell>
         <mxCell id="Web" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«component»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Веб-интерфейс&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;TypeScript&lt;br&gt;React&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Рабочее место&lt;br&gt;сотрудников бизнеса&lt;br&gt;Кабинет предприятия&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">

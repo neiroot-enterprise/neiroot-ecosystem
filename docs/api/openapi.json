@@ -6051,6 +6051,116 @@
           }
         }
       }
+    },
+    "/api/v2/enterprises": {
+      "post": {
+        "operationId": "createEnterprise",
+        "description": "Core v2. Available on the internal Core HTTP listener. Requires completed personal onboarding. Ready enterprises alone appear in the registry ownership view.",
+        "servers": [
+          {
+            "url": "http://core:8080"
+          }
+        ],
+        "security": [
+          {
+            "coreBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogNameInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ready enterprise, including a replay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedEnterprise"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Verified user required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Personal onboarding required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Different input for the same operation key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid name or operation key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Preparation unavailable. Retry with the same key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6796,6 +6906,21 @@
             }
           }
         }
+      },
+      "CreatedEnterprise": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
       }
     },
     "securitySchemes": {
@@ -6803,6 +6928,10 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "__Host-neiroot"
+      },
+      "coreBearer": {
+        "type": "http",
+        "scheme": "bearer"
       }
     }
   }
