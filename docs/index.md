@@ -4,14 +4,18 @@
 
 ## Основы продукта
 
-[Полный план архитектуры личной экосистемы](ecosystem-roadmap.md) · [Глобальные этапы разработки](development-stages.md) · [Проект API доступа к предприятиям](api/enterprise-access-v2.md).
-
 [Философия и концепция Neiroot Ecosystem](philosophy/index.md) — назначение личной экосистемы, правила участия в предприятиях и развитие отраслевых сервисов.
+
+[Проект API доступа к предприятиям](api/enterprise-access-v2.md).
+
+## Архитектурный план и этапы разработки
+
+[Обзор планирования](planning/README.md) — дорожная карта экосистемы, последовательность этапов и текущая работа команды.
 
 ## Разработка
 
 - [Дизайн](../DESIGN.md) — общие правила; [варианты Button](design/components.md#button), [реализация](../apps/web/src/shared/ui/button.tsx), [тема](../apps/web/src/shared/styles/theme.css).
-- [Архитектура](architecture.md) — границы платформы и статус целевых компонентов.
+- [Архитектура](architecture.md) — границы платформы и статус целевых компонентов. [Словарь названий архитектурных схем](diagrams/README.md#названия-архитектурных-схем).
 - [Сервисы](services/index.md) — BFF и Core; [модули ядра](core-architecture.md#модули-и-пользовательские-разделы).
 - [Агенты](agents/index.md) — целевая архитектура и порядок описания возможностей.
 - [Взаимодействия](interactions/index.md) — маршрут запроса, владелец операции и потребители.
@@ -35,8 +39,9 @@
 | [quality.md](quality.md) | Критерии сдачи и выбор проверок по изменению |
 | [test-report.md](test-report.md) | Текущий статус приёмки и история выполненных проверок |
 | [dependency-licenses.md](dependency-licenses.md) | Версии, лицензии и принадлежность зависимостей |
-| [development-stages.md](development-stages.md) | Общая последовательность разработки, статусы этапов и условия разделения команд |
-| [implementation-plan.md](implementation-plan.md) | Рабочий план команды, карточки задач и порядок приёмки |
+| [ecosystem-roadmap.md](planning/ecosystem-roadmap.md) | Целевая архитектура личной экосистемы и сценарии первого выпуска |
+| [development-stages.md](planning/development-stages.md) | Общая последовательность разработки, статусы этапов и условия разделения команд |
+| [implementation-plan.md](planning/implementation-plan.md) | Рабочий план команды, карточки задач и порядок приёмки |
 | [Карточки задач](work/README.md) | Образец записи исполнителя, результата и точки продолжения |
 | [implementation-handoff.md](implementation-handoff.md) | Контекст реализации и оставшейся приёмки |
 | [open-questions.md](open-questions.md) | Вопросы с постоянными идентификаторами |

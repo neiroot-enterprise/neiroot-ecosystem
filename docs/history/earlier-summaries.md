@@ -123,20 +123,20 @@
 - `PROJECT_MEMORY.md` — актуальный контекст и история проекта.
 - `AGENTS.md` — стандартные инструкции агенту; `README.md` — карта документации.
 - `docs/frontend.md`, `backend.md`, `requirements.md`, `access-model.md`, `api-contracts.md` — правила и требования для разработки.
-- `docs/mvp.md`, `implementation-plan.md`, `implementation-handoff.md` — утверждённый первый этап, ход реализации и передача агенту.
+- `docs/mvp.md`, [план реализации](../planning/implementation-plan.md), `implementation-handoff.md` — утверждённый первый этап, ход реализации и передача агенту.
 - `docs/development.md`, `quality.md`, `open-questions.md`, `decisions.md` — общие инструменты, критерии качества, вопросы и решения.
 - `docs/architecture.md` — требования, предложения, взаимодействие и источники.
 - `docs/core-architecture.md` — архитектура ядра, четыре модуля, разделы и пользовательские требования.
 - `docs/design/tokens.css` — исходные токены цветов, типографики, отступов и размеров.
 - `docs/design/brand/neiroot-logo-source.png` — предоставленный пользователем исходный логотип 500×500 px для подготовки фирменной надписи сайта.
 - `docs/diagrams/core-architecture.json`, `.dot`, `.puml`, `.svg`, `.png` — отдельная схема ядра; `render-core-architecture.cjs` — её рендер.
-- `output/pdf/neiroot-core-architecture.pdf` — отдельный векторный PDF ядра; экспортируется с аргументом `core-architecture` в `export-architecture-pdf.cjs`.
+- `output/pdf/current-plan-core.pdf` — отдельный векторный PDF ядра; экспортируется с аргументом `core-architecture` в `export-architecture-pdf.cjs`.
 - `docs/diagrams/architecture.json` — актуальная модель компонентов, стека, назначения и связей.
 - `docs/diagrams/architecture.puml` — UML-представление.
 - `docs/diagrams/architecture.dot` — схема с фиксированной шириной блоков.
 - `docs/diagrams/architecture.svg` и `architecture.png` — готовые изображения для просмотра и чата.
 - `docs/diagrams/render-architecture.cjs` — рендер из JSON; использует @viz-js/viz и sharp.
-- `output/pdf/neiroot-saas-architecture.pdf` — векторный PDF актуальной схемы на одной странице для просмотра с увеличением.
+- `output/pdf/current-plan-platform.pdf` — векторный PDF актуальной схемы на одной странице для просмотра с увеличением.
 - `docs/diagrams/export-architecture-pdf.cjs` — экспорт SVG в PDF через Playwright и установленный Chrome; после изменения схемы PDF нужно обновить.
 - Доска v0.2 не является актуальным источником схемы.
 

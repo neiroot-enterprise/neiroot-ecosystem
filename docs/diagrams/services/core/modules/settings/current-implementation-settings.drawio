@@ -1,0 +1,97 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile>
+  <diagram name="Текущая реализация — Модуль «Настройки»">
+    <mxGraphModel background="#182331" page="0" grid="1" connect="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Модуль «Настройки»" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=26;fontStyle=1;fontColor=#f1f5f9;">
+          <mxGeometry x="28" y="15" width="885" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" vertex="1" value="Модуль settings · Go · база PostgreSQL core · собственная схема settings" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=15;fontColor=#bdcfe0;">
+          <mxGeometry x="28" y="61" width="885" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="http" parent="1" vertex="1" value="&lt;b&gt;HTTP API модуля&lt;/b&gt;&lt;br&gt;Запросы через BFF" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="364" y="338" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="access" parent="1" vertex="1" value="&lt;b&gt;settings.Service&lt;/b&gt;&lt;br&gt;Экосистемы, членство, роли и приглашения" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="32" y="503" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="nav" parent="1" vertex="1" value="&lt;b&gt;NavigationService&lt;/b&gt;&lt;br&gt;Чтение и сохранение личного меню" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="696" y="503" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="company" parent="1" vertex="1" value="«interface»&lt;br&gt;&lt;b&gt;Employees → company&lt;/b&gt;&lt;br&gt;Создание и привязка сотрудника" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="32" y="668" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="repo" parent="1" vertex="1" value="&lt;b&gt;PostgreSQL · база core&lt;/b&gt;&lt;br&gt;Схема settings · RLS" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;">
+          <mxGeometry x="364" y="668" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="domain" parent="1" vertex="1" value="&lt;b&gt;Домен навигации&lt;/b&gt;&lt;br&gt;Проверка и дополнение списка" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="696" y="668" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" parent="1" edge="1" source="http" target="access" value="вызов" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;labelPlacement=auto;noEdgeStyle=1;exitX=0.2;exitY=1;entryX=0.72;entryY=0;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0">
+            <Array as="points">
+              <mxPoint x="411.6" y="459" />
+              <mxPoint x="203.4" y="459" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e1" parent="1" edge="1" source="http" target="nav" value="вызов" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;labelPlacement=auto;noEdgeStyle=1;exitX=1;exitY=0.5;entryX=0.28;entryY=0;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="-0.431">
+            <Array as="points">
+              <mxPoint x="762.6" y="381.5" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2" parent="1" edge="1" source="nav" target="access" value="авторизация" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;verticalAlign=bottom;labelPlacement=auto;noEdgeStyle=1;exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0.0">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3" parent="1" edge="1" source="access" target="company" value="Employees" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;labelPlacement=auto;noEdgeStyle=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0.0">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" parent="1" edge="1" source="access" target="repo" value="Repository" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;labelPlacement=auto;noEdgeStyle=1;exitX=1;exitY=0.7;entryX=0.28;entryY=0;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="-0.393">
+            <Array as="points">
+              <mxPoint x="430.6" y="563.9" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" parent="1" edge="1" source="nav" target="repo" value="NavigationRepository" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;labelPlacement=auto;noEdgeStyle=1;exitX=0;exitY=0.7;entryX=0.72;entryY=0;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="-0.393">
+            <Array as="points">
+              <mxPoint x="535.4" y="563.9" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" parent="1" edge="1" source="nav" target="domain" value="порядок" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;labelPlacement=auto;noEdgeStyle=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0.0">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="module" parent="1" vertex="1" value="&lt;b&gt;Разделы интерфейса · Настройки&lt;/b&gt;&lt;br&gt;&lt;br&gt;Поля — экран «В разработке».&lt;br&gt;Права доступа — экран «В разработке»." style="html=1;whiteSpace=wrap;fontFamily=Arial;align=center;verticalAlign=middle;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;shape=module;jettyWidth=18;jettyHeight=8;align=left;spacingLeft=24;">
+          <mxGeometry as="geometry" x="32" y="113" width="380" height="143" />
+        </mxCell>
+        <mxCell id="features" parent="1" vertex="1" value="&lt;b&gt;Что уже работает на сервере&lt;/b&gt;&lt;br&gt;&lt;br&gt;Создание и выбор экосистемы, проверка членства, роли и приглашения сотрудников. Оболочка сохраняет личный порядок меню для пользователя в каждой экосистеме." style="html=1;whiteSpace=wrap;fontFamily=Arial;align=center;verticalAlign=middle;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;align=left;spacingLeft=13;spacingRight=13;">
+          <mxGeometry as="geometry" x="458" y="113" width="476" height="143" />
+        </mxCell>
+        <mxCell id="company-client" parent="1" vertex="1" value="&lt;b&gt;Модуль company&lt;/b&gt;&lt;br&gt;Запрашивает проверку доступа" style="html=1;whiteSpace=wrap;fontFamily=Arial;align=center;verticalAlign=middle;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;shape=module;jettyWidth=15;jettyHeight=7;spacingLeft=14;">
+          <mxGeometry as="geometry" x="32" y="338" width="238" height="87" />
+        </mxCell>
+        <mxCell id="company-access" parent="1" edge="1" value="Access" source="company-client" target="access" style="html=1;noEdgeStyle=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;endArrow=open;strokeColor=#b9ccdc;fontColor=#d7e7f2;fontSize=15;labelBackgroundColor=#182331;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="-40" y="0" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

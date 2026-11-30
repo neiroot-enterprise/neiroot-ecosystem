@@ -1,6 +1,6 @@
 # Продажи
 
-**Действующий план** · [draw.io](../../../../diagrams/services/core/modules/sales/plan.drawio) · [PNG](../../../../diagrams/services/core/modules/sales/plan.png)
+**Действующий архитектурный план модуля «Продажи»** · [draw.io](../../../../diagrams/services/core/modules/sales/current-plan-sales.drawio) · [PNG](../../../../diagrams/services/core/modules/sales/current-plan-sales.png)
 
 - **Счета на оплату:** список и создание счёта.
 - **Акты выполненных работ:** список и создание акта.

@@ -7,8 +7,8 @@ const { execFileSync } = require('node:child_process');
 const version = '29.6.6';
 const release = 'https://github.com/jgraph/drawio-desktop/releases/tag/v' + version;
 const publications = new Map([
-  ['platform/plan.drawio', 'neiroot-saas-architecture.pdf'],
-  ['services/core/plan.drawio', 'neiroot-core-architecture.pdf'],
+  ['platform/current-plan-platform.drawio', 'current-plan-platform.pdf'],
+  ['services/core/current-plan-core.drawio', 'current-plan-core.pdf'],
 ]);
 
 function findEditor() {
@@ -60,7 +60,8 @@ function exportDiagram(executable, source, profile) {
   }
   const stem = source.slice(0, -'.drawio'.length);
   const outputs = new Map([['png', stem + '.png']]);
-  const publication = publications.get(path.relative(__dirname, source).split(path.sep).join('/'));
+  const diagramPath = path.relative(__dirname, source).split(path.sep).join('/');
+  const publication = publications.get(diagramPath);
   if (publication) {
     outputs.set('svg', stem + '.svg');
     outputs.set('pdf', path.resolve(__dirname, '../../output/pdf', publication));
@@ -92,7 +93,7 @@ try {
   if (args.length === 1 && args[0] === '--check') {
     console.log('draw.io Desktop ' + version);
   } else {
-    const sources = args.length ? args : [...publications.keys()].map(name => path.join(__dirname, name));
+    const sources = args.length ? args : [...publications.keys()].map(file => path.join(__dirname, file));
     for (const source of sources) exportDiagram(executable, path.resolve(source), profile);
   }
 } catch (error) {

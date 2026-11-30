@@ -1,8 +1,8 @@
 # BFF
 
-**Действующий план** · [draw.io](../../diagrams/services/bff/plan.drawio) · [PNG](../../diagrams/services/bff/plan.png)
+**Действующий архитектурный план BFF** · [draw.io](../../diagrams/services/bff/current-plan-bff.drawio) · [PNG](../../diagrams/services/bff/current-plan-bff.png)
 
-**Реализация** · [draw.io](../../diagrams/services/bff/current.drawio) · [PNG](../../diagrams/services/bff/current.png)
+**Текущая реализация BFF** · [draw.io](../../diagrams/services/bff/current-implementation-bff.drawio) · [PNG](../../diagrams/services/bff/current-implementation-bff.png)
 
 Работающий Go-сервис обслуживает браузерную сессию, взаимодействует с Keycloak и проксирует прикладные HTTP-запросы в Core. Данные сессии и токены принадлежат BFF. Для операций записи применяются проверки происхождения запроса и CSRF. Бизнес-правила и проверку доступа к данным выполняет сервис-владелец.
 

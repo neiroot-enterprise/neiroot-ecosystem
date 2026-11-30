@@ -1,6 +1,6 @@
 # Деньги
 
-**Действующий план** · [draw.io](../../../../diagrams/services/core/modules/money/plan.drawio) · [PNG](../../../../diagrams/services/core/modules/money/plan.png)
+**Действующий архитектурный план модуля «Деньги»** · [draw.io](../../../../diagrams/services/core/modules/money/current-plan-money.drawio) · [PNG](../../../../diagrams/services/core/modules/money/current-plan-money.png)
 
 - **Касса:** список касс с созданием новой; движение по кассе.
 - **Банки:** список счетов с созданием и привязкой к банку; движение по счетам. Это банковские счета, отличные от счетов на оплату в продажах.

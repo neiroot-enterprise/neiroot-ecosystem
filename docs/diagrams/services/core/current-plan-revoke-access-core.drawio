@@ -1,0 +1,97 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile>
+  <diagram name="Действующий архитектурный план — Ядро (Core) · отзыв доступа">
+    <mxGraphModel background="#182331" page="0" grid="1" connect="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" vertex="1" value="Действующий архитектурный план — Ядро (Core) · отзыв доступа" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=26;fontStyle=1;fontColor=#f1f5f9;">
+          <mxGeometry x="28" y="15" width="965" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" vertex="1" value="Недоступен общий реестр. Этап 2 · У Анны прекращается последнее основание участия. Сессия остаётся действительной." style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=15;fontColor=#bdcfe0;">
+          <mxGeometry x="28" y="61" width="965" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="http" parent="1" vertex="1" value="Кабинет Анны" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=50;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=13;fontSize=16;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="30" y="125" width="200" height="650" as="geometry" />
+        </mxCell>
+        <mxCell id="use" parent="1" vertex="1" value="Ядро · доступ" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=50;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=13;fontSize=16;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="280" y="125" width="200" height="650" as="geometry" />
+        </mxCell>
+        <mxCell id="access" parent="1" vertex="1" value="База Б" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=50;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=13;fontSize=16;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="530" y="125" width="200" height="650" as="geometry" />
+        </mxCell>
+        <mxCell id="pg" parent="1" vertex="1" value="Общий реестр" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=50;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=13;fontSize=16;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="780" y="125" width="200" height="650" as="geometry" />
+        </mxCell>
+        <mxCell id="db" parent="1" vertex="1" value="Уведомления" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=50;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=3;fontSize=16;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="1030" y="125" width="200" height="650" as="geometry" />
+        </mxCell>
+        <mxCell id="step1" parent="1" edge="1" source="use" target="access" value="1. Руководитель снимает назначение" style="html=1;exitX=0.5;entryX=0.5;exitY=0.15;entryY=0.15;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="step2" parent="1" edge="1" source="access" target="use" value="2. Отзыв и Outbox зафиксированы" style="html=1;exitX=0.5;entryX=0.5;exitY=0.215;entryY=0.215;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=1;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="step3" parent="1" edge="1" source="http" target="use" value="3. Запрос по прямой ссылке" style="html=1;exitX=0.5;entryX=0.5;exitY=0.28;entryY=0.28;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="step4" parent="1" edge="1" source="use" target="access" value="4. Проверить основания Анны" style="html=1;exitX=0.5;entryX=0.5;exitY=0.345;entryY=0.345;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="step5" parent="1" edge="1" source="access" target="use" value="5. Действующих оснований нет" style="html=1;exitX=0.5;entryX=0.5;exitY=0.41;entryY=0.41;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=1;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="step6" parent="1" edge="1" source="use" target="http" value="6. Доступ закрыт" style="html=1;exitX=0.5;entryX=0.5;exitY=0.475;entryY=0.475;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=1;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="step7" parent="1" edge="1" source="access" target="pg" value="7. После восстановления ядро доставляет событие из Outbox Б" style="html=1;exitX=0.5;entryX=0.5;exitY=0.54;entryY=0.54;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="step8" parent="1" edge="1" source="pg" target="db" value="8. После фиксации версии связи и Outbox реестра" style="html=1;exitX=0.5;entryX=0.5;exitY=0.605;entryY=0.605;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="step9" parent="1" edge="1" source="db" target="http" value="9. Изменение структуры" style="html=1;exitX=0.5;entryX=0.5;exitY=0.67;entryY=0.67;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="step10" parent="1" edge="1" source="http" target="use" value="10. Перечитать структуру" style="html=1;exitX=0.5;entryX=0.5;exitY=0.735;entryY=0.735;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="step11" parent="1" edge="1" source="use" target="pg" value="11. Получить список" style="html=1;exitX=0.5;entryX=0.5;exitY=0.8;entryY=0.8;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="step12" parent="1" edge="1" source="pg" target="use" value="12. Список без Б" style="html=1;exitX=0.5;entryX=0.5;exitY=0.865;entryY=0.865;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=1;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="step13" parent="1" edge="1" source="use" target="http" value="13. Убрать Б с экрана" style="html=1;exitX=0.5;entryX=0.5;exitY=0.93;entryY=0.93;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=1;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

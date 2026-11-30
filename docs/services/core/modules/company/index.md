@@ -1,10 +1,10 @@
 # Моя экосистема
 
-**Действующий план** · [draw.io](../../../../diagrams/services/core/modules/company/plan.drawio) · [PNG](../../../../diagrams/services/core/modules/company/plan.png)
+**Действующий архитектурный план модуля «Моя экосистема»** · [draw.io](../../../../diagrams/services/core/modules/company/current-plan-company.drawio) · [PNG](../../../../diagrams/services/core/modules/company/current-plan-company.png)
 
-**Реализация** · [draw.io](../../../../diagrams/services/core/modules/company/current.drawio) · [PNG](../../../../diagrams/services/core/modules/company/current.png)
+**Текущая реализация модуля «Моя экосистема»** · [draw.io](../../../../diagrams/services/core/modules/company/current-implementation-company.drawio) · [PNG](../../../../diagrams/services/core/modules/company/current-implementation-company.png)
 
-**Техническая реализация** · [draw.io](../../../../diagrams/services/core/modules/company/technical-current.drawio) · [PNG](../../../../diagrams/services/core/modules/company/technical-current.png)
+**Техническая реализация** · [draw.io](../../../../diagrams/services/core/modules/company/current-implementation-technical-company.drawio) · [PNG](../../../../diagrams/services/core/modules/company/current-implementation-technical-company.png)
 
 - **Сотрудники:** список, поиск, создание двумя способами, карточка и серверная смена tenant-роли. Удаление и серверное редактирование остальных личных полей отложены, редактирование личных данных и фото имеет локальный прототип, см. [employees.md](../../../../design/employees.md).
 - **Предприятия:** список и создание предприятия; отделы внутри каждого предприятия.

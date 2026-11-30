@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile>
+  <diagram name="Действующий архитектурный план — Модуль «Продажи»">
+    <mxGraphModel background="#182331" page="0" grid="1" connect="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" vertex="1" value="Действующий архитектурный план — Модуль «Продажи»" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=26;fontStyle=1;fontColor=#f1f5f9;">
+          <mxGeometry x="28" y="15" width="885" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" vertex="1" value="Целевой модуль Core · Go · рабочие данные относятся к предприятию" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=15;fontColor=#bdcfe0;">
+          <mxGeometry x="28" y="61" width="885" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="module" parent="1" vertex="1" value="&lt;b&gt;Продажи&lt;/b&gt;&lt;br&gt;sales&lt;hr&gt;Документы продаж и номенклатура&lt;hr&gt;&lt;b&gt;Разделы интерфейса&lt;/b&gt;&lt;br&gt;• Счета на оплату&lt;br&gt;• Акты выполненных работ&lt;br&gt;• Номенклатура" style="fontFamily=Arial;html=1;whiteSpace=wrap;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;shape=module;jettyWidth=22;jettyHeight=9;align=left;spacingLeft=27;spacingRight=12;">
+          <mxGeometry as="geometry" x="32" y="120" width="382" height="335" />
+        </mxCell>
+        <mxCell id="scope-note" parent="1" vertex="1" value="&lt;b&gt;Границы сценариев продаж&lt;/b&gt;&lt;br&gt;&lt;br&gt;Списки и создание счетов на оплату и актов выполненных работ. Номенклатура входит в модуль продаж." style="fontFamily=Arial;html=1;whiteSpace=wrap;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;align=left;spacingLeft=15;spacingRight=15;">
+          <mxGeometry as="geometry" x="555" y="120" width="370" height="168" />
+        </mxCell>
+        <mxCell id="db" parent="1" vertex="1" value="&lt;b&gt;База предприятия&lt;/b&gt;&lt;br&gt;PostgreSQL · собственная схема sales" style="fontFamily=Arial;html=1;whiteSpace=wrap;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;">
+          <mxGeometry as="geometry" x="555" y="325" width="370" height="130" />
+        </mxCell>
+        <mxCell id="module-data" parent="1" source="module" target="db" edge="1" value="данные модуля" style="html=1;noEdgeStyle=1;exitX=1;exitY=0.806;entryX=0;entryY=0.5;endArrow=open;strokeColor=#a9c7df;fontColor=#e3efff;fontSize=15;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
