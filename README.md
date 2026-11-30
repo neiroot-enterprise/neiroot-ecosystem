@@ -16,10 +16,12 @@
 
 [Оглавление документации разработки](docs/index.md) — маршруты по задачам, действующие правила и источники.
 
+[Архитектурный план и этапы разработки](docs/planning/README.md) — дорожная карта, последовательность этапов и рабочий план команды.
+
 ## Готовые материалы
 
-- [Общая UML-схема](docs/diagrams/architecture.svg) и [схема ядра](docs/diagrams/core-architecture.svg).
-- [PDF платформы](output/pdf/neiroot-saas-architecture.pdf) и [PDF ядра](output/pdf/neiroot-core-architecture.pdf).
+- Действующие архитектурные планы в PNG — [платформа](docs/diagrams/platform/current-plan-platform.png) и [ядро](docs/diagrams/services/core/current-plan-core.png).
+- [PDF платформы](output/pdf/current-plan-platform.pdf) и [PDF ядра](output/pdf/current-plan-core.pdf).
 - [Тема интерфейса](apps/web/src/shared/styles/theme.css) и [исходный логотип](docs/design/brand/neiroot-logo-source.png).
 - [Прозрачная надпись NEIROOT](docs/design/brand/neiroot-wordmark.png) для страниц входа и шапки приложения.
 

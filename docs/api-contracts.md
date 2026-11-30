@@ -1,5 +1,7 @@
 # Контракты первого этапа
 
+Для перехода к модели «одно предприятие — один тенант» подготовлен [проект контракта v2](api/enterprise-access-v2.md). Его рассматривают вместе с архитектурой на этапе 0. Ниже описаны работающие операции v1.
+
 Единый источник: [api/openapi.json](api/openapi.json), OpenAPI 3.0.3. Сгенерированные Go-модели — internal/contracts/api.gen.go, TypeScript — apps/web/src/shared/api/schema.gen.ts. Править генерацию напрямую нельзя; команды — [development.md](development.md).
 
 | API | Назначение |

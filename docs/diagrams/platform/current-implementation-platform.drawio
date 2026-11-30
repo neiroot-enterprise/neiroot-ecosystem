@@ -1,0 +1,117 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile>
+  <diagram name="Текущая реализация — Платформа">
+    <mxGraphModel background="#182331" page="0" grid="1" connect="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Платформа" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=26;fontStyle=1;fontColor=#f1f5f9;">
+          <mxGeometry x="28" y="15" width="885" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" vertex="1" value="Первый этап · Один сервер PostgreSQL в Compose, три логические базы — auth, bff и core." style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=15;fontColor=#bdcfe0;">
+          <mxGeometry x="28" y="61" width="885" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="web" parent="1" vertex="1" value="&lt;b&gt;Браузер&lt;/b&gt;&lt;br&gt;React · TypeScript" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="32" y="123" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="gateway" parent="1" vertex="1" value="&lt;b&gt;Traefik&lt;/b&gt;&lt;br&gt;HTTPS · входной прокси" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="364" y="123" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="static" parent="1" vertex="1" value="&lt;b&gt;Web&lt;/b&gt;&lt;br&gt;Раздача приложения" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="696" y="123" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="auth" parent="1" vertex="1" value="&lt;b&gt;Keycloak&lt;/b&gt;&lt;br&gt;Вход · OIDC" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="32" y="288" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="bff" parent="1" vertex="1" value="&lt;b&gt;Web BFF&lt;/b&gt;&lt;br&gt;Go · chi/net/http&lt;br&gt;Веб-сессии и проксирование API" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="364" y="288" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="core" parent="1" vertex="1" value="&lt;b&gt;Core&lt;/b&gt;&lt;br&gt;Go · chi/net/http&lt;br&gt;Сотрудники, структура, доступ и меню" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
+          <mxGeometry x="696" y="288" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="authdb" parent="1" vertex="1" value="&lt;b&gt;PostgreSQL · auth&lt;/b&gt;&lt;br&gt;Учётные записи" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;">
+          <mxGeometry x="32" y="453" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="bffdb" parent="1" vertex="1" value="&lt;b&gt;PostgreSQL · bff&lt;/b&gt;&lt;br&gt;Сессии и токены" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;">
+          <mxGeometry x="364" y="453" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="coredb" parent="1" vertex="1" value="&lt;b&gt;PostgreSQL · core&lt;/b&gt;&lt;br&gt;Данные модулей · RLS" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;">
+          <mxGeometry x="696" y="453" width="238" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" parent="1" edge="1" source="web" target="gateway" value="HTTPS" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;verticalAlign=bottom;labelPlacement=auto;noEdgeStyle=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0.0">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e1" parent="1" edge="1" source="gateway" target="static" value="/" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;verticalAlign=bottom;labelPlacement=auto;noEdgeStyle=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0.0">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2" parent="1" edge="1" source="gateway" target="bff" value="/api/v1 · /api/auth" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;labelPlacement=auto;noEdgeStyle=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0.0">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3" parent="1" edge="1" source="gateway" target="auth" value="/auth" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;labelPlacement=auto;noEdgeStyle=1;exitX=0;exitY=0.7;entryX=1;entryY=0.5;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0.215">
+            <Array as="points">
+              <mxPoint x="291.0" y="183.9" />
+              <mxPoint x="291.0" y="331.5" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" parent="1" edge="1" source="bff" target="auth" value="OIDC" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;verticalAlign=bottom;labelPlacement=auto;noEdgeStyle=1;exitX=0;exitY=0.3;entryX=1;entryY=0.3;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0.0">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" parent="1" edge="1" source="bff" target="core" value="HTTP" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;verticalAlign=bottom;labelPlacement=auto;noEdgeStyle=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0.0">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" parent="1" edge="1" source="core" target="coredb" value="SQL" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;labelPlacement=auto;noEdgeStyle=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0.0">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" parent="1" edge="1" source="auth" target="authdb" value="SQL" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;labelPlacement=auto;noEdgeStyle=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0.0">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" parent="1" edge="1" source="bff" target="bffdb" value="SQL" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;labelPlacement=auto;noEdgeStyle=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" x="0.0">
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="core-auth" parent="1" edge="1" source="core" target="auth" value="Ключи OIDC и Admin API" style="html=1;rounded=1;endArrow=open;strokeWidth=1.6;strokeColor=#9dc2df;fontSize=13;fontColor=#e3efff;labelBackgroundColor=#182331;noEdgeStyle=1;exitX=0.28;exitY=0;entryX=0.72;entryY=0;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" x="-0.51">
+            <Array as="points">
+              <mxPoint x="762.6" y="267.0" />
+              <mxPoint x="203.4" y="267.0" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-10" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gateway-glyph" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=15;fontColor=#eff4fa;fillColor=#26394a;strokeColor=#a9c3d3;strokeWidth=1.5;shape=component;jettyWidth=5;jettyHeight=3;" vertex="1" parent="gateway">
+          <mxGeometry x="212" y="7" width="18" height="15" as="geometry" />
+        </mxCell>
+        <mxCell id="static-glyph" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=15;fontColor=#eff4fa;fillColor=#26394a;strokeColor=#a9c3d3;strokeWidth=1.5;shape=component;jettyWidth=5;jettyHeight=3;" vertex="1" parent="static">
+          <mxGeometry x="212" y="7" width="18" height="15" as="geometry" />
+        </mxCell>
+        <mxCell id="auth-glyph" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=15;fontColor=#eff4fa;fillColor=#26394a;strokeColor=#a9c3d3;strokeWidth=1.5;shape=component;jettyWidth=5;jettyHeight=3;" vertex="1" parent="auth">
+          <mxGeometry x="212" y="7" width="18" height="15" as="geometry" />
+        </mxCell>
+        <mxCell id="bff-glyph" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=15;fontColor=#eff4fa;fillColor=#26394a;strokeColor=#a9c3d3;strokeWidth=1.5;shape=component;jettyWidth=5;jettyHeight=3;" vertex="1" parent="bff">
+          <mxGeometry x="212" y="7" width="18" height="15" as="geometry" />
+        </mxCell>
+        <mxCell id="core-glyph" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=15;fontColor=#eff4fa;fillColor=#26394a;strokeColor=#a9c3d3;strokeWidth=1.5;shape=component;jettyWidth=5;jettyHeight=3;" vertex="1" parent="core">
+          <mxGeometry x="212" y="7" width="18" height="15" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

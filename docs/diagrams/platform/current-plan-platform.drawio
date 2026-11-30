@@ -1,0 +1,418 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="Electron" version="29.6.6">
+  <diagram id="architecture" name="Действующий архитектурный план — Платформа">
+    <mxGraphModel background="#171717" page="0" grid="1" gridSize="10" guides="1" connect="1" arrows="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="diagram-title" parent="1" value="Действующий архитектурный план — Платформа" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;text;align=left;fontSize=30;fontStyle=1;" vertex="1">
+          <mxGeometry as="geometry" x="32" y="12" width="1500" height="48" />
+        </mxCell>
+        <mxCell id="diagram-note" parent="1" value="Работают Web, Traefik, BFF, Core, Keycloak и PostgreSQL. Личный кабинет и базы предприятий — первый выпуск.&lt;br&gt;Логистика — после разделения команд. Остальные отраслевые возможности — дальнейшие этапы." style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;text;align=left;fontSize=16;fontColor=#c4d4e4;" vertex="1">
+          <mxGeometry as="geometry" x="32" y="63" width="1500" height="43" />
+        </mxCell>
+        <mxCell id="Web" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«component»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Веб-интерфейс&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;TypeScript · React&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Личный кабинет&lt;br&gt;Предприятие в адресе вкладки&lt;br&gt;Кабинет предприятия&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="1006.8" y="150.8" width="330" height="236" />
+        </mxCell>
+        <mxCell id="Web-glyph" parent="Web" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Gateway" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«component»&lt;/font&gt;&lt;br&gt;&lt;b&gt;API Gateway / Web BFF&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Go / chi · Traefik&lt;br&gt;PostgreSQL bff&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Сессия человека&lt;br&gt;OIDC и CSRF&lt;br&gt;Маршрутизация API&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="1631.8" y="477.8" width="330" height="284" />
+        </mxCell>
+        <mxCell id="Gateway-glyph" parent="Gateway" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Auth" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«component»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Авторизация&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Keycloak&lt;br&gt;PostgreSQL auth&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Вход и SSO&lt;br&gt;Учётные записи&lt;br&gt;Проверка входа&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="592.8" y="852.8" width="330" height="260" />
+        </mxCell>
+        <mxCell id="Auth-glyph" parent="Auth" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Core" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«microservice»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Ядро приложения&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Go · chi / net/http&lt;br&gt;Реестр и базы предприятий&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Личная структура&lt;br&gt;Проверка доступа в предприятии&lt;br&gt;Четыре модуля ядра&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="969.8" y="840.8" width="330" height="284" />
+        </mxCell>
+        <mxCell id="Core-glyph" parent="Core" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Logistics" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«microservice»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Логистика&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Go / chi · PostgreSQL logistics&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Перевозки предприятия&lt;br&gt;Собственные данные&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="877.8" y="1203.8" width="330" height="236" />
+        </mxCell>
+        <mxCell id="Logistics-glyph" parent="Logistics" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="CRM" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«microservice»&lt;/font&gt;&lt;br&gt;&lt;b&gt;CRM&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Go / chi&lt;br&gt;PostgreSQL crm&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Клиенты и сделки&lt;br&gt;Управление продажами&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="1254.8" y="1203.8" width="330" height="236" />
+        </mxCell>
+        <mxCell id="CRM-glyph" parent="CRM" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Investments" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«microservice»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Инвестиции&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Go / chi&lt;br&gt;PostgreSQL investments&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Инвестиционные процессы&lt;br&gt;Учёт и анализ&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="1631.8" y="1203.8" width="330" height="236" />
+        </mxCell>
+        <mxCell id="Investments-glyph" parent="Investments" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Rental" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«microservice»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Аренда машин&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Go / chi&lt;br&gt;PostgreSQL rental&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Аренда автомобилей&lt;br&gt;Брони и договоры&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="2008.8" y="1203.8" width="330" height="236" />
+        </mxCell>
+        <mxCell id="Rental-glyph" parent="Rental" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Tasks" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«microservice»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Задачи&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Go / chi&lt;br&gt;PostgreSQL tasks&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Общие задачи бизнеса&lt;br&gt;Исполнители и сроки&lt;br&gt;Статусы выполнения&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="1656.8" y="1518.8" width="330" height="260" />
+        </mxCell>
+        <mxCell id="Tasks-glyph" parent="Tasks" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Analytics" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«microservice»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Аналитика&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Python / FastAPI&lt;br&gt;PostgreSQL analytics_meta&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Сбор бизнес-данных&lt;br&gt;Отчёты и показатели&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="2952.8" y="2184.8" width="330" height="236" />
+        </mxCell>
+        <mxCell id="Analytics-glyph" parent="Analytics" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Marketer" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«microservice»&lt;/font&gt;&lt;br&gt;&lt;b&gt;AI-маркетолог&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Python / FastAPI&lt;br&gt;PostgreSQL ai_marketer&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Маркетинговые задачи&lt;br&gt;Контент и кампании&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="2103.8" y="864.8" width="330" height="236" />
+        </mxCell>
+        <mxCell id="Marketer-glyph" parent="Marketer" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Analyst" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«microservice»&lt;/font&gt;&lt;br&gt;&lt;b&gt;AI-аналитик&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Python / FastAPI&lt;br&gt;PostgreSQL ai_analyst&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Анализ показателей&lt;br&gt;Выводы и рекомендации&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="2952.8" y="864.8" width="330" height="236" />
+        </mxCell>
+        <mxCell id="Analyst-glyph" parent="Analyst" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Sales" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«microservice»&lt;/font&gt;&lt;br&gt;&lt;b&gt;AI-продажник&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Python / FastAPI&lt;br&gt;PostgreSQL ai_sales&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Общение с клиентами&lt;br&gt;Помощь в продажах&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="1631.8" y="864.8" width="330" height="236" />
+        </mxCell>
+        <mxCell id="Sales-glyph" parent="Sales" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Secretary" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«microservice»&lt;/font&gt;&lt;br&gt;&lt;b&gt;AI-секретарь&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Python / FastAPI&lt;br&gt;PostgreSQL ai_secretary&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Обработка поручений&lt;br&gt;Помощь сотрудникам&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="2480.8" y="864.8" width="330" height="236" />
+        </mxCell>
+        <mxCell id="Secretary-glyph" parent="Secretary" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Events" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«component»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Брокер событий&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;NATS JetStream&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Передача событий&lt;br&gt;Развязка сервисов&lt;br&gt;Повторная доставка&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="1420.8" y="1857.8" width="330" height="236" />
+        </mxCell>
+        <mxCell id="Events-glyph" parent="Events" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="AnalyticsDB" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«database»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Аналитическая БД&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;ClickHouse&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Хранение витрин&lt;br&gt;Быстрые выборки&lt;br&gt;и агрегации&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;" vertex="1">
+          <mxGeometry as="geometry" x="3140.8" y="2511.8" width="330" height="236" />
+        </mxCell>
+        <mxCell id="LLM" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«external»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Провайдеры AI-моделей&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;LLM API&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Генерация ответов&lt;br&gt;Выполнение AI-задач&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="2385.8" y="1215.8" width="330" height="212" />
+        </mxCell>
+        <mxCell id="Cache" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«component»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Кеш&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Кеш по потребности&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Ускорение запросов&lt;br&gt;Временные данные&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="28.8" y="1215.8" width="330" height="212" />
+        </mxCell>
+        <mxCell id="Cache-glyph" parent="Cache" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Files" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«component»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Файловое хранилище&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;S3 API&lt;br&gt;Провайдер уточняется&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;При появлении сценария&lt;br&gt;сохранения файлов&lt;br&gt;Импорт и экспорт&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="405.8" y="1203.8" width="330" height="236" />
+        </mxCell>
+        <mxCell id="Files-glyph" parent="Files" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Monitoring" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«component»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Мониторинг&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Средства предстоит выбрать&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Метрики, логи, трассы&lt;br&gt;Диагностика и алерты&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="1548.8" y="138.8" width="330" height="260" />
+        </mxCell>
+        <mxCell id="Monitoring-glyph" parent="Monitoring" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="Backup" parent="1" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;font color=&quot;#aac8e7&quot; style=&quot;font-size:13px&quot;&gt;«component»&lt;/font&gt;&lt;br&gt;&lt;b&gt;Резервные копии&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Средства предстоит выбрать&lt;/div&gt;&lt;hr style=&quot;border:0;border-top:1px solid #506b89&quot;&gt;&lt;div style=&quot;text-align:left&quot;&gt;Сохранение копий&lt;br&gt;Восстановление данных&lt;/div&gt;" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="3329.8" y="2172.8" width="330" height="260" />
+        </mxCell>
+        <mxCell id="Backup-glyph" parent="Backup" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="edge-Web-Gateway" parent="1" source="Web" target="Gateway" edge="1" value="HTTPS" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.9439;exitY=1;exitPerimeter=0;entryX=0;entryY=0.2007;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.02" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1318.29" y="534.8" />
+            </Array>
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Web-Auth" parent="1" source="Web" target="Auth" edge="1" value="Вход / OIDC" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0;exitY=0.5;exitPerimeter=0;entryX=0.3333;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="0.01" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="702.79" y="268.8" />
+            </Array>
+            <mxPoint x="54" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Gateway-Auth" parent="1" source="Gateway" target="Auth" edge="1" value="JWT / JWKS" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0;exitY=0.4014;exitPerimeter=0;entryX=0.6667;entryY=0;entryPerimeter=0;dashed=1;endArrow=open;endFill=0;labelPlacement=auto;">
+          <mxGeometry x="-0.05" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="812.81" y="591.8" />
+            </Array>
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Gateway-Core" parent="1" source="Gateway" target="Core" edge="1" value="Структура / операции предприятия" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.3333;exitY=1;exitPerimeter=0;entryX=1;entryY=0.0423;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.24" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1741.79" y="852.81" />
+            </Array>
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Gateway-Logistics" parent="1" source="Gateway" target="Logistics" edge="1" value="API" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0;exitY=0.5986;exitPerimeter=0;entryX=0.2076;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.03" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="946.31" y="647.8" />
+            </Array>
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Gateway-CRM" parent="1" source="Gateway" target="CRM" edge="1" value="API" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0;exitY=0.7993;exitPerimeter=0;entryX=0.9273;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.09" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1560.81" y="704.8" />
+            </Array>
+            <mxPoint x="22" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Gateway-Investments" parent="1" source="Gateway" target="Investments" edge="1" value="API" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=1;exitY=0.5;exitPerimeter=0;entryX=1;entryY=0.3347;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.49" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1970.13" y="619.8" />
+              <mxPoint x="1970.13" y="1282.79" />
+            </Array>
+            <mxPoint x="-22" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Gateway-Rental" parent="1" source="Gateway" target="Rental" edge="1" value="API" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=1;exitY=0.75;exitPerimeter=0;entryX=0.1919;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.23" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2072.13" y="690.8" />
+            </Array>
+            <mxPoint x="22" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Gateway-Analytics" parent="1" source="Gateway" target="Analytics" edge="1" value="API" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=1;exitY=0.8732;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.05" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1997.8" y="725.79" />
+              <mxPoint x="1997.8" y="2302.8" />
+            </Array>
+            <mxPoint x="22" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Gateway-Marketer" parent="1" source="Gateway" target="Marketer" edge="1" value="API" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=1;exitY=0.6232;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.11" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2268.8" y="654.79" />
+            </Array>
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Gateway-Analyst" parent="1" source="Gateway" target="Analyst" edge="1" value="API" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=1;exitY=0.1232;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.04" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="3117.8" y="512.79" />
+            </Array>
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Gateway-Sales" parent="1" source="Gateway" target="Sales" edge="1" value="API" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.6667;exitY=1;exitPerimeter=0;entryX=0.6667;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry as="geometry" relative="1" x="0.0">
+            <mxPoint as="offset" x="22.0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Gateway-Secretary" parent="1" source="Gateway" target="Secretary" edge="1" value="API" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=1;exitY=0.3732;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.11" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2645.8" y="583.79" />
+            </Array>
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Analyst-Analytics" parent="1" source="Analyst" target="Analytics" edge="1" value="API аналитики" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.75;exitY=1;exitPerimeter=0;entryX=0.75;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry as="geometry" relative="1" x="0.0">
+            <mxPoint as="offset" x="62.0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Sales-CRM" parent="1" source="Sales" target="CRM" edge="1" value="API CRM" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0;exitY=0.6653;exitPerimeter=0;entryX=0.9636;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="0.43" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1572.79" y="1021.81" />
+            </Array>
+            <mxPoint x="38" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Core-Events" parent="1" source="Core" target="Events" edge="1" value="События" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.7924;exitY=1;exitPerimeter=0;entryX=0;entryY=0.3347;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="0.01" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1231.29" y="1936.79" />
+            </Array>
+            <mxPoint x="38" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Logistics-Events" parent="1" source="Logistics" target="Events" edge="1" value="События" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.3333;exitY=1;exitPerimeter=0;entryX=0;entryY=0.6653;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="987.79" y="2014.81" />
+            </Array>
+            <mxPoint x="38" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-CRM-Events" parent="1" source="CRM" target="Events" edge="1" value="События" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.6687;exitY=1;exitPerimeter=0;entryX=0.1657;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry as="geometry" relative="1" x="0.0">
+            <mxPoint as="offset" x="38.0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Investments-Events" parent="1" source="Investments" target="Events" edge="1" value="События" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.0379;exitY=1;exitPerimeter=0;entryX=0.6773;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry as="geometry" relative="1" x="0.0">
+            <mxPoint as="offset" x="-38.0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Rental-Events" parent="1" source="Rental" target="Events" edge="1" value="События" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.5;exitY=1;exitPerimeter=0;entryX=1;entryY=0.3347;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.05" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2173.8" y="1936.79" />
+            </Array>
+            <mxPoint x="38" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Events-Analytics" parent="1" source="Events" target="Analytics" edge="1" value="Данные для витрин" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=1;exitY=0.6653;exitPerimeter=0;entryX=0.25;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.12" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="3035.3" y="2014.81" />
+            </Array>
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Analytics-AnalyticsDB" parent="1" source="Analytics" target="AnalyticsDB" edge="1" value="Чтение / запись" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.7848;exitY=1;exitPerimeter=0;entryX=0.2152;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry as="geometry" relative="1" x="0.0">
+            <mxPoint as="offset" x="70.0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Marketer-LLM" parent="1" source="Marketer" target="LLM" edge="1" value="LLM API" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.9515;exitY=1;exitPerimeter=0;entryX=0.097;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry as="geometry" relative="1" x="0.0">
+            <mxPoint as="offset" x="38.0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Analyst-LLM" parent="1" source="Analyst" target="LLM" edge="1" value="LLM API" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.5;exitY=1;exitPerimeter=0;entryX=1;entryY=0.5;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry as="geometry" relative="1" x="0.032103">
+            <Array as="points">
+              <mxPoint x="3117.8" y="1321.8" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-14" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Sales-LLM" parent="1" source="Sales" target="LLM" edge="1" value="LLM API" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.0485;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="0.23" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1796.8" y="1163.8" />
+              <mxPoint x="2401.81" y="1163.8" />
+            </Array>
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Secretary-LLM" parent="1" source="Secretary" target="LLM" edge="1" value="LLM API" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.3561;exitY=1;exitPerimeter=0;entryX=0.6439;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry as="geometry" relative="1" x="0.0">
+            <mxPoint as="offset" x="38.0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Core-Cache" parent="1" source="Core" target="Cache" edge="1" value="Кеш по потребности" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0;exitY=0.9718;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;dashed=1;endArrow=open;endFill=0;labelPlacement=auto;">
+          <mxGeometry x="0.11" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="193.8" y="1116.79" />
+            </Array>
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Core-Files" parent="1" source="Core" target="Files" edge="1" value="Файлы по потребности" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0;exitY=0.9859;exitPerimeter=0;entryX=0.7833;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.02" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="664.29" y="1120.8" />
+            </Array>
+            <mxPoint x="0" y="14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Monitoring-Gateway" parent="1" source="Monitoring" target="Gateway" edge="1" value="Телеметрия всех сервисов" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.6258;exitY=1;exitPerimeter=0;entryX=0.3742;entryY=0;entryPerimeter=0;dashed=1;endArrow=open;endFill=0;labelPlacement=auto;">
+          <mxGeometry as="geometry" relative="1" x="0.0">
+            <mxPoint as="offset" x="106.0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Backup-AnalyticsDB" parent="1" source="Backup" target="AnalyticsDB" edge="1" value="Резервное копирование" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.2136;exitY=1;exitPerimeter=0;entryX=0.7864;entryY=0;entryPerimeter=0;dashed=1;endArrow=open;endFill=0;labelPlacement=auto;">
+          <mxGeometry as="geometry" relative="1" x="0.0">
+            <mxPoint as="offset" x="94.0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Gateway-Tasks" parent="1" source="Gateway" target="Tasks" edge="1" value="API" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=1;exitY=0.25;exitPerimeter=0;entryX=0.9748;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.72" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1978.48" y="548.8" />
+            </Array>
+            <mxPoint x="22" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-CRM-Tasks" parent="1" source="CRM" target="Tasks" edge="1" value="API задач" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.8343;exitY=1;exitPerimeter=0;entryX=0;entryY=0.3346;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.01" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1530.12" y="1605.8" />
+            </Array>
+            <mxPoint x="46" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Logistics-Tasks" parent="1" source="Logistics" target="Tasks" edge="1" value="API задач" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.6667;exitY=1;exitPerimeter=0;entryX=0;entryY=0.6654;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.21" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1097.81" y="1691.8" />
+            </Array>
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Secretary-Tasks" parent="1" source="Secretary" target="Tasks" edge="1" value="API задач" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.8561;exitY=1;exitPerimeter=0;entryX=1;entryY=0.5;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry x="-0.03" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2763.31" y="1648.8" />
+            </Array>
+            <mxPoint x="0" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-Tasks-Events" parent="1" source="Tasks" target="Events" edge="1" value="События задач" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.1424;exitY=1;exitPerimeter=0;entryX=0.8576;entryY=0;entryPerimeter=0;endArrow=block;endFill=1;labelPlacement=auto;">
+          <mxGeometry as="geometry" relative="1" x="0.0">
+            <mxPoint as="offset" x="62.0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="logistics-access" parent="1" source="Logistics" target="Core" edge="1" value="Проверка полномочий" style="html=1;endArrow=block;strokeColor=#becddd;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=13;exitX=0.65;exitY=0;entryX=0.35;entryY=1;labelPlacement=auto;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="Commercial" parent="1" value="«component» · будущее расширение&lt;br&gt;&lt;b&gt;Коммерческий блок&lt;/b&gt;&lt;hr&gt;Платные возможности и плательщика предстоит определить.&lt;br&gt;&lt;br&gt;Доступ к рабочим данным зависит от полномочий в предприятии." style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="2110" y="150" width="330" height="260" />
+        </mxCell>
+        <mxCell id="Commercial-glyph" parent="Commercial" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="300" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="AIDeveloper" parent="1" value="«component» · будущая возможность&lt;br&gt;&lt;b&gt;AI-разработчик предприятия&lt;/b&gt;&lt;hr&gt;Сервер Neiroot · доступ из кабинета предприятия&lt;br&gt;Технический маршрут уточняется&lt;hr&gt;Создание или адаптация микросервиса предприятия&lt;br&gt;&lt;br&gt;Подготовка ТЗ для команды Neiroot" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;rounded=0;spacing=12;fontSize=16;strokeWidth=1.5;strokeColor=#6489b1;fillColor=#1b2a3e;" vertex="1">
+          <mxGeometry as="geometry" x="3330" y="864.8" width="350" height="236" />
+        </mxCell>
+        <mxCell id="AIDeveloper-glyph" parent="AIDeveloper" value="" style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;shape=component;jettyWidth=7;jettyHeight=4;strokeColor=#99b4d0;fillColor=#1b2a3e;connectable=0;movable=0;resizable=0;" vertex="1" connectable="0">
+          <mxGeometry as="geometry" x="320" y="8" width="21" height="18" />
+        </mxCell>
+        <mxCell id="future-employee-contract" parent="1" value="&lt;b&gt;Контракт с сотрудником&lt;/b&gt;&lt;br&gt;Будущий кадровый сценарий. Содержание и подписание предстоит согласовать." style="fontFamily=Arial;fontColor=#f2f4f6;html=1;whiteSpace=wrap;text;align=left;fontSize=16;fontColor=#c4d4e4;" vertex="1">
+          <mxGeometry x="2490" y="155" width="340" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-Web-AIDeveloper" parent="1" source="Web" target="AIDeveloper" edge="1" value="Запрос сотрудника" style="edgeStyle=none;rounded=0;strokeColor=#becddd;strokeWidth=1.6;fontFamily=Arial;fontColor=#ecf2f9;labelBackgroundColor=#171717;fontSize=15;exitX=1;exitY=0.8;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;dashed=1;endArrow=open;endFill=0;">
+          <mxGeometry as="geometry" relative="1" x="0.45">
+            <Array as="points">
+              <mxPoint x="1420" y="339.6" />
+              <mxPoint x="1420" y="462" />
+              <mxPoint x="3505" y="462" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
