@@ -27,7 +27,7 @@ func (r EnterpriseRegistry) Reserve(ctx context.Context, issuer, subject, key, n
         RETURNING e.id,e.name,e.node_id,e.database_name`, id, key, name, r.Node, database, issuer, subject).
 		Scan(&reservation.ID, &reservation.Name, &reservation.Node, &reservation.Database)
 	if errors.Is(err, pgx.ErrNoRows) {
-		err = platform.Fail(403, "onboarding_required", "Сначала задайте название личной экосистемы.")
+		err = app.ErrEnterpriseOnboardingRequired
 	}
 	return reservation, err
 }

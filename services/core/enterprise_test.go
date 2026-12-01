@@ -48,27 +48,26 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 	issuer, subject := "test-issuer", platform.UUID()
 	keyA, keyB := platform.UUID(), platform.UUID()
 	create := func(key, name string) (app.Enterprise, error) { return service.Create(ctx, issuer, subject, key, name) }
-	checkStatus := func(err error, status int) {
+	checkError := func(err, expected error) {
 		t.Helper()
-		var apiErr *platform.Error
-		if !errors.As(err, &apiErr) || apiErr.Status != status {
-			t.Fatalf("expected %d, got %v", status, err)
+		if !errors.Is(err, expected) {
+			t.Fatalf("expected %v, got %v", expected, err)
 		}
 	}
 	_, err = create(keyA, "А")
-	checkStatus(err, 403)
+	checkError(err, app.ErrEnterpriseOnboardingRequired)
 	var ecosystem string
 	err = db.Pool.QueryRow(ctx, "INSERT INTO ecosystem.personal_ecosystems(issuer,subject) VALUES($1,$2) RETURNING id", issuer, subject).Scan(&ecosystem)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = create(keyA, "А")
-	checkStatus(err, 403)
+	checkError(err, app.ErrEnterpriseOnboardingRequired)
 	if _, err = db.Pool.Exec(ctx, "UPDATE ecosystem.personal_ecosystems SET name='Test' WHERE id=$1", ecosystem); err != nil {
 		t.Fatal(err)
 	}
 	_, err = service.Create(ctx, "other-issuer", subject, keyA, "А")
-	checkStatus(err, 403)
+	checkError(err, app.ErrEnterpriseOnboardingRequired)
 	// Simulate an unavailable provisioning connection after durable reservation.
 	broken := service
 	broken.Workspaces = pg.EnterpriseDatabases{Node: "test"}
@@ -98,7 +97,7 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 		t.Fatalf("lost response retry: %v %v", again, err)
 	}
 	_, err = create(keyA, "Changed")
-	checkStatus(err, 409)
+	checkError(err, app.ErrEnterpriseKeyConflict)
 	const callers = 6
 	var group sync.WaitGroup
 	var results [callers]app.Enterprise

@@ -16,6 +16,25 @@
 
 Правила действуют для всех архитектурных представлений в каталоге. При изменении названия вместе обновляем исходник, заголовок на холсте, экспортированные изображения и ссылки в вики.
 
+## Палитра схем текущей реализации
+
+Для новых схем и при очередном редактировании используем палитру, согласованную 1 декабря 2026 года по предпросмотру Core v2 в чате.
+
+| Элемент | Цвет |
+|---|---|
+| Холст | Тёмно-синий `#182331` |
+| Граница сервиса, прикладной слой и домен | Светлый серо-голубой `#CCD7E3` |
+| Граница модуля | Серо-голубой `#C2CFE0` |
+| Карточки компонентов, порты и базы | Голубовато-серый `#B5C6D8` |
+| Контуры светлых элементов и связи на светлом фоне | Сине-серый `#48627C` |
+| Стрелки, пересекающие границу светлого блока и тёмного холста | Приглушённый голубой `#6D89A5` |
+| Пунктир реализации интерфейса и его подпись на светлом фоне | Тёмно-зелёный `#1D4B3B` |
+| Текст на светлых элементах | Тёмный `#171B1E` |
+| Заголовок на тёмном холсте | Светлый `#F1F5F9` |
+| Подзаголовок, легенда, примечания и подписи связей на тёмном холсте | Светлый серо-голубой `#C9D7E5` |
+
+Задавайте цвета в исходнике draw.io и фиксируйте их параметром `adaptiveColors="none"`. Перед сдачей проверьте читаемость верхнего и нижнего текста в предпросмотре и экспортированном PNG.
+
 ## Как добавить согласованный сервис или модуль
 
 В той же правке, в которой владельцы согласовали новый объект или договорились предусмотреть его на будущее, оформите его в UML.
@@ -31,7 +50,7 @@
 | Объект | Действующий архитектурный план | Текущая реализация | Эталонный архитектурный план |
 |---|---|---|---|
 | Платформа | [draw.io](platform/current-plan-platform.drawio) · [PNG](platform/current-plan-platform.png) | [draw.io](platform/current-implementation-platform.drawio) · [PNG](platform/current-implementation-platform.png) | [draw.io](platform/reference-plan-platform.drawio) · [PNG](platform/reference-plan-platform.png) |
-| [Web](#текущая-реализация-web) | В составе платформы | API v1 · [draw.io](platform/current-implementation-web.drawio) · [PNG](platform/current-implementation-web.png) | В составе платформы |
+| [Web](#текущая-реализация-web) | В составе платформы | API v2 · [draw.io](platform/current-implementation-web.drawio) · [PNG](platform/current-implementation-web.png) | В составе платформы |
 | [Core](#схемы-core) | [draw.io](services/core/current-plan-core.drawio) · [PNG](services/core/current-plan-core.png) | API v2 · [draw.io](services/core/current-implementation-core.drawio) · [PNG](services/core/current-implementation-core.png) | [draw.io](services/core/reference-plan-core.drawio) · [PNG](services/core/reference-plan-core.png) |
 | BFF | [draw.io](services/bff/current-plan-bff.drawio) · [PNG](services/bff/current-plan-bff.png) | API v1 · [draw.io](services/bff/current-implementation-v1-bff.drawio) · [PNG](services/bff/current-implementation-v1-bff.png) | — |
 | ecosystem | [draw.io](services/core/modules/ecosystem/current-plan-ecosystem.drawio) · [PNG](services/core/modules/ecosystem/current-plan-ecosystem.png) | API v1 · [draw.io](services/core/modules/ecosystem/current-implementation-v1-ecosystem.drawio) · [PNG](services/core/modules/ecosystem/current-implementation-v1-ecosystem.png) | — |
@@ -91,9 +110,9 @@
 
 ### Текущая реализация Web
 
-![Текущая реализация — Web · API v1](platform/current-implementation-web.png)
+![Текущая реализация — Web · API v2](platform/current-implementation-web.png)
 
-[Открыть PNG](platform/current-implementation-web.png) · [Редактировать в draw.io](platform/current-implementation-web.drawio) · [Оболочка и выбор экрана](../../apps/web/src/app/Application.tsx) · [Состав меню](../../apps/web/src/app/navigation-model.ts).
+[Открыть PNG](platform/current-implementation-web.png) · [Редактировать в draw.io](platform/current-implementation-web.drawio) · [Оболочка и выбор экрана](../../apps/web/src/app/ApplicationV2.tsx) · [Состав меню](../../apps/web/src/app/navigation-model.ts).
 
 ## Схемы Core
 
@@ -109,9 +128,15 @@
 
 ### Текущая реализация — Ядро (Core) · API v2
 
+Схема показывает входной HTTP-адаптер, прикладной сценарий, доменную проверку имени и два выходных порта с реализациями. HTTP-адаптер переводит причины ошибок сценария в ответы API. [Сборка в Core](../../services/core/main.go) · [Правила отрисовки портов и адаптеров](#как-показывать-порты-и-адаптеры).
+
 ![Текущая реализация — Ядро (Core) · API v2](services/core/current-implementation-core.png)
 
 [Открыть PNG](services/core/current-implementation-core.png) · [Редактировать в draw.io](services/core/current-implementation-core.drawio)
+
+**Текущая реализация — Ядро (Core) · личная экосистема v2.** BFF передаёт запрос ко внутреннему HTTP-маршруту Core с Bearer-токеном. Core определяет личную экосистему аккаунта по паре issuer и subject, читает готовые предприятия из реестра и сохраняет название. [Открыть PNG](services/core/current-implementation-personal-ecosystem-core.png) · [Редактировать в draw.io](services/core/current-implementation-personal-ecosystem-core.drawio).
+
+![Текущая реализация — Ядро (Core) · личная экосистема v2](services/core/current-implementation-personal-ecosystem-core.png)
 
 Оба API работают в одном процессе Core. [Обзор API v1 в draw.io](services/core/current-implementation-v1-core.drawio) · [PNG](services/core/current-implementation-v1-core.png) · [«Моя экосистема»](services/core/modules/ecosystem/current-implementation-v1-ecosystem.png) · [«Настройки»](services/core/modules/settings/current-implementation-v1-settings.png) · [Маршруты и подключение адаптеров](../../services/core/main.go).
 
@@ -132,7 +157,7 @@
 <details>
 <summary>Моя экосистема · ecosystem</summary>
 
-Схемы реализации модуля показывают сайт на API v1. Реализованный внутренний сценарий v2 показан на [схеме создания предприятия в Core](services/core/current-implementation-create-enterprise-core.png).
+Схемы ниже описывают рабочие разделы модуля на API v1. Сценарии v2 показаны на схемах [личной экосистемы](services/core/current-implementation-personal-ecosystem-core.png) и [создания предприятия](services/core/current-implementation-create-enterprise-core.png).
 
 ![Текущая реализация — Модуль «Моя экосистема» · API v1](services/core/modules/ecosystem/current-implementation-v1-ecosystem.png)
 
@@ -325,7 +350,13 @@
 3. **Проверьте разделы интерфейса.** Показывайте разделы в границах версии, которую использует клиент. Если новый сценарий доступен только через внутренний API или интеграционную проверку, укажите этот способ вызова. Для заглушек и локальных прототипов используйте фактический статус.
 4. **Зафиксируйте проверку в той же задаче.** На профильной странице или в карточке дайте ссылки на схему и исходники, подтверждающие ключевые связи, и укажите, что проверено по коду и что проверено запуском. Обновите исходник draw.io, PNG и ссылки вместе. Перед сдачей откройте PNG и проследите каждый изменённый путь от потребителя до хранилища.
 
-Пример для Core. Браузер работает через BFF и API v1 с общей базой Core. Внутренний `POST /api/v2/enterprises` вызывает `EnterpriseService`. `EnterpriseRegistry` обращается к общему реестру, а `EnterpriseDatabases` подготавливает отдельную рабочую базу предприятия. [Регистрация маршрута и адаптеров](../../services/core/main.go) · [Схема API v2](services/core/current-implementation-core.png).
+Пример для Core. Браузер открывает личную экосистему через BFF и API v2. Отдельный внутренний `POST /api/v2/enterprises` вызывает `EnterpriseService`. `EnterpriseRegistry` обращается к общему реестру, а `EnterpriseDatabases` подготавливает отдельную рабочую базу предприятия. [Регистрация маршрутов и адаптеров](../../services/core/main.go) · [Текущая реализация — Ядро (Core) · API v2](services/core/current-implementation-core.png).
+
+### Как показывать порты и адаптеры
+
+- Для реализованного серверного сценария покажите границы сервиса и модуля, входной адаптер, прикладной сценарий и вызываемые правила домена. Отметьте, на какой границе входные и выходные данные преобразуются в транспортный формат. Входом в прикладной слой может служить конкретный метод или объявленный в коде интерфейс.
+- Покажите объявленные в прикладном слое выходные порты, их конкретные адаптеры и подключённые внешние системы или базы. Сплошная стрелка показывает вызов. Для реализации интерфейса используйте пунктир с полым треугольником, который направлен от адаптера к интерфейсу. Остальные зависимости кода подписывайте и сверяйте по направлению импорта.
+- Если на обзоре сервиса путь становится нечитаемым, дайте рядом детальную схему с этими границами и свяжите её с обзором. Схема текущей реализации фиксирует фактические границы. Обнаруженное отклонение от согласованной архитектуры отмечайте со ссылкой на код. [Правила бэкенда](../backend.md#модульный-монолит).
 
 ### После утверждения архитектурного решения
 

@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
+	"time"
+
 	"neiroot/internal/contracts"
 	"neiroot/internal/platform"
 	"neiroot/internal/platform/identity"
 	app "neiroot/services/core/internal/modules/ecosystem/application"
-	"net/http"
-	"time"
 )
 
 func CreateEnterprise(service app.EnterpriseService, issuer string) http.HandlerFunc {
@@ -23,15 +24,30 @@ func CreateEnterprise(service app.EnterpriseService, issuer string) http.Handler
 		defer cancel()
 		result, err := service.Create(ctx, issuer, identity.Current(ctx).Subject, r.Header.Get("Idempotency-Key"), input.Name)
 		if err != nil {
-			var expected *platform.Error
-			if !errors.As(err, &expected) {
-				// Connection errors can contain a DSN. Only record the request correlation.
-				slog.Warn("enterprise preparation unavailable", "requestId", r.Header.Get("X-Request-ID"))
-				err = platform.Fail(503, "enterprise_unavailable", "Повторите создание предприятия с тем же ключом.")
-			}
-			platform.WriteError(w, r, err)
+			writeEnterpriseError(w, r, err)
 			return
 		}
 		platform.JSON(w, http.StatusOK, contracts.CreatedEnterprise{Id: result.ID, Name: result.Name})
 	}
+}
+
+func writeEnterpriseError(w http.ResponseWriter, r *http.Request, err error) {
+	var invalidName *app.InvalidEnterpriseNameError
+	switch {
+	case errors.Is(err, app.ErrEnterpriseIdentityRequired):
+		err = platform.Fail(http.StatusUnauthorized, "unauthenticated", "Войдите в аккаунт.")
+	case errors.Is(err, app.ErrEnterpriseOnboardingRequired):
+		err = platform.Fail(http.StatusForbidden, "onboarding_required", "Сначала задайте название личной экосистемы.")
+	case errors.Is(err, app.ErrEnterpriseKeyConflict):
+		err = platform.Fail(http.StatusConflict, "idempotency_conflict", "Ключ уже использован для другого запроса.")
+	case errors.As(err, &invalidName):
+		err = platform.Fail(http.StatusUnprocessableEntity, "invalid_name", invalidName.Error())
+	case errors.Is(err, app.ErrInvalidEnterpriseKey):
+		err = platform.Fail(http.StatusUnprocessableEntity, "invalid_idempotency_key", "Укажите ключ операции длиной от 16 до 100 байт.")
+	default:
+		// Connection errors can contain a DSN. Only record the request correlation.
+		slog.Warn("enterprise preparation unavailable", "requestId", r.Header.Get("X-Request-ID"))
+		err = platform.Fail(http.StatusServiceUnavailable, "enterprise_unavailable", "Повторите создание предприятия с тем же ключом.")
+	}
+	platform.WriteError(w, r, err)
 }

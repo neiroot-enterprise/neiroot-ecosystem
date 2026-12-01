@@ -6161,6 +6161,154 @@
           }
         }
       }
+    },
+    "/api/v2/session": {
+      "get": {
+        "operationId": "getSessionV2",
+        "description": "BFF session with verified identity and no active enterprise.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Authenticated or guest session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionV2"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Session or identity service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/me/ecosystem": {
+      "get": {
+        "operationId": "getPersonalEcosystem",
+        "description": "Loads the account's own personal ecosystem, initializing it on first access.",
+        "responses": {
+          "200": {
+            "description": "Personal ecosystem and ready owned enterprises",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalEcosystem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registry unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/me/ecosystem/name": {
+      "put": {
+        "operationId": "setPersonalEcosystemName",
+        "description": "Completes personal onboarding or renames the same ecosystem.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonalEcosystemName"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Name saved"
+          },
+          "400": {
+            "description": "Invalid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin or CSRF token rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registry unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6921,6 +7069,118 @@
           "id",
           "name"
         ]
+      },
+      "AuthenticatedSessionV2": {
+        "type": "object",
+        "required": [
+          "authenticated",
+          "subject",
+          "fullName",
+          "phone",
+          "email",
+          "csrfToken"
+        ],
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "x-go-type": "bool"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "x-go-type-skip-optional-pointer": true
+          },
+          "lastName": {
+            "type": "string",
+            "x-go-type-skip-optional-pointer": true
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "csrfToken": {
+            "type": "string",
+            "x-go-name": "CSRFToken"
+          }
+        }
+      },
+      "SessionV2": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AuthenticatedSessionV2"
+          },
+          {
+            "$ref": "#/components/schemas/GuestSession"
+          }
+        ]
+      },
+      "PersonalEcosystem": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "enterprises"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "enterprises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonalEnterprise"
+            }
+          }
+        }
+      },
+      "PersonalEcosystemName": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        }
+      },
+      "PersonalEnterprise": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner"
+            ]
+          }
+        }
       }
     },
     "securitySchemes": {

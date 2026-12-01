@@ -25,7 +25,7 @@ function move(items: string[], id: string, to: number): string[] {
 }
 
 export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFollow }: {
-  subject: string; tenantId: string; selectedId?: string; sectionId: string; onFollow: (path: string) => void;
+  subject: string; tenantId?: string; selectedId?: string; sectionId: string; onFollow: (path: string) => void;
 }) {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const compact = state === "collapsed" && !isMobile;
@@ -34,6 +34,7 @@ export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFol
   const base = `/api/v1/tenants/${tenantId}/me/navigation`;
   const query = useQuery({
     queryKey: key,
+    enabled: Boolean(tenantId),
     queryFn: async ({ signal }) => {
       const { modules, sections } = await api<Preferences>(base, { signal });
       return {
@@ -68,7 +69,7 @@ export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFol
     if (overrides[list]) return overrides[list];
     return completeOrder(list === "modules" ? preferences.modules : preferences.sections[list], available(list));
   };
-  const enabled = !isMobile && query.isSuccess && !query.isFetching;
+  const enabled = Boolean(tenantId) && !isMobile && query.isSuccess && !query.isFetching;
   const stopScroll = () => { cancelAnimationFrame(scrollFrame.current); scrollFrame.current = 0; scrollSpeed.current = 0; };
   const changeTransfer = (next: Transfer | null) => { transferRef.current = next; setTransfer(next); };
   useEffect(() => { if (selectedId) setOpenModule(selectedId); }, [selectedId, sectionId]);
@@ -182,7 +183,7 @@ export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFol
     },
     className: transfer?.list === list && transfer.id === id ? "outline outline-2 outline-primary outline-offset-1 rounded-md bg-sidebar-accent" : undefined,
   });
-  const handle = (list: string, id: string, name: string) => !isMobile && (
+  const handle = (list: string, id: string, name: string) => tenantId && !isMobile && (
     <Button variant="ghost" size="icon-xs" type="button" disabled={!enabled || pending.has(list)}
       aria-label={`Переместить ${list === "modules" ? "модуль" : "раздел"} «${name}»`}
       data-move-list={list} data-move-id={id} {...source(list, id, name)}

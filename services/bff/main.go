@@ -18,6 +18,7 @@ import (
 	"io"
 	"neiroot/internal/contracts"
 	"neiroot/internal/platform"
+	"neiroot/internal/platform/identity"
 	"neiroot/internal/platform/storage"
 	"net/http"
 	"net/http/httputil"
@@ -394,11 +395,14 @@ func main() {
 	r.Get("/api/auth/login", s.login)
 	r.Get("/api/auth/callback", s.callback)
 	r.Get("/api/v1/session", s.info)
+	r.Get("/api/v2/session", s.sessionV2(identity.NewVerifier(issuer, internal, "core-api")))
 	r.Post("/api/v1/invitations/resolve", func(w http.ResponseWriter, r *http.Request) { s.Proxy.ServeHTTP(w, r) })
 	r.Group(func(r chi.Router) {
 		r.Use(s.protect)
 		r.Post("/api/auth/logout", s.logout)
 		r.Post("/api/v1/session/tenant", s.selectTenant)
+		r.Get("/api/v2/me/ecosystem", s.Proxy.ServeHTTP)
+		r.Put("/api/v2/me/ecosystem/name", s.Proxy.ServeHTTP)
 		r.Handle("/api/v1/*", s.Proxy)
 	})
 	go func() {

@@ -2,13 +2,25 @@ package application
 
 import (
 	"context"
-	"neiroot/internal/platform"
+	"errors"
+
 	"neiroot/services/core/internal/modules/ecosystem/domain"
 )
 
+var (
+	ErrEnterpriseIdentityRequired   = errors.New("enterprise creation requires a verified identity")
+	ErrEnterpriseOnboardingRequired = errors.New("personal onboarding is incomplete")
+	ErrInvalidEnterpriseKey         = errors.New("invalid enterprise operation key")
+	ErrEnterpriseKeyConflict        = errors.New("enterprise operation key already used with a different name")
+)
+
+type InvalidEnterpriseNameError struct{ cause error }
+
+func (e *InvalidEnterpriseNameError) Error() string { return e.cause.Error() }
+
 type Enterprise struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID   string
+	Name string
 }
 
 type EnterpriseReservation struct {
@@ -32,21 +44,21 @@ type EnterpriseService struct {
 
 func (s EnterpriseService) Create(ctx context.Context, issuer, subject, key, name string) (Enterprise, error) {
 	if issuer == "" || subject == "" {
-		return Enterprise{}, platform.Fail(401, "unauthenticated", "Войдите в аккаунт.")
+		return Enterprise{}, ErrEnterpriseIdentityRequired
 	}
 	name, err := domain.Name(name)
 	if err != nil {
-		return Enterprise{}, platform.Fail(422, "invalid_name", err.Error())
+		return Enterprise{}, &InvalidEnterpriseNameError{cause: err}
 	}
 	if len(key) < 16 || len(key) > 100 {
-		return Enterprise{}, platform.Fail(422, "invalid_idempotency_key", "Укажите ключ операции длиной от 16 до 100 байт.")
+		return Enterprise{}, ErrInvalidEnterpriseKey
 	}
 	reservation, err := s.Registry.Reserve(ctx, issuer, subject, key, name)
 	if err != nil {
 		return Enterprise{}, err
 	}
 	if reservation.Name != name {
-		return Enterprise{}, platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другого запроса.")
+		return Enterprise{}, ErrEnterpriseKeyConflict
 	}
 	err = s.Registry.Publish(ctx, reservation.ID, func() (int64, error) {
 		return s.Workspaces.Prepare(ctx, reservation, issuer, subject)

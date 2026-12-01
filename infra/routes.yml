@@ -7,7 +7,7 @@ http:
       tls: {}
       priority: 30
     api:
-      rule: PathPrefix(`/api/v1`) || PathPrefix(`/api/auth`)
+      rule: PathPrefix(`/api/v1`) || PathPrefix(`/api/v2`) || PathPrefix(`/api/auth`)
       entryPoints: [websecure]
       service: bff
       tls: {}

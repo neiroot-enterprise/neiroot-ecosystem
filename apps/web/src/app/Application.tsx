@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useBlocker, useLocation, useNavigate } from "react-router-dom";
@@ -91,7 +92,7 @@ import { modules, type Module } from "./navigation-model";
 import { NavigationMenu } from "./navigation-menu";
 import { CatalogPage } from "@/features/ecosystem/Catalog";
 
-const subSections: Record<string, string[]> = {
+export const subSections: Record<string, string[]> = {
   cash: ["Список касс", "Движение по кассе"],
   banks: ["Банковские счета", "Движение по счетам"],
   loans: ["Договоры", "Начисления"],
@@ -271,7 +272,7 @@ export function Application() {
         onLogout={logout}
       />
       <SidebarInset className="min-w-0 bg-background">
-        <AppHeader
+        <TenantHeader
           tenant={tenant}
           dirty={dirty}
           onTenantChange={(id) => {
@@ -424,7 +425,7 @@ const demoEcosystem = {
   demo: true,
 } satisfies EcosystemOption;
 
-function AppHeader({
+function TenantHeader({
   tenant,
   tenants,
   dirty,
@@ -441,10 +442,7 @@ function AppHeader({
   const options = isLocalPreview && !hasRealOption ? [...tenants, demoEcosystem] : tenants;
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-sidebar px-3 md:px-4">
-      <SidebarTrigger className="md:hidden" />
-      <Brand className="ml-1 md:hidden" />
-      <div className="ml-auto flex min-w-0 items-center gap-1.5">
+    <AppHeader dirty={dirty}>
         <Combobox<EcosystemOption>
           items={options}
           value={tenant}
@@ -479,6 +477,17 @@ function AppHeader({
             </ComboboxList>
           </ComboboxContent>
         </Combobox>
+    </AppHeader>
+  );
+}
+
+export function AppHeader({ children, dirty }: { children: ReactNode; dirty?: boolean }) {
+  return (
+    <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-sidebar px-3 md:px-4">
+      <SidebarTrigger className="md:hidden" />
+      <Brand className="ml-1 md:hidden" />
+      <div className="ml-auto flex min-w-0 items-center gap-1.5">
+        {children}
         <ThemeToggle />
       </div>
       {dirty && (
@@ -490,15 +499,15 @@ function AppHeader({
   );
 }
 
-function AppSidebar({
+export function AppSidebar({
   tenantId,
   me,
   selected,
   sectionId,
   onLogout,
 }: {
-  tenantId: string;
-  me: Extract<Session, { authenticated: true }>;
+  tenantId?: string;
+  me: Pick<Extract<Session, { authenticated: true }>, "subject" | "lastName" | "firstName" | "email">;
   selected: Module | undefined;
   sectionId: string;
   onLogout: () => void;
@@ -542,7 +551,7 @@ function AppSidebar({
         <SidebarGroup>
           <SidebarGroupLabel>Разделы</SidebarGroupLabel>
           <SidebarGroupContent>
-            <NavigationMenu key={me.subject + ":" + tenantId} subject={me.subject} tenantId={tenantId} selectedId={selected?.id} sectionId={sectionId} onFollow={follow} />
+            <NavigationMenu key={me.subject + ":" + (tenantId ?? "")} subject={me.subject} tenantId={tenantId} selectedId={selected?.id} sectionId={sectionId} onFollow={follow} />
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
@@ -621,7 +630,7 @@ function AppSidebar({
   );
 }
 
-function Login() {
+export function Login() {
   useEffect(() => {
     window.location.replace("/api/auth/login");
   }, []);
@@ -639,15 +648,6 @@ function Onboarding({
   fullName: string;
   onCreated: () => Promise<void>;
 }) {
-  const [name, setName] = useState("");
-  const mutation = useMutation({
-    mutationFn: () =>
-      api<Tenant>("/api/v1/onboarding", {
-        method: "POST",
-        body: JSON.stringify({ name }),
-      }),
-    onSuccess: onCreated,
-  });
   return (
     <FullPage>
       <Card className="w-full max-w-lg">
@@ -662,41 +662,92 @@ function Onboarding({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form
-            className="space-y-5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              mutation.mutate();
-            }}
-          >
-            <Field>
-              <FieldLabel htmlFor="tenant-name">Название экосистемы</FieldLabel>
-              <Input
-                id="tenant-name"
-                autoFocus
-                required
-                maxLength={120}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Название вашей экосистемы"
-              />
-            </Field>
-            <ErrorMessage error={mutation.error} />
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={mutation.isPending || !name.trim()}
-            >
-              {mutation.isPending ? "Создаём…" : "Создать экосистему"}
-            </Button>
-          </form>
+          <EcosystemNameForm
+            saveName={(name) => api<Tenant>("/api/v1/onboarding", {
+              method: "POST",
+              body: JSON.stringify({ name }),
+            })}
+            onSaved={onCreated}
+            autoFocus
+            submitLabel="Создать экосистему"
+            savingLabel="Создаём…"
+          />
         </CardContent>
       </Card>
     </FullPage>
   );
 }
 
-function Placeholder({
+export function EcosystemNameForm({
+  saveName,
+  onSaved,
+  initialName = "",
+  draftKey,
+  autoFocus,
+  submitLabel = "Сохранить",
+  savingLabel = "Сохраняем…",
+}: {
+  saveName: (name: string) => Promise<unknown>;
+  onSaved: () => void | Promise<void>;
+  initialName?: string;
+  draftKey?: string;
+  autoFocus?: boolean;
+  submitLabel?: string;
+  savingLabel?: string;
+}) {
+  const [name, setName] = useState(() => {
+    try {
+      return (draftKey && sessionStorage.getItem(draftKey)) || initialName;
+    } catch {
+      return initialName;
+    }
+  });
+  const mutation = useMutation({
+    mutationFn: saveName,
+    onSuccess: async () => {
+      if (draftKey) {
+        try {
+          sessionStorage.removeItem(draftKey);
+        } catch {}
+      }
+      await onSaved();
+    },
+  });
+  return (
+    <form className="space-y-5" onSubmit={(event) => {
+      event.preventDefault();
+      if (name.trim() && !mutation.isPending) mutation.mutate(name);
+    }}>
+      <Field>
+        <FieldLabel htmlFor="tenant-name">Название экосистемы</FieldLabel>
+        <Input
+          id="tenant-name"
+          autoFocus={autoFocus}
+          required
+          maxLength={120}
+          value={name}
+          disabled={mutation.isPending}
+          onChange={(event) => {
+            const value = event.target.value;
+            setName(value);
+            if (draftKey) {
+              try {
+                sessionStorage.setItem(draftKey, value);
+              } catch {}
+            }
+          }}
+          placeholder="Название вашей экосистемы"
+        />
+      </Field>
+      <ErrorMessage error={mutation.error} />
+      <Button type="submit" className="w-full" disabled={mutation.isPending || !name.trim()}>
+        {mutation.isPending ? savingLabel : submitLabel}
+      </Button>
+    </form>
+  );
+}
+
+export function Placeholder({
   title,
   subSections,
 }: {
@@ -710,7 +761,6 @@ function Placeholder({
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
           {title}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">Раздел CRM</p>
       </div>
       <Tabs
         className="gap-4"
@@ -882,7 +932,7 @@ function Invite({
   );
 }
 
-function FullPage({ children }: { children: React.ReactNode }) {
+export function FullPage({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-svh place-items-center bg-muted/35 p-4">
       {children}

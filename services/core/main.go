@@ -71,11 +71,16 @@ func main() {
 		Registry:   ecosystemPG.EnterpriseRegistry{Pool: db.Pool, Node: node},
 		Workspaces: workspaces,
 	}
+	personalEcosystems := ecosystemApp.PersonalEcosystemService{
+		Store: ecosystemPG.PersonalEcosystems{Pool: db.Pool},
+	}
+	issuer := platform.Env("OIDC_ISSUER")
 	sh.Public(r)
 	r.Group(func(r chi.Router) {
-		r.Use(identity.Auth(platform.Env("OIDC_ISSUER"), platform.Env("OIDC_INTERNAL_ISSUER"), "core-api"))
+		r.Use(identity.Auth(issuer, platform.Env("OIDC_INTERNAL_ISSUER"), "core-api"))
 		sh.Protected(r)
-		r.Post("/api/v2/enterprises", ecosystemHTTP.CreateEnterprise(enterprises, platform.Env("OIDC_ISSUER")))
+		ecosystemHTTP.PersonalEcosystemRoutes(r, personalEcosystems, issuer)
+		r.Post("/api/v2/enterprises", ecosystemHTTP.CreateEnterprise(enterprises, issuer))
 		r.Route("/api/v1/tenants/{tenantId:[0-9a-f-]{36}}", func(r chi.Router) { ch.Routes(r); sh.Tenant(r) })
 	})
 	platform.Run(ctx, platform.EnvDefault("LISTEN_ADDR", ":8080"), r)
