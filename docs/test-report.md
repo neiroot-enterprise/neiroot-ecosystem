@@ -43,7 +43,7 @@ Playwright подтвердил ответ гостевой сессии v2, о�
 
 #### Разделение ошибок сценария и HTTP в API v2
 
-1 декабря 2026 года в одноразовом Compose-проекте прошли `TestEnterpriseV2ErrorResponses`, `TestEnterpriseRealPostgres` на PostgreSQL 18.6 и `TestEnterpriseCoreHTTP` с Keycloak 26.8.0. Первый тест сверил HTTP-статусы, код, текст и `requestId` для каждой причины отказа, включая `503`. Интеграционные тесты подтвердили проверку первого входа, повтор с исходным ID, публикацию после подготовки базы, продолжение после сбоя и параллельные повторы. Тестовые контейнеры и данные удалены. [Проверка формирования HTTP-ответов](../services/core/internal/modules/ecosystem/adapters/inbound/enterprise_test.go) · [Схема Core v2](diagrams/services/core/current-implementation-core.png).
+1 декабря 2026 года в одноразовом Compose-проекте прошли `TestEnterpriseV2ErrorResponses`, `TestEnterpriseRealPostgres` на PostgreSQL 18.6 и `TestEnterpriseCoreHTTP` с Keycloak 26.8.0. Первый тест сверил HTTP-статусы, код, текст и `requestId` для каждой причины отказа, включая `503`. Интеграционные тесты подтвердили проверку первого входа, повтор с исходным ID, публикацию после подготовки базы, продолжение после сбоя и параллельные повторы. Тестовые контейнеры и данные удалены. [Проверка формирования HTTP-ответов](../services/core/internal/modules/ecosystem/adapters/inbound/enterprise_test.go) · [Схема Core v2](diagrams/services/core/текущая-реализация-ядро-создание-предприятия-версия-2.png).
 
 ### Ранее проверенные сценарии
 

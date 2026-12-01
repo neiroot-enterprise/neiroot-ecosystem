@@ -20,8 +20,8 @@
 
 ## Готовые материалы
 
-- Действующие архитектурные планы в PNG — [платформа](docs/diagrams/platform/current-plan-platform.png) и [ядро](docs/diagrams/services/core/current-plan-core.png).
-- [PDF платформы](output/pdf/current-plan-platform.pdf) и [PDF ядра](output/pdf/current-plan-core.pdf).
+- Действующие архитектурные планы в PNG — [платформа](docs/diagrams/platform/действующий-архитектурный-план-платформа.png) и [ядро](docs/diagrams/services/core/действующий-архитектурный-план-ядро.png).
+- [PDF платформы](output/pdf/действующий-архитектурный-план-платформа.pdf) и [PDF ядра](output/pdf/действующий-архитектурный-план-ядро.pdf).
 - [Тема интерфейса](apps/web/src/shared/styles/theme.css) и [исходный логотип](docs/design/brand/neiroot-logo-source.png).
 - [Прозрачная надпись NEIROOT](docs/design/brand/neiroot-wordmark.png) для страниц входа и шапки приложения.
 

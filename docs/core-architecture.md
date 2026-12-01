@@ -8,9 +8,9 @@
 
 [Посмотреть схемы Core в каталоге UML](diagrams/README.md#схемы-core) — текущая реализация, действующий архитектурный план и утверждённая редакция 2 эталонного архитектурного плана. Рядом с каждым изображением доступен редактируемый исходник.
 
-![Действующий архитектурный план ядра](diagrams/services/core/current-plan-core.png)
+![Действующий архитектурный план ядра](diagrams/services/core/действующий-архитектурный-план-ядро.png)
 
-[Открыть PNG](diagrams/services/core/current-plan-core.png) · [Редактировать в draw.io](diagrams/services/core/current-plan-core.drawio) · [Действующий архитектурный план ядра (PDF)](../output/pdf/current-plan-core.pdf). [Каталог, основания и правила сверки](diagrams/README.md).
+[Открыть PNG](diagrams/services/core/действующий-архитектурный-план-ядро.png) · [Редактировать в draw.io](diagrams/services/core/current-plan-core.drawio) · [Действующий архитектурный план ядра (PDF)](../output/pdf/действующий-архитектурный-план-ядро.pdf). [Каталог, основания и правила сверки](diagrams/README.md).
 
 ## Архитектурные границы
 

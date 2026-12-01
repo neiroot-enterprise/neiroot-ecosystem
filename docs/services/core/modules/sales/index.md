@@ -1,8 +1,8 @@
 # Продажи
 
-**Действующий архитектурный план модуля «Продажи»** · [draw.io](../../../../diagrams/services/core/modules/sales/current-plan-sales.drawio) · [PNG](../../../../diagrams/services/core/modules/sales/current-plan-sales.png)
+**Действующий архитектурный план модуля «Продажи»** · [draw.io](../../../../diagrams/services/core/modules/sales/current-plan-sales.drawio) · [PNG](../../../../diagrams/services/core/modules/sales/действующий-архитектурный-план-модуль-продажи.png)
 
-**Текущая реализация — Модуль «Продажи» · сайт на API v1** · [draw.io](../../../../diagrams/services/core/modules/sales/current-implementation-v1-sales.drawio) · [PNG](../../../../diagrams/services/core/modules/sales/current-implementation-v1-sales.png)
+**Текущая реализация — Модуль «Продажи» · сайт на API v1** · [draw.io](../../../../diagrams/services/core/modules/sales/current-implementation-v1-sales.drawio) · [PNG](../../../../diagrams/services/core/modules/sales/текущая-реализация-модуль-продажи-сайт-на-апи-1.png)
 
 Все три раздела открывают экран «В разработке». В Core зарезервированы пакет и схема `sales`. [Меню сайта](../../../../../apps/web/src/app/navigation-model.ts) · [Миграция](../../../../../services/core/migrations/00001_initial.sql).
 

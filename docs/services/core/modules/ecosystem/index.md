@@ -1,10 +1,10 @@
 # Моя экосистема
 
-**Действующий архитектурный план модуля «Моя экосистема»** · [draw.io](../../../../diagrams/services/core/modules/ecosystem/current-plan-ecosystem.drawio) · [PNG](../../../../diagrams/services/core/modules/ecosystem/current-plan-ecosystem.png)
+**Действующий архитектурный план модуля «Моя экосистема»** · [draw.io](../../../../diagrams/services/core/modules/ecosystem/current-plan-ecosystem.drawio) · [PNG](../../../../diagrams/services/core/modules/ecosystem/действующий-архитектурный-план-модуль-моя-экосистема.png)
 
-**Текущая реализация — Модуль «Моя экосистема» · API v1** · [draw.io](../../../../diagrams/services/core/modules/ecosystem/current-implementation-v1-ecosystem.drawio) · [PNG](../../../../diagrams/services/core/modules/ecosystem/current-implementation-v1-ecosystem.png)
+**Текущая реализация — Модуль «Моя экосистема» · API v1** · [draw.io](../../../../diagrams/services/core/modules/ecosystem/current-implementation-v1-ecosystem.drawio) · [PNG](../../../../diagrams/services/core/modules/ecosystem/текущая-реализация-модуль-моя-экосистема-апи-1.png)
 
-**Текущая реализация — Модуль «Моя экосистема» · API v1 · техническая схема** · [draw.io](../../../../diagrams/services/core/modules/ecosystem/current-implementation-v1-technical-ecosystem.drawio) · [PNG](../../../../diagrams/services/core/modules/ecosystem/current-implementation-v1-technical-ecosystem.png)
+**Текущая реализация — Модуль «Моя экосистема» · API v1 · техническая схема** · [draw.io](../../../../diagrams/services/core/modules/ecosystem/current-implementation-v1-technical-ecosystem.drawio) · [PNG](../../../../diagrams/services/core/modules/ecosystem/текущая-реализация-модуль-моя-экосистема-апи-1-техническая-схема.png)
 
 В пакете `ecosystem` для API v2 реализован внутренний серверный сценарий создания предприятия с отдельной рабочей базой. Подключение пользовательских экранов к API v2 предусмотрено следующими шагами. [Реализация API v2 в Core](../../index.md) · [Карточка этапа](../../../../work/personal-ecosystem.md#шаги).
 
