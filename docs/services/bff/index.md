@@ -1,8 +1,8 @@
 # BFF
 
-**Действующий архитектурный план BFF** · [draw.io](../../diagrams/services/bff/current-plan-bff.drawio) · [PNG](../../diagrams/services/bff/действующий-архитектурный-план-веб-бэкенд.png)
+**Действующий архитектурный план BFF** · [draw.io](../../diagrams/services/bff/действующий-архитектурный-план-веб-бэкенд.drawio) · [PNG](../../diagrams/services/bff/действующий-архитектурный-план-веб-бэкенд.png)
 
-**Текущая реализация — Web BFF · API v1** · [draw.io](../../diagrams/services/bff/current-implementation-v1-bff.drawio) · [PNG](../../diagrams/services/bff/текущая-реализация-веб-бэкенд-апи-1.png)
+**Текущая реализация — Web BFF · API v1** · [draw.io](../../diagrams/services/bff/текущая-реализация-веб-бэкенд-апи-1.drawio) · [PNG](../../diagrams/services/bff/текущая-реализация-веб-бэкенд-апи-1.png)
 
 Go-сервис обслуживает браузерную сессию, взаимодействует с Keycloak и проксирует прикладные запросы API v1 в Core. Выбранная экосистема хранится в сессии BFF. Для записи защищённые маршруты проверяют Origin и CSRF. Гостевой маршрут проверки приглашения доступен без сессии и проверяет Origin. Бизнес-правила и проверку доступа к данным выполняет сервис-владелец.
 

@@ -6,15 +6,15 @@
 
 ## UML платформы и ядра
 
-**Действующий архитектурный план платформы** · [draw.io](diagrams/platform/current-plan-platform.drawio) · [PNG](diagrams/platform/действующий-архитектурный-план-платформа.png)
+**Действующий архитектурный план платформы** · [draw.io](diagrams/platform/действующий-архитектурный-план-платформа.drawio) · [PNG](diagrams/platform/действующий-архитектурный-план-платформа.png)
 
 ![Действующий архитектурный план платформы](diagrams/platform/действующий-архитектурный-план-платформа.png)
 
-**Текущая реализация платформы** · [draw.io](diagrams/platform/current-implementation-platform.drawio) · [PNG](diagrams/platform/текущая-реализация-платформа.png)
+**Текущая реализация платформы** · [draw.io](diagrams/platform/текущая-реализация-платформа.drawio) · [PNG](diagrams/platform/текущая-реализация-платформа.png)
 
 ![Текущая реализация платформы](diagrams/platform/текущая-реализация-платформа.png)
 
-**Эталонный архитектурный план платформы · утверждённая редакция 4** · [draw.io](diagrams/platform/reference-plan-platform.drawio) · [PNG](diagrams/platform/эталонный-архитектурный-план-платформа.png)
+**Эталонный архитектурный план платформы · утверждённая редакция 4** · [draw.io](diagrams/platform/эталонный-архитектурный-план-платформа.drawio) · [PNG](diagrams/platform/эталонный-архитектурный-план-платформа.png)
 
 [Действующий архитектурный план платформы (PDF)](../output/pdf/действующий-архитектурный-план-платформа.pdf). [Каталог, основания и правила сверки](diagrams/README.md).
 

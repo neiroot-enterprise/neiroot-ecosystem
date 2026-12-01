@@ -1,35 +1,15 @@
-const fs = require('node:fs');
 const path = require('node:path');
 
 const defaultSources = [
-  path.join(__dirname, 'platform/current-plan-platform.drawio'),
-  path.join(__dirname, 'services/core/current-plan-core.drawio'),
+  path.join(__dirname, 'platform/действующий-архитектурный-план-платформа.drawio'),
+  path.join(__dirname, 'services/core/действующий-архитектурный-план-ядро.drawio'),
 ];
 
 function publicationPaths(source) {
   source = path.resolve(source);
-  const xml = fs.readFileSync(source, 'utf8');
-  const page = xml.match(/<diagram\b[^>]*?\sname\s*=\s*(?:"([^"]+)"|'([^']+)')/u);
-  if (!page) throw new Error('В исходнике нет названия страницы draw.io: ' + source);
-
-  const name = (page[1] ?? page[2])
-    .replace(/&(?:quot|apos);/gu, '')
-    .replace(/&amp;/gu, ' и ')
-    .replace(/\s+·\s+(?:утвержд[её]н|на рассмотрении)(?=\s+·|$)/giu, '')
-    .replace(/\s+·\s+редакция \d+$/iu, '')
-    .replace(/Легенда UML/iu, 'Легенда архитектурных схем')
-    .replace(/\s*\(Core\)/giu, '')
-    .replace(/\bWeb BFF\b/giu, 'Веб-бэкенд')
-    .replace(/\bWeb\b/giu, 'Веб-интерфейс')
-    .replace(/\bCRM\b/giu, 'Управление клиентами')
-    .replace(/\bAI\b/giu, 'ИИ')
-    .replace(/\bAPI\s+v(\d+)\b/giu, 'АПИ $1')
-    .replace(/\bv(\d+)\b/giu, 'версия $1')
-    .toLowerCase()
-    .replace(/[^\p{L}\d]+/gu, '-')
-    .replace(/^-|-$/gu, '');
+  const name = path.basename(source, '.drawio');
   if (!/^[а-яё\d]+(?:-[а-яё\d]+)*$/u.test(name) || !/[а-яё]/u.test(name)) {
-    throw new Error('Для публикации требуется название страницы на русском языке: ' + source);
+    throw new Error('Имя исходника draw.io должно быть на русском языке в нижнем регистре с дефисами: ' + source);
   }
 
   const directory = path.dirname(source);
