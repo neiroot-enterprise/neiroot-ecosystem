@@ -2,7 +2,7 @@
 
 **Действующий архитектурный план модуля «Настройки»** · [draw.io](../../../../diagrams/services/core/modules/settings/current-plan-settings.drawio) · [PNG](../../../../diagrams/services/core/modules/settings/current-plan-settings.png)
 
-**Текущая реализация модуля «Настройки»** · [draw.io](../../../../diagrams/services/core/modules/settings/current-implementation-settings.drawio) · [PNG](../../../../diagrams/services/core/modules/settings/current-implementation-settings.png)
+**Текущая реализация — Модуль «Настройки» · API v1** · [draw.io](../../../../diagrams/services/core/modules/settings/current-implementation-v1-settings.drawio) · [PNG](../../../../diagrams/services/core/modules/settings/current-implementation-v1-settings.png)
 
 - **Поля:** настройка полей; типы, применимость и правила пользователь пока не определил.
 - **Права доступа:** экран пока «В разработке»; серверные экосистемы, членства, приглашения и owner/admin/user принадлежат этому модулю. Детальные права по должностям отложены.
@@ -17,4 +17,4 @@
 
 [Сервис Core](../../index.md) · [Исходники модуля](../../../../../services/core/internal/modules/settings) · [Границы этапа](../../../../mvp.md).
 
-Порядок проверки членства, валидации и записи · [последовательность](../../../../diagrams/services/core/modules/settings/current-implementation-navigation-save-settings.png) · [draw.io](../../../../diagrams/services/core/modules/settings/current-implementation-navigation-save-settings.drawio).
+Порядок проверки членства, валидации и записи · [последовательность API v1](../../../../diagrams/services/core/modules/settings/current-implementation-v1-navigation-save-settings.png) · [draw.io](../../../../diagrams/services/core/modules/settings/current-implementation-v1-navigation-save-settings.drawio).

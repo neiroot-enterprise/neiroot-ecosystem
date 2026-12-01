@@ -1,14 +1,14 @@
 <?xml version='1.0' encoding='utf-8'?>
 <mxfile>
-  <diagram name="Текущая реализация — Модуль «Настройки» · сохранение порядка меню">
+  <diagram name="Текущая реализация — Модуль «Настройки» · API v1 · сохранение порядка меню">
     <mxGraphModel background="#182331" page="0" grid="1" connect="1">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Модуль «Настройки» · сохранение порядка меню" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=26;fontStyle=1;fontColor=#f1f5f9;">
-          <mxGeometry x="28" y="15" width="965" height="46" as="geometry" />
+        <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Модуль «Настройки» · API v1 · сохранение порядка меню" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=26;fontStyle=1;fontColor=#f1f5f9;">
+          <mxGeometry x="28" y="15" width="1230" height="46" as="geometry" />
         </mxCell>
-        <mxCell id="note" parent="1" vertex="1" value="Сохранение личного меню · проверка доступа и запись выполняются в транзакции для экосистемы и пользователя." style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=15;fontColor=#bdcfe0;">
+        <mxCell id="note" parent="1" vertex="1" value="PUT /me/navigation/modules или /me/navigation/modules/{moduleId}/sections внутри /api/v1/tenants/{tenantId}." style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=15;fontColor=#bdcfe0;">
           <mxGeometry x="28" y="61" width="965" height="36" as="geometry" />
         </mxCell>
         <mxCell id="http" parent="1" vertex="1" value="HTTP-адаптер" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=50;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=13;fontSize=16;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
@@ -28,7 +28,7 @@
             <mxPoint as="offset" x="0" y="-11" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m1" parent="1" edge="1" source="use" target="access" value="2. Authorize" style="html=1;exitX=0.5;entryX=0.5;exitY=0.24;entryY=0.24;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
+        <mxCell id="m1" parent="1" edge="1" source="use" target="access" value="2. Authorize · членство" style="html=1;exitX=0.5;entryX=0.5;exitY=0.24;entryY=0.24;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
           <mxGeometry relative="1" as="geometry">
             <mxPoint as="offset" x="0" y="-11" />
           </mxGeometry>
@@ -76,6 +76,7 @@
             <mxPoint as="offset" x="0" y="-11" />
           </mxGeometry>
         </mxCell>
+        <mxCell id="tx-note" parent="1" vertex="1" value="В одной транзакции проверяется доступ, дополняется список и сохраняется порядок по tenant_id, subject и list_id." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=16;fontColor=#bdcfe0;align=left;verticalAlign=middle;"><mxGeometry x="30" y="675" width="1190" height="38" as="geometry"/></mxCell>
       </root>
     </mxGraphModel>
   </diagram>

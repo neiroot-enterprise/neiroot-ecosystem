@@ -2,14 +2,15 @@
 
 **Действующий архитектурный план ядра** · [draw.io](../../diagrams/services/core/current-plan-core.drawio) · [PNG](../../diagrams/services/core/current-plan-core.png)
 
-**Текущая реализация ядра** · [draw.io](../../diagrams/services/core/current-implementation-core.drawio) · [PNG](../../diagrams/services/core/current-implementation-core.png)
+**Текущая реализация — Ядро (Core) · API v2** · [draw.io](../../diagrams/services/core/current-implementation-core.drawio) · [PNG](../../diagrams/services/core/current-implementation-core.png)
 
 **Эталонный архитектурный план ядра · утверждённая редакция 2** · [draw.io](../../diagrams/services/core/reference-plan-core.drawio) · [PNG](../../diagrams/services/core/reference-plan-core.png)
 
-Работающий Go-сервис содержит модули предметной области и хранит их данные в PostgreSQL. HTTP-вызовы браузера проходят через BFF. Core проверяет идентичность и доступ к экосистеме. Модули взаимодействуют через явные порты, владеют своими таблицами и развёртываются вместе.
+Сценарий создания предприятия в API v2 подключён к внутреннему HTTP-маршруту Core. `EnterpriseService` резервирует ID в общем реестре и подготавливает отдельную базу предприятия. Реестр публикует запись после подготовки базы и сохранения владельца. [Диаграмма последовательности](../../diagrams/services/core/current-implementation-create-enterprise-core.png) · [Статус первого входа и подключения кабинета](../../work/personal-ecosystem.md#шаги).
+
+Браузер обращается к API v1 через BFF. Core проверяет идентичность и доступ к экосистеме. Модули v1 взаимодействуют через явные порты и хранят данные в своих схемах общей базы Core. [Исходник обзора API v1](../../diagrams/services/core/current-implementation-v1-core.drawio).
 
 - [Моя экосистема](modules/company/index.md) — сотрудники, справочники и назначения.
-- В v2 модуль «Моя экосистема» резервирует ID предприятия в реестре Core и подготавливает его отдельную логическую базу. Видимость принадлежности возникает при записи версии схемы в реестр после установки права владельца. [Текущая реализация — Ядро (Core) · создание предприятия](../../diagrams/services/core/current-implementation-create-enterprise-core.png).
 - [Настройки](modules/settings/index.md) — экосистемы, членства, роли, приглашения и личный порядок меню.
 - [Деньги](modules/money/index.md) и [Продажи](modules/sales/index.md) — зарезервированные границы.
 

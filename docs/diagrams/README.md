@@ -10,9 +10,9 @@
 |---|---|---|
 | Эталонный архитектурный план | `reference-plan-<объект>` | `reference-plan-core.png` |
 | Действующий архитектурный план | `current-plan-<объект>` | `current-plan-platform.png` |
-| Текущая реализация | `current-implementation-<объект>` | `current-implementation-company.png` |
+| Текущая реализация | `current-implementation-<объект>` | `current-implementation-platform.png` |
 
-В конце имени подставляем идентификатор объекта из каталога. Для платформы это `platform`, для ядра — `core`, для другого сервиса или модуля — имя его папки, например `logistics` или `settings`. У исходника draw.io и его изображений PNG и SVG общее базовое имя. Для детальной схемы одного объекта перед его идентификатором добавляем название сценария. На эталонном архитектурном плане, ожидающем решения владельцев, рядом с заголовком ставим пометку «На рассмотрении».
+В конце имени подставляем идентификатор объекта из каталога. Для платформы это `platform`, для ядра — `core`, для другого сервиса или модуля — имя его папки, например `logistics` или `settings`. У исходника draw.io и его изображений PNG и SVG общее базовое имя. Для детальной схемы одного объекта перед его идентификатором добавляем название сценария. Если нужно различить версии API в именах файлов текущей реализации, указываем версию после `current-implementation-`, например `current-implementation-v1-company`. На эталонном архитектурном плане, ожидающем решения владельцев, рядом с заголовком ставим пометку «На рассмотрении».
 
 Правила действуют для всех архитектурных представлений в каталоге. При изменении названия вместе обновляем исходник, заголовок на холсте, экспортированные изображения и ссылки в вики.
 
@@ -31,12 +31,13 @@
 | Объект | Действующий архитектурный план | Текущая реализация | Эталонный архитектурный план |
 |---|---|---|---|
 | Платформа | [draw.io](platform/current-plan-platform.drawio) · [PNG](platform/current-plan-platform.png) | [draw.io](platform/current-implementation-platform.drawio) · [PNG](platform/current-implementation-platform.png) | [draw.io](platform/reference-plan-platform.drawio) · [PNG](platform/reference-plan-platform.png) |
-| [Core — просмотр трёх схем](#схемы-core) | [draw.io](services/core/current-plan-core.drawio) · [PNG](services/core/current-plan-core.png) | [draw.io](services/core/current-implementation-core.drawio) · [PNG](services/core/current-implementation-core.png) | [draw.io](services/core/reference-plan-core.drawio) · [PNG](services/core/reference-plan-core.png) |
-| BFF | [draw.io](services/bff/current-plan-bff.drawio) · [PNG](services/bff/current-plan-bff.png) | [draw.io](services/bff/current-implementation-bff.drawio) · [PNG](services/bff/current-implementation-bff.png) | — |
-| company | [draw.io](services/core/modules/company/current-plan-company.drawio) · [PNG](services/core/modules/company/current-plan-company.png) | [draw.io](services/core/modules/company/current-implementation-company.drawio) · [PNG](services/core/modules/company/current-implementation-company.png) | — |
-| money | [draw.io](services/core/modules/money/current-plan-money.drawio) · [PNG](services/core/modules/money/current-plan-money.png) | — | — |
-| sales | [draw.io](services/core/modules/sales/current-plan-sales.drawio) · [PNG](services/core/modules/sales/current-plan-sales.png) | — | — |
-| settings | [draw.io](services/core/modules/settings/current-plan-settings.drawio) · [PNG](services/core/modules/settings/current-plan-settings.png) | [draw.io](services/core/modules/settings/current-implementation-settings.drawio) · [PNG](services/core/modules/settings/current-implementation-settings.png) | — |
+| [Web](#текущая-реализация-web) | В составе платформы | API v1 · [draw.io](platform/current-implementation-web.drawio) · [PNG](platform/current-implementation-web.png) | В составе платформы |
+| [Core](#схемы-core) | [draw.io](services/core/current-plan-core.drawio) · [PNG](services/core/current-plan-core.png) | API v2 · [draw.io](services/core/current-implementation-core.drawio) · [PNG](services/core/current-implementation-core.png) | [draw.io](services/core/reference-plan-core.drawio) · [PNG](services/core/reference-plan-core.png) |
+| BFF | [draw.io](services/bff/current-plan-bff.drawio) · [PNG](services/bff/current-plan-bff.png) | API v1 · [draw.io](services/bff/current-implementation-v1-bff.drawio) · [PNG](services/bff/current-implementation-v1-bff.png) | — |
+| company | [draw.io](services/core/modules/company/current-plan-company.drawio) · [PNG](services/core/modules/company/current-plan-company.png) | API v1 · [draw.io](services/core/modules/company/current-implementation-v1-company.drawio) · [PNG](services/core/modules/company/current-implementation-v1-company.png) | — |
+| money | [draw.io](services/core/modules/money/current-plan-money.drawio) · [PNG](services/core/modules/money/current-plan-money.png) | Заглушки в меню сайта · [draw.io](services/core/modules/money/current-implementation-v1-money.drawio) · [PNG](services/core/modules/money/current-implementation-v1-money.png) | — |
+| sales | [draw.io](services/core/modules/sales/current-plan-sales.drawio) · [PNG](services/core/modules/sales/current-plan-sales.png) | Заглушки в меню сайта · [draw.io](services/core/modules/sales/current-implementation-v1-sales.drawio) · [PNG](services/core/modules/sales/current-implementation-v1-sales.png) | — |
+| settings | [draw.io](services/core/modules/settings/current-plan-settings.drawio) · [PNG](services/core/modules/settings/current-plan-settings.png) | API v1 · [draw.io](services/core/modules/settings/current-implementation-v1-settings.drawio) · [PNG](services/core/modules/settings/current-implementation-v1-settings.png) | — |
 | ai-analyst | [draw.io](services/ai-analyst/current-plan-ai-analyst.drawio) · [PNG](services/ai-analyst/current-plan-ai-analyst.png) | — | — |
 | AI-разработчик предприятия · будущая возможность | [draw.io](services/ai-developer/current-plan-ai-developer.drawio) · [PNG](services/ai-developer/current-plan-ai-developer.png) | — | — |
 | ai-marketer | [draw.io](services/ai-marketer/current-plan-ai-marketer.drawio) · [PNG](services/ai-marketer/current-plan-ai-marketer.png) | — | — |
@@ -49,7 +50,9 @@
 | rental | [draw.io](services/rental/current-plan-rental.drawio) · [PNG](services/rental/current-plan-rental.png) | — | — |
 | tasks | [draw.io](services/tasks/current-plan-tasks.drawio) · [PNG](services/tasks/current-plan-tasks.png) | — | — |
 
-[Последовательность сохранения личного меню](services/core/modules/settings/current-implementation-navigation-save-settings.png) · [draw.io](services/core/modules/settings/current-implementation-navigation-save-settings.drawio).
+[Последовательность сохранения личного меню · API v1](services/core/modules/settings/current-implementation-v1-navigation-save-settings.png) · [draw.io](services/core/modules/settings/current-implementation-v1-navigation-save-settings.drawio).
+
+В реализации этой рабочей копии по [Compose](../../compose.yml) есть Web, BFF, Core, Traefik, Keycloak, PostgreSQL и две задачи миграции. Для отраслевых сервисов, аналитики и AI в этой копии доступны архитектурные планы. Уточнения проверок фиксируются в [журнале](../history/project-log.md).
 
 **Публикации действующего архитектурного плана.** Платформа — [PNG](platform/current-plan-platform.png) и [PDF](../../output/pdf/current-plan-platform.pdf). Core — [PNG](services/core/current-plan-core.png) и [PDF](../../output/pdf/current-plan-core.pdf). Исходники указаны в столбце «Действующий архитектурный план».
 
@@ -86,21 +89,29 @@
 
 </details>
 
+### Текущая реализация Web
+
+![Текущая реализация — Web · API v1](platform/current-implementation-web.png)
+
+[Открыть PNG](platform/current-implementation-web.png) · [Редактировать в draw.io](platform/current-implementation-web.drawio) · [Оболочка и выбор экрана](../../apps/web/src/app/Application.tsx) · [Состав меню](../../apps/web/src/app/navigation-model.ts).
+
 ## Схемы Core
 
-**Текущая реализация — Ядро (Core) · создание предприятия.** Резервирование ID, подготовка рабочей базы и повтор запроса после сбоя. [Последовательность в draw.io](services/core/current-implementation-create-enterprise-core.drawio) · [Открыть PNG](services/core/current-implementation-create-enterprise-core.png).
+**Текущая реализация — Ядро (Core) · создание предприятия по API v2.** Резервирование ID, подготовка рабочей базы и повтор запроса после сбоя. [Последовательность в draw.io](services/core/current-implementation-create-enterprise-core.drawio) · [Открыть PNG](services/core/current-implementation-create-enterprise-core.png).
+
+![Текущая реализация — Ядро (Core) · создание предприятия по API v2](services/core/current-implementation-create-enterprise-core.png)
 
 **Этап 3 · прекращение последнего назначения.** [Редактировать последовательность](services/core/current-plan-revoke-access-core.drawio) · [Открыть PNG](services/core/current-plan-revoke-access-core.png).
 
 ![Действующий архитектурный план ядра — увольнение при недоступном реестре](services/core/current-plan-revoke-access-core.png)
 
-### Текущая реализация Core
+### Текущая реализация — Ядро (Core) · API v2
 
-![Текущая реализация Core — модули и разделы интерфейса, порты и адаптеры справочников company и личного меню settings](services/core/current-implementation-core.png)
+![Текущая реализация — Ядро (Core) · API v2](services/core/current-implementation-core.png)
 
 [Открыть PNG](services/core/current-implementation-core.png) · [Редактировать в draw.io](services/core/current-implementation-core.drawio)
 
-Подробные схемы реализации модулей — [company](services/core/modules/company/current-implementation-company.png) и [settings](services/core/modules/settings/current-implementation-settings.png). Сборку сценариев и адаптеров обоих модулей показывает [точка входа Core](../../services/core/main.go).
+Оба API работают в одном процессе Core. Для API v1 доступен [исходник обзора](services/core/current-implementation-v1-core.drawio) и схемы модулей [«Моя экосистема»](services/core/modules/company/current-implementation-v1-company.png) и [«Настройки»](services/core/modules/settings/current-implementation-v1-settings.png). [Маршруты и подключение адаптеров](../../services/core/main.go).
 
 ### Действующий архитектурный план Core
 
@@ -119,13 +130,15 @@
 <details>
 <summary>Моя экосистема · company</summary>
 
-![Моя экосистема · Текущая реализация](services/core/modules/company/current-implementation-company.png)
+Схемы реализации модуля показывают сайт на API v1. Реализованный внутренний сценарий v2 показан на [схеме создания предприятия в Core](services/core/current-implementation-create-enterprise-core.png).
 
-[Открыть PNG](services/core/modules/company/current-implementation-company.png) · [Редактировать в draw.io](services/core/modules/company/current-implementation-company.drawio)
+![Текущая реализация — Модуль «Моя экосистема» · API v1](services/core/modules/company/current-implementation-v1-company.png)
 
-![Текущая реализация модуля «Моя экосистема» — предприятия, сотрудники и организации](services/core/modules/company/current-implementation-technical-company.png)
+[Открыть PNG](services/core/modules/company/current-implementation-v1-company.png) · [Редактировать в draw.io](services/core/modules/company/current-implementation-v1-company.drawio)
 
-[Открыть техническую схему в PNG](services/core/modules/company/current-implementation-technical-company.png) · [Редактировать в draw.io](services/core/modules/company/current-implementation-technical-company.drawio)
+![Текущая реализация — Модуль «Моя экосистема» · API v1 · техническая схема](services/core/modules/company/current-implementation-v1-technical-company.png)
+
+[Открыть техническую схему в PNG](services/core/modules/company/current-implementation-v1-technical-company.png) · [Редактировать в draw.io](services/core/modules/company/current-implementation-v1-technical-company.drawio)
 
 ![Моя экосистема · Действующий архитектурный план](services/core/modules/company/current-plan-company.png)
 
@@ -136,6 +149,10 @@
 <details>
 <summary>money</summary>
 
+![Текущая реализация — Модуль «Деньги» · сайт на API v1](services/core/modules/money/current-implementation-v1-money.png)
+
+[Открыть PNG](services/core/modules/money/current-implementation-v1-money.png) · [Редактировать в draw.io](services/core/modules/money/current-implementation-v1-money.drawio).
+
 ![Деньги · Действующий архитектурный план](services/core/modules/money/current-plan-money.png)
 
 [Открыть PNG](services/core/modules/money/current-plan-money.png) · [Редактировать в draw.io](services/core/modules/money/current-plan-money.drawio)
@@ -144,6 +161,10 @@
 
 <details>
 <summary>sales</summary>
+
+![Текущая реализация — Модуль «Продажи» · сайт на API v1](services/core/modules/sales/current-implementation-v1-sales.png)
+
+[Открыть PNG](services/core/modules/sales/current-implementation-v1-sales.png) · [Редактировать в draw.io](services/core/modules/sales/current-implementation-v1-sales.drawio).
 
 ![Продажи · Действующий архитектурный план](services/core/modules/sales/current-plan-sales.png)
 
@@ -154,17 +175,17 @@
 <details>
 <summary>settings</summary>
 
-![Настройки · Текущая реализация](services/core/modules/settings/current-implementation-settings.png)
+![Текущая реализация — Модуль «Настройки» · API v1](services/core/modules/settings/current-implementation-v1-settings.png)
 
-[Открыть PNG](services/core/modules/settings/current-implementation-settings.png) · [Редактировать в draw.io](services/core/modules/settings/current-implementation-settings.drawio)
+[Открыть PNG](services/core/modules/settings/current-implementation-v1-settings.png) · [Редактировать в draw.io](services/core/modules/settings/current-implementation-v1-settings.drawio)
 
 ![Настройки · Действующий архитектурный план](services/core/modules/settings/current-plan-settings.png)
 
 [Открыть PNG](services/core/modules/settings/current-plan-settings.png) · [Редактировать в draw.io](services/core/modules/settings/current-plan-settings.drawio)
 
-![Сохранение порядка меню · Текущая реализация](services/core/modules/settings/current-implementation-navigation-save-settings.png)
+![Текущая реализация — Модуль «Настройки» · API v1 · сохранение порядка меню](services/core/modules/settings/current-implementation-v1-navigation-save-settings.png)
 
-[Открыть PNG](services/core/modules/settings/current-implementation-navigation-save-settings.png) · [Редактировать в draw.io](services/core/modules/settings/current-implementation-navigation-save-settings.drawio)
+[Открыть PNG](services/core/modules/settings/current-implementation-v1-navigation-save-settings.png) · [Редактировать в draw.io](services/core/modules/settings/current-implementation-v1-navigation-save-settings.drawio)
 
 </details>
 
@@ -226,9 +247,9 @@
 <details>
 <summary>bff</summary>
 
-![Web BFF · Текущая реализация](services/bff/current-implementation-bff.png)
+![Текущая реализация — Web BFF · API v1](services/bff/current-implementation-v1-bff.png)
 
-[Открыть PNG](services/bff/current-implementation-bff.png) · [Редактировать в draw.io](services/bff/current-implementation-bff.drawio)
+[Открыть PNG](services/bff/current-implementation-v1-bff.png) · [Редактировать в draw.io](services/bff/current-implementation-v1-bff.drawio) · [Маршруты и прокси](../../services/bff/main.go)
 
 ![Web BFF · Действующий архитектурный план](services/bff/current-plan-bff.png)
 
@@ -295,6 +316,15 @@
 
 Перед экспортом сверить каждое добавленное или изменённое утверждение с его источником. Если основания нет, опустить деталь. Если от неё зависит архитектурное решение, вынести вопрос или предложение на обсуждение. Обнаруженное расхождение между реализацией, планом и эталоном сообщить владельцам по порядку ниже. Схожесть рисунков не служит основанием менять их содержание.
 
+### Как сверять текущую реализацию
+
+1. **Задайте границы схемы.** Укажите в заголовке версию API, если схема описывает одну версию, и назовите реализованный сценарий. Если общий обзор показывает несколько версий, подпишите маршрут и связи с хранилищами для каждой версии. Общий процесс сервиса может содержать несколько независимых путей выполнения.
+2. **Проследите каждый изменённый путь по исходникам.** Начните с фактического потребителя и регистрации маршрута. Проверьте подключённые обработчик, сценарий и адаптер. По конфигурации соединения и миграции установите, в какую логическую базу и схему обращается именно этот адаптер. Стрелку проводите от компонента, который выполняет вызов.
+3. **Проверьте разделы интерфейса.** Показывайте разделы в границах версии, которую использует клиент. Если новый сценарий доступен только через внутренний API или интеграционную проверку, укажите этот способ вызова. Для заглушек и локальных прототипов используйте фактический статус.
+4. **Зафиксируйте проверку в той же задаче.** На профильной странице или в карточке дайте ссылки на схему и исходники, подтверждающие ключевые связи, и укажите, что проверено по коду и что проверено запуском. Обновите исходник draw.io, PNG и ссылки вместе. Перед сдачей откройте PNG и проследите каждый изменённый путь от потребителя до хранилища.
+
+Пример для Core. Браузер работает через BFF и API v1 с общей базой Core. Внутренний `POST /api/v2/enterprises` вызывает `EnterpriseService`. `EnterpriseRegistry` обращается к общему реестру, а `EnterpriseDatabases` подготавливает отдельную рабочую базу предприятия. [Регистрация маршрута и адаптеров](../../services/core/main.go) · [Схема API v2](services/core/current-implementation-core.png).
+
 ### После утверждения архитектурного решения
 
 Когда владельцы утвердили изменение целевой архитектуры, отразите его в эталонном архитектурном плане в той же задаче. Это относится и к решению, которое сначала предложили в действующем архитектурном плане. Прямое подтверждение конкретного решения служит основанием обновить соответствующую часть эталона. Отдельная команда на отрисовку и готовая реализация для этого не требуются.
@@ -334,53 +364,6 @@
 3. До решения владельцев использовать новое обозначение только в черновом примере. При замечаниях исправить пример и показать его повторно. При отклонении сохранить действующую легенду.
 4. После явного утверждения владельцами обновить редактируемую легенду и PNG, зафиксировать редакцию, дату, основание и область применения в [решениях](../decisions.md). Проверить затронутые схемы реализации, плана и эталона. Если вместе с обозначением владельцы утвердили архитектурное решение, применить [порядок обновления эталона](#после-утверждения-архитектурного-решения).
 
-## Работа через официальный draw.io MCP
+## Редактирование и экспорт
 
-Партнёру достаточно подключения к официальному MCP и браузера. На компьютере со своим профилем Codex подключить сервер один раз командой `codex mcp add drawio --url https://mcp.draw.io/mcp`. Проверить адрес командой `codex mcp get drawio`. Если в текущем чате инструменты ещё не появились, открыть новый чат. [Официальный сервер и возможности просмотрщика](https://github.com/jgraph/drawio-mcp/tree/main/mcp-app-server).
-
-Создать схему через MCP. Для правки существующей схемы использовать актуальный файл из репозитория. В клиенте с поддержкой скачивания выбрать **Download .drawio** и **Download PNG** в меню просмотрщика. Если клиент показывает ссылку, открыть схему в веб-редакторе draw.io, сохранить исходник на устройство и экспортировать PNG. Поместить оба файла рядом в репозитории под одним базовым именем, например `current-implementation-core.drawio` и `current-implementation-core.png`.
-
-### Сохранение PNG агентом без Desktop
-
-Для автоматического сохранения PNG из ответа `create_diagram` использовать [проектный экспортёр MCP](export-mcp-png.cjs). Он открывает официальный просмотрщик в Chrome, передаёт подписи как строки Unicode и получает файл через **Download PNG**. HTML клиента и просмотрщика подаётся в UTF-8.
-
-1. Сохранить результат вызова `create_diagram` в UTF-8 как `result.json`. Подходит объект с полем `content` или ответ с этим объектом в поле `result`.
-2. У официального сервера прочитать через `resources/read` ресурс из поля `_meta.ui.resourceUri` инструмента `create_diagram`. Сохранить `contents[0].text` как `viewer.html` в UTF-8. Оба промежуточных файла можно держать в персональной рабочей области.
-3. Запустить из корня проекта команду ниже, подставив пути к полученным файлам и итоговому PNG. Нужны Chrome и закреплённые зависимости тестов web (`npm ci --prefix apps/web` при первом запуске).
-
-```sh
-node docs/diagrams/export-mcp-png.cjs result.json viewer.html diagram.png
-```
-
-## Проверить Desktop перед локальным экспортом
-
-Только перед запуском команды `export-drawio.cjs` для экспорта через Desktop проверить его версию **на компьютере, который выполнит экспорт**. Из корня репозитория выполнить:
-
-```sh
-node docs/diagrams/export-drawio.cjs --check
-```
-
-Проект использует **draw.io Desktop 29.6.6**. Для нестандартного расположения задать переменной окружения `DRAWIO_BIN` путь к исполняемому файлу. На Linux для экспорта требуется графический сеанс. [Официальные сборки для Windows, macOS и Linux](https://github.com/jgraph/drawio-desktop/releases/tag/v29.6.6).
-
-- Если версия совпадает, приступить к задаче.
-- Если программа отсутствует, назвать партнёру требуемую версию. Если установлена другая версия, назвать найденную версию и объяснить, на какую её потребуется заменить.
-- В обоих случаях дать ссылку на официальный пакет для ОС и архитектуры компьютера и предложить два варианта: самостоятельную установку или установку агентом. Агент скачивает и устанавливает пакет только после явного разрешения партнёра для этого компьютера.
-- После установки любым способом повторить проверку и продолжить задачу.
-
-## Редактировать
-
-Открыть исходник в draw.io. В меню **Больше фигур → Программное обеспечение** включить библиотеки **UML** и **UML 2.5**. Выбрать фигуры по типу диаграммы. Для архитектуры использовать обозначения компонентов и пакетов, подписывать назначение связей и прикреплять концы соединителей к фигурам. Заполненный ромб композиции ставится у целого, стрелка зависимости направлена к компоненту, от которого зависит источник.
-
-На схемах платформы и ядра сохранить тёмное оформление. После правок проверить подписи, направление стрелок и границы вложенных модулей. Сохранить исходник и обновить PNG. Для действующих планов платформы и ядра также обновить PDF проектной командой на компьютере, где подготовлен Desktop.
-
-## Локальный экспорт из репозитория
-
-Из корня репозитория обновить PNG, SVG и одностраничные PDF действующих планов платформы и ядра одной командой:
-
-```sh
-node docs/diagrams/export-drawio.cjs
-```
-
-Для одного файла передать его путь, например `node docs/diagrams/export-drawio.cjs docs/diagrams/platform/current-plan-platform.drawio`. Для другой UML-диаграммы команда создаст одноимённый PNG рядом с исходником. Хранить каждую схему на одной странице, чтобы PNG показывал её целиком.
-
-Открыть обновлённые изображения и проверить кириллицу, видимость подписей, стрелок и краёв схемы. Сдавать исходник и полученные из него изображения вместе.
+[Инструкция по работе с draw.io и экспорту PNG, SVG и PDF](export.md).

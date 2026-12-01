@@ -1,96 +1,30 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <mxfile>
-  <diagram name="Текущая реализация — Ядро (Core) · создание предприятия">
+  <diagram name="Текущая реализация — Ядро (Core) · создание предприятия по API v2">
     <mxGraphModel background="#182331" page="0" grid="1" connect="1">
       <root>
-        <mxCell id="0" />
-        <mxCell id="1" parent="0" />
-        <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Ядро (Core) · создание предприятия" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=26;fontStyle=1;fontColor=#f1f5f9;">
-          <mxGeometry x="28" y="15" width="965" height="46" as="geometry" />
-        </mxCell>
-        <mxCell id="note" parent="1" vertex="1" value="Шаг 1 · Запрос Core с подтверждённой личностью. Повтор использует исходный ключ операции." style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=15;fontColor=#bdcfe0;">
-          <mxGeometry x="28" y="61" width="965" height="36" as="geometry" />
-        </mxCell>
-        <mxCell id="http" parent="1" vertex="1" value="HTTP ядра" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=50;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=13;fontSize=16;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
-          <mxGeometry x="30" y="125" width="200" height="650" as="geometry" />
-        </mxCell>
-        <mxCell id="use" parent="1" vertex="1" value="Создание предприятия" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=50;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=13;fontSize=16;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
-          <mxGeometry x="280" y="125" width="200" height="650" as="geometry" />
-        </mxCell>
-        <mxCell id="access" parent="1" vertex="1" value="Общий реестр" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=50;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=13;fontSize=16;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
-          <mxGeometry x="530" y="125" width="200" height="650" as="geometry" />
-        </mxCell>
-        <mxCell id="pg" parent="1" vertex="1" value="PostgreSQL · узел" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=50;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=13;fontSize=16;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
-          <mxGeometry x="780" y="125" width="200" height="650" as="geometry" />
-        </mxCell>
-        <mxCell id="db" parent="1" vertex="1" value="База предприятия" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=50;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=3;fontSize=16;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
-          <mxGeometry x="1030" y="125" width="200" height="650" as="geometry" />
-        </mxCell>
-        <mxCell id="step1" parent="1" edge="1" source="http" target="use" value="1. Создать по ключу" style="html=1;exitX=0.5;entryX=0.5;exitY=0.15;entryY=0.15;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint as="offset" x="0" y="-11" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="step2" parent="1" edge="1" source="use" target="access" value="2. Проверить первый вход, зарезервировать ID" style="html=1;exitX=0.5;entryX=0.5;exitY=0.215;entryY=0.215;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint as="offset" x="0" y="-11" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="step3" parent="1" edge="1" source="access" target="use" value="3. ID и размещение" style="html=1;exitX=0.5;entryX=0.5;exitY=0.28;entryY=0.28;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=1;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint as="offset" x="0" y="-11" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="step4" parent="1" edge="1" source="use" target="access" value="4. Заблокировать запись до публикации" style="html=1;exitX=0.5;entryX=0.5;exitY=0.345;entryY=0.345;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint as="offset" x="0" y="-11" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="step5" parent="1" edge="1" source="use" target="pg" value="5. Создать или найти базу" style="html=1;exitX=0.5;entryX=0.5;exitY=0.41;entryY=0.41;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint as="offset" x="0" y="-11" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="step6" parent="1" edge="1" source="use" target="db" value="6. Применить миграции, записать владельца" style="html=1;exitX=0.5;entryX=0.5;exitY=0.475;entryY=0.475;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint as="offset" x="0" y="-11" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="step7" parent="1" edge="1" source="db" target="use" value="7. Версия схемы" style="html=1;exitX=0.5;entryX=0.5;exitY=0.54;entryY=0.54;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=1;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint as="offset" x="0" y="-11" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="step8" parent="1" edge="1" source="use" target="access" value="8. Зафиксировать версию и открыть видимость" style="html=1;exitX=0.5;entryX=0.5;exitY=0.605;entryY=0.605;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint as="offset" x="0" y="-11" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="step9" parent="1" edge="1" source="use" target="http" value="9. Вернуть ID предприятия" style="html=1;exitX=0.5;entryX=0.5;exitY=0.67;entryY=0.67;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=1;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint as="offset" x="0" y="-11" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="step10" parent="1" edge="1" source="http" target="use" value="10. Повтор с тем же ключом" style="html=1;exitX=0.5;entryX=0.5;exitY=0.735;entryY=0.735;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint as="offset" x="0" y="-11" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="step11" parent="1" edge="1" source="use" target="access" value="11. Прочитать исходную запись" style="html=1;exitX=0.5;entryX=0.5;exitY=0.8;entryY=0.8;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint as="offset" x="0" y="-11" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="step12" parent="1" edge="1" source="access" target="use" value="12. Готова — вернуть ID. В подготовке — продолжить с блокировки" style="html=1;exitX=0.5;entryX=0.5;exitY=0.865;entryY=0.865;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=1;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint as="offset" x="0" y="-11" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="step13" parent="1" edge="1" source="use" target="http" value="13. Вернуть тот же ID после готовности" style="html=1;exitX=0.5;entryX=0.5;exitY=0.93;entryY=0.93;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=1;fontSize=13;fontColor=#ebf5ff;strokeColor=#a4c8e4;labelBackgroundColor=#182331;labelPlacement=auto;">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint as="offset" x="0" y="-11" />
-          </mxGeometry>
-        </mxCell>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Ядро (Core) · создание предприятия по API v2" style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=26;fontStyle=1;fontColor=#f1f5f9;align=left;verticalAlign=middle;"><mxGeometry x="22" y="12" width="1273" height="44" as="geometry"/></mxCell>
+        <mxCell id="note" parent="1" vertex="1" value="Внутренний POST /api/v2/enterprises с Bearer-токеном и Idempotency-Key. Ответ успешного HTTP-запроса — 200." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=16;fontColor=#bdcfe0;align=left;verticalAlign=middle;"><mxGeometry x="22" y="58" width="1273" height="45" as="geometry"/></mxCell>
+        <mxCell id="http" parent="1" vertex="1" value="HTTP-адаптер Core" style="html=1;shape=umlLifeline;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fontColor=#f1f5f9;fillColor=#203348;strokeColor=#8caac8;strokeWidth=1.5;size=52;rounded=0;"><mxGeometry x="25" y="118" width="186" height="665" as="geometry"/></mxCell>
+        <mxCell id="svc" parent="1" vertex="1" value="EnterpriseService" style="html=1;shape=umlLifeline;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fontColor=#f1f5f9;fillColor=#203348;strokeColor=#8caac8;strokeWidth=1.5;size=52;rounded=0;"><mxGeometry x="245" y="118" width="186" height="665" as="geometry"/></mxCell>
+        <mxCell id="registry" parent="1" vertex="1" value="EnterpriseRegistry" style="html=1;shape=umlLifeline;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fontColor=#f1f5f9;fillColor=#203348;strokeColor=#8caac8;strokeWidth=1.5;size=52;rounded=0;"><mxGeometry x="465" y="118" width="186" height="665" as="geometry"/></mxCell>
+        <mxCell id="prep" parent="1" vertex="1" value="EnterpriseDatabases" style="html=1;shape=umlLifeline;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fontColor=#f1f5f9;fillColor=#203348;strokeColor=#8caac8;strokeWidth=1.5;size=52;rounded=0;"><mxGeometry x="685" y="118" width="186" height="665" as="geometry"/></mxCell>
+        <mxCell id="node" parent="1" vertex="1" value="Узел PostgreSQL" style="html=1;shape=umlLifeline;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fontColor=#f1f5f9;fillColor=#203348;strokeColor=#8caac8;strokeWidth=1.5;size=52;rounded=0;"><mxGeometry x="905" y="118" width="186" height="665" as="geometry"/></mxCell>
+        <mxCell id="workspace" parent="1" vertex="1" value="База предприятия" style="html=1;shape=umlLifeline;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fontColor=#f1f5f9;fillColor=#203348;strokeColor=#8caac8;strokeWidth=1.5;size=52;rounded=0;"><mxGeometry x="1125" y="118" width="186" height="665" as="geometry"/></mxCell>
+        <mxCell id="m1" parent="1" edge="1" source="http" target="svc" value="1. Create" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#a9c7df;fontColor=#e3efff;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;noEdgeStyle=1;exitX=0.5;entryX=0.5;exitY=0.13835;entryY=0.13835;exitPerimeter=0;entryPerimeter=0;labelPlacement=auto;"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="m2" parent="1" edge="1" source="svc" target="registry" value="2. Reserve · первый вход&lt;br&gt;и резервирование ID" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#a9c7df;fontColor=#e3efff;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;noEdgeStyle=1;exitX=0.5;entryX=0.5;exitY=0.21353;entryY=0.21353;exitPerimeter=0;entryPerimeter=0;labelPlacement=auto;"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="m3" parent="1" edge="1" source="registry" target="svc" value="3. ID и размещение" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#a9c7df;fontColor=#e3efff;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;noEdgeStyle=1;exitX=0.5;entryX=0.5;exitY=0.28872;entryY=0.28872;exitPerimeter=0;entryPerimeter=0;dashed=1;labelPlacement=auto;"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="m4" parent="1" edge="1" source="svc" target="registry" value="4. Publish · блокировка записи" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#a9c7df;fontColor=#e3efff;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;noEdgeStyle=1;exitX=0.5;entryX=0.5;exitY=0.36391;entryY=0.36391;exitPerimeter=0;entryPerimeter=0;labelPlacement=auto;"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="m5" parent="1" edge="1" source="registry" target="prep" value="5. Если база в подготовке,&lt;br&gt;вызвать Prepare" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#a9c7df;fontColor=#e3efff;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;noEdgeStyle=1;exitX=0.5;entryX=0.5;exitY=0.44511;entryY=0.44511;exitPerimeter=0;entryPerimeter=0;labelPlacement=auto;"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="m6" parent="1" edge="1" source="prep" target="node" value="6. Блокировка на узле&lt;br&gt;и создание базы" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#a9c7df;fontColor=#e3efff;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;noEdgeStyle=1;exitX=0.5;entryX=0.5;exitY=0.52180;entryY=0.52180;exitPerimeter=0;entryPerimeter=0;labelPlacement=auto;"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="m7" parent="1" edge="1" source="prep" target="workspace" value="7. Миграции и запись владельца" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#a9c7df;fontColor=#e3efff;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;noEdgeStyle=1;exitX=0.5;entryX=0.5;exitY=0.60301;entryY=0.60301;exitPerimeter=0;entryPerimeter=0;labelPlacement=auto;"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="m8" parent="1" edge="1" source="workspace" target="prep" value="8. Версия схемы" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#a9c7df;fontColor=#e3efff;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;noEdgeStyle=1;exitX=0.5;entryX=0.5;exitY=0.67970;entryY=0.67970;exitPerimeter=0;entryPerimeter=0;dashed=1;labelPlacement=auto;"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="m9" parent="1" edge="1" source="prep" target="registry" value="9. Версия для реестра" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#a9c7df;fontColor=#e3efff;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;noEdgeStyle=1;exitX=0.5;entryX=0.5;exitY=0.75188;entryY=0.75188;exitPerimeter=0;entryPerimeter=0;dashed=1;labelPlacement=auto;"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="m10" parent="1" edge="1" source="registry" target="svc" value="10. Публикация завершена" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#a9c7df;fontColor=#e3efff;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;noEdgeStyle=1;exitX=0.5;entryX=0.5;exitY=0.82406;entryY=0.82406;exitPerimeter=0;entryPerimeter=0;dashed=1;labelPlacement=auto;"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="m11" parent="1" edge="1" source="svc" target="http" value="11. ID и название" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#a9c7df;fontColor=#e3efff;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;noEdgeStyle=1;exitX=0.5;entryX=0.5;exitY=0.89925;entryY=0.89925;exitPerimeter=0;entryPerimeter=0;dashed=1;labelPlacement=auto;"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="retry" parent="1" vertex="1" value="&lt;b&gt;Повтор.&lt;/b&gt; Тот же ключ и название возвращают исходный ID. Для готовой записи Publish пропускает Prepare. После сбоя подготовки запись остаётся без версии схемы." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=16;fontColor=#bdcfe0;align=left;verticalAlign=middle;"><mxGeometry x="25" y="807" width="1273" height="46" as="geometry"/></mxCell>
       </root>
     </mxGraphModel>
   </diagram>

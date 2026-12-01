@@ -2,9 +2,13 @@
 
 **Действующий архитектурный план модуля «Моя экосистема»** · [draw.io](../../../../diagrams/services/core/modules/company/current-plan-company.drawio) · [PNG](../../../../diagrams/services/core/modules/company/current-plan-company.png)
 
-**Текущая реализация модуля «Моя экосистема»** · [draw.io](../../../../diagrams/services/core/modules/company/current-implementation-company.drawio) · [PNG](../../../../diagrams/services/core/modules/company/current-implementation-company.png)
+**Текущая реализация — Модуль «Моя экосистема» · API v1** · [draw.io](../../../../diagrams/services/core/modules/company/current-implementation-v1-company.drawio) · [PNG](../../../../diagrams/services/core/modules/company/current-implementation-v1-company.png)
 
-**Техническая реализация** · [draw.io](../../../../diagrams/services/core/modules/company/current-implementation-technical-company.drawio) · [PNG](../../../../diagrams/services/core/modules/company/current-implementation-technical-company.png)
+**Текущая реализация — Модуль «Моя экосистема» · API v1 · техническая схема** · [draw.io](../../../../diagrams/services/core/modules/company/current-implementation-v1-technical-company.drawio) · [PNG](../../../../diagrams/services/core/modules/company/current-implementation-v1-technical-company.png)
+
+В пакете `company` для API v2 реализован внутренний серверный сценарий создания предприятия с отдельной рабочей базой. Подключение пользовательских экранов к API v2 предусмотрено следующими шагами. [Реализация API v2 в Core](../../index.md) · [Карточка этапа](../../../../work/personal-ecosystem.md#шаги).
+
+## Разделы сайта на API v1
 
 - **Сотрудники:** список, поиск, создание двумя способами, карточка и серверная смена tenant-роли. Удаление и серверное редактирование остальных личных полей отложены, редактирование личных данных и фото имеет локальный прототип, см. [employees.md](../../../../design/employees.md).
 - **Предприятия:** список и создание предприятия; отделы внутри каждого предприятия.
