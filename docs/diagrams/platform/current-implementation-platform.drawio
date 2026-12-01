@@ -8,35 +8,35 @@
         <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Платформа" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=30;fontStyle=1;fontColor=#F1F5F9;">
           <mxGeometry x="28" y="15" width="885" height="46" as="geometry" />
         </mxCell>
-        <mxCell id="note" parent="1" vertex="1" value="Docker Compose. Сайт открывает личную экосистему v2 через BFF. Создание предприятия доступно на внутреннем маршруте Core." style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=18;fontColor=#C9D7E5;">
-          <mxGeometry x="28" y="61" width="1180" height="36" as="geometry" />
+        <mxCell id="note" parent="1" vertex="1" value="Схема показывает путь от браузера до PostgreSQL в Docker Compose. Traefik направляет запросы к Web, Keycloak или BFF. Личная экосистема v2 открывается через BFF и Core. Внутренний запрос к Core запускает подготовку отдельной базы предприятия." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
+          <mxGeometry x="28" y="61" width="1180" height="62" as="geometry" />
         </mxCell>
         <mxCell id="web" parent="1" vertex="1" value="&lt;b&gt;Браузер&lt;/b&gt;&lt;br&gt;React · TypeScript" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;">
-          <mxGeometry x="32" y="123" width="238" height="87" as="geometry" />
+          <mxGeometry x="32" y="138" width="238" height="87" as="geometry" />
         </mxCell>
         <mxCell id="gateway" parent="1" vertex="1" value="&lt;b&gt;Traefik&lt;/b&gt;&lt;br&gt;HTTPS · входной прокси" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;">
-          <mxGeometry x="364" y="123" width="238" height="87" as="geometry" />
+          <mxGeometry x="364" y="138" width="238" height="87" as="geometry" />
         </mxCell>
         <mxCell id="static" parent="1" vertex="1" value="&lt;b&gt;Web&lt;/b&gt;&lt;br&gt;Nginx · React/TypeScript" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;">
-          <mxGeometry x="696" y="123" width="238" height="87" as="geometry" />
+          <mxGeometry x="696" y="138" width="238" height="87" as="geometry" />
         </mxCell>
         <mxCell id="auth" parent="1" vertex="1" value="&lt;b&gt;Keycloak&lt;/b&gt;&lt;br&gt;Вход · OIDC" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;">
-          <mxGeometry x="32" y="288" width="238" height="87" as="geometry" />
+          <mxGeometry x="32" y="303" width="238" height="87" as="geometry" />
         </mxCell>
         <mxCell id="bff" parent="1" vertex="1" value="&lt;b&gt;Web BFF&lt;/b&gt;&lt;br&gt;Go · chi/net/http&lt;br&gt;Сессии и проксирование" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;">
-          <mxGeometry x="364" y="288" width="238" height="87" as="geometry" />
+          <mxGeometry x="364" y="303" width="238" height="87" as="geometry" />
         </mxCell>
         <mxCell id="core" parent="1" vertex="1" value="&lt;b&gt;Core&lt;/b&gt;&lt;br&gt;Go · chi/net/http&lt;br&gt;API v1 · экосистема v2" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;">
-          <mxGeometry x="696" y="288" width="238" height="87" as="geometry" />
+          <mxGeometry x="696" y="303" width="238" height="87" as="geometry" />
         </mxCell>
         <mxCell id="authdb" parent="1" vertex="1" value="&lt;b&gt;PostgreSQL · auth&lt;/b&gt;&lt;br&gt;Учётные записи" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;">
-          <mxGeometry x="32" y="453" width="238" height="87" as="geometry" />
+          <mxGeometry x="32" y="468" width="238" height="87" as="geometry" />
         </mxCell>
         <mxCell id="bffdb" parent="1" vertex="1" value="&lt;b&gt;PostgreSQL · bff&lt;/b&gt;&lt;br&gt;Сессии и токены" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;">
-          <mxGeometry x="364" y="453" width="238" height="87" as="geometry" />
+          <mxGeometry x="364" y="468" width="238" height="87" as="geometry" />
         </mxCell>
         <mxCell id="coredb" parent="1" vertex="1" value="&lt;b&gt;PostgreSQL · core&lt;/b&gt;&lt;br&gt;Данные API v1&lt;br&gt;Реестр v2" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;">
-          <mxGeometry x="696" y="453" width="238" height="87" as="geometry" />
+          <mxGeometry x="696" y="468" width="238" height="87" as="geometry" />
         </mxCell>
         <mxCell id="e0" parent="1" edge="1" source="web" target="gateway" value="HTTPS" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#6D89A5;fontSize=13;fontColor=#C9D7E5;labelBackgroundColor=#182331;verticalAlign=bottom;labelPlacement=auto;noEdgeStyle=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;">
           <mxGeometry relative="1" as="geometry" x="0.0">
@@ -56,8 +56,8 @@
         <mxCell id="e3" parent="1" edge="1" source="gateway" target="auth" value="/auth" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#6D89A5;fontSize=13;fontColor=#C9D7E5;labelBackgroundColor=#182331;labelPlacement=auto;noEdgeStyle=1;exitX=0;exitY=0.7;entryX=1;entryY=0.5;exitPerimeter=0;entryPerimeter=0;">
           <mxGeometry relative="1" as="geometry" x="0.215">
             <Array as="points">
-              <mxPoint x="291.0" y="183.9" />
-              <mxPoint x="291.0" y="331.5" />
+              <mxPoint x="291.0" y="198.9" />
+              <mxPoint x="291.0" y="346.5" />
             </Array>
             <mxPoint as="offset" x="0" y="-10" />
           </mxGeometry>
@@ -89,7 +89,7 @@
         </mxCell>
         <mxCell id="core-auth" parent="1" edge="1" source="core" target="auth" value="Ключи OIDC и Admin API" style="html=1;rounded=1;endArrow=open;strokeWidth=1.6;strokeColor=#6D89A5;fontSize=13;fontColor=#C9D7E5;labelBackgroundColor=#182331;noEdgeStyle=1;exitX=0.28;exitY=0;entryX=0.72;entryY=0;exitPerimeter=0;entryPerimeter=0;labelPlacement=auto;">
 
-        <mxGeometry x="-0.51" relative="1" as="geometry"><Array as="points"><mxPoint x="762.64" y="267" /><mxPoint x="203.36" y="267" /></Array><mxPoint x="0" y="-10" as="offset" /></mxGeometry></mxCell>
+        <mxGeometry x="-0.51" relative="1" as="geometry"><Array as="points"><mxPoint x="762.64" y="282" /><mxPoint x="203.36" y="282" /></Array><mxPoint x="0" y="-10" as="offset" /></mxGeometry></mxCell>
         <mxCell id="gateway-glyph" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=15;fontColor=#171B1E;fillColor=#B5C6D8;strokeColor=#48627C;strokeWidth=1.5;shape=component;jettyWidth=5;jettyHeight=3;" vertex="1" parent="gateway">
           <mxGeometry x="212" y="7" width="18" height="15" as="geometry" />
         </mxCell>
@@ -106,13 +106,13 @@
           <mxGeometry x="212" y="7" width="18" height="15" as="geometry" />
         </mxCell>
         <mxCell id="workspace-db" parent="1" vertex="1" value="&lt;b&gt;PostgreSQL · база предприятия&lt;/b&gt;&lt;br&gt;Версия схемы и владелец" style="html=1;fontFamily=Arial;whiteSpace=wrap;rounded=0;align=center;verticalAlign=middle;spacingLeft=16;spacingRight=8;fontSize=15;strokeWidth=1.5;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;">
-          <mxGeometry x="1000" y="453" width="248" height="87" as="geometry" />
+          <mxGeometry x="1000" y="468" width="248" height="87" as="geometry" />
         </mxCell>
         <mxCell id="workspace-storage" parent="1" edge="1" source="core" target="workspace-db" value="SQL · v2" style="rounded=1;html=1;endArrow=open;strokeWidth=1.6;strokeColor=#6D89A5;fontSize=13;fontColor=#C9D7E5;labelBackgroundColor=#182331;noEdgeStyle=1;exitX=1;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;labelPlacement=auto;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="postgres-layout" parent="1" vertex="1" value="&lt;b&gt;PostgreSQL в Compose&lt;/b&gt; · auth, bff и core находятся на одном сервере. Рабочая база предприятия использует настроенный узел." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=middle;"><mxGeometry x="30" y="554" width="1208" height="46" as="geometry"/></mxCell>
-        <mxCell id="migrations" parent="1" vertex="1" value="&lt;b&gt;Миграции при запуске&lt;/b&gt; · core-migrate и bff-migrate готовят базы сервисов. Рабочая база мигрирует при создании предприятия." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=middle;"><mxGeometry x="30" y="606" width="1208" height="46" as="geometry"/></mxCell>
+        <mxCell id="postgres-layout" parent="1" vertex="1" value="&lt;b&gt;PostgreSQL в Compose&lt;/b&gt; · auth, bff и core находятся на одном сервере. Рабочая база предприятия использует настроенный узел." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=middle;"><mxGeometry x="30" y="569" width="1208" height="46" as="geometry"/></mxCell>
+        <mxCell id="migrations" parent="1" vertex="1" value="&lt;b&gt;Миграции при запуске&lt;/b&gt; · core-migrate и bff-migrate готовят базы сервисов. Рабочая база мигрирует при создании предприятия." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=middle;"><mxGeometry x="30" y="621" width="1208" height="46" as="geometry"/></mxCell>
       </root>
     </mxGraphModel>
   </diagram>

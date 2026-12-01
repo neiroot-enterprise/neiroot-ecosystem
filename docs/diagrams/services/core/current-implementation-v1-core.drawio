@@ -8,11 +8,11 @@
         <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Ядро (Core) · API v1" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=30;fontStyle=1;fontColor=#F1F5F9;">
           <mxGeometry x="28" y="15" width="885" height="46" as="geometry" />
         </mxCell>
-        <mxCell id="note" parent="1" vertex="1" value="API сайта через Web BFF. Состав меню показан в исходном порядке. Статус экранов указан внутри каждого модуля." style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=18;fontColor=#C9D7E5;">
-          <mxGeometry x="28" y="61" width="1400" height="36" as="geometry" />
+        <mxCell id="note" parent="1" vertex="1" value="Когда сайт отправляет запрос API v1 через Web BFF, Core проверяет токен и передаёт запрос в «Мою экосистему» или «Настройки». Эти модули обрабатывают справочники, доступ и личный порядок меню в общей базе PostgreSQL. «Деньги» и «Продажи» открывают заглушки." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
+          <mxGeometry x="28" y="61" width="1400" height="62" as="geometry" />
         </mxCell>
         <mxCell id="core" parent="1" value="&lt;b&gt;Core · модульный монолит&lt;/b&gt;&lt;br&gt;Go · chi/net/http · PostgreSQL core" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#171B1E;whiteSpace=wrap;strokeColor=#48627C;strokeWidth=1.5;fillColor=#CCD7E3;rounded=0;container=1;collapsible=0;align=left;verticalAlign=top;spacingLeft=15;spacingTop=10;" vertex="1">
-          <mxGeometry as="geometry" x="25" y="283" width="1500" height="1065" />
+          <mxGeometry as="geometry" x="25" y="308" width="1500" height="1065" />
         </mxCell>
         <mxCell id="core-mark" parent="core" value="" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#171B1E;whiteSpace=wrap;strokeColor=#48627C;strokeWidth=1.5;fillColor=#B5C6D8;shape=component;jettyWidth=6;jettyHeight=4;connectable=0;" vertex="1">
           <mxGeometry as="geometry" x="1460" y="15" width="23" height="19" />
@@ -33,7 +33,7 @@
           <mxGeometry as="geometry" x="1130" y="202" width="350" height="344" />
         </mxCell>
         <mxCell id="db" parent="1" value="&lt;b&gt;PostgreSQL · core&lt;/b&gt;&lt;br&gt;Схемы ecosystem, money, sales, settings&lt;br&gt;Общая транзакция для ecosystem и settings · RLS" style="fontFamily=Arial;html=1;fontSize=16;fontColor=#171B1E;whiteSpace=wrap;strokeColor=#48627C;strokeWidth=1.5;fillColor=#B5C6D8;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;" vertex="1">
-          <mxGeometry as="geometry" x="1096" y="1399" width="440" height="106" />
+          <mxGeometry as="geometry" x="1096" y="1424" width="440" height="106" />
         </mxCell>
         <mxCell id="http-company" parent="core" source="http" target="company" edge="1" value="API сотрудников и структуры" style="html=1;noEdgeStyle=1;rounded=1;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;labelBackgroundColor=#CCD7E3;fontSize=15;endArrow=open;exitPerimeter=0;entryPerimeter=0;exitX=0;exitY=0.5;entryX=0.5;entryY=0;labelPlacement=auto;">
           <mxGeometry as="geometry" relative="1">
@@ -99,13 +99,13 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="bff" parent="1" vertex="1" value="&lt;b&gt;Web BFF&lt;/b&gt;&lt;br&gt;Проксирует запросы приложения" style="html=1;whiteSpace=wrap;fontFamily=Arial;align=center;verticalAlign=middle;fontSize=16;fontColor=#171B1E;strokeColor=#48627C;fillColor=#B5C6D8;strokeWidth=1.5;">
-          <mxGeometry as="geometry" x="365" y="113" width="330" height="76" />
+          <mxGeometry as="geometry" x="365" y="138" width="330" height="76" />
         </mxCell>
         <mxCell id="bff-glyph" parent="bff" vertex="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;align=center;verticalAlign=middle;fontSize=16;fontColor=#171B1E;strokeColor=#48627C;fillColor=#B5C6D8;strokeWidth=1.5;shape=component;jettyWidth=5;jettyHeight=3;">
           <mxGeometry as="geometry" x="301" y="7" width="18" height="15" />
         </mxCell>
         <mxCell id="keycloak" parent="1" vertex="1" value="&lt;b&gt;Keycloak&lt;/b&gt;&lt;br&gt;Ключи токенов и API учётных записей" style="html=1;whiteSpace=wrap;fontFamily=Arial;align=center;verticalAlign=middle;fontSize=16;fontColor=#171B1E;strokeColor=#48627C;fillColor=#B5C6D8;strokeWidth=1.5;">
-          <mxGeometry as="geometry" x="872" y="113" width="375" height="76" />
+          <mxGeometry as="geometry" x="872" y="138" width="375" height="76" />
         </mxCell>
         <mxCell id="keycloak-glyph" parent="keycloak" vertex="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;align=center;verticalAlign=middle;fontSize=16;fontColor=#171B1E;strokeColor=#48627C;fillColor=#B5C6D8;strokeWidth=1.5;shape=component;jettyWidth=5;jettyHeight=3;">
           <mxGeometry as="geometry" x="346" y="7" width="18" height="15" />

@@ -2,7 +2,9 @@
 
 **Действующий архитектурный план ядра** · [draw.io](../../diagrams/services/core/current-plan-core.drawio) · [PNG](../../diagrams/services/core/current-plan-core.png)
 
-**Текущая реализация — Ядро (Core) · API v2** · [draw.io](../../diagrams/services/core/current-implementation-core.drawio) · [PNG](../../diagrams/services/core/current-implementation-core.png)
+**Текущая реализация — Ядро (Core) · создание предприятия v2** · [draw.io](../../diagrams/services/core/current-implementation-core.drawio) · [PNG](../../diagrams/services/core/current-implementation-core.png)
+
+**Текущая реализация — Ядро (Core) · личная экосистема v2** · [draw.io](../../diagrams/services/core/current-implementation-personal-ecosystem-core.drawio) · [PNG](../../diagrams/services/core/current-implementation-personal-ecosystem-core.png)
 
 **Эталонный архитектурный план ядра · утверждённая редакция 3** · [draw.io](../../diagrams/services/core/reference-plan-core.drawio) · [PNG](../../diagrams/services/core/reference-plan-core.png)
 
