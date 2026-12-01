@@ -27,7 +27,7 @@ export type Module = {
 };
 export const modules: Module[] = [
   {
-    id: "company",
+    id: "ecosystem",
     name: "Моя экосистема",
     icon: Building2,
     sections: [

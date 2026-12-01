@@ -6,7 +6,7 @@ import (
 	"encoding/hex"
 	"neiroot/internal/platform"
 	"neiroot/internal/security"
-	company "neiroot/services/core/internal/modules/company/application"
+	ecosystem "neiroot/services/core/internal/modules/ecosystem/application"
 	"neiroot/services/core/internal/modules/settings/domain"
 	"strings"
 	"time"
@@ -74,11 +74,11 @@ func (s *Service) Authorize(ctx context.Context, tenant, subject string, manage 
 func (s *Service) EnsureGrant(ctx context.Context, tenant, employee, email, role string) error {
 	return s.Repo.EnsureGrant(ctx, tenant, employee, email, domain.Role(role), "")
 }
-func (s *Service) Grants(ctx context.Context, tenant string, ids []string) (map[string]company.Grant, error) {
+func (s *Service) Grants(ctx context.Context, tenant string, ids []string) (map[string]ecosystem.Grant, error) {
 	items, err := s.Repo.Grants(ctx, tenant, ids)
-	result := map[string]company.Grant{}
+	result := map[string]ecosystem.Grant{}
 	for id, g := range items {
-		result[id] = company.Grant{Role: string(g.Role), InvitationState: g.InvitationState}
+		result[id] = ecosystem.Grant{Role: string(g.Role), InvitationState: g.InvitationState}
 	}
 	return result, err
 }

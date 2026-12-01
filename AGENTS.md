@@ -58,8 +58,8 @@
 ## Ключевые пути и примеры
 
 - apps/web/src/app/Application.tsx — маршруты и общая оболочка приложения.
-- apps/web/src/features/company/Employees.tsx — актуальные список, создание и карточка сотрудников.
-- apps/web/src/features/company/EmployeeAssignments.tsx — назначения сотрудника.
+- apps/web/src/features/ecosystem/Employees.tsx — актуальные список, создание и карточка сотрудников.
+- apps/web/src/features/ecosystem/EmployeeAssignments.tsx — назначения сотрудника.
 - apps/web/src/shared/ui/ — общие компоненты интерфейса.
 - apps/web/src/shared/styles/theme.css и globals.css — текущая тема приложения и её подключение к Tailwind.
 - infra/keycloak/themes/neiroot/login/ — тема входа Keycloak.

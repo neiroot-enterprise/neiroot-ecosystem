@@ -49,8 +49,8 @@ test('Real personal navigation: persistence, browser gestures, accounts, ecosyst
     expect((await call(other,path(ta)+'/modules','PUT',{items:initial.modules})).status()).toBe(403);
     sql(`INSERT INTO settings.memberships(tenant_id,employee_id,subject,email,role) VALUES('${ta}','${randomUUID()}','${b.id}','${b.email}','user');`);
     await call(page,'/api/v1/session/tenant','POST',{tenantId:ta});
-    await page.goto(base+'/company/employees');
-    const source=page.locator('[data-move-list="company"][data-move-id="employees"]');await expect(source).toBeEnabled();
+    await page.goto(base+'/ecosystem/employees');
+    const source=page.locator('[data-move-list="ecosystem"][data-move-id="employees"]');await expect(source).toBeEnabled();
     await source.press('Space');await page.keyboard.press('ArrowUp');await page.keyboard.press('ArrowUp');await page.keyboard.press('Enter');
     await expect(page.getByRole('status')).toHaveText('Порядок меню сохранён.');
     const company=['employees','structure','businesses','organizations','contracts','counterparties','partners'];
@@ -65,13 +65,13 @@ test('Real personal navigation: persistence, browser gestures, accounts, ecosyst
     expect(await(await call(other,path(tb))).json()).toEqual(initial);
     expect((await call(other,path(ta)+'/modules/money/sections','PUT',{items:['payroll','cash','banks','loans']})).status()).toBe(200);
     expect((await(await call(other,path(tb))).json()).sections.money).toEqual(initial.sections.money);
-    const device=await login(a.email);await device.goto(base+'/company/employees');
-    await expect(device.locator('[data-move-list="company"][data-move-id="employees"]')).toBeEnabled();
-    expect(await device.locator('[data-nav-list="modules"]').evaluateAll(elements=>elements.map(el=>el.getAttribute('data-nav-id')))).toEqual(savedModules);
-    expect(await device.locator('[data-nav-list="company"]').evaluateAll(elements=>elements.map(el=>el.getAttribute('data-nav-id')))).toEqual(company);
+    const device=await login(a.email);await device.goto(base+'/ecosystem/employees');
+    await expect(device.locator('[data-move-list="ecosystem"][data-move-id="employees"]')).toBeEnabled();
+    expect(await device.locator('[data-nav-list="modules"]').evaluateAll(elements=>elements.map(el=>el.getAttribute('data-nav-id')))).toEqual(['settings','ecosystem','sales','money']);
+    expect(await device.locator('[data-nav-list="ecosystem"]').evaluateAll(elements=>elements.map(el=>el.getAttribute('data-nav-id')))).toEqual(company);
     expect((await call(device,path(ta)+'/modules','PUT',{items:['money','company','sales','settings']})).status()).toBe(200);
     await page.reload();await expect(source).toBeEnabled();
-    expect(await page.locator('[data-nav-list="modules"]').evaluateAll(elements=>elements.map(el=>el.getAttribute('data-nav-id')))).toEqual(['money','company','sales','settings']);
+    expect(await page.locator('[data-nav-list="modules"]').evaluateAll(elements=>elements.map(el=>el.getAttribute('data-nav-id')))).toEqual(['money','ecosystem','sales','settings']);
     for(const items of [[],['company','company'],['unknown']])expect((await call(page,path(ta)+'/modules','PUT',{items})).status()).toBe(422);
     expect((await call(page,path(ta)+'/modules/company/sections','PUT',{items:['catalog']})).status()).toBe(422);
     expect((await call(page,path(ta)+'/modules/unknown/sections','PUT',{items:['catalog']})).status()).toBe(422);
@@ -85,7 +85,7 @@ test('Real personal navigation: persistence, browser gestures, accounts, ecosyst
     await page.screenshot({path:'test-results/navigation-real-mobile.png',animations:'disabled'});
   } finally {
     for(const context of contexts)await context.close();
-    for(const tenant of tenants){if(!/^[a-f0-9-]{36}$/.test(tenant))throw Error('Invalid synthetic cleanup tenant');sql(`BEGIN;DELETE FROM settings.invitations WHERE tenant_id='${tenant}';DELETE FROM settings.memberships WHERE tenant_id='${tenant}';DELETE FROM company.employees WHERE tenant_id='${tenant}';DELETE FROM settings.tenants WHERE id='${tenant}';COMMIT;`);}
+    for(const tenant of tenants){if(!/^[a-f0-9-]{36}$/.test(tenant))throw Error('Invalid synthetic cleanup tenant');sql(`BEGIN;DELETE FROM settings.invitations WHERE tenant_id='${tenant}';DELETE FROM settings.memberships WHERE tenant_id='${tenant}';DELETE FROM ecosystem.employees WHERE tenant_id='${tenant}';DELETE FROM settings.tenants WHERE id='${tenant}';COMMIT;`);}
     for(const {id} of accounts){const response=await fetch(base+'/auth/admin/realms/neiroot/users/'+id,{method:'DELETE',headers:{Authorization:'Bearer '+await token()}});if(!response.ok)throw Error('Synthetic account cleanup failed');}
   }
 });

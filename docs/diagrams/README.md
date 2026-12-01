@@ -12,7 +12,7 @@
 | Действующий архитектурный план | `current-plan-<объект>` | `current-plan-platform.png` |
 | Текущая реализация | `current-implementation-<объект>` | `current-implementation-platform.png` |
 
-В конце имени подставляем идентификатор объекта из каталога. Для платформы это `platform`, для ядра — `core`, для другого сервиса или модуля — имя его папки, например `logistics` или `settings`. У исходника draw.io и его изображений PNG и SVG общее базовое имя. Для детальной схемы одного объекта перед его идентификатором добавляем название сценария. Если нужно различить версии API в именах файлов текущей реализации, указываем версию после `current-implementation-`, например `current-implementation-v1-company`. На эталонном архитектурном плане, ожидающем решения владельцев, рядом с заголовком ставим пометку «На рассмотрении».
+В конце имени подставляем идентификатор объекта из каталога. Для платформы это `platform`, для ядра — `core`, для другого сервиса или модуля — имя его папки, например `logistics` или `settings`. У исходника draw.io и его изображений PNG и SVG общее базовое имя. Для детальной схемы одного объекта перед его идентификатором добавляем название сценария. Если нужно различить версии API в именах файлов текущей реализации, указываем версию после `current-implementation-`, например `current-implementation-v1-ecosystem`. На эталонном архитектурном плане, ожидающем решения владельцев, рядом с заголовком ставим пометку «На рассмотрении».
 
 Правила действуют для всех архитектурных представлений в каталоге. При изменении названия вместе обновляем исходник, заголовок на холсте, экспортированные изображения и ссылки в вики.
 
@@ -34,7 +34,7 @@
 | [Web](#текущая-реализация-web) | В составе платформы | API v1 · [draw.io](platform/current-implementation-web.drawio) · [PNG](platform/current-implementation-web.png) | В составе платформы |
 | [Core](#схемы-core) | [draw.io](services/core/current-plan-core.drawio) · [PNG](services/core/current-plan-core.png) | API v2 · [draw.io](services/core/current-implementation-core.drawio) · [PNG](services/core/current-implementation-core.png) | [draw.io](services/core/reference-plan-core.drawio) · [PNG](services/core/reference-plan-core.png) |
 | BFF | [draw.io](services/bff/current-plan-bff.drawio) · [PNG](services/bff/current-plan-bff.png) | API v1 · [draw.io](services/bff/current-implementation-v1-bff.drawio) · [PNG](services/bff/current-implementation-v1-bff.png) | — |
-| company | [draw.io](services/core/modules/company/current-plan-company.drawio) · [PNG](services/core/modules/company/current-plan-company.png) | API v1 · [draw.io](services/core/modules/company/current-implementation-v1-company.drawio) · [PNG](services/core/modules/company/current-implementation-v1-company.png) | — |
+| ecosystem | [draw.io](services/core/modules/ecosystem/current-plan-ecosystem.drawio) · [PNG](services/core/modules/ecosystem/current-plan-ecosystem.png) | API v1 · [draw.io](services/core/modules/ecosystem/current-implementation-v1-ecosystem.drawio) · [PNG](services/core/modules/ecosystem/current-implementation-v1-ecosystem.png) | — |
 | money | [draw.io](services/core/modules/money/current-plan-money.drawio) · [PNG](services/core/modules/money/current-plan-money.png) | Заглушки в меню сайта · [draw.io](services/core/modules/money/current-implementation-v1-money.drawio) · [PNG](services/core/modules/money/current-implementation-v1-money.png) | — |
 | sales | [draw.io](services/core/modules/sales/current-plan-sales.drawio) · [PNG](services/core/modules/sales/current-plan-sales.png) | Заглушки в меню сайта · [draw.io](services/core/modules/sales/current-implementation-v1-sales.drawio) · [PNG](services/core/modules/sales/current-implementation-v1-sales.png) | — |
 | settings | [draw.io](services/core/modules/settings/current-plan-settings.drawio) · [PNG](services/core/modules/settings/current-plan-settings.png) | API v1 · [draw.io](services/core/modules/settings/current-implementation-v1-settings.drawio) · [PNG](services/core/modules/settings/current-implementation-v1-settings.png) | — |
@@ -56,7 +56,7 @@
 
 **Публикации действующего архитектурного плана.** Платформа — [PNG](platform/current-plan-platform.png) и [PDF](../../output/pdf/current-plan-platform.pdf). Core — [PNG](services/core/current-plan-core.png) и [PDF](../../output/pdf/current-plan-core.pdf). Исходники указаны в столбце «Действующий архитектурный план».
 
-**История переноса.** [Платформа v0.9](architecture.drawio) и [Core v0.3](core-architecture.drawio) сохраняют прежний обзор с предложениями и целевыми зависимостями. В плане платформы возможная связь AI-продажника с арендой оставлена открытой. Средства кеширования, мониторинга, резервирования и поставщик S3 уточняются на профильном этапе. Основания для планов — [архитектура](../architecture.md), [состав Core](../core-architecture.md), [решения](../decisions.md) и [модель графа company](../services/core/modules/company/ecosystem-graph.md). Для реализации сверять [Compose](../../compose.yml), [сборку модулей Core](../../services/core/main.go), [BFF](../../services/bff/main.go) и миграции. У money и sales пока есть пакеты и схемы БД, прикладные сценарии отложены.
+**История переноса.** [Платформа v0.9](architecture.drawio) и [Core v0.3](core-architecture.drawio) сохраняют прежний обзор с предложениями и целевыми зависимостями. В плане платформы возможная связь AI-продажника с арендой оставлена открытой. Средства кеширования, мониторинга, резервирования и поставщик S3 уточняются на профильном этапе. Основания для планов — [архитектура](../architecture.md), [состав Core](../core-architecture.md), [решения](../decisions.md) и [модель графа ecosystem](../services/core/modules/ecosystem/ecosystem-graph.md). Для реализации сверять [Compose](../../compose.yml), [сборку модулей Core](../../services/core/main.go), [BFF](../../services/bff/main.go) и миграции. У money и sales пока есть пакеты и схемы БД, прикладные сценарии отложены.
 
 ## Схемы платформы
 
@@ -97,6 +97,8 @@
 
 ## Схемы Core
 
+На обоих архитектурных планах ядра показаны общий реестр и рабочие базы предприятий. Для выбранного предприятия Core обращается к его отдельной логической базе. На эталонном архитектурном плане А и Б приведены как пример. [Решение о модели хранения](../decisions.md#30-ноября-2026--модель-хранения-первого-выпуска).
+
 **Текущая реализация — Ядро (Core) · создание предприятия по API v2.** Резервирование ID, подготовка рабочей базы и повтор запроса после сбоя. [Последовательность в draw.io](services/core/current-implementation-create-enterprise-core.drawio) · [Открыть PNG](services/core/current-implementation-create-enterprise-core.png).
 
 ![Текущая реализация — Ядро (Core) · создание предприятия по API v2](services/core/current-implementation-create-enterprise-core.png)
@@ -111,7 +113,7 @@
 
 [Открыть PNG](services/core/current-implementation-core.png) · [Редактировать в draw.io](services/core/current-implementation-core.drawio)
 
-Оба API работают в одном процессе Core. Для API v1 доступен [исходник обзора](services/core/current-implementation-v1-core.drawio) и схемы модулей [«Моя экосистема»](services/core/modules/company/current-implementation-v1-company.png) и [«Настройки»](services/core/modules/settings/current-implementation-v1-settings.png). [Маршруты и подключение адаптеров](../../services/core/main.go).
+Оба API работают в одном процессе Core. [Обзор API v1 в draw.io](services/core/current-implementation-v1-core.drawio) · [PNG](services/core/current-implementation-v1-core.png) · [«Моя экосистема»](services/core/modules/ecosystem/current-implementation-v1-ecosystem.png) · [«Настройки»](services/core/modules/settings/current-implementation-v1-settings.png) · [Маршруты и подключение адаптеров](../../services/core/main.go).
 
 ### Действующий архитектурный план Core
 
@@ -121,28 +123,28 @@
 
 ### Эталонный архитектурный план Core
 
-![Эталонный архитектурный план ядра · утверждённая редакция 2 · общий реестр и базы отдельных предприятий](services/core/reference-plan-core.png)
+![Эталонный архитектурный план ядра · утверждённая редакция 3 · общий реестр и базы отдельных предприятий](services/core/reference-plan-core.png)
 
 [Открыть PNG](services/core/reference-plan-core.png) · [Редактировать в draw.io](services/core/reference-plan-core.drawio)
 
 ## Схемы модулей Core
 
 <details>
-<summary>Моя экосистема · company</summary>
+<summary>Моя экосистема · ecosystem</summary>
 
 Схемы реализации модуля показывают сайт на API v1. Реализованный внутренний сценарий v2 показан на [схеме создания предприятия в Core](services/core/current-implementation-create-enterprise-core.png).
 
-![Текущая реализация — Модуль «Моя экосистема» · API v1](services/core/modules/company/current-implementation-v1-company.png)
+![Текущая реализация — Модуль «Моя экосистема» · API v1](services/core/modules/ecosystem/current-implementation-v1-ecosystem.png)
 
-[Открыть PNG](services/core/modules/company/current-implementation-v1-company.png) · [Редактировать в draw.io](services/core/modules/company/current-implementation-v1-company.drawio)
+[Открыть PNG](services/core/modules/ecosystem/current-implementation-v1-ecosystem.png) · [Редактировать в draw.io](services/core/modules/ecosystem/current-implementation-v1-ecosystem.drawio)
 
-![Текущая реализация — Модуль «Моя экосистема» · API v1 · техническая схема](services/core/modules/company/current-implementation-v1-technical-company.png)
+![Текущая реализация — Модуль «Моя экосистема» · API v1 · техническая схема](services/core/modules/ecosystem/current-implementation-v1-technical-ecosystem.png)
 
-[Открыть техническую схему в PNG](services/core/modules/company/current-implementation-v1-technical-company.png) · [Редактировать в draw.io](services/core/modules/company/current-implementation-v1-technical-company.drawio)
+[Открыть техническую схему в PNG](services/core/modules/ecosystem/current-implementation-v1-technical-ecosystem.png) · [Редактировать в draw.io](services/core/modules/ecosystem/current-implementation-v1-technical-ecosystem.drawio)
 
-![Моя экосистема · Действующий архитектурный план](services/core/modules/company/current-plan-company.png)
+![Моя экосистема · Действующий архитектурный план](services/core/modules/ecosystem/current-plan-ecosystem.png)
 
-[Открыть PNG](services/core/modules/company/current-plan-company.png) · [Редактировать в draw.io](services/core/modules/company/current-plan-company.drawio)
+[Открыть PNG](services/core/modules/ecosystem/current-plan-ecosystem.png) · [Редактировать в draw.io](services/core/modules/ecosystem/current-plan-ecosystem.drawio)
 
 </details>
 

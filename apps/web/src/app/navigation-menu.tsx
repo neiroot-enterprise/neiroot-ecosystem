@@ -15,6 +15,9 @@ type Transfer = { list: string; id: string; name: string; items: string[]; origi
 const defaultSections = Object.fromEntries(modules.map(module => [module.id, module.sections.map(([id]) => id)]));
 const defaults: Preferences = { modules: modules.map(module => module.id), sections: defaultSections };
 
+const fromV1Module = (id: string) => id === "company" ? "ecosystem" : id;
+const toV1Module = (id: string) => id === "ecosystem" ? "company" : id;
+
 function move(items: string[], id: string, to: number): string[] {
   const result = items.filter(item => item !== id);
   result.splice(Math.max(0, Math.min(to, result.length)), 0, id);
@@ -29,7 +32,20 @@ export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFol
   const client = useQueryClient();
   const key = ["navigation", subject, tenantId];
   const base = `/api/v1/tenants/${tenantId}/me/navigation`;
-  const query = useQuery({ queryKey: key, queryFn: ({ signal }) => api<Preferences>(base, { signal }), staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: false, refetchOnReconnect: false });
+  const query = useQuery({
+    queryKey: key,
+    queryFn: async ({ signal }) => {
+      const { modules, sections } = await api<Preferences>(base, { signal });
+      return {
+        modules: modules.map(fromV1Module),
+        sections: Object.fromEntries(Object.entries(sections).map(([id, items]) => [fromV1Module(id), items])),
+      };
+    },
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
   const [openModule, setOpenModule] = useState(selectedId ?? "");
   const [overrides, setOverrides] = useState<Record<string, string[]>>({});
   const [pending, setPending] = useState<Set<string>>(new Set());
@@ -69,10 +85,14 @@ export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFol
     setOverrides(previous => ({ ...previous, [list]: items }));
     setError("");
     try {
-      const response = await api<Order>(list === "modules" ? `${base}/modules` : `${base}/modules/${list}/sections`, { method: "PUT", body: JSON.stringify({ items }) });
+      const isModuleList = list === "modules";
+      const response = await api<Order>(isModuleList ? `${base}/modules` : `${base}/modules/${toV1Module(list)}/sections`, {
+        method: "PUT",
+        body: JSON.stringify({ items: isModuleList ? items.map(toV1Module) : items }),
+      });
       client.setQueryData<Preferences>(key, previous => {
         const current = previous ?? defaults;
-        return list === "modules" ? { ...current, modules: response.items } : { ...current, sections: { ...current.sections, [list]: response.items } };
+        return isModuleList ? { ...current, modules: response.items.map(fromV1Module) } : { ...current, sections: { ...current.sections, [list]: response.items } };
       });
       if (mounted.current) setMessage("Порядок меню сохранён.");
     } catch {

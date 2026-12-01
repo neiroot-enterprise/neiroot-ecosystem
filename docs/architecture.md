@@ -121,4 +121,4 @@ Neiroot Ecosystem проектируется для большого числа 
 
 ## Реализованный первый этап
 
-Traefik/web/BFF/core/Keycloak/PostgreSQL входят в общий контейнерный стек. Redis/NATS/ClickHouse/другие сервисы на общей схеме остаются будущей архитектурой. В core schema company владеет сотрудниками, settings — tenant/членством/приглашениями/ролями; общая транзакция передаётся через порт UOW, чужие таблицы не читаются. Детали — [access-model.md](access-model.md), [mvp.md](mvp.md).
+Traefik/web/BFF/core/Keycloak/PostgreSQL входят в общий контейнерный стек. Redis/NATS/ClickHouse/другие сервисы на общей схеме остаются будущей архитектурой. В core schema ecosystem владеет сотрудниками, settings — tenant/членством/приглашениями/ролями; общая транзакция передаётся через порт UOW, чужие таблицы не читаются. Детали — [access-model.md](access-model.md), [mvp.md](mvp.md).

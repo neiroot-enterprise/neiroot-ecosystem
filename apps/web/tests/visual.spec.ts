@@ -106,7 +106,7 @@ test("desktop shell, expanded and collapsed Sidebar, placeholders", async ({
       email: "another-employee@example.test",
     },
   ]);
-  await page.goto("/company/employees");
+  await page.goto("/ecosystem/employees");
   await expect(
     page.getByRole("heading", { name: "Сотрудники", exact: true }),
   ).toBeVisible();
@@ -225,7 +225,7 @@ test("desktop shell, expanded and collapsed Sidebar, placeholders", async ({
 
 test("dark theme is saved and restored", async ({ page }) => {
   await fixture(page);
-  await page.goto("/company/employees");
+  await page.goto("/ecosystem/employees");
   await page.getByRole("button", { name: "Включить тёмную тему" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
   await page.screenshot({
@@ -249,7 +249,7 @@ test("form validates input and preserves fields on API refusal", async ({
   page,
 }) => {
   await fixture(page);
-  await page.goto("/company/employees/new");
+  await page.goto("/ecosystem/employees/new");
   await page
     .getByRole("button", { name: "Создать сотрудника", exact: true })
     .click();
@@ -290,7 +290,7 @@ test("invitation error keeps cancellation in the header and supports retry", asy
       code: "unavailable", message: "Сервис временно недоступен", requestId: "synthetic-request",
     } });
   });
-  await page.goto(`/company/employees/${employee.id}`);
+  await page.goto(`/ecosystem/employees/${employee.id}`);
   const connection = page.getByRole("region", { name: "Подключение сотрудника", exact: true });
   const header = connection.locator('[data-slot="card-header"]');
   const content = connection.locator('[data-slot="card-content"]');
@@ -321,7 +321,7 @@ test("invitation success dialog copies the URL and opens either destination", as
     await route.fulfill({ status: 201, json: { employee, invitationUrl } });
   });
   for (const destination of ["Карточка сотрудника", "Список сотрудников"]) {
-    await page.goto("/company/employees/new");
+    await page.goto("/ecosystem/employees/new");
     await page.getByLabel("Фамилия *", { exact: true }).fill(employee.lastName);
     await page.getByLabel("Имя *", { exact: true }).fill(employee.firstName);
     await page.getByLabel("Телефон *", { exact: true }).fill(employee.phone);
@@ -340,7 +340,7 @@ test("invitation success dialog copies the URL and opens either destination", as
     await page.evaluate(() => navigator.clipboard.writeText("replacement fixture"));
     await expect(dialog.getByRole("button", { name: "Копировать ссылку" })).toBeVisible();
     await dialog.getByRole("link", { name: destination }).click();
-    const path = destination === "Карточка сотрудника" ? `/company/employees/${employee.id}` : "/company/employees";
+    const path = destination === "Карточка сотрудника" ? `/ecosystem/employees/${employee.id}` : "/ecosystem/employees";
     await expect(page).toHaveURL(new URL(path, page.url()).href);
     await expect(dialog).toHaveCount(0);
   }
@@ -350,7 +350,7 @@ test("user cannot create or change access, employee card is readable", async ({
   page,
 }) => {
   await fixture(page, "user");
-  await page.goto(`/company/employees/${employee.id}?tab=access`);
+  await page.goto(`/ecosystem/employees/${employee.id}?tab=access`);
   await expect(
     page.getByRole("heading", { name: "Тестовый Сотрудник", exact: true }),
   ).toBeVisible();
@@ -434,7 +434,7 @@ test("account profile matches the employee card layout in both themes", async ({
     await page.setViewportSize({ width, height: 900 });
     for (const theme of ["light", "dark"]) {
       await page.evaluate(theme => localStorage.setItem("neiroot-theme", theme), theme);
-      await page.goto(`/company/employees/${employee.id}`);
+      await page.goto(`/ecosystem/employees/${employee.id}`);
       const reference = await geometry();
       await page.goto("/account/profile");
       expect(await geometry()).toEqual(reference);
@@ -446,7 +446,7 @@ test("account profile matches the employee card layout in both themes", async ({
 
 test("inline personal data preview keeps the card and all five fields in place", async ({ page }) => {
   await fixture(page);
-  await page.goto(`/company/employees/${employee.id}`);
+  await page.goto(`/ecosystem/employees/${employee.id}`);
   const card = page.getByRole("region", { name: "Личные данные", exact: true });
   const name = card.getByLabel("Имя", { exact: true });
   const save = card.getByRole("button", { name: "Сохранить", exact: true });
@@ -491,7 +491,7 @@ test("390 px mobile cards and keyboard drawer have no horizontal overflow", asyn
 }) => {
   await fixture(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/company/employees");
+  await page.goto("/ecosystem/employees");
   await expect(
     page.getByRole("heading", { name: "Сотрудники", exact: true }),
   ).toBeVisible();
@@ -542,7 +542,7 @@ test("390 px mobile cards and keyboard drawer have no horizontal overflow", asyn
 
 test("dirty form requires confirmation before navigation", async ({ page }) => {
   await fixture(page);
-  await page.goto("/company/employees/new");
+  await page.goto("/ecosystem/employees/new");
   await page
     .getByLabel("Фамилия *", { exact: true })
     .fill("Несохранённая карточка");
@@ -577,7 +577,7 @@ test("dirty form requires confirmation before navigation", async ({ page }) => {
 
 test("employee avatar can be previewed, saved and removed", async ({ page }) => {
   await fixture(page);
-  await page.goto(`/company/employees/${employee.id}`);
+  await page.goto(`/ecosystem/employees/${employee.id}`);
   await page.getByRole("button", { name: "Изменить фото сотрудника" }).click();
   await expect(page.getByRole("dialog", { name: "Фото сотрудника" })).toBeVisible();
   await page.getByLabel("Выбрать фотографию", { exact: true }).setInputFiles({
@@ -629,7 +629,7 @@ test("column settings toggle table fields, preserve label spacing and survive re
   }));
 
   for (const [section, label] of [['employees', 'Телефон'], ['businesses', 'Состояние'], ['organizations', 'ИНН']]) {
-    await page.goto(`/company/${section}`);
+    await page.goto(`/ecosystem/${section}`);
     const settings = page.getByRole('button', { name: 'Настроить столбцы' });
     const checkbox = page.getByRole('menuitemcheckbox', { name: label, exact: true });
     const table = page.getByRole('table');
@@ -672,7 +672,7 @@ test("column settings toggle table fields, preserve label spacing and survive re
 
 test("employee list uses the compact header with a responsive search field", async ({ page }) => {
   await fixture(page);
-  await page.goto("/company/employees");
+  await page.goto("/ecosystem/employees");
   const search = page.getByRole("textbox", { name: "Поиск сотрудников", exact: true });
   const header = page.locator('[data-slot="card-header"]').filter({ has: search });
   const card = page.locator('[data-employee-list] > [data-slot="card"]');
@@ -720,7 +720,7 @@ test("employee pagination restores scroll when returning from a shorter page", a
       total: 28, limit: 25, offset
     } });
   });
-  await page.goto("/company/employees");
+  await page.goto("/ecosystem/employees");
   await page.getByRole("button", { name: "Следующая страница", exact: true }).scrollIntoViewIfNeeded();
   const scrollViewport = page.getByRole("region", { name: "Прокрутка списка сотрудников", exact: true });
   const previousScroll = await scrollViewport.evaluate((node) => node.scrollTop);
@@ -738,7 +738,7 @@ test("employee pagination restores scroll when returning from a shorter page", a
 
 test("employee table fits on desktop and email is available in the card", async ({ page }) => {
   await fixture(page);
-  await page.goto("/company/employees");
+  await page.goto("/ecosystem/employees");
   const table = page.getByRole("table");
   const action = table.getByRole("link", { name: `Открыть карточку ${employee.fullName}`, exact: true });
   for (const width of [1280, 1440]) {
@@ -765,7 +765,7 @@ test("employee column widths stay stable when switching page size", async ({ pag
       })), total: 60, limit, offset: 0
     } });
   });
-  await page.goto("/company/employees");
+  await page.goto("/ecosystem/employees");
   const widths = () => page.locator('table[aria-hidden="true"] thead th').evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().width));
   await expect(page.locator("tbody tr")).toHaveCount(25);
   const initial = await widths();
@@ -806,7 +806,7 @@ test("employee search keeps horizontal layout when the page scrollbar disappears
       total: count, limit: 25, offset: 0
     } });
   });
-  await page.goto("/company/employees");
+  await page.goto("/ecosystem/employees");
   await expect(page.locator("tbody tr")).toHaveCount(25);
   const geometry = async () => {
     const elements = [
@@ -878,9 +878,9 @@ for (const catalog of [
   };
   for (const width of [1280,390]) {
     await page.setViewportSize({width,height:900});
-    await page.goto('/company/employees');
+    await page.goto('/ecosystem/employees');
     const reference = await page.getByRole('link',{name:'Добавить сотрудника',exact:true}).first().evaluate(appearance);
-    await page.goto(`/company/${catalog.kind}`);
+    await page.goto(`/ecosystem/${catalog.kind}`);
     const actual = await page.getByRole('button',{name:`Добавить ${catalog.singular}`,exact:true}).evaluate(appearance);
     expect(actual.height).toBe(40);
     expect(actual).toEqual(reference);
@@ -964,13 +964,13 @@ for (const catalog of [
         await page.keyboard.press('ArrowRight');
         await expect(departmentsTab).toBeFocused();
         await page.keyboard.press('Enter');
-        await expect(page).toHaveURL(/\/company\/businesses\/departments$/);
+        await expect(page).toHaveURL(/\/ecosystem\/businesses\/departments$/);
         await expect(departmentsTab).toHaveAttribute('aria-selected','true');
         expect(await tabSpacing()).toEqual({above:8,below:8});
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
         await page.screenshot({path:`test-results/departments-tabs-${width}-${dark?'dark':'light'}.png`,fullPage:true});
         await listTab.click();
-        await expect(page).toHaveURL(/\/company\/businesses$/);
+        await expect(page).toHaveURL(/\/ecosystem\/businesses$/);
         await expect(listTab).toHaveAttribute('aria-selected','true');
       }
     }
@@ -1007,7 +1007,7 @@ for (const kind of ['organizations','businesses']) test(`${kind}: pagination kee
     await route.fulfill({json:{items:items.slice(offset,offset+limit),total:15,limit,offset}});
   });
   await page.setViewportSize({width:390,height:650});
-  await page.goto(`/company/${kind}`);
+  await page.goto(`/ecosystem/${kind}`);
   await expect(page.getByText('Страница 1 из 1',{exact:true})).toBeVisible();
   const state=page.getByRole('combobox',{name:'Состояние',exact:true});
   await state.click();
@@ -1060,12 +1060,12 @@ test('shared list pagination: enterprise requests, filters and compact catalog a
       direction:style.flexDirection,gap:style.gap,font:buttonStyle.fontSize,
       buttonHeight:button.getBoundingClientRect().height,radius:buttonStyle.borderRadius};
   };
-  await page.goto('/company/organizations');
+  await page.goto('/ecosystem/organizations');
   for(const width of [1280,390]) {
     await page.setViewportSize({width,height:900});
     for(const theme of ['light','dark']) {
       await page.evaluate(theme=>localStorage.setItem('neiroot-theme',theme),theme);
-      await page.goto('/company/organizations');
+      await page.goto('/ecosystem/organizations');
       await expect(footer).toBeVisible();
       const reference=await footer.evaluate(appearance);
       const headerAppearance=(element:HTMLElement|SVGElement)=>{
@@ -1080,7 +1080,7 @@ test('shared list pagination: enterprise requests, filters and compact catalog a
           border:getComputedStyle(element).borderBottomWidth};
       };
       const referenceHeader=await page.locator('[data-slot="card-header"]').filter({has:page.getByRole('textbox',{name:'Поиск организаций',exact:true})}).evaluate(headerAppearance);
-      await page.goto('/company/businesses');
+      await page.goto('/ecosystem/businesses');
       await expect(footer).toBeVisible();
       expect(await footer.evaluate(appearance)).toEqual(reference);
       const enterpriseHeader=page.locator('[data-slot="card-header"]').filter({has:page.getByRole('textbox',{name:'Поиск предприятий',exact:true})});

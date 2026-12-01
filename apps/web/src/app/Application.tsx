@@ -85,11 +85,11 @@ import {
   Employees,
   CreateEmployee,
   EmployeeCard,
-} from "@/features/company/Employees";
-import { EmployeeConfirmationSheet } from "@/features/company/employee-confirmation-sheet";
+} from "@/features/ecosystem/Employees";
+import { EmployeeConfirmationSheet } from "@/features/ecosystem/employee-confirmation-sheet";
 import { modules, type Module } from "./navigation-model";
 import { NavigationMenu } from "./navigation-menu";
-import { CatalogPage } from "@/features/company/Catalog";
+import { CatalogPage } from "@/features/ecosystem/Catalog";
 
 const subSections: Record<string, string[]> = {
   cash: ["Список касс", "Движение по кассе"],
@@ -161,7 +161,7 @@ export function Application() {
       await client.cancelQueries();
       client.clear();
       setDirty(false);
-      navigate("/company/employees");
+      navigate("/ecosystem/employees");
       await client.fetchQuery({
         queryKey: ["session"],
         queryFn: () => api<Session>("/api/v1/session"),
@@ -217,7 +217,7 @@ export function Application() {
         session={session.data}
         onAccepted={async () => {
           client.clear();
-          navigate("/company/employees");
+          navigate("/ecosystem/employees");
         }}
       />
     );
@@ -230,13 +230,18 @@ export function Application() {
       <Onboarding
         onCreated={async () => {
           client.clear();
-          navigate("/company/employees");
+          navigate("/ecosystem/employees");
         }}
         fullName={me.fullName}
       />
     );
-  if (location.pathname === "/") return <Navigate to="/company/employees" replace />;
-  if (location.pathname === "/company/catalog" || location.pathname === "/company/catalog/") return <Navigate to={"/sales/catalog" + location.search + location.hash} replace />;
+  if (location.pathname === "/") return <Navigate to="/ecosystem/employees" replace />;
+  if (location.pathname === "/company/catalog" || location.pathname === "/company/catalog/") {
+    return <Navigate to={"/sales/catalog" + location.search + location.hash} replace />;
+  }
+  if (location.pathname === "/company" || location.pathname.startsWith("/company/")) {
+    return <Navigate to={"/ecosystem" + location.pathname.slice("/company".length) + location.search + location.hash} replace />;
+  }
   const segments = location.pathname.split("/").filter(Boolean);
   const selected =
     modules.find((module) => module.id === segments[0]) || modules[0];
@@ -245,7 +250,7 @@ export function Application() {
     selected.sections[0];
   const accountPath = location.pathname.replace(/\/$/, "");
   const isAccountPage = accountPath === profilePath || accountPath === notificationsPath;
-  const isEmployees = !isAccountPage && selected.id === "company" && section[0] === "employees";
+  const isEmployees = !isAccountPage && selected.id === "ecosystem" && section[0] === "employees";
   const defaultOpen = (() => {
     try {
       return localStorage.getItem("neiroot-sidebar-open") !== "false";
@@ -297,7 +302,7 @@ export function Application() {
             ) : (
               <Employees tenant={tenant} />
             )
-          ) : selected.id === "company" &&
+          ) : selected.id === "ecosystem" &&
             (section[0] === "businesses" || section[0] === "organizations") ? (
             <div>
               <CatalogPage

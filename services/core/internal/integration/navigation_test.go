@@ -6,8 +6,8 @@ import (
 	"neiroot/internal/platform"
 	"neiroot/internal/platform/storage"
 	"neiroot/internal/security"
-	companyPG "neiroot/services/core/internal/modules/company/adapters/outbound"
-	company "neiroot/services/core/internal/modules/company/application"
+	ecosystemPG "neiroot/services/core/internal/modules/ecosystem/adapters/outbound"
+	ecosystem "neiroot/services/core/internal/modules/ecosystem/application"
 	settingsPG "neiroot/services/core/internal/modules/settings/adapters/outbound"
 	settings "neiroot/services/core/internal/modules/settings/application"
 	"neiroot/services/core/internal/modules/settings/domain"
@@ -33,7 +33,7 @@ func TestNavigationRealPostgres(t *testing.T) {
 		t.Fatal("requires restricted application role", err)
 	}
 	access := &settings.Service{Repo: &settingsPG.Repository{DB: db}, Tx: db}
-	access.Employees = &company.Service{Repo: &companyPG.Repository{DB: db}, Tx: db, Access: access}
+	access.Employees = &ecosystem.Service{Repo: &ecosystemPG.Repository{DB: db}, Tx: db, Access: access}
 	service := &settings.NavigationService{Repo: &settingsPG.NavigationRepository{DB: db}, Tx: db, Access: access}
 	actor := func(label string) security.Principal {
 		id := platform.UUID()

@@ -373,7 +373,7 @@ test("Real Keycloak + PostgreSQL: registration, credentials, invitations, roles 
         )
       ).status(),
     ).toBe(403);
-    await a.goto(base + `/company/employees/${directID}?tab=access`);
+    await a.goto(base + `/ecosystem/employees/${directID}?tab=access`);
     await a.getByLabel("Роль в экосистеме", { exact: true }).click();
     await a.getByRole("option", { name: "Администратор", exact: true }).click();
     await a

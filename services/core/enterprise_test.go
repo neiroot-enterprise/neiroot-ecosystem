@@ -8,10 +8,12 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 	"neiroot/internal/platform"
 	"neiroot/internal/platform/storage"
-	pg "neiroot/services/core/internal/modules/company/adapters/outbound"
-	app "neiroot/services/core/internal/modules/company/application"
+	pg "neiroot/services/core/internal/modules/ecosystem/adapters/outbound"
+	app "neiroot/services/core/internal/modules/ecosystem/application"
 )
 
 type interruptedPreparation struct{ delegate app.WorkspaceProvisioner }
@@ -56,13 +58,13 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 	_, err = create(keyA, "А")
 	checkStatus(err, 403)
 	var ecosystem string
-	err = db.Pool.QueryRow(ctx, "INSERT INTO company.personal_ecosystems(issuer,subject) VALUES($1,$2) RETURNING id", issuer, subject).Scan(&ecosystem)
+	err = db.Pool.QueryRow(ctx, "INSERT INTO ecosystem.personal_ecosystems(issuer,subject) VALUES($1,$2) RETURNING id", issuer, subject).Scan(&ecosystem)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = create(keyA, "А")
 	checkStatus(err, 403)
-	if _, err = db.Pool.Exec(ctx, "UPDATE company.personal_ecosystems SET name='Test' WHERE id=$1", ecosystem); err != nil {
+	if _, err = db.Pool.Exec(ctx, "UPDATE ecosystem.personal_ecosystems SET name='Test' WHERE id=$1", ecosystem); err != nil {
 		t.Fatal(err)
 	}
 	_, err = service.Create(ctx, "other-issuer", subject, keyA, "А")
@@ -74,7 +76,7 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 		t.Fatal("expected preparation failure")
 	}
 	var reservedID, databaseA string
-	err = db.Pool.QueryRow(ctx, "SELECT id,database_name FROM company.enterprise_registry WHERE ecosystem_id=$1 AND request_key=$2 AND schema_version IS NULL", ecosystem, keyA).Scan(&reservedID, &databaseA)
+	err = db.Pool.QueryRow(ctx, "SELECT id,database_name FROM ecosystem.enterprise_registry WHERE ecosystem_id=$1 AND request_key=$2 AND schema_version IS NULL", ecosystem, keyA).Scan(&reservedID, &databaseA)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +85,7 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 		t.Fatal("expected publication interruption")
 	}
 	var count int
-	err = db.Pool.QueryRow(ctx, "SELECT count(*) FROM company.owned_enterprises WHERE ecosystem_id=$1", ecosystem).Scan(&count)
+	err = db.Pool.QueryRow(ctx, "SELECT count(*) FROM ecosystem.owned_enterprises WHERE ecosystem_id=$1", ecosystem).Scan(&count)
 	if err != nil || count != 0 {
 		t.Fatalf("premature publication: %d %v", count, err)
 	}
@@ -113,8 +115,8 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 	for _, enterprise := range []app.Enterprise{a, results[0]} {
 		var database string
 		var version int64
-		err = db.Pool.QueryRow(ctx, "SELECT database_name,schema_version FROM company.enterprise_registry WHERE id=$1 AND node_id='test'", enterprise.ID).Scan(&database, &version)
-		if err != nil || version < 1 || (database == databaseA) != (enterprise.ID == a.ID) {
+		err = db.Pool.QueryRow(ctx, "SELECT database_name,schema_version FROM ecosystem.enterprise_registry WHERE id=$1 AND node_id='test'", enterprise.ID).Scan(&database, &version)
+		if err != nil || version != 2 || (database == databaseA) != (enterprise.ID == a.ID) {
 			t.Fatalf("placement: %s %d %v", database, version, err)
 		}
 		cfg := db.Pool.Config().ConnConfig.Copy()
@@ -124,14 +126,55 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 		var localID, localIssuer, localSubject string
-		err = workspace.QueryRow(ctx, "SELECT enterprise_id,issuer,subject,(SELECT count(*) FROM company.employees) FROM company.ownership").Scan(&localID, &localIssuer, &localSubject, &count)
+		err = workspace.QueryRow(ctx, "SELECT enterprise_id,issuer,subject,(SELECT count(*) FROM ecosystem.employees) FROM ecosystem.ownership").Scan(&localID, &localIssuer, &localSubject, &count)
 		workspace.Close(ctx)
 		if err != nil || localID != enterprise.ID || localIssuer != issuer || localSubject != subject || count != 0 {
 			t.Fatalf("workspace: %s %s %s %d %v", localID, localIssuer, localSubject, count, err)
 		}
 	}
-	err = db.Pool.QueryRow(ctx, "SELECT count(*) FROM company.owned_enterprises WHERE ecosystem_id=$1 AND role='owner'", ecosystem).Scan(&count)
+	err = db.Pool.QueryRow(ctx, "SELECT count(*) FROM ecosystem.owned_enterprises WHERE ecosystem_id=$1 AND role='owner'", ecosystem).Scan(&count)
 	if err != nil || count != 2 {
 		t.Fatalf("published ownerships: %d %v", count, err)
+	}
+	// Restore A's original schema using Goose. B stays on the current version.
+	ownerConfig, err := pgx.ParseConfig(provision.AdminURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerConfig.Database = databaseA
+	workspace := stdlib.OpenDB(*ownerConfig)
+	defer workspace.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, workspace,
+		os.DirFS("internal/modules/ecosystem/adapters/outbound/enterprise_migrations"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Down(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := workspace.ExecContext(ctx, "INSERT INTO company.employees(id) VALUES ($1)", platform.UUID()); err != nil {
+		t.Fatal(err)
+	}
+	ownerRegistry, err := pgx.Connect(ctx, migrationURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ownerRegistry.Close(ctx)
+	for range 2 {
+		// The second run simulates a workspace commit followed by a lost registry update.
+		if _, err := ownerRegistry.Exec(ctx, "UPDATE ecosystem.enterprise_registry SET schema_version=1 WHERE id=$1", a.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := provision.UpgradePublishedEcosystemSchemas(ctx, ownerRegistry); err != nil {
+			t.Fatal(err)
+		}
+		var upgradedVersion int64
+		if err := ownerRegistry.QueryRow(ctx, "SELECT schema_version FROM ecosystem.enterprise_registry WHERE id=$1", a.ID).Scan(&upgradedVersion); err != nil || upgradedVersion != 2 {
+			t.Fatalf("upgraded registry version: %d %v", upgradedVersion, err)
+		}
+		var localID string
+		if err := workspace.QueryRowContext(ctx, "SELECT enterprise_id,(SELECT count(*) FROM ecosystem.employees) FROM ecosystem.ownership").Scan(&localID, &count); err != nil || localID != a.ID || count != 1 {
+			t.Fatalf("upgraded workspace: %s %d %v", localID, count, err)
+		}
 	}
 }

@@ -25,7 +25,7 @@
             <mxPoint as="offset" x="0" y="-13" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="ports-note" parent="1" vertex="1" value="&lt;b&gt;Внутренние порты Core&lt;/b&gt;&lt;br&gt;Settings получает у Company факты владения и назначений. Решение о разрешении применяется к запрошенному действию в указанном предприятии." style="fontFamily=Arial;html=1;whiteSpace=wrap;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;align=left;spacingLeft=15;spacingRight=15;">
+        <mxCell id="ports-note" parent="1" vertex="1" value="&lt;b&gt;Внутренние порты Core&lt;/b&gt;&lt;br&gt;Settings получает у ecosystem факты владения и назначений. Решение о разрешении применяется к запрошенному действию в указанном предприятии." style="fontFamily=Arial;html=1;whiteSpace=wrap;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;align=left;spacingLeft=15;spacingRight=15;">
           <mxGeometry as="geometry" x="32" y="642" width="893" height="83" />
         </mxCell>
         <mxCell id="work-db" parent="1" vertex="1" value="&lt;b&gt;База предприятия&lt;/b&gt;&lt;br&gt;Правила доступа этого предприятия" style="fontFamily=Arial;html=1;whiteSpace=wrap;fontSize=16;fontColor=#f2f4f6;strokeColor=#86a7c6;fillColor=#203348;strokeWidth=1.5;shape=cylinder3;size=12;boundedLbl=1;backgroundOutline=1;">

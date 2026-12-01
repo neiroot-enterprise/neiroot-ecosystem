@@ -6,9 +6,9 @@ import (
 	"neiroot/internal/platform"
 	"neiroot/internal/platform/storage"
 	"neiroot/internal/security"
-	pg "neiroot/services/core/internal/modules/company/adapters/outbound"
-	app "neiroot/services/core/internal/modules/company/application"
-	"neiroot/services/core/internal/modules/company/domain"
+	pg "neiroot/services/core/internal/modules/ecosystem/adapters/outbound"
+	app "neiroot/services/core/internal/modules/ecosystem/application"
+	"neiroot/services/core/internal/modules/ecosystem/domain"
 	settingsPG "neiroot/services/core/internal/modules/settings/adapters/outbound"
 	settings "neiroot/services/core/internal/modules/settings/application"
 	"os"
@@ -99,7 +99,7 @@ func TestCatalogRealPostgres(t *testing.T) {
 	fail(app.CatalogCommand{Action: "update", Kind: "departments", BusinessID: b.ID, ID: neighbor.ID, Input: app.CatalogInput{Name: name("Дочерний")}})
 	var employeeID string
 	if err = db.Within(ctx, tenant.ID, func(ctx context.Context) error {
-		return db.Q(ctx).QueryRow(ctx, "SELECT id::text FROM company.employees WHERE tenant_id=$1", tenant.ID).Scan(&employeeID)
+		return db.Q(ctx).QueryRow(ctx, "SELECT id::text FROM ecosystem.employees WHERE tenant_id=$1", tenant.ID).Scan(&employeeID)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestCatalogRealPostgres(t *testing.T) {
 	countAssignments(1)
 	if err = db.Within(ctx, tenant.ID, func(ctx context.Context) error {
 		var count int
-		err := db.Q(ctx).QueryRow(ctx, "SELECT count(*) FROM company.department_employees WHERE business_id=$1", b.ID).Scan(&count)
+		err := db.Q(ctx).QueryRow(ctx, "SELECT count(*) FROM ecosystem.department_employees WHERE business_id=$1", b.ID).Scan(&count)
 		if count != 0 {
 			t.Fatal("archived assignment left behind")
 		}
@@ -227,7 +227,7 @@ func TestCatalogRealPostgres(t *testing.T) {
 	fail(app.CatalogCommand{Kind: "businesses", Action: "get", ID: foreignBusiness.(domain.CatalogItem).ID})
 	var otherEmployee string
 	if err = db.Within(ctx, tenant2.ID, func(ctx context.Context) error {
-		return db.Q(ctx).QueryRow(ctx, "SELECT id::text FROM company.employees WHERE tenant_id=$1", tenant2.ID).Scan(&otherEmployee)
+		return db.Q(ctx).QueryRow(ctx, "SELECT id::text FROM ecosystem.employees WHERE tenant_id=$1", tenant2.ID).Scan(&otherEmployee)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +264,7 @@ func TestCatalogRealPostgres(t *testing.T) {
 		t.Fatalf("expected one cycle rejection, got %d", failures)
 	}
 	var leaked int
-	if err = db.Pool.QueryRow(ctx, "SELECT count(*) FROM company.businesses").Scan(&leaked); err != nil || leaked != 0 {
+	if err = db.Pool.QueryRow(ctx, "SELECT count(*) FROM ecosystem.businesses").Scan(&leaked); err != nil || leaked != 0 {
 		t.Fatal("RLS leaked without tenant", err)
 	}
 	t.Log(fmt.Sprintf("catalog, archives, links, assignments, concurrency and tenant isolation passed (%s)", tenant.ID))

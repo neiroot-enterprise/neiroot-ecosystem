@@ -59,7 +59,7 @@ func TestEnterpriseCoreHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close(ctx)
-	_, err = conn.Exec(ctx, `INSERT INTO company.personal_ecosystems(issuer,subject,name) VALUES($1,$2,NULL)
+	_, err = conn.Exec(ctx, `INSERT INTO ecosystem.personal_ecosystems(issuer,subject,name) VALUES($1,$2,NULL)
         ON CONFLICT(issuer,subject) DO UPDATE SET name=excluded.name`, issuer, claims.Sub)
 	if err != nil {
 		t.Fatal(err)
@@ -100,7 +100,7 @@ func TestEnterpriseCoreHTTP(t *testing.T) {
 	}
 	post("", "HTTP A", 401)
 	post(token.Access, "HTTP A", 403)
-	if _, err = conn.Exec(ctx, "UPDATE company.personal_ecosystems SET name='HTTP fixture' WHERE issuer=$1 AND subject=$2", issuer, claims.Sub); err != nil {
+	if _, err = conn.Exec(ctx, "UPDATE ecosystem.personal_ecosystems SET name='HTTP fixture' WHERE issuer=$1 AND subject=$2", issuer, claims.Sub); err != nil {
 		t.Fatal(err)
 	}
 	post(token.Access, " ", 422)

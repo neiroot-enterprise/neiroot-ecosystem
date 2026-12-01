@@ -1,6 +1,6 @@
 # «Сотрудники» как образец экрана
 
-Эталонные точки входа — список /company/employees, форма создания и карточка, открываемые из списка. Основная реализация — apps/web/src/features/company/Employees.tsx. Для новых разделов переносим компоновку и подходящие компоненты. Поля, права и операции определяются требованиями конкретного раздела.
+Эталонные точки входа — список `/ecosystem/employees`, форма создания и карточка, открываемые из списка. Основная реализация — `apps/web/src/features/ecosystem/Employees.tsx`. Для новых разделов переносим компоновку и подходящие компоненты. Поля, права и операции определяются требованиями конкретного раздела.
 
 ## Список
 
@@ -30,13 +30,13 @@
 
 ## Где сверять детали
 
-Файлы внутри apps/web/src/features/company: EmployeeAssignments.tsx — дерево и панель, employee-personal-data.tsx — поля и сохранение, employee-role-picker.tsx — выбор роли, employee-avatar-editor.tsx — редактор фото, employee-confirmation-sheet.tsx — короткое подтверждение на базе AlertDialog. Для визуальной сверки открывать соответствующий экран приложения в нужной теме и состоянии.
+Файлы внутри `apps/web/src/features/ecosystem`: EmployeeAssignments.tsx — дерево и панель, employee-personal-data.tsx — поля и сохранение, employee-role-picker.tsx — выбор роли, employee-avatar-editor.tsx — редактор фото, employee-confirmation-sheet.tsx — короткое подтверждение на базе AlertDialog. Для визуальной сверки открывать соответствующий экран приложения в нужной теме и состоянии.
 
 ## Размеры и локальные особенности
 
 Для списка используется компактная Card size="sm". Закреплённая шапка и подвал берут отступы 12 px из карточки. Поле поиска в ListHeader имеет высоту 32 px. От 640 px оно выровнено справа по центру блока заголовка и счётчика, на телефоне занимает строку под ними. [Типографика компактной шапки](components.md#компактная-шапка-списка).
 
-Параметры ниже отражают согласованную реализацию раздела. Основные источники — [employee-card-ui.tsx](../../apps/web/src/features/company/employee-card-ui.tsx), [employee-sheet.css](../../apps/web/src/features/company/employee-sheet.css), [employee-personal-data.tsx](../../apps/web/src/features/company/employee-personal-data.tsx) и [EmployeeAssignments.tsx](../../apps/web/src/features/company/EmployeeAssignments.tsx).
+Параметры ниже отражают согласованную реализацию раздела. Основные источники — [employee-card-ui.tsx](../../apps/web/src/features/ecosystem/employee-card-ui.tsx), [employee-sheet.css](../../apps/web/src/features/ecosystem/employee-sheet.css), [employee-personal-data.tsx](../../apps/web/src/features/ecosystem/employee-personal-data.tsx) и [EmployeeAssignments.tsx](../../apps/web/src/features/ecosystem/EmployeeAssignments.tsx).
 
 - Заголовок страницы — 24 / 32 px и вес 600, от md — 30 / 36 px. Заголовки окон раздела — 16 / 24 px.
 - Общий интервал заголовок–содержимое карточек — 8 px. Личные данные переходят в две колонки от sm (640 px). Компактные поля — 32 px, текст 14 / 20 px с весом 500, горизонтальный padding 8 px. Общий выбор роли использует ту же плотность в создании и карточке.

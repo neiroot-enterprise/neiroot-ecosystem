@@ -122,7 +122,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
     const api = `/api/v1/tenants/${tenant}`;
     const ownerEmployee = (await (await call(page, api + "/employees")).json())
       .items[0];
-    await page.goto(base + "/company/businesses");
+    await page.goto(base + "/ecosystem/businesses");
     await page
       .getByRole("button", { name: "Добавить предприятие", exact: true })
       .click();
@@ -418,7 +418,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
       ).status(),
     ).toBe(422);
     await page.goto(
-      base + `/company/employees/${ownerEmployee.id}?tab=assignments`,
+      base + `/ecosystem/employees/${ownerEmployee.id}?tab=assignments`,
     );
     const assignmentPanel = page.locator(".employee-assignments"),
       editor = page.getByRole("dialog", {
@@ -661,7 +661,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
     expect(
       (await (await call(page, assignmentPath + "?status=all")).json()).items,
     ).toHaveLength(2);
-    await page.goto(base + "/company/organizations");
+    await page.goto(base + "/ecosystem/organizations");
     await page
       .getByRole("button", { name: "Добавить организацию", exact: true })
       .click();
@@ -715,7 +715,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
         )
       ).status(),
     ).toBe(422);
-    await page.goto(base + "/company/businesses/" + business);
+    await page.goto(base + "/ecosystem/businesses/" + business);
     await page
       .getByRole("button", { name: "В архив", exact: true })
       .first()
@@ -775,7 +775,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
     await expect(
       userPage.getByRole("heading", { name: "Сотрудники", exact: true }),
     ).toBeVisible();
-    await userPage.goto(base + "/company/businesses/" + business);
+    await userPage.goto(base + "/ecosystem/businesses/" + business);
     await expect(
       userPage.getByRole("heading", {
         name: "Восстановленное производство",
@@ -789,7 +789,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
       (await call(userPage, bp, "PATCH", { name: "Запрещено" })).status(),
     ).toBe(403);
     await userPage.goto(
-      base + `/company/employees/${ownerEmployee.id}?tab=assignments`,
+      base + `/ecosystem/employees/${ownerEmployee.id}?tab=assignments`,
     );
     await expect(
       userPage
@@ -821,7 +821,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
         ).json()
       ).items,
     ).toHaveLength(0);
-    await page.goto(base + "/company/businesses/" + business);
+    await page.goto(base + "/ecosystem/businesses/" + business);
     await expect(
       page.getByRole("heading", {
         name: "Восстановленное производство",
@@ -919,7 +919,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
     });
     // The same action menu is used in the department directory and closes outside.
     await page.goto(
-      base + `/company/businesses/departments?business=${business}`,
+      base + `/ecosystem/businesses/departments?business=${business}`,
     );
     await row("Разработка")
       .getByRole("button", { name: "Действия отдела Разработка", exact: true })
@@ -977,7 +977,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
       if (!/^[a-f0-9-]{36}$/.test(tenant))
         throw Error("Invalid cleanup tenant");
       sql(
-        `BEGIN;DELETE FROM company.catalog_requests WHERE tenant_id='${tenant}';DELETE FROM company.business_organizations WHERE tenant_id='${tenant}';DELETE FROM company.department_employees WHERE tenant_id='${tenant}';DELETE FROM company.business_employees WHERE tenant_id='${tenant}';DELETE FROM company.departments WHERE tenant_id='${tenant}';DELETE FROM company.businesses WHERE tenant_id='${tenant}';DELETE FROM company.organizations WHERE tenant_id='${tenant}';DELETE FROM settings.invitations WHERE tenant_id='${tenant}';DELETE FROM settings.memberships WHERE tenant_id='${tenant}';DELETE FROM company.employees WHERE tenant_id='${tenant}';DELETE FROM settings.tenants WHERE id='${tenant}';COMMIT;`,
+        `BEGIN;DELETE FROM ecosystem.catalog_requests WHERE tenant_id='${tenant}';DELETE FROM ecosystem.business_organizations WHERE tenant_id='${tenant}';DELETE FROM ecosystem.department_employees WHERE tenant_id='${tenant}';DELETE FROM ecosystem.business_employees WHERE tenant_id='${tenant}';DELETE FROM ecosystem.departments WHERE tenant_id='${tenant}';DELETE FROM ecosystem.businesses WHERE tenant_id='${tenant}';DELETE FROM ecosystem.organizations WHERE tenant_id='${tenant}';DELETE FROM settings.invitations WHERE tenant_id='${tenant}';DELETE FROM settings.memberships WHERE tenant_id='${tenant}';DELETE FROM ecosystem.employees WHERE tenant_id='${tenant}';DELETE FROM settings.tenants WHERE id='${tenant}';COMMIT;`,
       );
     }
     for (const id of ids) {
