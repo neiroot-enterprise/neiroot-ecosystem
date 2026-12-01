@@ -2,13 +2,6 @@
 .enterprise-ui { min-width: 0; font-size: .875rem; line-height: 1.25rem; }
 .enterprise-ui section { display: grid; gap: 1rem; min-width: 0; }
 .enterprise-ui section.catalog-directory { gap: .5rem; }
-:root:not(.dark) .enterprise-ui .catalog-directory [data-slot="tabs-list"][data-variant="default"] {
- background-color: color-mix(in srgb, var(--muted) 96%, var(--foreground));
-}
-.enterprise-ui .catalog-directory [data-slot="tabs-trigger"][data-active] {
- background-color: var(--sidebar-accent);
- color: var(--sidebar-accent-foreground);
-}
 .enterprise-ui .section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
 .enterprise-ui h1 { font-size: 1.5rem; line-height: 2rem; font-weight: 600; overflow-wrap: anywhere; }
 .enterprise-ui h2 { font-size: 1rem; line-height: 1.375rem; font-weight: 500; overflow-wrap: anywhere; }

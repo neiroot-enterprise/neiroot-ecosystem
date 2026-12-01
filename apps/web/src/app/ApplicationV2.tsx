@@ -2,16 +2,18 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Network } from "lucide-react";
+import { departmentsPath, EnterpriseDirectoryTabs } from "@/features/ecosystem/enterprise-directory-tabs";
 import { api, setCSRF } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
+import { cn } from "@/shared/lib/utils";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Brand, Busy, ErrorMessage } from "@/shared/ui/components";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { ThemeToggle } from "@/shared/ui/theme-toggle";
-import { AppHeader, AppSidebar, EcosystemNameForm, FullPage, Login, Placeholder, subSections } from "./Application";
+import { AppHeader, AppSidebar, DevelopmentNotice, EcosystemNameForm, FullPage, Login, Placeholder, subSections } from "./Application";
 import { NotificationsPage, ProfilePage, notificationsPath, profilePath } from "./account-pages";
-import { modules } from "./navigation-model";
+import { legacyModulePath, modules } from "./navigation-model";
 
 type Session = components["schemas"]["SessionV2"];
 type Account = components["schemas"]["AuthenticatedSessionV2"];
@@ -119,19 +121,28 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
     );
   }
 
+  const legacyPath = legacyModulePath(location.pathname);
+  if (legacyPath) {
+    return <Navigate to={{ pathname: legacyPath, search: location.search, hash: location.hash }} replace />;
+  }
+
   const path = location.pathname.replace(/\/$/, "");
   const [moduleId, sectionId = ""] = path.split("/").filter(Boolean);
   const selected = modules.find((module) => module.id === moduleId);
-  const section = selected?.sections.find(([id]) => id === sectionId) ?? selected?.sections[0];
+  const section = selected?.sections.find(([id]) => id === sectionId);
   const isAccountPage = path === profilePath || path === notificationsPath;
+  const isDepartmentsPage = path === departmentsPath;
   if (!selected && !isAccountPage) return <Navigate to={structurePath} replace />;
+  if (selected && path !== ecosystemSettingsPath && !section) {
+    return <Navigate to={{ pathname: `/${selected.id}/${selected.sections[0][0]}`, search: location.search, hash: location.hash }} replace />;
+  }
 
   return (
     <SidebarProvider defaultOpen={sidebarOpen()} className="min-h-svh bg-background text-foreground">
-      <AppSidebar me={account} selected={selected} sectionId={sectionId || section?.[0] || ""} onLogout={onLogout} />
+      <AppSidebar me={account} selected={selected} sectionId={sectionId} onLogout={onLogout} />
       <SidebarInset className="min-w-0 bg-background">
         <AppHeader>
-          <Link to={ecosystemSettingsPath} aria-label="Настройки личной экосистемы" className={buttonVariants({ variant: "ghost", className: "min-w-0" })}>
+          <Link to={ecosystemSettingsPath} aria-label="Настройки личной экосистемы" className={cn(buttonVariants({ variant: "ghost" }), "min-w-0 shrink")}>
             <Network aria-hidden="true" />
             <span className="truncate">{personal.name}</span>
           </Link>
@@ -150,6 +161,13 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
                 </Card>
               </section>
             ) : selected?.id === "ecosystem" && section?.[0] === "structure" ? <Structure ecosystem={personal} />
+            : selected?.id === "ecosystem" && section?.[0] === "businesses" ? (
+              <section className="space-y-2">
+                <h1 className="text-2xl font-semibold tracking-tight">{isDepartmentsPage ? "Отделы" : "Предприятия"}</h1>
+                <EnterpriseDirectoryTabs />
+                <DevelopmentNotice message="Раздел в разработке." />
+              </section>
+            )
             : section && <Placeholder key={section[0]} title={section[1]} subSections={subSections[section[0]]} />}
         </div>
       </SidebarInset>

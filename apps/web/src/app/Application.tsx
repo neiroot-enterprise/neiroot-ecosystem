@@ -88,7 +88,7 @@ import {
   EmployeeCard,
 } from "@/features/ecosystem/Employees";
 import { EmployeeConfirmationSheet } from "@/features/ecosystem/employee-confirmation-sheet";
-import { modules, type Module } from "./navigation-model";
+import { legacyModulePath, modules, type Module } from "./navigation-model";
 import { NavigationMenu } from "./navigation-menu";
 import { CatalogPage } from "@/features/ecosystem/Catalog";
 
@@ -97,7 +97,6 @@ export const subSections: Record<string, string[]> = {
   banks: ["Банковские счета", "Движение по счетам"],
   loans: ["Договоры", "Начисления"],
   payroll: ["Движение по зарплате", "Виды начислений и удержаний"],
-  businesses: ["Список предприятий", "Отделы"],
   organizations: ["Список организаций"],
   contracts: ["Список договоров"],
   counterparties: ["Список контрагентов"],
@@ -237,11 +236,9 @@ export function Application() {
       />
     );
   if (location.pathname === "/") return <Navigate to="/ecosystem/employees" replace />;
-  if (location.pathname === "/company/catalog" || location.pathname === "/company/catalog/") {
-    return <Navigate to={"/sales/catalog" + location.search + location.hash} replace />;
-  }
-  if (location.pathname === "/company" || location.pathname.startsWith("/company/")) {
-    return <Navigate to={"/ecosystem" + location.pathname.slice("/company".length) + location.search + location.hash} replace />;
+  const legacyPath = legacyModulePath(location.pathname);
+  if (legacyPath) {
+    return <Navigate to={{ pathname: legacyPath, search: location.search, hash: location.hash }} replace />;
   }
   const segments = location.pathname.split("/").filter(Boolean);
   const selected =
@@ -781,23 +778,27 @@ export function Placeholder({
         )}
         {(subSections || [title]).map((text, index) => (
           <TabsContent key={text} value={String(index)}>
-            <Card className="min-h-64 items-center justify-center text-center">
-              <CardContent className="flex flex-col items-center gap-3">
-                <span className="rounded-xl bg-muted p-3">
-                  <Construction className="size-7 text-muted-foreground" />
-                </span>
-                <div>
-                  <h2 className="font-medium">{text}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Этот раздел появится на следующем этапе.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
+            <DevelopmentNotice title={text} message="Этот раздел появится на следующем этапе." />
           </TabsContent>
         ))}
       </Tabs>
     </section>
+  );
+}
+
+export function DevelopmentNotice({ title, message }: { title?: string; message: string }) {
+  return (
+    <Card className="min-h-64 items-center justify-center text-center">
+      <CardContent className="flex flex-col items-center gap-3">
+        <span className="rounded-xl bg-muted p-3">
+          <Construction className="size-7 text-muted-foreground" />
+        </span>
+        <div className="space-y-1">
+          {title && <h2 className="font-medium">{title}</h2>}
+          <p className="text-sm text-muted-foreground">{message}</p>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

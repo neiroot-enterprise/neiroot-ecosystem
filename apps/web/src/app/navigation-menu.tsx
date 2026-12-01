@@ -244,7 +244,8 @@ export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFol
                 const SectionIcon = sectionIcons[section];
                 const active = selectedId === id && sectionId === section;
                 return <SidebarMenuSubItem key={section} {...target(id, section)}>
-                  <SidebarMenuSubButton isActive={active} aria-current={active ? "page" : undefined} className={isMobile ? undefined : "pr-6"}
+                  <SidebarMenuSubButton isActive={active} aria-current={active ? "page" : undefined}
+                    className={tenantId ? "md:pr-6" : "h-auto min-h-7 py-1 [&>span:last-child]:whitespace-normal!"}
                     render={<Link to={`/${id}/${section}`} draggable={false} onClick={() => { if (isMobile) setOpenMobile(false); }} />}>
                     <SectionIcon /><span>{name}</span>
                   </SidebarMenuSubButton>

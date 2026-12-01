@@ -90,6 +90,15 @@ export const sectionIcons: Record<string, LucideIcon> = {
   access: ShieldCheck,
 };
 
+export function legacyModulePath(pathname: string): string | undefined {
+  if (pathname === "/company/catalog" || pathname === "/company/catalog/") {
+    return "/sales/catalog";
+  }
+  if (pathname === "/company" || pathname.startsWith("/company/")) {
+    return "/ecosystem" + pathname.slice("/company".length);
+  }
+}
+
 export function completeOrder(saved: readonly string[] | undefined, available: readonly string[]): string[] {
   const remaining = new Set(available);
   return [...(saved ?? []), ...available].filter(id => remaining.delete(id));

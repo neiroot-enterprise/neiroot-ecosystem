@@ -2,12 +2,12 @@ import { TableColumnMenu, useTableColumns } from '@/shared/ui/table-column-menu'
 import { ListHeader } from '@/shared/ui/list-header';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { ListPagination } from '@/shared/ui/list-pagination';
-import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import {useEffect,useRef,useState,type CSSProperties,type DragEvent} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {Link,useLocation,useNavigate,useSearchParams} from 'react-router-dom';
 import {api,canManage,type Tenant,type EmployeeList} from '../../shared/api/client';
 import {CatalogButton, CatalogInput, CatalogPanel, CatalogModal as Modal} from './catalog-ui';
+import {EnterpriseDirectoryTabs} from './enterprise-directory-tabs';
 import {ChevronDown, ChevronRight, GripVertical} from 'lucide-react';
 import './catalog.css';
 import {Table, TableHeader, TableBody, TableRow, TableHead, TableCell} from '@/shared/ui/table';
@@ -47,7 +47,7 @@ function CatalogList({tenant,kind,onDirty}:{tenant:Tenant;kind:Kind;onDirty:Dirt
  const showStatus = !columnSettings.hidden.includes('status');
  const query=useData<ItemList>(tenant,`/${kind}?status=${status}&limit=${pageSize}&offset=${offset}&search=${encodeURIComponent(search)}`,true),action=useAction(tenant);
  return <section className={kind==='businesses'?'catalog-directory':undefined}><div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div className="min-w-0"><h1 className="tracking-tight">{title(kind)}</h1><p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">{title(kind)} экосистемы «{tenant.name}»</p></div>{canManage(tenant.role)&&<Button onClick={()=>setCreating(true)}><Plus/>Добавить {singular}</Button>}</div>
- {kind==='businesses'&&<CatalogTabs/>}
+ {kind==='businesses'&&<EnterpriseDirectoryTabs/>}
  <CatalogPanel size="sm" className="enterprise-list">
   <div className="pt-(--card-spacing)">
    <ListHeader
@@ -89,15 +89,6 @@ function ArchiveFilter({value,onChange,variant='compact'}:{value:string;onChange
  </Select>;
  return standard?select:<label className="field">Состояние{select}</label>;
 }
-function CatalogTabs(){
- const {pathname}=useLocation();
- return <Tabs value={pathname} render={<nav aria-label="Вложенные разделы"/>}>
-  <TabsList aria-label="Разделы предприятий">
-   {[['/ecosystem/businesses','Список предприятий'],['/ecosystem/businesses/departments','Отделы']].map(([path,label])=><TabsTrigger key={path} value={path} nativeButton={false} render={<Link to={path} aria-current={pathname===path?'page':undefined}/>}>{label}</TabsTrigger>)}
-  </TabsList>
- </Tabs>;
-}
-
 function NameDialog({title:heading,initial,organization=false,onDirty=noop,onSave,onClose}:{title:string;initial?:Item;organization?:boolean;onDirty?:Dirty;onSave:(data:{name:string;inn?:string},key:string)=>Promise<void>;onClose:()=>void}){
  const[name,setName]=useState(initial?.name||''),[inn,setInn]=useState(initial?.inn||''),[error,setError]=useState<unknown>(),[saving,setSaving]=useState(false);const key=useRef(crypto.randomUUID());
  const dirty=name!==(initial?.name||'')||inn!==(initial?.inn||'');
@@ -124,7 +115,7 @@ function DepartmentDirectory({tenant,onDirty}:{tenant:Tenant;onDirty:Dirty}){
  const query=useData<ItemList>(tenant,'/businesses?status=all&limit=100');
  const[selected,setSelected]=useState<Item>();
  useEffect(()=>{setSelected(query.data?.items.find(b=>b.id===id))},[query.data,id]);
- return <section className="catalog-directory"><div className="section-heading"><h1>Отделы</h1></div><CatalogTabs/><BusinessSelector tenant={tenant} value={id} onSelect={b=>{setSelected(b);setParams({business:b.id})}}/>{selected?<DepartmentTree key={selected.id} tenant={tenant} business={selected} onDirty={onDirty}/>:id?<SelectedBusiness tenant={tenant} id={id} onDirty={onDirty}/>:<p className="empty">Выберите предприятие для просмотра дерева отделов.</p>}</section>;
+ return <section className="catalog-directory"><div className="section-heading"><h1>Отделы</h1></div><EnterpriseDirectoryTabs/><BusinessSelector tenant={tenant} value={id} onSelect={b=>{setSelected(b);setParams({business:b.id})}}/>{selected?<DepartmentTree key={selected.id} tenant={tenant} business={selected} onDirty={onDirty}/>:id?<SelectedBusiness tenant={tenant} id={id} onDirty={onDirty}/>:<p className="empty">Выберите предприятие для просмотра дерева отделов.</p>}</section>;
 }
 function SelectedBusiness({tenant,id,onDirty}:{tenant:Tenant;id:string;onDirty:Dirty}){const q=useData<Item>(tenant,`/businesses/${id}`);return q.isPending?<Busy/>:q.data?<DepartmentTree tenant={tenant} business={q.data} onDirty={onDirty}/>:<QueryError error={q.error} retry={()=>void q.refetch()}/>}
 function BusinessSelector({tenant,value,onSelect}:{tenant:Tenant;value:string;onSelect:(item:Item)=>void}){
