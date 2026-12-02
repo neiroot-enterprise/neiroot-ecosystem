@@ -2,22 +2,38 @@ package domain
 
 import "fmt"
 
-// Navigation is a personal presentation preference, scoped to one ecosystem.
+// Navigation describes the effective order of modules and their sections.
 type Navigation struct {
 	Modules  []string            `json:"modules"`
 	Sections map[string][]string `json:"sections"`
 }
 
 func NavigationDefaults() Navigation {
+	return navigationDefaults("company")
+}
+
+func AccountNavigationDefaults() Navigation {
+	return navigationDefaults("ecosystem")
+}
+
+func navigationDefaults(ecosystemKey string) Navigation {
 	return Navigation{
-		Modules: []string{"company", "money", "sales", "settings"},
+		Modules: []string{ecosystemKey, "money", "sales", "settings"},
 		Sections: map[string][]string{
-			"company":  {"structure", "businesses", "employees", "organizations", "contracts", "counterparties", "partners"},
-			"money":    {"cash", "banks", "loans", "payroll"},
-			"sales":    {"invoices", "acts", "catalog"},
-			"settings": {"fields", "access"},
+			ecosystemKey: {"structure", "businesses", "employees", "organizations", "contracts", "counterparties", "partners"},
+			"money":      {"cash", "banks", "loans", "payroll"},
+			"sales":      {"invoices", "acts", "catalog"},
+			"settings":   {"fields", "access"},
 		},
 	}
+}
+
+func (n Navigation) WithSavedOrders(saved map[string][]string) Navigation {
+	sections := make(map[string][]string, len(n.Sections))
+	for module, items := range n.Sections {
+		sections[module] = CompleteNavigationOrder(saved["sections:"+module], items)
+	}
+	return Navigation{Modules: CompleteNavigationOrder(saved["modules"], n.Modules), Sections: sections}
 }
 
 // CompleteNavigationOrder keeps personal positions and appends newly available items.

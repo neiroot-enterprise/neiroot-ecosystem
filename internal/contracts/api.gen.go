@@ -241,22 +241,22 @@ func (e GetEmployeeAssignmentsParamsStatus) Valid() bool {
 
 // Defines values for SaveNavigationSectionsParamsModuleId.
 const (
-	Company  SaveNavigationSectionsParamsModuleId = "company"
-	Money    SaveNavigationSectionsParamsModuleId = "money"
-	Sales    SaveNavigationSectionsParamsModuleId = "sales"
-	Settings SaveNavigationSectionsParamsModuleId = "settings"
+	SaveNavigationSectionsParamsModuleIdCompany  SaveNavigationSectionsParamsModuleId = "company"
+	SaveNavigationSectionsParamsModuleIdMoney    SaveNavigationSectionsParamsModuleId = "money"
+	SaveNavigationSectionsParamsModuleIdSales    SaveNavigationSectionsParamsModuleId = "sales"
+	SaveNavigationSectionsParamsModuleIdSettings SaveNavigationSectionsParamsModuleId = "settings"
 )
 
 // Valid indicates whether the value is a known member of the SaveNavigationSectionsParamsModuleId enum.
 func (e SaveNavigationSectionsParamsModuleId) Valid() bool {
 	switch e {
-	case Company:
+	case SaveNavigationSectionsParamsModuleIdCompany:
 		return true
-	case Money:
+	case SaveNavigationSectionsParamsModuleIdMoney:
 		return true
-	case Sales:
+	case SaveNavigationSectionsParamsModuleIdSales:
 		return true
-	case Settings:
+	case SaveNavigationSectionsParamsModuleIdSettings:
 		return true
 	default:
 		return false
@@ -362,6 +362,30 @@ func (e ListEnterpriseOrganizationsV2ParamsStatus) Valid() bool {
 	case ListEnterpriseOrganizationsV2ParamsStatusAll:
 		return true
 	case ListEnterpriseOrganizationsV2ParamsStatusArchived:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SetAccountNavigationSectionsParamsModuleId.
+const (
+	SetAccountNavigationSectionsParamsModuleIdEcosystem SetAccountNavigationSectionsParamsModuleId = "ecosystem"
+	SetAccountNavigationSectionsParamsModuleIdMoney     SetAccountNavigationSectionsParamsModuleId = "money"
+	SetAccountNavigationSectionsParamsModuleIdSales     SetAccountNavigationSectionsParamsModuleId = "sales"
+	SetAccountNavigationSectionsParamsModuleIdSettings  SetAccountNavigationSectionsParamsModuleId = "settings"
+)
+
+// Valid indicates whether the value is a known member of the SetAccountNavigationSectionsParamsModuleId enum.
+func (e SetAccountNavigationSectionsParamsModuleId) Valid() bool {
+	switch e {
+	case SetAccountNavigationSectionsParamsModuleIdEcosystem:
+		return true
+	case SetAccountNavigationSectionsParamsModuleIdMoney:
+		return true
+	case SetAccountNavigationSectionsParamsModuleIdSales:
+		return true
+	case SetAccountNavigationSectionsParamsModuleIdSettings:
 		return true
 	default:
 		return false
@@ -851,6 +875,19 @@ type SetPersonalEcosystemNameParams struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
 }
 
+// SetAccountNavigationModulesParams defines parameters for SetAccountNavigationModules.
+type SetAccountNavigationModulesParams struct {
+	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
+// SetAccountNavigationSectionsParams defines parameters for SetAccountNavigationSections.
+type SetAccountNavigationSectionsParams struct {
+	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
+// SetAccountNavigationSectionsParamsModuleId defines parameters for SetAccountNavigationSections.
+type SetAccountNavigationSectionsParamsModuleId string
+
 // ListOrganizationsV2Params defines parameters for ListOrganizationsV2.
 type ListOrganizationsV2Params struct {
 	Status *ListOrganizationsV2ParamsStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -958,6 +995,12 @@ type RestoreEnterpriseV2JSONRequestBody = RestoreCatalogInput
 
 // SetPersonalEcosystemNameJSONRequestBody defines body for SetPersonalEcosystemName for application/json ContentType.
 type SetPersonalEcosystemNameJSONRequestBody = PersonalEcosystemName
+
+// SetAccountNavigationModulesJSONRequestBody defines body for SetAccountNavigationModules for application/json ContentType.
+type SetAccountNavigationModulesJSONRequestBody = NavigationOrder
+
+// SetAccountNavigationSectionsJSONRequestBody defines body for SetAccountNavigationSections for application/json ContentType.
+type SetAccountNavigationSectionsJSONRequestBody = NavigationOrder
 
 // CreateOrganizationV2JSONRequestBody defines body for CreateOrganizationV2 for application/json ContentType.
 type CreateOrganizationV2JSONRequestBody = OrganizationInput

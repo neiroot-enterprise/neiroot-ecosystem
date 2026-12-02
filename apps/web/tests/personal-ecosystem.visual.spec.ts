@@ -11,7 +11,18 @@ const account = {
   email: "v2@example.test",
 };
 
+const defaultNavigation = {
+  modules: ["ecosystem", "money", "sales", "settings"],
+  sections: {
+    ecosystem: ["structure", "businesses", "employees", "organizations", "contracts", "counterparties", "partners"],
+    money: ["cash", "banks", "loans", "payroll"],
+    sales: ["invoices", "acts", "catalog"],
+    settings: ["fields", "access"],
+  },
+};
+
 async function mockSession(page: Page, readName: () => string | null) {
+  await page.route("**/api/v2/me/navigation", route => route.fulfill({ json: defaultNavigation }));
   await page.route("**/api/v2/session", (route) => route.fulfill({ json: account }));
   await page.route("**/api/v2/me/ecosystem", (route) => route.fulfill({
     json: { id: "synthetic-ecosystem", name: readName(), enterprises: [] },
@@ -29,6 +40,7 @@ test("the default site uses the v2 session and opens the personal structure", as
   await page.emulateMedia({ colorScheme: "light" });
   const legacyRequests: string[] = [];
   let name: string | null = null;
+  let failSave = true;
   await page.route("**/api/v1/**", (route) => {
     legacyRequests.push(route.request().url());
     return route.abort();
@@ -37,6 +49,10 @@ test("the default site uses the v2 session and opens the personal structure", as
   await page.route("**/api/v2/me/ecosystem/name", async (route) => {
     expect(route.request().method()).toBe("PUT");
     expect(route.request().headers()["x-csrf-token"]).toBe("synthetic-csrf");
+    if (failSave) {
+      failSave = false;
+      return route.fulfill({ status: 503, json: { code: "ecosystem_unavailable", message: "Не удалось сохранить название. Попробуйте ещё раз." } });
+    }
     name = route.request().postDataJSON().name;
     await route.fulfill({ status: 204 });
   });
@@ -47,6 +63,9 @@ test("the default site uses the v2 session and opens the personal structure", as
   await expect(page.getByRole("button", { name: "Сохранить" })).toBeDisabled();
   await input.fill("Тестовая экосистема");
   await page.reload();
+  await expect(input).toHaveValue("Тестовая экосистема");
+  await input.press("Enter");
+  await expect(page.getByText("Не удалось сохранить название. Попробуйте ещё раз.")).toBeVisible();
   await expect(input).toHaveValue("Тестовая экосистема");
   await input.press("Enter");
   await expect(page).toHaveURL(/\/ecosystem\/structure$/);
@@ -160,4 +179,34 @@ test("v2 module navigation, department tabs and legacy bookmarks follow the brow
   await drawer.getByRole("link", { name: "Сотрудники" }).click();
   await expect(drawer).toBeHidden();
   await expect(page).toHaveURL(/\/ecosystem\/employees$/);
+});
+
+test("v2 menu keeps navigation usable when loading or saving the personal order fails", async ({ page }) => {
+  await mockSession(page, () => "Тестовая экосистема");
+  let loadFailed = true;
+  await page.route("**/api/v2/me/navigation", route => loadFailed
+    ? route.fulfill({ status: 503 })
+    : route.fulfill({ json: defaultNavigation }));
+  await page.route("**/api/v2/me/navigation/modules", route => {
+    expect(route.request().postDataJSON()).toEqual({ items: ["money", "ecosystem", "sales", "settings"] });
+    return route.fulfill({ status: 503 });
+  });
+  await page.goto("/ecosystem/structure");
+  const handle = page.getByRole("button", { name: "Переместить модуль «Моя экосистема»" });
+  await expect(page.getByRole("alert")).toContainText("Не удалось загрузить личный порядок меню.");
+  await expect(handle).toBeDisabled();
+  await page.getByRole("link", { name: "Предприятия", exact: true }).click();
+  await expect(page).toHaveURL(/\/ecosystem\/businesses$/);
+  loadFailed = false;
+  await page.getByRole("button", { name: "Повторить" }).click();
+  await expect(handle).toBeEnabled();
+
+  await page.getByRole("button", { name: "Включить тёмную тему" }).click();
+  await handle.press("Space");
+  await handle.press("ArrowDown");
+  await handle.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Восстановлен предыдущий порядок");
+  await expect(page.locator("[data-module-button]")).toHaveText(["Моя экосистема", "Деньги", "Продажи", "Настройки"]);
+  await expect(page).toHaveURL(/\/ecosystem\/businesses$/);
+  await expect(handle).toBeFocused();
 });

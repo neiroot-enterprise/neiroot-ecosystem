@@ -74,6 +74,10 @@ func main() {
 	personalEcosystems := ecosystemApp.PersonalEcosystemService{
 		Store: ecosystemPG.PersonalEcosystems{Pool: db.Pool},
 	}
+	accountNavigation := settingsApp.AccountNavigationService{
+		Repo:       settingsPG.AccountNavigationRepository{Pool: db.Pool},
+		Onboarding: personalEcosystems,
+	}
 	issuer := platform.Env("OIDC_ISSUER")
 	sh.Public(r)
 	r.Group(func(r chi.Router) {
@@ -81,6 +85,7 @@ func main() {
 		sh.Protected(r)
 		ecosystemHTTP.PersonalEcosystemRoutes(r, personalEcosystems, issuer)
 		ecosystemHTTP.EnterpriseCatalogRoutes(r, ecosystemApp.EnterpriseCatalogService{Catalogs: ecosystemPG.EnterpriseCatalogs{Registry: db, Node: node}}, issuer)
+		settingsHTTP.AccountNavigationRoutes(r, accountNavigation, issuer)
 		r.Post("/api/v2/enterprises", ecosystemHTTP.CreateEnterprise(enterprises, issuer))
 		r.Route("/api/v1/tenants/{tenantId:[0-9a-f-]{36}}", func(r chi.Router) { ch.Routes(r); sh.Tenant(r) })
 	})

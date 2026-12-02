@@ -1,0 +1,99 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile>
+  <diagram name="Текущая реализация — Модуль «Настройки» · API v2 · личный порядок меню">
+    <mxGraphModel background="#182331" page="0" grid="1" connect="1" adaptiveColors="none">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Модуль «Настройки» · API v2 · личный порядок меню" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=28;fontStyle=1;fontColor=#F1F5F9;">
+          <mxGeometry x="24" y="12" width="1340" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="purpose" parent="1" vertex="1" value="&lt;b&gt;Функциональное назначение — личный порядок меню.&lt;/b&gt; После первого входа пользователь может переставить модули и разделы. При следующем входе кабинет показывает сохранённый порядок этого аккаунта." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
+          <mxGeometry x="24" y="64" width="1310" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="technical" parent="1" vertex="1" value="&lt;b&gt;Техническая реализация:&lt;/b&gt; Web обращается к Core через защищённые маршруты BFF. Модуль «Настройки» проверяет завершение первого входа через модуль «Моя экосистема». Оба модуля работают с общей базой Core." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
+          <mxGeometry x="24" y="122" width="1310" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="web" parent="1" vertex="1" value="Web&lt;br&gt;Меню кабинета" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=58;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=8;fontSize=15;fillColor=#B5C6D8;strokeColor=#6D89A5;fontColor=#171B1E;">
+          <mxGeometry x="24" y="200" width="208" height="594" as="geometry" />
+        </mxCell>
+        <mxCell id="bff" parent="1" vertex="1" value="Web BFF&lt;br&gt;Защищённые маршруты" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=58;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=8;fontSize=15;fillColor=#B5C6D8;strokeColor=#6D89A5;fontColor=#171B1E;">
+          <mxGeometry x="246" y="200" width="208" height="594" as="geometry" />
+        </mxCell>
+        <mxCell id="settings" parent="1" vertex="1" value="Core · «Настройки»&lt;br&gt;AccountNavigationService" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=58;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=8;fontSize=15;fillColor=#B5C6D8;strokeColor=#6D89A5;fontColor=#171B1E;">
+          <mxGeometry x="468" y="200" width="208" height="594" as="geometry" />
+        </mxCell>
+        <mxCell id="eco" parent="1" vertex="1" value="Core · «Моя экосистема»&lt;br&gt;PersonalEcosystemService" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=58;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=8;fontSize=15;fillColor=#B5C6D8;strokeColor=#6D89A5;fontColor=#171B1E;">
+          <mxGeometry x="690" y="200" width="208" height="594" as="geometry" />
+        </mxCell>
+        <mxCell id="repo" parent="1" vertex="1" value="Core · «Настройки»&lt;br&gt;Адаптер PostgreSQL" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=58;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=8;fontSize=15;fillColor=#B5C6D8;strokeColor=#6D89A5;fontColor=#171B1E;">
+          <mxGeometry x="912" y="200" width="208" height="594" as="geometry" />
+        </mxCell>
+        <mxCell id="db" parent="1" vertex="1" value="PostgreSQL&lt;br&gt;Общая база Core" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=58;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=8;fontSize=15;fillColor=#B5C6D8;strokeColor=#6D89A5;fontColor=#171B1E;">
+          <mxGeometry x="1134" y="200" width="208" height="594" as="geometry" />
+        </mxCell>
+        <mxCell id="msg0" parent="1" edge="1" source="web" target="bff" value="1. Прочитать или сохранить" style="html=1;exitX=0.5;entryX=0.5;exitY=0.1447811447811448;entryY=0.1447811447811448;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=15;fontColor=#C9D7E5;strokeColor=#6D89A5;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg1" parent="1" edge="1" source="bff" target="settings" value="2. HTTP → Read / Save" style="html=1;exitX=0.5;entryX=0.5;exitY=0.22895622895622897;entryY=0.22895622895622897;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=15;fontColor=#C9D7E5;strokeColor=#6D89A5;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg2" parent="1" edge="1" source="settings" target="eco" value="3. PersonalOnboarding.Completed" style="html=1;exitX=0.5;entryX=0.5;exitY=0.31313131313131315;entryY=0.31313131313131315;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=15;fontColor=#C9D7E5;strokeColor=#6D89A5;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg3" parent="1" edge="1" source="eco" target="db" value="4. Проверить имя в ecosystem.personal_ecosystems" style="html=1;exitX=0.5;entryX=0.5;exitY=0.39730639730639733;entryY=0.39730639730639733;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=15;fontColor=#C9D7E5;strokeColor=#6D89A5;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg4" parent="1" edge="1" source="eco" target="settings" value="5. Есть ли название?" style="html=1;exitX=0.5;entryX=0.5;exitY=0.48148148148148145;entryY=0.48148148148148145;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=1;fontSize=15;fontColor=#C9D7E5;strokeColor=#6D89A5;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg5" parent="1" edge="1" source="settings" target="web" value="Без названия → 403 onboarding_required через BFF" style="html=1;exitX=0.5;entryX=0.5;exitY=0.5656565656565656;entryY=0.5656565656565656;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=1;fontSize=15;fontColor=#C9D7E5;strokeColor=#6D89A5;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg6" parent="1" edge="1" source="settings" target="repo" value="6. Имя задано → порт AccountNavigationRepository" style="html=1;exitX=0.5;entryX=0.5;exitY=0.6498316498316499;entryY=0.6498316498316499;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=15;fontColor=#C9D7E5;strokeColor=#6D89A5;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg7" parent="1" edge="1" source="repo" target="db" value="7. SELECT или UPSERT" style="html=1;exitX=0.5;entryX=0.5;exitY=0.734006734006734;entryY=0.734006734006734;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=0;fontSize=15;fontColor=#C9D7E5;strokeColor=#6D89A5;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg8" parent="1" edge="1" source="db" target="repo" value="8. Результат транзакции" style="html=1;exitX=0.5;entryX=0.5;exitY=0.8181818181818182;entryY=0.8181818181818182;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=1;fontSize=15;fontColor=#C9D7E5;strokeColor=#6D89A5;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg9" parent="1" edge="1" source="repo" target="settings" value="9. Списки или результат сохранения" style="html=1;exitX=0.5;entryX=0.5;exitY=0.9023569023569024;entryY=0.9023569023569024;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=1;fontSize=15;fontColor=#C9D7E5;strokeColor=#6D89A5;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg10" parent="1" edge="1" source="settings" target="web" value="10. Меню или сохранённый список через BFF" style="html=1;exitX=0.5;entryX=0.5;exitY=0.9865319865319865;entryY=0.9865319865319865;exitPerimeter=0;entryPerimeter=0;endArrow=open;dashed=1;fontSize=15;fontColor=#C9D7E5;strokeColor=#6D89A5;labelBackgroundColor=#182331;labelPlacement=auto;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-11" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="routes" parent="1" vertex="1" value="&lt;b&gt;Маршруты Web → BFF → Core&lt;/b&gt;&lt;br&gt;GET /api/v2/me/navigation — прочитать всё меню&lt;br&gt;PUT /api/v2/me/navigation/modules — сохранить модули&lt;br&gt;PUT /api/v2/me/navigation/modules/{moduleId}/sections — сохранить разделы модуля" style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
+          <mxGeometry x="24" y="824" width="690" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="storage" parent="1" vertex="1" value="&lt;b&gt;Правила чтения и записи&lt;/b&gt;&lt;br&gt;При чтении сохранённый порядок объединяется с исходным. При записи домен проверяет список и добавляет пропущенные пункты. Ошибка списка или модуля → 422 до записи.&lt;br&gt;Таблица settings.account_navigation_orders. Политика RLS ограничивает строки по issuer и subject. Каждый список хранится отдельно." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
+          <mxGeometry x="735" y="824" width="610" height="175" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
