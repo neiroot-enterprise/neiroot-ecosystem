@@ -657,9 +657,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        get: operations["listEnterprisesV2"];
         put?: never;
-        /** @description Core v2. Available on the internal Core HTTP listener. Requires completed personal onboarding. Ready enterprises alone appear in the registry ownership view. */
+        /** @description Browser requests go through the BFF with session and CSRF protection. Core requires a verified Bearer and completed personal onboarding. Only ready enterprises are published. */
         post: operations["createEnterprise"];
         delete?: never;
         options?: never;
@@ -764,6 +765,285 @@ export interface paths {
         put: operations["setPersonalEcosystemName"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        get: operations["getEnterpriseV2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        patch: operations["updateEnterpriseV2"];
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        post: operations["archiveEnterpriseV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        post: operations["restoreEnterpriseV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/me/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        get: operations["listOrganizationsV2"];
+        put?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        post: operations["createOrganizationV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/me/organizations/{organizationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        get: operations["getOrganizationV2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        patch: operations["updateOrganizationV2"];
+        trace?: never;
+    };
+    "/api/v2/me/organizations/{organizationId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        post: operations["archiveOrganizationV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/me/organizations/{organizationId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        post: operations["restoreOrganizationV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        get: operations["getDepartmentTreeV2"];
+        put?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        post: operations["createDepartmentV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/departments/{departmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        get: operations["getDepartmentV2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        patch: operations["renameDepartmentV2"];
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/departments/{departmentId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        post: operations["moveDepartmentV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/departments/{departmentId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        post: operations["archiveDepartmentV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/departments/{departmentId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        post: operations["restoreDepartmentV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        get: operations["listEnterpriseOrganizationsV2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/me/organizations/{organizationId}/enterprises": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        get: operations["listOrganizationEnterpriseesV2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/organizations/{organizationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        put: operations["linkEnterpriseOrganizationV2"];
+        post?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        delete: operations["unlinkEnterpriseOrganizationV2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/me/organizations/{organizationId}/enterprises/{enterpriseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        put: operations["linkOrganizationEnterpriseV2"];
+        post?: never;
+        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
+        delete: operations["unlinkOrganizationEnterpriseV2"];
         options?: never;
         head?: never;
         patch?: never;
@@ -986,7 +1266,17 @@ export interface components {
             role: "owner";
         };
     };
-    responses: never;
+    responses: {
+        /** @description Request failed */
+        CatalogOperationError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["APIError"];
+            };
+        };
+    };
     parameters: never;
     requestBodies: never;
     headers: never;
@@ -5751,6 +6041,38 @@ export interface operations {
             };
         };
     };
+    listEnterprisesV2: {
+        parameters: {
+            query?: {
+                status?: "active" | "archived" | "all";
+                search?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogList"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
     createEnterprise: {
         parameters: {
             query?: never;
@@ -5793,7 +6115,7 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
-            /** @description Personal onboarding required */
+            /** @description Personal onboarding required or browser request failed Origin or CSRF validation */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6156,6 +6478,727 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+        };
+    };
+    getEnterpriseV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    updateEnterpriseV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogNameInput"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    archiveEnterpriseV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    restoreEnterpriseV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreCatalogInput"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    listOrganizationsV2: {
+        parameters: {
+            query?: {
+                status?: "active" | "archived" | "all";
+                search?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogList"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    createOrganizationV2: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationInput"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    getOrganizationV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    updateOrganizationV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    archiveOrganizationV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    restoreOrganizationV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreCatalogInput"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    getDepartmentTreeV2: {
+        parameters: {
+            query?: {
+                status?: "active" | "archived" | "all";
+            };
+            header?: never;
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogList"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    createDepartmentV2: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDepartmentInput"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    getDepartmentV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+                departmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    renameDepartmentV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+                departmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogNameInput"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    moveDepartmentV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+                departmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveDepartmentInput"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    archiveDepartmentV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+                departmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    restoreDepartmentV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+                departmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreCatalogInput"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    listEnterpriseOrganizationsV2: {
+        parameters: {
+            query?: {
+                status?: "active" | "archived" | "all";
+                search?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogList"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    listOrganizationEnterpriseesV2: {
+        parameters: {
+            query?: {
+                status?: "active" | "archived" | "all";
+                search?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogList"];
+                };
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    linkEnterpriseOrganizationV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    unlinkEnterpriseOrganizationV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    linkOrganizationEnterpriseV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    unlinkOrganizationEnterpriseV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["CatalogOperationError"];
+            401: components["responses"]["CatalogOperationError"];
+            403: components["responses"]["CatalogOperationError"];
+            404: components["responses"]["CatalogOperationError"];
+            409: components["responses"]["CatalogOperationError"];
+            422: components["responses"]["CatalogOperationError"];
+            503: components["responses"]["CatalogOperationError"];
         };
     };
 }

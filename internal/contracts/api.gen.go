@@ -305,6 +305,69 @@ func (e ListOrganizationBusinessesParamsStatus) Valid() bool {
 	}
 }
 
+// Defines values for ListEnterprisesV2ParamsStatus.
+const (
+	ListEnterprisesV2ParamsStatusActive   ListEnterprisesV2ParamsStatus = "active"
+	ListEnterprisesV2ParamsStatusAll      ListEnterprisesV2ParamsStatus = "all"
+	ListEnterprisesV2ParamsStatusArchived ListEnterprisesV2ParamsStatus = "archived"
+)
+
+// Valid indicates whether the value is a known member of the ListEnterprisesV2ParamsStatus enum.
+func (e ListEnterprisesV2ParamsStatus) Valid() bool {
+	switch e {
+	case ListEnterprisesV2ParamsStatusActive:
+		return true
+	case ListEnterprisesV2ParamsStatusAll:
+		return true
+	case ListEnterprisesV2ParamsStatusArchived:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetDepartmentTreeV2ParamsStatus.
+const (
+	GetDepartmentTreeV2ParamsStatusActive   GetDepartmentTreeV2ParamsStatus = "active"
+	GetDepartmentTreeV2ParamsStatusAll      GetDepartmentTreeV2ParamsStatus = "all"
+	GetDepartmentTreeV2ParamsStatusArchived GetDepartmentTreeV2ParamsStatus = "archived"
+)
+
+// Valid indicates whether the value is a known member of the GetDepartmentTreeV2ParamsStatus enum.
+func (e GetDepartmentTreeV2ParamsStatus) Valid() bool {
+	switch e {
+	case GetDepartmentTreeV2ParamsStatusActive:
+		return true
+	case GetDepartmentTreeV2ParamsStatusAll:
+		return true
+	case GetDepartmentTreeV2ParamsStatusArchived:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListEnterpriseOrganizationsV2ParamsStatus.
+const (
+	ListEnterpriseOrganizationsV2ParamsStatusActive   ListEnterpriseOrganizationsV2ParamsStatus = "active"
+	ListEnterpriseOrganizationsV2ParamsStatusAll      ListEnterpriseOrganizationsV2ParamsStatus = "all"
+	ListEnterpriseOrganizationsV2ParamsStatusArchived ListEnterpriseOrganizationsV2ParamsStatus = "archived"
+)
+
+// Valid indicates whether the value is a known member of the ListEnterpriseOrganizationsV2ParamsStatus enum.
+func (e ListEnterpriseOrganizationsV2ParamsStatus) Valid() bool {
+	switch e {
+	case ListEnterpriseOrganizationsV2ParamsStatusActive:
+		return true
+	case ListEnterpriseOrganizationsV2ParamsStatusAll:
+		return true
+	case ListEnterpriseOrganizationsV2ParamsStatusArchived:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SetAccountNavigationSectionsParamsModuleId.
 const (
 	SetAccountNavigationSectionsParamsModuleIdEcosystem SetAccountNavigationSectionsParamsModuleId = "ecosystem"
@@ -323,6 +386,48 @@ func (e SetAccountNavigationSectionsParamsModuleId) Valid() bool {
 	case SetAccountNavigationSectionsParamsModuleIdSales:
 		return true
 	case SetAccountNavigationSectionsParamsModuleIdSettings:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListOrganizationsV2ParamsStatus.
+const (
+	ListOrganizationsV2ParamsStatusActive   ListOrganizationsV2ParamsStatus = "active"
+	ListOrganizationsV2ParamsStatusAll      ListOrganizationsV2ParamsStatus = "all"
+	ListOrganizationsV2ParamsStatusArchived ListOrganizationsV2ParamsStatus = "archived"
+)
+
+// Valid indicates whether the value is a known member of the ListOrganizationsV2ParamsStatus enum.
+func (e ListOrganizationsV2ParamsStatus) Valid() bool {
+	switch e {
+	case ListOrganizationsV2ParamsStatusActive:
+		return true
+	case ListOrganizationsV2ParamsStatusAll:
+		return true
+	case ListOrganizationsV2ParamsStatusArchived:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListOrganizationEnterpriseesV2ParamsStatus.
+const (
+	ListOrganizationEnterpriseesV2ParamsStatusActive   ListOrganizationEnterpriseesV2ParamsStatus = "active"
+	ListOrganizationEnterpriseesV2ParamsStatusAll      ListOrganizationEnterpriseesV2ParamsStatus = "all"
+	ListOrganizationEnterpriseesV2ParamsStatusArchived ListOrganizationEnterpriseesV2ParamsStatus = "archived"
+)
+
+// Valid indicates whether the value is a known member of the ListOrganizationEnterpriseesV2ParamsStatus enum.
+func (e ListOrganizationEnterpriseesV2ParamsStatus) Valid() bool {
+	switch e {
+	case ListOrganizationEnterpriseesV2ParamsStatusActive:
+		return true
+	case ListOrganizationEnterpriseesV2ParamsStatusAll:
+		return true
+	case ListOrganizationEnterpriseesV2ParamsStatusArchived:
 		return true
 	default:
 		return false
@@ -606,6 +711,9 @@ type UpdateEmployeeAssignmentsInput struct {
 	Remove []AssignmentReference `json:"remove"`
 }
 
+// CatalogOperationError defines model for CatalogOperationError.
+type CatalogOperationError = APIError
+
 // ListbusinessesParams defines parameters for Listbusinesses.
 type ListbusinessesParams struct {
 	Status *ListbusinessesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -722,10 +830,45 @@ type ListOrganizationBusinessesParams struct {
 // ListOrganizationBusinessesParamsStatus defines parameters for ListOrganizationBusinesses.
 type ListOrganizationBusinessesParamsStatus string
 
+// ListEnterprisesV2Params defines parameters for ListEnterprisesV2.
+type ListEnterprisesV2Params struct {
+	Status *ListEnterprisesV2ParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Search *string                        `form:"search,omitempty" json:"search,omitempty"`
+	Limit  *int                           `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int                           `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListEnterprisesV2ParamsStatus defines parameters for ListEnterprisesV2.
+type ListEnterprisesV2ParamsStatus string
+
 // CreateEnterpriseParams defines parameters for CreateEnterprise.
 type CreateEnterpriseParams struct {
 	IdempotencyKey string `json:"Idempotency-Key"`
 }
+
+// GetDepartmentTreeV2Params defines parameters for GetDepartmentTreeV2.
+type GetDepartmentTreeV2Params struct {
+	Status *GetDepartmentTreeV2ParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// GetDepartmentTreeV2ParamsStatus defines parameters for GetDepartmentTreeV2.
+type GetDepartmentTreeV2ParamsStatus string
+
+// CreateDepartmentV2Params defines parameters for CreateDepartmentV2.
+type CreateDepartmentV2Params struct {
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
+// ListEnterpriseOrganizationsV2Params defines parameters for ListEnterpriseOrganizationsV2.
+type ListEnterpriseOrganizationsV2Params struct {
+	Status *ListEnterpriseOrganizationsV2ParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Search *string                                    `form:"search,omitempty" json:"search,omitempty"`
+	Limit  *int                                       `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int                                       `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListEnterpriseOrganizationsV2ParamsStatus defines parameters for ListEnterpriseOrganizationsV2.
+type ListEnterpriseOrganizationsV2ParamsStatus string
 
 // SetPersonalEcosystemNameParams defines parameters for SetPersonalEcosystemName.
 type SetPersonalEcosystemNameParams struct {
@@ -744,6 +887,33 @@ type SetAccountNavigationSectionsParams struct {
 
 // SetAccountNavigationSectionsParamsModuleId defines parameters for SetAccountNavigationSections.
 type SetAccountNavigationSectionsParamsModuleId string
+
+// ListOrganizationsV2Params defines parameters for ListOrganizationsV2.
+type ListOrganizationsV2Params struct {
+	Status *ListOrganizationsV2ParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Search *string                          `form:"search,omitempty" json:"search,omitempty"`
+	Limit  *int                             `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int                             `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListOrganizationsV2ParamsStatus defines parameters for ListOrganizationsV2.
+type ListOrganizationsV2ParamsStatus string
+
+// CreateOrganizationV2Params defines parameters for CreateOrganizationV2.
+type CreateOrganizationV2Params struct {
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
+// ListOrganizationEnterpriseesV2Params defines parameters for ListOrganizationEnterpriseesV2.
+type ListOrganizationEnterpriseesV2Params struct {
+	Status *ListOrganizationEnterpriseesV2ParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Search *string                                     `form:"search,omitempty" json:"search,omitempty"`
+	Limit  *int                                        `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int                                        `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListOrganizationEnterpriseesV2ParamsStatus defines parameters for ListOrganizationEnterpriseesV2.
+type ListOrganizationEnterpriseesV2ParamsStatus string
 
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = TokenInput
@@ -805,6 +975,24 @@ type RestoreOrganizationJSONRequestBody = RestoreCatalogInput
 // CreateEnterpriseJSONRequestBody defines body for CreateEnterprise for application/json ContentType.
 type CreateEnterpriseJSONRequestBody = CatalogNameInput
 
+// UpdateEnterpriseV2JSONRequestBody defines body for UpdateEnterpriseV2 for application/json ContentType.
+type UpdateEnterpriseV2JSONRequestBody = CatalogNameInput
+
+// CreateDepartmentV2JSONRequestBody defines body for CreateDepartmentV2 for application/json ContentType.
+type CreateDepartmentV2JSONRequestBody = CreateDepartmentInput
+
+// RenameDepartmentV2JSONRequestBody defines body for RenameDepartmentV2 for application/json ContentType.
+type RenameDepartmentV2JSONRequestBody = CatalogNameInput
+
+// MoveDepartmentV2JSONRequestBody defines body for MoveDepartmentV2 for application/json ContentType.
+type MoveDepartmentV2JSONRequestBody = MoveDepartmentInput
+
+// RestoreDepartmentV2JSONRequestBody defines body for RestoreDepartmentV2 for application/json ContentType.
+type RestoreDepartmentV2JSONRequestBody = RestoreCatalogInput
+
+// RestoreEnterpriseV2JSONRequestBody defines body for RestoreEnterpriseV2 for application/json ContentType.
+type RestoreEnterpriseV2JSONRequestBody = RestoreCatalogInput
+
 // SetPersonalEcosystemNameJSONRequestBody defines body for SetPersonalEcosystemName for application/json ContentType.
 type SetPersonalEcosystemNameJSONRequestBody = PersonalEcosystemName
 
@@ -813,6 +1001,15 @@ type SetAccountNavigationModulesJSONRequestBody = NavigationOrder
 
 // SetAccountNavigationSectionsJSONRequestBody defines body for SetAccountNavigationSections for application/json ContentType.
 type SetAccountNavigationSectionsJSONRequestBody = NavigationOrder
+
+// CreateOrganizationV2JSONRequestBody defines body for CreateOrganizationV2 for application/json ContentType.
+type CreateOrganizationV2JSONRequestBody = OrganizationInput
+
+// UpdateOrganizationV2JSONRequestBody defines body for UpdateOrganizationV2 for application/json ContentType.
+type UpdateOrganizationV2JSONRequestBody = OrganizationUpdate
+
+// RestoreOrganizationV2JSONRequestBody defines body for RestoreOrganizationV2 for application/json ContentType.
+type RestoreOrganizationV2JSONRequestBody = RestoreCatalogInput
 
 // AsAuthenticatedSession returns the union data inside the Session as a AuthenticatedSession
 func (t Session) AsAuthenticatedSession() (AuthenticatedSession, error) {

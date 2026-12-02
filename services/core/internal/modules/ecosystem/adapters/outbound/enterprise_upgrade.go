@@ -8,13 +8,13 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 )
 
-const ecosystemSchemaVersion = 2
+const workspaceSchemaVersion = 3
 
-// UpgradePublishedEcosystemSchemas upgrades ready workspaces before the new Core starts.
+// UpgradePublishedWorkspaces upgrades ready workspaces before the new Core starts.
 // Unpublished workspaces are migrated by normal provisioning when it resumes.
-func (d EnterpriseDatabases) UpgradePublishedEcosystemSchemas(ctx context.Context, registry *pgx.Conn) error {
+func (d EnterpriseDatabases) UpgradePublishedWorkspaces(ctx context.Context, registry *pgx.Conn) error {
 	rows, err := registry.Query(ctx, `SELECT id::text FROM ecosystem.enterprise_registry
-		WHERE schema_version < $1 ORDER BY id`, ecosystemSchemaVersion)
+		WHERE schema_version < $1 ORDER BY id`, workspaceSchemaVersion)
 	if err != nil {
 		return err
 	}
@@ -23,14 +23,14 @@ func (d EnterpriseDatabases) UpgradePublishedEcosystemSchemas(ctx context.Contex
 		return err
 	}
 	for _, id := range ids {
-		if err := d.upgradeEcosystemSchema(ctx, registry, id); err != nil {
+		if err := d.upgradeWorkspace(ctx, registry, id); err != nil {
 			return fmt.Errorf("upgrade enterprise %s: %w", id, err)
 		}
 	}
 	return nil
 }
 
-func (d EnterpriseDatabases) upgradeEcosystemSchema(ctx context.Context, registry *pgx.Conn, id string) error {
+func (d EnterpriseDatabases) upgradeWorkspace(ctx context.Context, registry *pgx.Conn, id string) error {
 	return pgx.BeginFunc(ctx, registry, func(tx pgx.Tx) error {
 		var database, node string
 		var version int64
@@ -38,7 +38,7 @@ func (d EnterpriseDatabases) upgradeEcosystemSchema(ctx context.Context, registr
 			FROM ecosystem.enterprise_registry WHERE id=$1 FOR UPDATE`, id).Scan(&database, &node, &version); err != nil {
 			return err
 		}
-		if version >= ecosystemSchemaVersion {
+		if version >= workspaceSchemaVersion {
 			return nil
 		}
 		if d.AdminURL == "" || node != d.Node {
@@ -61,7 +61,7 @@ func (d EnterpriseDatabases) upgradeEcosystemSchema(ctx context.Context, registr
 		}
 		// A retry after committing the workspace can find the renamed schema.
 		ownership := "SELECT enterprise_id::text FROM ecosystem.ownership"
-		if current < ecosystemSchemaVersion {
+		if current < 2 {
 			ownership = "SELECT enterprise_id::text FROM company.ownership"
 		}
 		var ownerEnterprise string
@@ -71,7 +71,7 @@ func (d EnterpriseDatabases) upgradeEcosystemSchema(ctx context.Context, registr
 		if ownerEnterprise != id {
 			return fmt.Errorf("workspace enterprise identity mismatch")
 		}
-		if _, err := provider.UpTo(ctx, ecosystemSchemaVersion); err != nil {
+		if _, err := provider.UpTo(ctx, workspaceSchemaVersion); err != nil {
 			return err
 		}
 		applied, err := provider.GetDBVersion(ctx)

@@ -4,8 +4,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { ListPagination } from '@/shared/ui/list-pagination';
 import {useEffect,useRef,useState,type CSSProperties,type DragEvent} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
-import {Link,useLocation,useNavigate,useSearchParams} from 'react-router-dom';
-import {api,canManage,type Tenant,type EmployeeList} from '../../shared/api/client';
+import {Link,Navigate,useLocation,useNavigate,useSearchParams} from 'react-router-dom';
+import {api,APIError,canManage,type Tenant,type EmployeeList} from '../../shared/api/client';
 import {CatalogButton, CatalogInput, CatalogPanel, CatalogModal as Modal} from './catalog-ui';
 import {EnterpriseDirectoryTabs} from './enterprise-directory-tabs';
 import {ChevronDown, ChevronRight, GripVertical} from 'lucide-react';
@@ -24,20 +24,33 @@ type Assignments=components['schemas']['AssignmentList'];
 type Kind='businesses'|'organizations';
 type Dirty=(dirty:boolean)=>void;
 const noop:Dirty=()=>{};
-const root=(tenant:Tenant)=>`/api/v1/tenants/${tenant.id}`;
+export type CatalogScope = Pick<Tenant, 'id' | 'name' | 'role'> & { version?: 'v2' };
+
+function catalogPath(tenant: CatalogScope, path: string) {
+ if (tenant.version !== 'v2') return `/api/v1/tenants/${tenant.id}${path}`;
+ if (path.startsWith('/organizations')) {
+  return `/api/v2/me${path.replace(/\/businesses(?=\/|\?|$)/, '/enterprises')}`;
+ }
+ return `/api/v2${path.replace(/^\/businesses/, '/enterprises')}`;
+}
+
+const catalogKey = (tenant: CatalogScope) => ['catalog', tenant.id, tenant.version ?? 'v1'];
 const title=(kind:Kind)=>kind==='businesses'?'Предприятия':'Организации';
-function useData<T>(tenant:Tenant,path:string,keepPrevious=false){return useQuery({queryKey:['catalog',tenant.id,path],queryFn:()=>api<T>(root(tenant)+path),placeholderData:(previous,previousQuery)=>keepPrevious&&previousQuery?.queryKey[1]===tenant.id?previous:undefined})}
-function useAction(tenant:Tenant){
+function useData<T>(tenant:CatalogScope,path:string,keepPrevious=false){return useQuery({queryKey:[...catalogKey(tenant),path],queryFn:({signal})=>api<T>(catalogPath(tenant,path),{signal}),placeholderData:(previous,previousQuery)=>keepPrevious&&previousQuery?.queryKey[1]===tenant.id&&previousQuery.queryKey[2]===(tenant.version??'v1')?previous:undefined})}
+function useAction(tenant:CatalogScope){
  const client=useQueryClient();
- return useMutation({mutationFn:({path,method='POST',data,key}:{path:string;method?:string;data?:unknown;key?:string})=>api<Item>(root(tenant)+path,{method,headers:key?{'Idempotency-Key':key}:undefined,body:data===undefined?undefined:JSON.stringify(data)}),onSuccess:async()=>{await client.invalidateQueries({queryKey:['catalog',tenant.id]})}});
+ return useMutation({mutationFn:({path,method='POST',data,key}:{path:string;method?:string;data?:unknown;key?:string})=>api<Item>(catalogPath(tenant,path),{method,headers:key?{'Idempotency-Key':key}:undefined,body:data===undefined?undefined:JSON.stringify(data)}),onSuccess:async()=>{
+  await client.invalidateQueries({queryKey:catalogKey(tenant)});
+  if(tenant.version==='v2') await client.invalidateQueries({queryKey:['personal-ecosystem',tenant.id]});
+ }});
 }
 function QueryError({error,retry}:{error:unknown;retry:()=>void}){return error?<><ErrorMessage error={error}/><CatalogButton className="button" onClick={retry}>Повторить</CatalogButton></>:null}
 
-export function CatalogPage({tenant,kind,onDirty}:{tenant:Tenant;kind:Kind;onDirty:Dirty}){
+export function CatalogPage({tenant,kind,onDirty=noop}:{tenant:CatalogScope;kind:Kind;onDirty?:Dirty}){
  const location=useLocation(),id=location.pathname.split('/')[3];
  return <div className="enterprise-ui">{kind==='businesses'&&id==='departments'?<DepartmentDirectory tenant={tenant} onDirty={onDirty}/>:id?<CatalogCard key={`${kind}:${id}`} tenant={tenant} kind={kind} id={id} onDirty={onDirty}/>:<CatalogList key={kind} tenant={tenant} kind={kind} onDirty={onDirty}/>}</div>;
 }
-function CatalogList({tenant,kind,onDirty}:{tenant:Tenant;kind:Kind;onDirty:Dirty}){
+function CatalogList({tenant,kind,onDirty}:{tenant:CatalogScope;kind:Kind;onDirty:Dirty}){
  const navigate=useNavigate();const[search,setSearch]=useState(''),[status,setStatus]=useState('active'),[offset,setOffset]=useState(0),[creating,setCreating]=useState(false),[pageSize,setPageSize]=useState(25);
  const organization=kind==='organizations',singular=organization?'организацию':'предприятие',plural=organization?'организаций':'предприятий';
  const columnSettings = useTableColumns(kind);
@@ -89,7 +102,7 @@ function ArchiveFilter({value,onChange,variant='compact'}:{value:string;onChange
  </Select>;
  return standard?select:<label className="field">Состояние{select}</label>;
 }
-function NameDialog({title:heading,initial,organization=false,onDirty=noop,onSave,onClose}:{title:string;initial?:Item;organization?:boolean;onDirty?:Dirty;onSave:(data:{name:string;inn?:string},key:string)=>Promise<void>;onClose:()=>void}){
+export function NameDialog({title:heading,initial,organization=false,onDirty=noop,onSave,onClose}:{title:string;initial?:Item;organization?:boolean;onDirty?:Dirty;onSave:(data:{name:string;inn?:string},key:string)=>Promise<void>;onClose:()=>void}){
  const[name,setName]=useState(initial?.name||''),[inn,setInn]=useState(initial?.inn||''),[error,setError]=useState<unknown>(),[saving,setSaving]=useState(false);const key=useRef(crypto.randomUUID());
  const dirty=name!==(initial?.name||'')||inn!==(initial?.inn||'');
  useEffect(()=>{onDirty(dirty);return()=>onDirty(false)},[dirty,onDirty]);
@@ -101,24 +114,26 @@ function ArchiveDialog({name,onSave,onClose}:{name:string;onSave:()=>Promise<voi
  const[error,setError]=useState<unknown>(),[saving,setSaving]=useState(false);
  return <Modal confirmation title="Архивировать?" onClose={()=>{if(!saving)onClose()}}><p>«{name}» и вложенная структура исчезнут из рабочих списков. Назначения сотрудников и связи сохранятся. Объект можно восстановить из архива.</p><ErrorMessage error={error}/><div className="form-actions"><CatalogButton className="button danger" disabled={saving} onClick={async()=>{setSaving(true);try{await onSave()}catch(err){setError(err)}finally{setSaving(false)}}}>Архивировать</CatalogButton><CatalogButton className="button" disabled={saving} onClick={onClose}>Отмена</CatalogButton></div></Modal>;
 }
-function CatalogCard({tenant,kind,id,onDirty}:{tenant:Tenant;kind:Kind;id:string;onDirty:Dirty}){
+function CatalogCard({tenant,kind,id,onDirty}:{tenant:CatalogScope;kind:Kind;id:string;onDirty:Dirty}){
  const query=useData<Item>(tenant,`/${kind}/${id}`),action=useAction(tenant);const[tab,setTab]=useState(kind==='businesses'?'departments':'businesses'),[dialog,setDialog]=useState<'edit'|'archive'|'restore'>();
- if(query.isPending)return <Busy/>;if(query.error||!query.data)return <QueryError error={query.error} retry={()=>void query.refetch()}/>;
+ if(query.isPending)return <Busy/>;
+ if(tenant.version==='v2'&&query.error instanceof APIError&&query.error.code==='onboarding_required')return <Navigate to="/ecosystem/structure" replace/>;
+ if(query.error||!query.data)return <QueryError error={query.error} retry={()=>void query.refetch()}/>;
  const item=query.data,manage=canManage(tenant.role)&&!item.archived;
  return <section><Link className="back" to={`/ecosystem/${kind}`}>← {title(kind)}</Link><div className="section-heading"><div><h1>{item.name}</h1>{kind==='organizations'&&<p>ИНН {item.inn}</p>}{item.archived&&<p className="status pending">В архиве · Только просмотр</p>}</div><div className="catalog-actions">{manage&&<><CatalogButton className="button" onClick={()=>setDialog('edit')}>{kind==='organizations'?'Редактировать':'Переименовать'}</CatalogButton><CatalogButton className="button danger" onClick={()=>setDialog('archive')}>В архив</CatalogButton></>}{canManage(tenant.role)&&item.archived&&<CatalogButton className="button primary" onClick={()=>setDialog('restore')}>Восстановить</CatalogButton>}</div></div>
- {kind==='businesses'?<><nav className="tabs" aria-label="Карточка предприятия">{[['departments','Отделы'],['employees','Сотрудники'],['organizations','Организации']].map(([key,label])=><CatalogButton key={key} aria-pressed={tab===key} className={tab===key?'active':''} onClick={()=>setTab(key)}>{label}</CatalogButton>)}</nav>{tab==='departments'?<DepartmentTree tenant={tenant} business={item} onDirty={onDirty}/>:tab==='employees'?<AssignmentPanel tenant={tenant} business={item}/>:<RelationPanel tenant={tenant} item={item} kind="businesses"/>}</>:<RelationPanel tenant={tenant} item={item} kind="organizations"/>}
+ {kind==='businesses'?<><nav className="tabs" aria-label="Карточка предприятия">{[['departments','Отделы'],...(tenant.version==='v2'?[]:[['employees','Сотрудники']]),['organizations','Организации']].map(([key,label])=><CatalogButton key={key} aria-pressed={tab===key} className={tab===key?'active':''} onClick={()=>setTab(key)}>{label}</CatalogButton>)}</nav>{tab==='departments'?<DepartmentTree tenant={tenant} business={item} onDirty={onDirty}/>:tab==='employees'?<AssignmentPanel tenant={tenant} business={item}/>:<RelationPanel tenant={tenant} item={item} kind="businesses"/>}</>:<RelationPanel tenant={tenant} item={item} kind="organizations"/>}
  {(dialog==='edit'||dialog==='restore')&&<NameDialog title={dialog==='restore'?'Восстановить: проверьте наименование':kind==='organizations'?'Изменить организацию':'Переименовать предприятие'} initial={item} organization={kind==='organizations'&&dialog==='edit'} onDirty={onDirty} onClose={()=>setDialog(undefined)} onSave={async data=>{await action.mutateAsync({path:`/${kind}/${id}${dialog==='restore'?'/restore':''}`,method:dialog==='restore'?'POST':'PATCH',data});setDialog(undefined)}}/>}
  {dialog==='archive'&&<ArchiveDialog name={item.name} onClose={()=>setDialog(undefined)} onSave={async()=>{await action.mutateAsync({path:`/${kind}/${id}/archive`});setDialog(undefined)}}/>}</section>;
 }
-function DepartmentDirectory({tenant,onDirty}:{tenant:Tenant;onDirty:Dirty}){
+function DepartmentDirectory({tenant,onDirty}:{tenant:CatalogScope;onDirty:Dirty}){
  const[params,setParams]=useSearchParams(),id=params.get('business')||'';
  const query=useData<ItemList>(tenant,'/businesses?status=all&limit=100');
  const[selected,setSelected]=useState<Item>();
  useEffect(()=>{setSelected(query.data?.items.find(b=>b.id===id))},[query.data,id]);
  return <section className="catalog-directory"><div className="section-heading"><h1>Отделы</h1></div><EnterpriseDirectoryTabs/><BusinessSelector tenant={tenant} value={id} onSelect={b=>{setSelected(b);setParams({business:b.id})}}/>{selected?<DepartmentTree key={selected.id} tenant={tenant} business={selected} onDirty={onDirty}/>:id?<SelectedBusiness tenant={tenant} id={id} onDirty={onDirty}/>:<p className="empty">Выберите предприятие для просмотра дерева отделов.</p>}</section>;
 }
-function SelectedBusiness({tenant,id,onDirty}:{tenant:Tenant;id:string;onDirty:Dirty}){const q=useData<Item>(tenant,`/businesses/${id}`);return q.isPending?<Busy/>:q.data?<DepartmentTree tenant={tenant} business={q.data} onDirty={onDirty}/>:<QueryError error={q.error} retry={()=>void q.refetch()}/>}
-function BusinessSelector({tenant,value,onSelect}:{tenant:Tenant;value:string;onSelect:(item:Item)=>void}){
+function SelectedBusiness({tenant,id,onDirty}:{tenant:CatalogScope;id:string;onDirty:Dirty}){const q=useData<Item>(tenant,`/businesses/${id}`);return q.isPending?<Busy/>:q.data?<DepartmentTree tenant={tenant} business={q.data} onDirty={onDirty}/>:<QueryError error={q.error} retry={()=>void q.refetch()}/>}
+function BusinessSelector({tenant,value,onSelect}:{tenant:CatalogScope;value:string;onSelect:(item:Item)=>void}){
  const[search,setSearch]=useState(''),[offset,setOffset]=useState(0);const query=useData<ItemList>(tenant,`/businesses?status=all&limit=25&offset=${offset}&search=${encodeURIComponent(search)}`);
  return <details className="panel catalog-panel"><summary>Выбрать предприятие{value?' · Выбрано':''}</summary><div className="catalog-toolbar"><label className="field">Поиск предприятий<CatalogInput value={search} onChange={e=>{setSearch(e.target.value);setOffset(0)}}/></label></div><QueryError error={query.error} retry={()=>void query.refetch()}/>{query.isPending?<Busy/>:query.data&&<><div className="catalog-options">{query.data.items.map(b=><CatalogButton key={b.id} className="button" onClick={e=>{onSelect(b);e.currentTarget.closest('details')?.removeAttribute('open')}}>{b.name}{b.archived?' (архив)':''}</CatalogButton>)}</div><Pages total={query.data.total} offset={offset} onChange={setOffset}/></>}</details>;
 }
@@ -147,7 +162,7 @@ function departmentRows(all:Item[],status:string,collapsed:Set<string>){
  return {rows,ordered:(parent:string|null)=>children.get(parent)||[]};
 }
 
-function DepartmentTree({tenant,business,onDirty}:{tenant:Tenant;business:Item;onDirty:Dirty}){
+function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:Item;onDirty:Dirty}){
  const[status,setStatus]=useState(business.archived?'all':'active'),[collapsed,setCollapsed]=useState<Set<string>>(new Set()),[dragging,setDragging]=useState(''),[drop,setDrop]=useState<{id:string;zone:string}>(),[notice,setNotice]=useState('');
  const[dialog,setDialog]=useState<{type:'create'|'rename'|'restore'|'archive'|'move'|'employees';item?:Item;parentId?:string}>();
  const query=useData<ItemList>(tenant,`/businesses/${business.id}/departments?status=all`),action=useAction(tenant);
@@ -173,7 +188,7 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:Tenant;business:Item;o
  <div className={`department-row ${drop?.id===d.id?'drop-'+drop.zone:''}`} onDragOver={event=>{if(active){event.preventDefault();const rect=event.currentTarget.getBoundingClientRect(),f=(event.clientY-rect.top)/rect.height;setDrop({id:d.id,zone:f<.25?'before':f>.75?'after':'inside'})}}} onDrop={event=>{if(active)dropAt(event,d)}}>
  <div className="department-title"><CatalogButton className="icon-button" aria-label={`${collapsed.has(d.id)?'Развернуть':'Свернуть'} ${d.name}`} aria-expanded={!collapsed.has(d.id)} disabled={!ordered(d.id).length} onClick={()=>setCollapsed(old=>{const next=new Set(old);next.has(d.id)?next.delete(d.id):next.add(d.id);return next})}>{collapsed.has(d.id)?<ChevronRight size={16}/>:<ChevronDown size={16}/>}</CatalogButton>{active&&<span className="drag-handle" title="Перетащить отдел" draggable onDragStart={event=>{setDragging(d.id);event.dataTransfer.setData('text/plain',d.id);event.dataTransfer.effectAllowed='move'}} onDragEnd={()=>{setDragging('');setDrop(undefined)}} aria-hidden="true"><GripVertical size={16}/></span>}<strong>{d.name}</strong>{d.effectiveArchived&&<span className="status pending">Архив</span>}
  <ActionsMenu label={`Действия отдела ${d.name}`} actions={[
- {label:'Сотрудники',onSelect:()=>setDialog({type:'employees',item:d})},
+ ...(tenant.version==='v2'?[]:[{label:'Сотрудники',onSelect:()=>setDialog({type:'employees',item:d})}]),
  ...(active?[
  {label:'Добавить подотдел',onSelect:()=>setDialog({type:'create',parentId:d.id})},
  {label:'Переименовать',onSelect:()=>setDialog({type:'rename',item:d})},
@@ -198,7 +213,7 @@ function MoveDialog({item,all,onSave,onClose}:{item:Item;all:Item[];onSave:(pare
  return <Modal title={`Переместить «${item.name}»`} onClose={()=>{if(!saving)onClose()}}><form onSubmit={async e=>{e.preventDefault();setSaving(true);try{await onSave(parent||null)}catch(err){setError(err)}finally{setSaving(false)}}}><label className="field">Новый родитель<select value={parent} onChange={e=>setParent(e.target.value)}><option value="">Корень предприятия</option>{all.filter(d=>!d.effectiveArchived&&!excluded.has(d.id)).map(d=><option key={d.id} value={d.id}>{path(d)}</option>)}</select></label><p>Отдел вместе с подотделами будет добавлен в конец выбранного уровня.</p><ErrorMessage error={error}/><CatalogButton className="button primary" disabled={saving}>Переместить</CatalogButton></form></Modal>;
 }
 
-function AssignmentPanel({tenant,business,department}:{tenant:Tenant;business:Item;department?:Item}){
+function AssignmentPanel({tenant,business,department}:{tenant:CatalogScope;business:Item;department?:Item}){
  const[adding,setAdding]=useState(false),[remove,setRemove]=useState<Assignment>();const path=`/businesses/${business.id}${department?`/departments/${department.id}`:''}/employees`;
  const query=useData<Assignments>(tenant,path+'?status=all'),action=useAction(tenant),manage=canManage(tenant.role)&&!business.archived&&!department?.effectiveArchived;
  return <CatalogPanel className="catalog-panel"><div className="catalog-toolbar"><h2>Сотрудники{department?' отдела':' предприятия'}</h2>{manage&&<CatalogButton className="button primary" onClick={()=>setAdding(true)}>Назначить сотрудника</CatalogButton>}</div><QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={action.error}/>{query.isPending?<Busy/>:query.data?.items.length?<ul className="catalog-link-list">{query.data.items.map(a=><li key={a.employeeId}><Link to={`/ecosystem/employees/${a.employeeId}`}>{a.employeeName}</Link>{manage&&<CatalogButton className="button" onClick={()=>setRemove(a)}>Снять назначение</CatalogButton>}</li>)}</ul>:<p className="empty">Нет назначенных сотрудников</p>}
@@ -206,12 +221,12 @@ function AssignmentPanel({tenant,business,department}:{tenant:Tenant;business:It
  {remove&&<ConfirmAction title="Снять назначение?" text={department?`Сотрудник «${remove.employeeName}» останется в предприятии и других отделах.`:`Сотрудник «${remove.employeeName}» будет исключён из предприятия и всех его отделов, включая архивные. Карточка сотрудника сохранится.`} onClose={()=>setRemove(undefined)} onSave={async()=>{await action.mutateAsync({path:`${path}/${remove.employeeId}`,method:'DELETE'});setRemove(undefined)}}/>}</CatalogPanel>;
 }
 function ConfirmAction({title,text,onSave,onClose}:{title:string;text:string;onSave:()=>Promise<void>;onClose:()=>void}){const[error,setError]=useState<unknown>(),[saving,setSaving]=useState(false);return <Modal confirmation title={title} onClose={()=>{if(!saving)onClose()}}><p>{text}</p><ErrorMessage error={error}/><div className="form-actions"><CatalogButton className="button danger" disabled={saving} onClick={async()=>{setSaving(true);try{await onSave()}catch(err){setError(err)}finally{setSaving(false)}}}>Подтвердить</CatalogButton><CatalogButton className="button" disabled={saving} onClick={onClose}>Отмена</CatalogButton></div></Modal>}
-function EmployeePicker({tenant,excluded,onSelect,onClose}:{tenant:Tenant;excluded:Set<string>;onSelect:(id:string)=>Promise<void>;onClose:()=>void}){
+function EmployeePicker({tenant,excluded,onSelect,onClose}:{tenant:CatalogScope;excluded:Set<string>;onSelect:(id:string)=>Promise<void>;onClose:()=>void}){
  const[search,setSearch]=useState(''),[offset,setOffset]=useState(0),[error,setError]=useState<unknown>(),[saving,setSaving]=useState(false);const query=useData<EmployeeList>(tenant,`/employees?search=${encodeURIComponent(search)}&limit=25&offset=${offset}`);
  return <Modal title="Выбрать сотрудника" onClose={()=>{if(!saving)onClose()}}><label className="field">Поиск сотрудников<CatalogInput autoFocus value={search} onChange={e=>{setSearch(e.target.value);setOffset(0)}}/></label><QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={error}/>{query.isPending?<Busy/>:query.data&&<><ul className="catalog-link-list">{query.data.items.map(e=><li key={e.id}><span>{e.fullName}<small className="muted"> · {e.email}</small></span><CatalogButton className="button" disabled={saving||excluded.has(e.id)} onClick={async()=>{setSaving(true);try{await onSelect(e.id)}catch(err){setError(err)}finally{setSaving(false)}}}>{excluded.has(e.id)?'Назначен':'Выбрать'}</CatalogButton></li>)}</ul>{!query.data.items.length&&<p>Сотрудники не найдены.</p>}<Pages total={query.data.total} offset={offset} onChange={setOffset}/></>}</Modal>;
 }
 
-function RelationPanel({tenant,item,kind}:{tenant:Tenant;item:Item;kind:Kind}){
+function RelationPanel({tenant,item,kind}:{tenant:CatalogScope;item:Item;kind:Kind}){
  const other:Kind=kind==='businesses'?'organizations':'businesses',path=`/${kind}/${item.id}/${other}`;
  const[adding,setAdding]=useState(false),[status,setStatus]=useState(item.archived?'all':'active'),[offset,setOffset]=useState(0),[remove,setRemove]=useState<Item>();
  const query=useData<ItemList>(tenant,path+`?status=${status}&limit=25&offset=${offset}`),action=useAction(tenant),manage=canManage(tenant.role)&&!item.archived;
@@ -219,7 +234,7 @@ function RelationPanel({tenant,item,kind}:{tenant:Tenant;item:Item;kind:Kind}){
  {adding&&<ItemPicker tenant={tenant} kind={other} onClose={()=>setAdding(false)} onSelect={async id=>{await action.mutateAsync({path:`${path}/${id}`,method:'PUT'});setAdding(false)}}/>}
  {remove&&<ConfirmAction title="Снять связь?" text={`Связь с «${remove.name}» будет снята. Оба объекта сохранятся.`} onClose={()=>setRemove(undefined)} onSave={async()=>{await action.mutateAsync({path:`${path}/${remove.id}`,method:'DELETE'});setRemove(undefined)}}/>}</CatalogPanel>;
 }
-function ItemPicker({tenant,kind,onSelect,onClose}:{tenant:Tenant;kind:Kind;onSelect:(id:string)=>Promise<void>;onClose:()=>void}){
+function ItemPicker({tenant,kind,onSelect,onClose}:{tenant:CatalogScope;kind:Kind;onSelect:(id:string)=>Promise<void>;onClose:()=>void}){
  const[search,setSearch]=useState(''),[offset,setOffset]=useState(0),[error,setError]=useState<unknown>(),[saving,setSaving]=useState(false);const query=useData<ItemList>(tenant,`/${kind}?status=active&limit=25&offset=${offset}&search=${encodeURIComponent(search)}`);
  return <Modal title={`Выбрать: ${title(kind)}`} onClose={()=>{if(!saving)onClose()}}><label className="field">Поиск<CatalogInput autoFocus value={search} onChange={e=>{setSearch(e.target.value);setOffset(0)}}/></label><QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={error}/>{query.isPending?<Busy/>:query.data&&<><ul className="catalog-link-list">{query.data.items.map(item=><li key={item.id}><span>{item.name}{item.inn?` · ${item.inn}`:''}</span><CatalogButton className="button" disabled={saving} onClick={async()=>{setSaving(true);try{await onSelect(item.id)}catch(err){setError(err)}finally{setSaving(false)}}}>Выбрать</CatalogButton></li>)}</ul>{!query.data.items.length&&<p>Ничего не найдено.</p>}<Pages total={query.data.total} offset={offset} onChange={setOffset}/></>}</Modal>;
 }

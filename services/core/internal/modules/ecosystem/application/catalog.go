@@ -22,10 +22,14 @@ type CatalogRepository interface {
 	CatalogRequest(context.Context, string, string, string) (string, string, error)
 	CatalogRemember(context.Context, string, string, string, string, string) error
 }
+type CatalogAccess interface {
+	Authorize(context.Context, string, string, bool) error
+}
+
 type CatalogService struct {
 	Repo   CatalogRepository
 	Tx     Transactions
-	Access Access
+	Access CatalogAccess
 }
 type CatalogInput struct {
 	Name     *string `json:"name,omitempty"`

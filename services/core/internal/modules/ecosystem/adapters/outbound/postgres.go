@@ -9,7 +9,11 @@ import (
 	"neiroot/services/core/internal/modules/ecosystem/domain"
 )
 
-type Repository struct{ DB *storage.DB }
+type Repository struct {
+	DB                *storage.DB
+	workspaceBusiness *domain.CatalogItem
+	personalCatalog   bool
+}
 
 const columns = "id::text,tenant_id::text,full_name,last_name,first_name,middle_name,phone,email,coalesce(subject,''),access_state,idempotency_key,created_at"
 
