@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useBlocker, useLocation, useNavigate } from "react-router-dom";
@@ -85,18 +86,17 @@ import {
   Employees,
   CreateEmployee,
   EmployeeCard,
-} from "@/features/company/Employees";
-import { EmployeeConfirmationSheet } from "@/features/company/employee-confirmation-sheet";
-import { modules, type Module } from "./navigation-model";
+} from "@/features/ecosystem/Employees";
+import { EmployeeConfirmationSheet } from "@/features/ecosystem/employee-confirmation-sheet";
+import { legacyModulePath, modules, type Module } from "./navigation-model";
 import { NavigationMenu } from "./navigation-menu";
-import { CatalogPage } from "@/features/company/Catalog";
+import { CatalogPage } from "@/features/ecosystem/Catalog";
 
-const subSections: Record<string, string[]> = {
+export const subSections: Record<string, string[]> = {
   cash: ["Список касс", "Движение по кассе"],
   banks: ["Банковские счета", "Движение по счетам"],
   loans: ["Договоры", "Начисления"],
   payroll: ["Движение по зарплате", "Виды начислений и удержаний"],
-  businesses: ["Список предприятий", "Отделы"],
   organizations: ["Список организаций"],
   contracts: ["Список договоров"],
   counterparties: ["Список контрагентов"],
@@ -161,7 +161,7 @@ export function Application() {
       await client.cancelQueries();
       client.clear();
       setDirty(false);
-      navigate("/company/employees");
+      navigate("/ecosystem/employees");
       await client.fetchQuery({
         queryKey: ["session"],
         queryFn: () => api<Session>("/api/v1/session"),
@@ -217,7 +217,7 @@ export function Application() {
         session={session.data}
         onAccepted={async () => {
           client.clear();
-          navigate("/company/employees");
+          navigate("/ecosystem/employees");
         }}
       />
     );
@@ -230,13 +230,16 @@ export function Application() {
       <Onboarding
         onCreated={async () => {
           client.clear();
-          navigate("/company/employees");
+          navigate("/ecosystem/employees");
         }}
         fullName={me.fullName}
       />
     );
-  if (location.pathname === "/") return <Navigate to="/company/employees" replace />;
-  if (location.pathname === "/company/catalog" || location.pathname === "/company/catalog/") return <Navigate to={"/sales/catalog" + location.search + location.hash} replace />;
+  if (location.pathname === "/") return <Navigate to="/ecosystem/employees" replace />;
+  const legacyPath = legacyModulePath(location.pathname);
+  if (legacyPath) {
+    return <Navigate to={{ pathname: legacyPath, search: location.search, hash: location.hash }} replace />;
+  }
   const segments = location.pathname.split("/").filter(Boolean);
   const selected =
     modules.find((module) => module.id === segments[0]) || modules[0];
@@ -245,7 +248,7 @@ export function Application() {
     selected.sections[0];
   const accountPath = location.pathname.replace(/\/$/, "");
   const isAccountPage = accountPath === profilePath || accountPath === notificationsPath;
-  const isEmployees = !isAccountPage && selected.id === "company" && section[0] === "employees";
+  const isEmployees = !isAccountPage && selected.id === "ecosystem" && section[0] === "employees";
   const defaultOpen = (() => {
     try {
       return localStorage.getItem("neiroot-sidebar-open") !== "false";
@@ -266,7 +269,7 @@ export function Application() {
         onLogout={logout}
       />
       <SidebarInset className="min-w-0 bg-background">
-        <AppHeader
+        <TenantHeader
           tenant={tenant}
           dirty={dirty}
           onTenantChange={(id) => {
@@ -297,7 +300,7 @@ export function Application() {
             ) : (
               <Employees tenant={tenant} />
             )
-          ) : selected.id === "company" &&
+          ) : selected.id === "ecosystem" &&
             (section[0] === "businesses" || section[0] === "organizations") ? (
             <div>
               <CatalogPage
@@ -419,7 +422,7 @@ const demoEcosystem = {
   demo: true,
 } satisfies EcosystemOption;
 
-function AppHeader({
+function TenantHeader({
   tenant,
   tenants,
   dirty,
@@ -436,10 +439,7 @@ function AppHeader({
   const options = isLocalPreview && !hasRealOption ? [...tenants, demoEcosystem] : tenants;
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-sidebar px-3 md:px-4">
-      <SidebarTrigger className="md:hidden" />
-      <Brand className="ml-1 md:hidden" />
-      <div className="ml-auto flex min-w-0 items-center gap-1.5">
+    <AppHeader dirty={dirty}>
         <Combobox<EcosystemOption>
           items={options}
           value={tenant}
@@ -474,6 +474,17 @@ function AppHeader({
             </ComboboxList>
           </ComboboxContent>
         </Combobox>
+    </AppHeader>
+  );
+}
+
+export function AppHeader({ children, dirty }: { children: ReactNode; dirty?: boolean }) {
+  return (
+    <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-sidebar px-3 md:px-4">
+      <SidebarTrigger className="md:hidden" />
+      <Brand className="ml-1 md:hidden" />
+      <div className="ml-auto flex min-w-0 items-center gap-1.5">
+        {children}
         <ThemeToggle />
       </div>
       {dirty && (
@@ -485,15 +496,15 @@ function AppHeader({
   );
 }
 
-function AppSidebar({
+export function AppSidebar({
   tenantId,
   me,
   selected,
   sectionId,
   onLogout,
 }: {
-  tenantId: string;
-  me: Extract<Session, { authenticated: true }>;
+  tenantId?: string;
+  me: Pick<Extract<Session, { authenticated: true }>, "subject" | "lastName" | "firstName" | "email">;
   selected: Module | undefined;
   sectionId: string;
   onLogout: () => void;
@@ -537,7 +548,7 @@ function AppSidebar({
         <SidebarGroup>
           <SidebarGroupLabel>Разделы</SidebarGroupLabel>
           <SidebarGroupContent>
-            <NavigationMenu key={me.subject + ":" + tenantId} subject={me.subject} tenantId={tenantId} selectedId={selected?.id} sectionId={sectionId} onFollow={follow} />
+            <NavigationMenu key={me.subject + ":" + (tenantId ?? "")} subject={me.subject} tenantId={tenantId} selectedId={selected?.id} sectionId={sectionId} onFollow={follow} />
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
@@ -616,7 +627,7 @@ function AppSidebar({
   );
 }
 
-function Login() {
+export function Login() {
   useEffect(() => {
     window.location.replace("/api/auth/login");
   }, []);
@@ -634,15 +645,6 @@ function Onboarding({
   fullName: string;
   onCreated: () => Promise<void>;
 }) {
-  const [name, setName] = useState("");
-  const mutation = useMutation({
-    mutationFn: () =>
-      api<Tenant>("/api/v1/onboarding", {
-        method: "POST",
-        body: JSON.stringify({ name }),
-      }),
-    onSuccess: onCreated,
-  });
   return (
     <FullPage>
       <Card className="w-full max-w-lg">
@@ -657,41 +659,92 @@ function Onboarding({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form
-            className="space-y-5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              mutation.mutate();
-            }}
-          >
-            <Field>
-              <FieldLabel htmlFor="tenant-name">Название экосистемы</FieldLabel>
-              <Input
-                id="tenant-name"
-                autoFocus
-                required
-                maxLength={120}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Название вашей экосистемы"
-              />
-            </Field>
-            <ErrorMessage error={mutation.error} />
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={mutation.isPending || !name.trim()}
-            >
-              {mutation.isPending ? "Создаём…" : "Создать экосистему"}
-            </Button>
-          </form>
+          <EcosystemNameForm
+            saveName={(name) => api<Tenant>("/api/v1/onboarding", {
+              method: "POST",
+              body: JSON.stringify({ name }),
+            })}
+            onSaved={onCreated}
+            autoFocus
+            submitLabel="Создать экосистему"
+            savingLabel="Создаём…"
+          />
         </CardContent>
       </Card>
     </FullPage>
   );
 }
 
-function Placeholder({
+export function EcosystemNameForm({
+  saveName,
+  onSaved,
+  initialName = "",
+  draftKey,
+  autoFocus,
+  submitLabel = "Сохранить",
+  savingLabel = "Сохраняем…",
+}: {
+  saveName: (name: string) => Promise<unknown>;
+  onSaved: () => void | Promise<void>;
+  initialName?: string;
+  draftKey?: string;
+  autoFocus?: boolean;
+  submitLabel?: string;
+  savingLabel?: string;
+}) {
+  const [name, setName] = useState(() => {
+    try {
+      return (draftKey && sessionStorage.getItem(draftKey)) || initialName;
+    } catch {
+      return initialName;
+    }
+  });
+  const mutation = useMutation({
+    mutationFn: saveName,
+    onSuccess: async () => {
+      if (draftKey) {
+        try {
+          sessionStorage.removeItem(draftKey);
+        } catch {}
+      }
+      await onSaved();
+    },
+  });
+  return (
+    <form className="space-y-5" onSubmit={(event) => {
+      event.preventDefault();
+      if (name.trim() && !mutation.isPending) mutation.mutate(name);
+    }}>
+      <Field>
+        <FieldLabel htmlFor="tenant-name">Название экосистемы</FieldLabel>
+        <Input
+          id="tenant-name"
+          autoFocus={autoFocus}
+          required
+          maxLength={120}
+          value={name}
+          disabled={mutation.isPending}
+          onChange={(event) => {
+            const value = event.target.value;
+            setName(value);
+            if (draftKey) {
+              try {
+                sessionStorage.setItem(draftKey, value);
+              } catch {}
+            }
+          }}
+          placeholder="Название вашей экосистемы"
+        />
+      </Field>
+      <ErrorMessage error={mutation.error} />
+      <Button type="submit" className="w-full" disabled={mutation.isPending || !name.trim()}>
+        {mutation.isPending ? savingLabel : submitLabel}
+      </Button>
+    </form>
+  );
+}
+
+export function Placeholder({
   title,
   subSections,
 }: {
@@ -705,7 +758,6 @@ function Placeholder({
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
           {title}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">Раздел CRM</p>
       </div>
       <Tabs
         className="gap-4"
@@ -726,23 +778,27 @@ function Placeholder({
         )}
         {(subSections || [title]).map((text, index) => (
           <TabsContent key={text} value={String(index)}>
-            <Card className="min-h-64 items-center justify-center text-center">
-              <CardContent className="flex flex-col items-center gap-3">
-                <span className="rounded-xl bg-muted p-3">
-                  <Construction className="size-7 text-muted-foreground" />
-                </span>
-                <div>
-                  <h2 className="font-medium">{text}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Этот раздел появится на следующем этапе.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
+            <DevelopmentNotice title={text} message="Этот раздел появится на следующем этапе." />
           </TabsContent>
         ))}
       </Tabs>
     </section>
+  );
+}
+
+export function DevelopmentNotice({ title, message }: { title?: string; message: string }) {
+  return (
+    <Card className="min-h-64 items-center justify-center text-center">
+      <CardContent className="flex flex-col items-center gap-3">
+        <span className="rounded-xl bg-muted p-3">
+          <Construction className="size-7 text-muted-foreground" />
+        </span>
+        <div className="space-y-1">
+          {title && <h2 className="font-medium">{title}</h2>}
+          <p className="text-sm text-muted-foreground">{message}</p>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -877,7 +933,7 @@ function Invite({
   );
 }
 
-function FullPage({ children }: { children: React.ReactNode }) {
+export function FullPage({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-svh place-items-center bg-muted/35 p-4">
       {children}

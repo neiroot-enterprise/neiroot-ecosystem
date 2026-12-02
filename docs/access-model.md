@@ -52,7 +52,7 @@ BFF: Authorization Code + PKCE S256, случайные state/nonce, однор�
 
 Ядро самостоятельно проверяет подписанный JWT с issuer из доверенной серверной конфигурации и audience core-api, затем членство и разрешение. Для новых Keycloak токенов необходим default scope basic с sub. Tenant из URL сам по себе доступа не даёт. Чужой tenant → 403; чужой employee внутри разрешённого tenant → 404.
 
-PostgreSQL: FORCE RLS, core_app без SUPERUSER/BYPASSRLS и прав DDL. app.tenant_id/app.subject/app.invitation_hash задаются set_config(..., true) только внутри транзакции; пул не наследует контекст. Членства текущего subject можно читать для переключателя; публичный lookup ограничен хешем приглашения. Записи company не видны без tenant. Модули не обращаются к чужим таблицам.
+PostgreSQL: FORCE RLS, core_app без SUPERUSER/BYPASSRLS и прав DDL. app.tenant_id/app.subject/app.invitation_hash задаются set_config(..., true) только внутри транзакции; пул не наследует контекст. Членства текущего subject можно читать для переключателя; публичный lookup ограничен хешем приглашения. Записи ecosystem не видны без tenant. Модули не обращаются к чужим таблицам.
 
 Переключатель проверяет членство на сервере, сохраняет выбор в BFF и очищает запросы/кеш предыдущей экосистемы. Подробные права по должности отложены.
 

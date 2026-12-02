@@ -15,6 +15,9 @@ type Transfer = { list: string; id: string; name: string; items: string[]; origi
 const defaultSections = Object.fromEntries(modules.map(module => [module.id, module.sections.map(([id]) => id)]));
 const defaults: Preferences = { modules: modules.map(module => module.id), sections: defaultSections };
 
+const fromV1Module = (id: string) => id === "company" ? "ecosystem" : id;
+const toV1Module = (id: string) => id === "ecosystem" ? "company" : id;
+
 function move(items: string[], id: string, to: number): string[] {
   const result = items.filter(item => item !== id);
   result.splice(Math.max(0, Math.min(to, result.length)), 0, id);
@@ -22,14 +25,28 @@ function move(items: string[], id: string, to: number): string[] {
 }
 
 export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFollow }: {
-  subject: string; tenantId: string; selectedId?: string; sectionId: string; onFollow: (path: string) => void;
+  subject: string; tenantId?: string; selectedId?: string; sectionId: string; onFollow: (path: string) => void;
 }) {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const compact = state === "collapsed" && !isMobile;
   const client = useQueryClient();
   const key = ["navigation", subject, tenantId];
   const base = `/api/v1/tenants/${tenantId}/me/navigation`;
-  const query = useQuery({ queryKey: key, queryFn: ({ signal }) => api<Preferences>(base, { signal }), staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: false, refetchOnReconnect: false });
+  const query = useQuery({
+    queryKey: key,
+    enabled: Boolean(tenantId),
+    queryFn: async ({ signal }) => {
+      const { modules, sections } = await api<Preferences>(base, { signal });
+      return {
+        modules: modules.map(fromV1Module),
+        sections: Object.fromEntries(Object.entries(sections).map(([id, items]) => [fromV1Module(id), items])),
+      };
+    },
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
   const [openModule, setOpenModule] = useState(selectedId ?? "");
   const [overrides, setOverrides] = useState<Record<string, string[]>>({});
   const [pending, setPending] = useState<Set<string>>(new Set());
@@ -52,7 +69,7 @@ export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFol
     if (overrides[list]) return overrides[list];
     return completeOrder(list === "modules" ? preferences.modules : preferences.sections[list], available(list));
   };
-  const enabled = !isMobile && query.isSuccess && !query.isFetching;
+  const enabled = Boolean(tenantId) && !isMobile && query.isSuccess && !query.isFetching;
   const stopScroll = () => { cancelAnimationFrame(scrollFrame.current); scrollFrame.current = 0; scrollSpeed.current = 0; };
   const changeTransfer = (next: Transfer | null) => { transferRef.current = next; setTransfer(next); };
   useEffect(() => { if (selectedId) setOpenModule(selectedId); }, [selectedId, sectionId]);
@@ -69,10 +86,14 @@ export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFol
     setOverrides(previous => ({ ...previous, [list]: items }));
     setError("");
     try {
-      const response = await api<Order>(list === "modules" ? `${base}/modules` : `${base}/modules/${list}/sections`, { method: "PUT", body: JSON.stringify({ items }) });
+      const isModuleList = list === "modules";
+      const response = await api<Order>(isModuleList ? `${base}/modules` : `${base}/modules/${toV1Module(list)}/sections`, {
+        method: "PUT",
+        body: JSON.stringify({ items: isModuleList ? items.map(toV1Module) : items }),
+      });
       client.setQueryData<Preferences>(key, previous => {
         const current = previous ?? defaults;
-        return list === "modules" ? { ...current, modules: response.items } : { ...current, sections: { ...current.sections, [list]: response.items } };
+        return isModuleList ? { ...current, modules: response.items.map(fromV1Module) } : { ...current, sections: { ...current.sections, [list]: response.items } };
       });
       if (mounted.current) setMessage("Порядок меню сохранён.");
     } catch {
@@ -162,7 +183,7 @@ export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFol
     },
     className: transfer?.list === list && transfer.id === id ? "outline outline-2 outline-primary outline-offset-1 rounded-md bg-sidebar-accent" : undefined,
   });
-  const handle = (list: string, id: string, name: string) => !isMobile && (
+  const handle = (list: string, id: string, name: string) => tenantId && !isMobile && (
     <Button variant="ghost" size="icon-xs" type="button" disabled={!enabled || pending.has(list)}
       aria-label={`Переместить ${list === "modules" ? "модуль" : "раздел"} «${name}»`}
       data-move-list={list} data-move-id={id} {...source(list, id, name)}
@@ -223,7 +244,8 @@ export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFol
                 const SectionIcon = sectionIcons[section];
                 const active = selectedId === id && sectionId === section;
                 return <SidebarMenuSubItem key={section} {...target(id, section)}>
-                  <SidebarMenuSubButton isActive={active} aria-current={active ? "page" : undefined} className={isMobile ? undefined : "pr-6"}
+                  <SidebarMenuSubButton isActive={active} aria-current={active ? "page" : undefined}
+                    className={tenantId ? "md:pr-6" : "h-auto min-h-7 py-1 [&>span:last-child]:whitespace-normal!"}
                     render={<Link to={`/${id}/${section}`} draggable={false} onClick={() => { if (isMobile) setOpenMobile(false); }} />}>
                     <SectionIcon /><span>{name}</span>
                   </SidebarMenuSubButton>

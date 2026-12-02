@@ -6,17 +6,17 @@
 
 ## UML платформы и ядра
 
-**Действующий архитектурный план платформы** · [draw.io](diagrams/platform/current-plan-platform.drawio) · [PNG](diagrams/platform/current-plan-platform.png)
+**Действующий архитектурный план платформы** · [draw.io](diagrams/platform/действующий-архитектурный-план-платформа.drawio) · [PNG](diagrams/platform/действующий-архитектурный-план-платформа.png)
 
-![Действующий архитектурный план платформы](diagrams/platform/current-plan-platform.png)
+![Действующий архитектурный план платформы](diagrams/platform/действующий-архитектурный-план-платформа.png)
 
-**Текущая реализация платформы** · [draw.io](diagrams/platform/current-implementation-platform.drawio) · [PNG](diagrams/platform/current-implementation-platform.png)
+**Текущая реализация платформы** · [draw.io](diagrams/platform/текущая-реализация-платформа.drawio) · [PNG](diagrams/platform/текущая-реализация-платформа.png)
 
-![Текущая реализация платформы](diagrams/platform/current-implementation-platform.png)
+![Текущая реализация платформы](diagrams/platform/текущая-реализация-платформа.png)
 
-**Эталонный архитектурный план платформы · утверждённая редакция 4** · [draw.io](diagrams/platform/reference-plan-platform.drawio) · [PNG](diagrams/platform/reference-plan-platform.png)
+**Эталонный архитектурный план платформы · утверждённая редакция 4** · [draw.io](diagrams/platform/эталонный-архитектурный-план-платформа.drawio) · [PNG](diagrams/platform/эталонный-архитектурный-план-платформа.png)
 
-[Действующий архитектурный план платформы (PDF)](../output/pdf/current-plan-platform.pdf). [Каталог, основания и правила сверки](diagrams/README.md).
+[Действующий архитектурный план платформы (PDF)](../output/pdf/действующий-архитектурный-план-платформа.pdf). [Каталог, основания и правила сверки](diagrams/README.md).
 
 ## Коммерческие условия и доступ
 
@@ -121,4 +121,4 @@ Neiroot Ecosystem проектируется для большого числа 
 
 ## Реализованный первый этап
 
-Traefik/web/BFF/core/Keycloak/PostgreSQL входят в общий контейнерный стек. Redis/NATS/ClickHouse/другие сервисы на общей схеме остаются будущей архитектурой. В core schema company владеет сотрудниками, settings — tenant/членством/приглашениями/ролями; общая транзакция передаётся через порт UOW, чужие таблицы не читаются. Детали — [access-model.md](access-model.md), [mvp.md](mvp.md).
+Traefik/web/BFF/core/Keycloak/PostgreSQL входят в общий контейнерный стек. Redis/NATS/ClickHouse/другие сервисы на общей схеме остаются будущей архитектурой. В core schema ecosystem владеет сотрудниками, settings — tenant/членством/приглашениями/ролями; общая транзакция передаётся через порт UOW, чужие таблицы не читаются. Детали — [access-model.md](access-model.md), [mvp.md](mvp.md).

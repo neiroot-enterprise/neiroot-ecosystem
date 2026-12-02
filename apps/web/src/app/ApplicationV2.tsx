@@ -1,0 +1,226 @@
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Network } from "lucide-react";
+import { departmentsPath, EnterpriseDirectoryTabs } from "@/features/ecosystem/enterprise-directory-tabs";
+import { api, setCSRF } from "@/shared/api/client";
+import type { components } from "@/shared/api/schema.gen";
+import { cn } from "@/shared/lib/utils";
+import { Button, buttonVariants } from "@/shared/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
+import { Brand, Busy, ErrorMessage } from "@/shared/ui/components";
+import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
+import { ThemeToggle } from "@/shared/ui/theme-toggle";
+import { AppHeader, AppSidebar, DevelopmentNotice, EcosystemNameForm, FullPage, Login, Placeholder, subSections } from "./Application";
+import { NotificationsPage, ProfilePage, notificationsPath, profilePath } from "./account-pages";
+import { legacyModulePath, modules } from "./navigation-model";
+
+type Session = components["schemas"]["SessionV2"];
+type Account = components["schemas"]["AuthenticatedSessionV2"];
+type PersonalEcosystem = components["schemas"]["PersonalEcosystem"];
+
+const structurePath = "/ecosystem/structure";
+const ecosystemSettingsPath = "/settings/ecosystem";
+const sessionKey = ["session-v2"] as const;
+
+function saveName(name: string) {
+  const body: components["schemas"]["PersonalEcosystemName"] = { name };
+  return api<void>("/api/v2/me/ecosystem/name", {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+}
+
+export function ApplicationV2() {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const [logoutError, setLogoutError] = useState<unknown>();
+  const session = useQuery({
+    queryKey: sessionKey,
+    queryFn: ({ signal }) => api<Session>("/api/v2/session", { signal }),
+  });
+  const account = session.data?.authenticated ? session.data : undefined;
+
+  useEffect(() => {
+    setCSRF(account?.csrfToken ?? "");
+    return () => setCSRF("");
+  }, [account?.csrfToken]);
+
+  useEffect(() => {
+    const expire = () => {
+      client.clear();
+      setCSRF("");
+      navigate("/login", { replace: true });
+    };
+    window.addEventListener("neiroot:session-expired", expire);
+    return () => window.removeEventListener("neiroot:session-expired", expire);
+  }, [client, navigate]);
+
+  const logout = async () => {
+    setLogoutError(undefined);
+    try {
+      await api("/api/auth/logout", { method: "POST" });
+      setCSRF("");
+      await client.cancelQueries();
+      client.setQueryData<Session>(sessionKey, { authenticated: false });
+      client.removeQueries({ queryKey: ["personal-ecosystem"] });
+      navigate("/login", { replace: true });
+    } catch (error) {
+      setLogoutError(error);
+      void session.refetch();
+    }
+  };
+
+  if (session.isPending) return <FullPage><Busy text="Загрузка Neiroot Ecosystem…" /></FullPage>;
+  if (session.isError) return <LoadError error={session.error} retry={() => void session.refetch()} />;
+  if (!account) return <Login />;
+
+  return <PersonalWorkspace key={account.subject} account={account} onLogout={logout} logoutError={logoutError} />;
+}
+
+function PersonalWorkspace({ account, onLogout, logoutError }: {
+  account: Account;
+  onLogout: () => void;
+  logoutError: unknown;
+}) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const ecosystem = useQuery({
+    queryKey: ["personal-ecosystem", account.subject],
+    queryFn: ({ signal }) => api<PersonalEcosystem>("/api/v2/me/ecosystem", { signal }),
+  });
+
+  if (ecosystem.isPending) return <FullPage><Busy text="Открываем личную экосистему…" /></FullPage>;
+  if (ecosystem.isError) return <LoadError error={ecosystem.error} retry={() => void ecosystem.refetch()} />;
+
+  const personal = ecosystem.data;
+  const onNameSaved = async () => {
+    await ecosystem.refetch();
+    navigate(structurePath, { replace: true });
+  };
+
+  if (personal.name === null) {
+    return (
+      <FullPage>
+        <Card className="w-full max-w-lg">
+          <CardHeader>
+            <div className="flex items-center justify-between gap-3">
+              <Brand />
+              <ThemeToggle />
+            </div>
+            <h1 className="pt-5 text-2xl font-semibold">Назовите личную экосистему</h1>
+            <CardDescription>Название можно изменить в настройках.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <EcosystemNameForm saveName={saveName} onSaved={onNameSaved} draftKey={`neiroot:ecosystem-name:${personal.id}`} autoFocus />
+            <ErrorMessage error={logoutError} />
+            <Button type="button" variant="link" onClick={onLogout}>Выйти из аккаунта</Button>
+          </CardContent>
+        </Card>
+      </FullPage>
+    );
+  }
+
+  const legacyPath = legacyModulePath(location.pathname);
+  if (legacyPath) {
+    return <Navigate to={{ pathname: legacyPath, search: location.search, hash: location.hash }} replace />;
+  }
+
+  const path = location.pathname.replace(/\/$/, "");
+  const [moduleId, sectionId = ""] = path.split("/").filter(Boolean);
+  const selected = modules.find((module) => module.id === moduleId);
+  const section = selected?.sections.find(([id]) => id === sectionId);
+  const isAccountPage = path === profilePath || path === notificationsPath;
+  const isDepartmentsPage = path === departmentsPath;
+  if (!selected && !isAccountPage) return <Navigate to={structurePath} replace />;
+  if (selected && path !== ecosystemSettingsPath && !section) {
+    return <Navigate to={{ pathname: `/${selected.id}/${selected.sections[0][0]}`, search: location.search, hash: location.hash }} replace />;
+  }
+
+  return (
+    <SidebarProvider defaultOpen={sidebarOpen()} className="min-h-svh bg-background text-foreground">
+      <AppSidebar me={account} selected={selected} sectionId={sectionId} onLogout={onLogout} />
+      <SidebarInset className="min-w-0 bg-background">
+        <AppHeader>
+          <Link to={ecosystemSettingsPath} aria-label="Настройки личной экосистемы" className={cn(buttonVariants({ variant: "ghost" }), "min-w-0 shrink")}>
+            <Network aria-hidden="true" />
+            <span className="truncate">{personal.name}</span>
+          </Link>
+        </AppHeader>
+        <div className="mx-auto w-full max-w-[1440px] flex-1 p-4">
+          <ErrorMessage error={logoutError} className="mb-4" />
+          {path === profilePath ? <ProfilePage account={account} />
+            : path === notificationsPath ? <NotificationsPage />
+            : path === ecosystemSettingsPath ? (
+              <section className="max-w-lg space-y-4">
+                <h1 className="text-2xl font-semibold">Настройки экосистемы</h1>
+                <Card>
+                  <CardContent>
+                    <EcosystemNameForm saveName={saveName} onSaved={onNameSaved} initialName={personal.name} />
+                  </CardContent>
+                </Card>
+              </section>
+            ) : selected?.id === "ecosystem" && section?.[0] === "structure" ? <Structure ecosystem={personal} />
+            : selected?.id === "ecosystem" && section?.[0] === "businesses" ? (
+              <section className="space-y-2">
+                <h1 className="text-2xl font-semibold tracking-tight">{isDepartmentsPage ? "Отделы" : "Предприятия"}</h1>
+                <EnterpriseDirectoryTabs />
+                <DevelopmentNotice message="Раздел в разработке." />
+              </section>
+            )
+            : section && <Placeholder key={section[0]} title={section[1]} subSections={subSections[section[0]]} />}
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
+
+function sidebarOpen() {
+  try {
+    return localStorage.getItem("neiroot-sidebar-open") !== "false";
+  } catch {
+    return true;
+  }
+}
+
+function LoadError({ error, retry }: { error: unknown; retry: () => void }) {
+  return (
+    <FullPage>
+      <Card className="w-full max-w-md">
+        <CardHeader>
+          <Brand />
+          <CardTitle className="pt-4 text-xl">Не удалось открыть Neiroot Ecosystem</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <ErrorMessage error={error} />
+          <Button onClick={retry}>Повторить</Button>
+        </CardContent>
+      </Card>
+    </FullPage>
+  );
+}
+
+function Structure({ ecosystem }: { ecosystem: PersonalEcosystem }) {
+  return (
+    <section className="space-y-4">
+      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Структура экосистемы</h1>
+      <Card className="max-w-xl">
+        <CardHeader><CardTitle>Мои предприятия</CardTitle></CardHeader>
+        <CardContent>
+          {ecosystem.enterprises.length === 0 ? (
+            <p className="text-sm text-muted-foreground">В вашей экосистеме пока нет предприятий.</p>
+          ) : (
+            <ul className="divide-y">
+              {ecosystem.enterprises.map((enterprise) => (
+                <li key={enterprise.id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
+                  <span className="font-medium wrap-anywhere">{enterprise.name}</span>
+                  <span className="text-sm text-muted-foreground">Владелец</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    </section>
+  );
+}

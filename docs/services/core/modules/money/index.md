@@ -1,6 +1,10 @@
 # Деньги
 
-**Действующий архитектурный план модуля «Деньги»** · [draw.io](../../../../diagrams/services/core/modules/money/current-plan-money.drawio) · [PNG](../../../../diagrams/services/core/modules/money/current-plan-money.png)
+**Действующий архитектурный план модуля «Деньги»** · [draw.io](../../../../diagrams/services/core/modules/money/действующий-архитектурный-план-модуль-деньги.drawio) · [PNG](../../../../diagrams/services/core/modules/money/действующий-архитектурный-план-модуль-деньги.png)
+
+**Текущая реализация — Модуль «Деньги» · сайт на API v1** · [draw.io](../../../../diagrams/services/core/modules/money/текущая-реализация-модуль-деньги-сайт-на-апи-1.drawio) · [PNG](../../../../diagrams/services/core/modules/money/текущая-реализация-модуль-деньги-сайт-на-апи-1.png)
+
+Все четыре раздела открывают экран «В разработке». В Core зарезервированы пакет и схема `money`. [Меню сайта](../../../../../apps/web/src/app/navigation-model.ts) · [Миграция](../../../../../services/core/migrations/00001_initial.sql).
 
 - **Касса:** список касс с созданием новой; движение по кассе.
 - **Банки:** список счетов с созданием и привязкой к банку; движение по счетам. Это банковские счета, отличные от счетов на оплату в продажах.

@@ -27,7 +27,7 @@ export type Module = {
 };
 export const modules: Module[] = [
   {
-    id: "company",
+    id: "ecosystem",
     name: "Моя экосистема",
     icon: Building2,
     sections: [
@@ -89,6 +89,15 @@ export const sectionIcons: Record<string, LucideIcon> = {
   fields: SlidersHorizontal,
   access: ShieldCheck,
 };
+
+export function legacyModulePath(pathname: string): string | undefined {
+  if (pathname === "/company/catalog" || pathname === "/company/catalog/") {
+    return "/sales/catalog";
+  }
+  if (pathname === "/company" || pathname.startsWith("/company/")) {
+    return "/ecosystem" + pathname.slice("/company".length);
+  }
+}
 
 export function completeOrder(saved: readonly string[] | undefined, available: readonly string[]): string[] {
   const remaining = new Set(available);

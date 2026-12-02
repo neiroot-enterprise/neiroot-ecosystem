@@ -10,7 +10,7 @@ export const profilePath = "/account/profile";
 export const notificationsPath = "/account/notifications";
 
 export function ProfilePage({ account }: {
-  account: Extract<Session, { authenticated: true }>;
+  account: Pick<Extract<Session, { authenticated: true }>, "fullName" | "lastName" | "firstName" | "phone" | "email">;
 }) {
   const name = account.fullName.trim() || "Профиль";
   const hasNameParts = Boolean(account.lastName?.trim() || account.firstName?.trim());

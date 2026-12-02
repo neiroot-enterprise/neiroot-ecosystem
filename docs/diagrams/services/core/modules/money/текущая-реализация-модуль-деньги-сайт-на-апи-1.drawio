@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mxfile>
+  <diagram name="Текущая реализация — Модуль «Деньги» · сайт на API v1">
+    <mxGraphModel background="#182331" page="0" grid="1" connect="1" adaptiveColors="none">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Модуль «Деньги» · сайт на API v1" style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=28;fontStyle=1;fontColor=#F1F5F9;align=left;verticalAlign=middle;"><mxGeometry x="22" y="12" width="874" height="44" as="geometry"/></mxCell>
+        <mxCell id="note" parent="1" vertex="1" value="При выборе кассы, банков, кредитов и займов или зарплаты сайт API v1 открывает экран «В разработке». В Core для модуля зарезервированы Go-пакет и схема PostgreSQL. Серверные операции для этих разделов ещё не подключены." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;"><mxGeometry x="22" y="58" width="874" height="62" as="geometry"/></mxCell>
+        <mxCell id="scope" parent="1" vertex="1" value="&lt;b&gt;Разделы интерфейса · Деньги&lt;/b&gt;&lt;br&gt;&lt;br&gt;• Касса · «В разработке»&lt;br&gt;• Банки · «В разработке»&lt;br&gt;• Кредиты и займы · «В разработке»&lt;br&gt;• Зарплата · «В разработке»" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#C2CFE0;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;align=left;spacingLeft=20;shape=module;jettyWidth=18;jettyHeight=8;"><mxGeometry x="33" y="135" width="422" height="210" as="geometry"/></mxCell>
+        <mxCell id="placeholder" parent="1" vertex="1" value="&lt;b&gt;Web · компонент Placeholder&lt;/b&gt;&lt;br&gt;Открывает экран выбранного раздела" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;"><mxGeometry x="523" y="190" width="345" height="95" as="geometry"/></mxCell>
+        <mxCell id="ui" parent="1" edge="1" source="scope" target="placeholder" value="Открытие" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#6D89A5;fontColor=#C9D7E5;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;labelPlacement=auto;"><mxGeometry relative="1" as="geometry"><mxPoint x="0" y="-16" as="offset"/></mxGeometry></mxCell>
+        <mxCell id="status" parent="1" vertex="1" value="&lt;b&gt;Серверная граница&lt;/b&gt;&lt;br&gt;В Core зарезервированы Go-пакет money/domain и схема money в общей базе core. Предметные маршруты и сценарии отсутствуют." style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;align=left;spacingLeft=14;"><mxGeometry x="34" y="381" width="834" height="88" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

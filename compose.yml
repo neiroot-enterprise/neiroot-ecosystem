@@ -65,6 +65,8 @@ services:
     environment:
       MIGRATE_ONLY: 'true'
       MIGRATION_DATABASE_URL: postgres://core_owner:${CORE_OWNER_PASSWORD}@postgres:5432/core?sslmode=disable
+      ENTERPRISE_NODE_ID: ${ENTERPRISE_NODE_ID:-local}
+      ENTERPRISE_PROVISION_URL: ${ENTERPRISE_PROVISION_URL:-}
     depends_on:
       postgres: {condition: service_healthy}
     restart: 'no'
