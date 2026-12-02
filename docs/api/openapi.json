@@ -6544,6 +6544,42 @@
       }
     },
     "/api/v2/me/ecosystem/name": {
+      "get": {
+        "operationId": "getPersonalEcosystemName",
+        "description": "Reads the current account's personal ecosystem name without initializing an ecosystem or listing enterprises.",
+        "responses": {
+          "200": {
+            "description": "Saved name, or null before onboarding is complete",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalEcosystemNameResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registry unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "operationId": "setPersonalEcosystemName",
         "description": "Completes personal onboarding or renames the same ecosystem.",
@@ -8869,6 +8905,18 @@
             "items": {
               "$ref": "#/components/schemas/PersonalEnterprise"
             }
+          }
+        }
+      },
+      "PersonalEcosystemNameResult": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
           }
         }
       },

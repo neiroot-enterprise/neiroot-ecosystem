@@ -41,7 +41,7 @@ function useAction(tenant:CatalogScope){
  const client=useQueryClient();
  return useMutation({mutationFn:({path,method='POST',data,key}:{path:string;method?:string;data?:unknown;key?:string})=>api<Item>(catalogPath(tenant,path),{method,headers:key?{'Idempotency-Key':key}:undefined,body:data===undefined?undefined:JSON.stringify(data)}),onSuccess:async()=>{
   await client.invalidateQueries({queryKey:catalogKey(tenant)});
-  if(tenant.version==='v2') await client.invalidateQueries({queryKey:['personal-ecosystem',tenant.id]});
+  if(tenant.version==='v2') await client.invalidateQueries({queryKey:['personal-ecosystem',tenant.id],exact:true});
  }});
 }
 function QueryError({error,retry}:{error:unknown;retry:()=>void}){return error?<><ErrorMessage error={error}/><CatalogButton className="button" onClick={retry}>Повторить</CatalogButton></>:null}

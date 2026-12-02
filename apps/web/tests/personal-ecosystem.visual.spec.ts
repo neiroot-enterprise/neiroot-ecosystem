@@ -95,6 +95,48 @@ test("the default site uses the v2 session and opens the personal structure", as
   expect(legacyRequests).toEqual([]);
 });
 
+test("the enterprise header shows the saved ecosystem name without loading its enterprise list", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  let name = "Neirut";
+  let failName = false;
+  await mockSession(page, () => name);
+  const listRequests: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname === "/api/v2/me/ecosystem" || pathname === "/api/v2/enterprises") listRequests.push(pathname);
+  });
+  await page.route("**/api/v2/me/ecosystem/name", route => failName
+    ? route.fulfill({ status: 503 })
+    : route.fulfill({ json: { name } }));
+  await page.route("**/api/v2/enterprises/sample", route => route.fulfill({
+    json: { id: "sample", name: "Мастерская А", archived: false },
+  }));
+  await page.route("**/api/v2/enterprises/sample/departments?*", route => route.fulfill({ json: { items: [] } }));
+
+  const heading = page.getByRole("heading", { name: "Мастерская А", exact: true });
+  const header = page.getByRole("link", { name: "Настройки личной экосистемы" });
+  await page.goto("/ecosystem/businesses/sample");
+  await expect(heading).toBeVisible();
+  await expect(header).toHaveText(name);
+
+  name = "Обновлённое название личной экосистемы";
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.getByRole("button", { name: "Включить тёмную тему" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(heading).toBeVisible();
+  await expect(header).toHaveText(name);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  failName = true;
+  await page.reload();
+  await expect(heading).toBeVisible();
+  await expect(header).toHaveText("Личная экосистема");
+  expect(listRequests).toEqual([]);
+  await header.press("Enter");
+  await expect(page.getByRole("textbox", { name: "Название экосистемы" })).toHaveValue(name);
+});
+
 test("v2 module navigation, department tabs and legacy bookmarks follow the browser URL", async ({ page }) => {
   await mockSession(page, () => "Тестовая личная экосистема с длинным названием для проверки шапки");
   await page.goto("/ecosystem/structure");

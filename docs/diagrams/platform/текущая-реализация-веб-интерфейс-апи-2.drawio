@@ -10,7 +10,7 @@
         <mxCell id="purpose" parent="1" vertex="1" value="&lt;b&gt;Функциональное назначение — личный кабинет и справочники предприятий&lt;/b&gt;&lt;br&gt;При первом входе пользователь задаёт название личной экосистемы. В кабинете он настраивает порядок меню, создаёт и открывает свои предприятия, работает с отделами и организациями." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
           <mxGeometry x="22" y="58" width="1100" height="65" as="geometry" />
         </mxCell>
-        <mxCell id="note" parent="1" vertex="1" value="&lt;b&gt;Техническая реализация:&lt;/b&gt; React использует сессию v2 через BFF. Личный порядок читается и сохраняется через /api/v2/me/navigation. В рабочей вкладке Web берёт ID предприятия из URL и отправляет запросы справочников через BFF в Core." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
+        <mxCell id="note" parent="1" vertex="1" value="&lt;b&gt;Техническая реализация:&lt;/b&gt; React использует сессию v2 и загружает личное меню через BFF. Карточка открывается по ID из адреса. Для её шапки Web отдельно читает название (GET /api/v2/me/ecosystem/name)." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
           <mxGeometry x="22" y="134" width="1100" height="62" as="geometry" />
         </mxCell>
         <mxCell id="web" parent="1" vertex="1" value="&lt;b&gt;Web · приложение в браузере&lt;/b&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#CCD7E3;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;verticalAlign=top;align=left;spacingTop=9;spacingLeft=12;">
@@ -22,7 +22,7 @@
         <mxCell id="entry" parent="1" vertex="1" value="&lt;b&gt;Вход и личная экосистема&lt;/b&gt;&lt;br&gt;Keycloak и форма обязательного названия" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;">
           <mxGeometry x="52" y="399" width="300" height="98" as="geometry" />
         </mxCell>
-        <mxCell id="shell" parent="1" vertex="1" value="&lt;b&gt;Оболочка и навигация&lt;/b&gt;&lt;br&gt;Порядок по умолчанию&lt;br&gt;1. Моя экосистема · 2. Деньги&lt;br&gt;3. Продажи · 4. Настройки" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;">
+        <mxCell id="shell" parent="1" vertex="1" value="&lt;b&gt;Оболочка и навигация&lt;/b&gt;&lt;br&gt;В шапке — название экосистемы&lt;br&gt;Порядок по умолчанию&lt;br&gt;1. Моя экосистема · 2. Деньги&lt;br&gt;3. Продажи · 4. Настройки" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;">
           <mxGeometry x="412" y="399" width="300" height="98" as="geometry" />
         </mxCell>
         <mxCell id="work" parent="1" vertex="1" value="&lt;b&gt;Структура экосистемы&lt;/b&gt;&lt;br&gt;Моя экосистема · /ecosystem/structure&lt;br&gt;Создание и открытие по ID" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;">

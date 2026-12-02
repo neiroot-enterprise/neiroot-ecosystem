@@ -11,6 +11,7 @@ test("the Compose site reaches the v2 API and redirects guests to Keycloak", asy
   const personal = await page.request.get("/api/v2/me/ecosystem");
   expect(personal.status()).toBe(401);
   expect(await personal.json()).toMatchObject({ code: "unauthenticated" });
+  expect((await page.request.get("/api/v2/me/ecosystem/name")).status()).toBe(401);
 
   const sessionRequest = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/v2/session" && response.status() === 200,
@@ -48,6 +49,11 @@ test("first login and navigation settings persist for the current account", asyn
   const emails: string[] = [];
   const password = "PersonalEcosystemSynthetic!42";
   const ecosystemPath = "/api/v2/me/ecosystem";
+  const ecosystemName = async (page: Page) => {
+    const response = await page.request.get(base + ecosystemPath + "/name");
+    expect(response.status()).toBe(200);
+    return response.json();
+  };
   const menuPath = "/api/v2/me/navigation";
   const modules = ["ecosystem", "money", "sales", "settings"];
   const moduleOrder = (page: Page) => page.locator('[data-nav-list="modules"]').evaluateAll(
@@ -86,6 +92,7 @@ test("first login and navigation settings persist for the current account", asyn
 
   try {
     const { page, email, phone } = await register("/enterprises/" + randomUUID());
+    expect(await ecosystemName(page)).toEqual({ name: null });
     const [personal, concurrent] = await Promise.all([ecosystem(page), ecosystem(page)]);
     expect(personal).toEqual({ id: expect.any(String), name: null, enterprises: [] });
     expect(concurrent).toEqual(personal);
@@ -112,6 +119,7 @@ test("first login and navigation settings persist for the current account", asyn
     await name.press("Enter");
     await expect(page).toHaveURL(base + "/ecosystem/structure");
     expect(await ecosystem(page)).toEqual({ ...personal, name: "Новое тестовое название" });
+    expect(await ecosystemName(page)).toEqual({ name: "Новое тестовое название" });
 
     const companyMove = page.locator('[data-move-list="ecosystem"][data-move-id="employees"]');
     await expect(companyMove).toBeEnabled();
@@ -136,6 +144,7 @@ test("first login and navigation settings persist for the current account", asyn
     await other.page.getByRole("button", { name: "Сохранить" }).click();
     await expect(other.page).toHaveURL(base + "/ecosystem/structure");
     expect((await ecosystem(other.page)).id).not.toBe(personal.id);
+    expect(await ecosystemName(other.page)).toEqual({ name: "Другая экосистема" });
     expect((await menu(other.page)).modules).toEqual(modules);
     expect((await put(other.page, menuPath + "/modules", { items: moved, subject: (await session(page)).subject })).status()).toBe(400);
     expect((await put(other.page, menuPath + "/modules", { items: ["company", "sales"] })).status()).toBe(422);

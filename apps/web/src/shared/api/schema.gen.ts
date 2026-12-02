@@ -760,7 +760,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** @description Reads the current account's personal ecosystem name without initializing an ecosystem or listing enterprises. */
+        get: operations["getPersonalEcosystemName"];
         /** @description Completes personal onboarding or renames the same ecosystem. */
         put: operations["setPersonalEcosystemName"];
         post?: never;
@@ -1255,6 +1256,9 @@ export interface components {
             id: string;
             name: string | null;
             enterprises: components["schemas"]["PersonalEnterprise"][];
+        };
+        PersonalEcosystemNameResult: {
+            name: string | null;
         };
         PersonalEcosystemName: {
             name: string;
@@ -6389,6 +6393,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonalEcosystem"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Registry unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getPersonalEcosystemName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved name, or null before onboarding is complete */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalEcosystemNameResult"];
                 };
             };
             /** @description Authentication required */

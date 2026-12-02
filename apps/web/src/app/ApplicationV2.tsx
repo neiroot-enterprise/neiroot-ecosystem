@@ -19,14 +19,16 @@ import { legacyModulePath, modules } from "./navigation-model";
 type Session = components["schemas"]["SessionV2"];
 type Account = components["schemas"]["AuthenticatedSessionV2"];
 type PersonalEcosystem = components["schemas"]["PersonalEcosystem"];
+type PersonalEcosystemName = components["schemas"]["PersonalEcosystemNameResult"];
 
 const structurePath = "/ecosystem/structure";
 const ecosystemSettingsPath = "/settings/ecosystem";
+const ecosystemNamePath = "/api/v2/me/ecosystem/name";
 const sessionKey = ["session-v2"] as const;
 
 function saveName(name: string) {
   const body: components["schemas"]["PersonalEcosystemName"] = { name };
-  return api<void>("/api/v2/me/ecosystem/name", {
+  return api<void>(ecosystemNamePath, {
     method: "PUT",
     body: JSON.stringify(body),
   });
@@ -86,24 +88,37 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
   onLogout: () => void;
   logoutError: unknown;
 }) {
+  const client = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
   const path = location.pathname.replace(/\/$/, "");
   const legacyPath = legacyModulePath(location.pathname);
   const enterprisePath = legacyModulePath(path) ?? path;
   const isEnterpriseCard = enterprisePath.startsWith("/ecosystem/businesses/") && enterprisePath !== departmentsPath;
+  const ecosystemKey = ["personal-ecosystem", account.subject] as const;
+  const ecosystemNameKey = [...ecosystemKey, "name"] as const;
   const ecosystem = useQuery({
     enabled: !isEnterpriseCard,
-    queryKey: ["personal-ecosystem", account.subject],
+    queryKey: ecosystemKey,
     queryFn: ({ signal }) => api<PersonalEcosystem>("/api/v2/me/ecosystem", { signal }),
+  });
+  const ecosystemName = useQuery({
+    enabled: isEnterpriseCard,
+    queryKey: ecosystemNameKey,
+    queryFn: ({ signal }) => api<PersonalEcosystemName>(ecosystemNamePath, { signal }),
+    staleTime: 0,
   });
 
   if (!isEnterpriseCard && ecosystem.isPending) return <FullPage><Busy text="Открываем личную экосистему…" /></FullPage>;
   if (!isEnterpriseCard && ecosystem.isError) return <LoadError error={ecosystem.error} retry={() => void ecosystem.refetch()} />;
 
   const personal = ecosystem.data;
+  const headerName = isEnterpriseCard && ecosystemName.data ? ecosystemName.data.name : personal?.name;
+  const showHeaderName = headerName !== undefined || !isEnterpriseCard || ecosystemName.isError;
   const onNameSaved = async () => {
-    await ecosystem.refetch();
+    await client.invalidateQueries({ queryKey: ecosystemNameKey });
+    const updated = await ecosystem.refetch();
+    if (updated.isSuccess) client.setQueryData<PersonalEcosystemName>(ecosystemNameKey, { name: updated.data.name });
     navigate(structurePath, { replace: true });
   };
 
@@ -149,7 +164,7 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
         <AppHeader>
           <Link to={ecosystemSettingsPath} aria-label="Настройки личной экосистемы" className={cn(buttonVariants({ variant: "ghost" }), "min-w-0 shrink")}>
             <Network aria-hidden="true" />
-            <span className="truncate">{personal?.name ?? "Личная экосистема"}</span>
+            {showHeaderName && <span className="truncate">{headerName ?? "Личная экосистема"}</span>}
           </Link>
         </AppHeader>
         <div className="mx-auto w-full max-w-[1440px] flex-1 p-4">
@@ -167,7 +182,7 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
               </section>
             ) : selected?.id === "ecosystem" && section?.[0] === "structure" && personal ? <Structure ecosystem={personal} subject={account.subject} />
             : selected?.id === "ecosystem" && (section?.[0] === "businesses" || section?.[0] === "organizations") ? (
-              <CatalogPage kind={section[0]} tenant={{ id: account.subject, name: personal?.name ?? "", role: "owner", version: "v2" }} />
+              <CatalogPage kind={section[0]} tenant={{ id: account.subject, name: headerName ?? "", role: "owner", version: "v2" }} />
             )
             : section && <Placeholder key={section[0]} title={section[1]} subSections={subSections[section[0]]} />}
         </div>
@@ -235,7 +250,7 @@ function Structure({ ecosystem, subject }: { ecosystem: PersonalEcosystem; subje
             body: JSON.stringify(data),
           });
           await Promise.all([
-            client.invalidateQueries({ queryKey: ["personal-ecosystem", subject] }),
+            client.invalidateQueries({ queryKey: ["personal-ecosystem", subject], exact: true }),
             client.invalidateQueries({ queryKey: ["catalog", subject, "v2"] }),
           ]);
           setCreating(false);
