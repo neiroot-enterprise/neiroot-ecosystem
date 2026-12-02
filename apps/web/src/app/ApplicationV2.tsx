@@ -64,6 +64,7 @@ export function ApplicationV2() {
       await client.cancelQueries();
       client.setQueryData<Session>(sessionKey, { authenticated: false });
       client.removeQueries({ queryKey: ["personal-ecosystem"] });
+      client.removeQueries({ queryKey: ["navigation"] });
       navigate("/login", { replace: true });
     } catch (error) {
       setLogoutError(error);
@@ -139,7 +140,7 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
 
   return (
     <SidebarProvider defaultOpen={sidebarOpen()} className="min-h-svh bg-background text-foreground">
-      <AppSidebar me={account} selected={selected} sectionId={sectionId} onLogout={onLogout} />
+      <AppSidebar personalNavigation me={account} selected={selected} sectionId={sectionId} onLogout={onLogout} />
       <SidebarInset className="min-w-0 bg-background">
         <AppHeader>
           <Link to={ecosystemSettingsPath} aria-label="Настройки личной экосистемы" className={cn(buttonVariants({ variant: "ghost" }), "min-w-0 shrink")}>

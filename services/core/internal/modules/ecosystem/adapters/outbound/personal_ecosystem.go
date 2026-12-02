@@ -42,6 +42,14 @@ func (p PersonalEcosystems) Load(ctx context.Context, issuer, subject string) (a
 	return result, rows.Err()
 }
 
+func (p PersonalEcosystems) Completed(ctx context.Context, issuer, subject string) (bool, error) {
+	var completed bool
+	err := p.Pool.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM ecosystem.personal_ecosystems WHERE issuer=$1 AND subject=$2 AND name IS NOT NULL
+	)`, issuer, subject).Scan(&completed)
+	return completed, err
+}
+
 func (p PersonalEcosystems) SaveName(ctx context.Context, issuer, subject, name string) error {
 	_, err := p.Pool.Exec(ctx, `
 		INSERT INTO ecosystem.personal_ecosystems (issuer, subject, name) VALUES ($1, $2, $3)

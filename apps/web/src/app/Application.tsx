@@ -498,12 +498,14 @@ export function AppHeader({ children, dirty }: { children: ReactNode; dirty?: bo
 
 export function AppSidebar({
   tenantId,
+  personalNavigation,
   me,
   selected,
   sectionId,
   onLogout,
 }: {
   tenantId?: string;
+  personalNavigation?: boolean;
   me: Pick<Extract<Session, { authenticated: true }>, "subject" | "lastName" | "firstName" | "email">;
   selected: Module | undefined;
   sectionId: string;
@@ -548,7 +550,7 @@ export function AppSidebar({
         <SidebarGroup>
           <SidebarGroupLabel>Разделы</SidebarGroupLabel>
           <SidebarGroupContent>
-            <NavigationMenu key={me.subject + ":" + (tenantId ?? "")} subject={me.subject} tenantId={tenantId} selectedId={selected?.id} sectionId={sectionId} onFollow={follow} />
+            <NavigationMenu key={me.subject + ":" + (tenantId ?? "")} subject={me.subject} tenantId={tenantId} personalNavigation={personalNavigation} selectedId={selected?.id} sectionId={sectionId} onFollow={follow} />
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>

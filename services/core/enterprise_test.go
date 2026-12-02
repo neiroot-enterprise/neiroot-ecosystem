@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"sync"
 	"testing"
 
@@ -134,6 +135,18 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 	err = db.Pool.QueryRow(ctx, "SELECT count(*) FROM ecosystem.owned_enterprises WHERE ecosystem_id=$1 AND role='owner'", ecosystem).Scan(&count)
 	if err != nil || count != 2 {
 		t.Fatalf("published ownerships: %d %v", count, err)
+	}
+	personal := app.PersonalEcosystemService{Store: pg.PersonalEcosystems{Pool: db.Pool}}
+	before, err := personal.Get(ctx, issuer, subject)
+	if err != nil || len(before.Enterprises) != 2 {
+		t.Fatalf("personal structure before rename: %+v %v", before, err)
+	}
+	if err = personal.SetName(ctx, issuer, subject, "Renamed"); err != nil {
+		t.Fatal(err)
+	}
+	after, err := personal.Get(ctx, issuer, subject)
+	if err != nil || after.ID != ecosystem || after.Name == nil || *after.Name != "Renamed" || !slices.Equal(after.Enterprises, before.Enterprises) {
+		t.Fatalf("rename changed the personal structure: before=%+v after=%+v error=%v", before, after, err)
 	}
 	// Restore A's original schema using Goose. B stays on the current version.
 	ownerConfig, err := pgx.ParseConfig(provision.AdminURL)

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, GripVertical, TriangleAlert } from "lucide-react";
 import { api } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
+import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui/collapsible";
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarMenuAction, SidebarMenuSub, SidebarMenuSubItem, SidebarMenuSubButton, useSidebar } from "@/shared/ui/sidebar";
@@ -24,22 +25,26 @@ function move(items: string[], id: string, to: number): string[] {
   return result;
 }
 
-export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFollow }: {
-  subject: string; tenantId?: string; selectedId?: string; sectionId: string; onFollow: (path: string) => void;
+export function NavigationMenu({ subject, tenantId, personalNavigation, selectedId, sectionId, onFollow }: {
+  subject: string; tenantId?: string; personalNavigation?: boolean; selectedId?: string; sectionId: string; onFollow: (path: string) => void;
 }) {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const compact = state === "collapsed" && !isMobile;
   const client = useQueryClient();
-  const key = ["navigation", subject, tenantId];
-  const base = `/api/v1/tenants/${tenantId}/me/navigation`;
+  const base = personalNavigation ? "/api/v2/me/navigation"
+    : tenantId ? `/api/v1/tenants/${tenantId}/me/navigation` : undefined;
+  const key = ["navigation", subject, base];
+  const fromAPI = personalNavigation ? (id: string) => id : fromV1Module;
+  const toAPI = personalNavigation ? (id: string) => id : toV1Module;
   const query = useQuery({
     queryKey: key,
-    enabled: Boolean(tenantId),
+    enabled: Boolean(base),
     queryFn: async ({ signal }) => {
+      if (!base) return defaults;
       const { modules, sections } = await api<Preferences>(base, { signal });
       return {
-        modules: modules.map(fromV1Module),
-        sections: Object.fromEntries(Object.entries(sections).map(([id, items]) => [fromV1Module(id), items])),
+        modules: modules.map(fromAPI),
+        sections: Object.fromEntries(Object.entries(sections).map(([id, items]) => [fromAPI(id), items])),
       };
     },
     staleTime: 0,
@@ -69,7 +74,7 @@ export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFol
     if (overrides[list]) return overrides[list];
     return completeOrder(list === "modules" ? preferences.modules : preferences.sections[list], available(list));
   };
-  const enabled = Boolean(tenantId) && !isMobile && query.isSuccess && !query.isFetching;
+  const enabled = Boolean(base) && !isMobile && query.isSuccess && !query.isFetching;
   const stopScroll = () => { cancelAnimationFrame(scrollFrame.current); scrollFrame.current = 0; scrollSpeed.current = 0; };
   const changeTransfer = (next: Transfer | null) => { transferRef.current = next; setTransfer(next); };
   useEffect(() => { if (selectedId) setOpenModule(selectedId); }, [selectedId, sectionId]);
@@ -80,22 +85,23 @@ export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFol
   useEffect(() => { changeTransfer(null); stopScroll(); }, [isMobile, compact, selectedId, sectionId]);
 
   const save = async (list: string, items: string[]) => {
-    if (pendingRef.current.has(list)) return;
+    if (!base || pendingRef.current.has(list)) return;
     pendingRef.current.add(list);
     setPending(new Set(pendingRef.current));
     setOverrides(previous => ({ ...previous, [list]: items }));
     setError("");
     try {
       const isModuleList = list === "modules";
-      const response = await api<Order>(isModuleList ? `${base}/modules` : `${base}/modules/${toV1Module(list)}/sections`, {
+      const response = await api<Order>(isModuleList ? `${base}/modules` : `${base}/modules/${toAPI(list)}/sections`, {
         method: "PUT",
-        body: JSON.stringify({ items: isModuleList ? items.map(toV1Module) : items }),
+        body: JSON.stringify({ items: isModuleList ? items.map(toAPI) : items }),
       });
+      if (!mounted.current) return;
       client.setQueryData<Preferences>(key, previous => {
         const current = previous ?? defaults;
-        return isModuleList ? { ...current, modules: response.items.map(fromV1Module) } : { ...current, sections: { ...current.sections, [list]: response.items } };
+        return isModuleList ? { ...current, modules: response.items.map(fromAPI) } : { ...current, sections: { ...current.sections, [list]: response.items } };
       });
-      if (mounted.current) setMessage("Порядок меню сохранён.");
+      setMessage("Порядок меню сохранён.");
     } catch {
       if (mounted.current) { setError("Не удалось сохранить порядок меню. Восстановлен предыдущий порядок. Повторите перемещение."); setMessage("Перемещение не сохранено."); }
     } finally {
@@ -183,8 +189,8 @@ export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFol
     },
     className: transfer?.list === list && transfer.id === id ? "outline outline-2 outline-primary outline-offset-1 rounded-md bg-sidebar-accent" : undefined,
   });
-  const handle = (list: string, id: string, name: string) => tenantId && !isMobile && (
-    <Button variant="ghost" size="icon-xs" type="button" disabled={!enabled || pending.has(list)}
+  const handle = (list: string, id: string, name: string) => base && !isMobile && (
+    <Button variant="ghost" size="icon-xs" type="button" disabled={!enabled || pending.has(list)} focusableWhenDisabled={pending.has(list)}
       aria-label={`Переместить ${list === "modules" ? "модуль" : "раздел"} «${name}»`}
       data-move-list={list} data-move-id={id} {...source(list, id, name)}
       onClick={event => { event.preventDefault(); event.stopPropagation(); if (!transferRef.current) begin(list, id, name, true); }}
@@ -245,7 +251,7 @@ export function NavigationMenu({ subject, tenantId, selectedId, sectionId, onFol
                 const active = selectedId === id && sectionId === section;
                 return <SidebarMenuSubItem key={section} {...target(id, section)}>
                   <SidebarMenuSubButton isActive={active} aria-current={active ? "page" : undefined}
-                    className={tenantId ? "md:pr-6" : "h-auto min-h-7 py-1 [&>span:last-child]:whitespace-normal!"}
+                    className={tenantId ? "md:pr-6" : cn("h-auto min-h-7 py-1 [&>span:last-child]:whitespace-normal!", personalNavigation && !isMobile && "pr-6")}
                     render={<Link to={`/${id}/${section}`} draggable={false} onClick={() => { if (isMobile) setOpenMobile(false); }} />}>
                     <SectionIcon /><span>{name}</span>
                   </SidebarMenuSubButton>
