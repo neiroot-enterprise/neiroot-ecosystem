@@ -655,6 +655,11 @@ type PersonalEcosystemName struct {
 	Name string `json:"name"`
 }
 
+// PersonalEcosystemNameResult defines model for PersonalEcosystemNameResult.
+type PersonalEcosystemNameResult struct {
+	Name *string `json:"name"`
+}
+
 // PersonalEnterprise defines model for PersonalEnterprise.
 type PersonalEnterprise struct {
 	Id   string                 `json:"id"`

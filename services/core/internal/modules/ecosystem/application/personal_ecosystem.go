@@ -17,6 +17,7 @@ type PersonalEcosystem struct {
 
 type PersonalEcosystemStore interface {
 	Load(ctx context.Context, issuer, subject string) (PersonalEcosystem, error)
+	LoadName(ctx context.Context, issuer, subject string) (*string, error)
 	Completed(ctx context.Context, issuer, subject string) (bool, error)
 	SaveName(ctx context.Context, issuer, subject, name string) error
 }
@@ -27,6 +28,10 @@ type PersonalEcosystemService struct {
 
 func (s PersonalEcosystemService) Get(ctx context.Context, issuer, subject string) (PersonalEcosystem, error) {
 	return s.Store.Load(ctx, issuer, subject)
+}
+
+func (s PersonalEcosystemService) GetName(ctx context.Context, issuer, subject string) (*string, error) {
+	return s.Store.LoadName(ctx, issuer, subject)
 }
 
 func (s PersonalEcosystemService) Completed(ctx context.Context, issuer, subject string) (bool, error) {

@@ -30,6 +30,15 @@ func PersonalEcosystemRoutes(r chi.Router, service app.PersonalEcosystemService,
 			Id: result.ID, Name: result.Name, Enterprises: enterprises,
 		})
 	})
+	r.Get("/api/v2/me/ecosystem/name", func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		name, err := service.GetName(ctx, issuer, identity.Current(ctx).Subject)
+		if err != nil {
+			platform.WriteError(w, r, platform.Fail(http.StatusServiceUnavailable, "ecosystem_unavailable", "Личная экосистема временно недоступна. Попробуйте ещё раз."))
+			return
+		}
+		platform.JSON(w, http.StatusOK, contracts.PersonalEcosystemNameResult{Name: name})
+	})
 	r.Put("/api/v2/me/ecosystem/name", func(w http.ResponseWriter, r *http.Request) {
 		var input contracts.PersonalEcosystemName
 		if err := platform.Decode(w, r, &input); err != nil {
