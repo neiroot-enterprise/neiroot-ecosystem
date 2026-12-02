@@ -21,7 +21,7 @@ export default defineConfig({
     {
       name: "integration",
       testMatch: "personal-ecosystem.integration.spec.ts",
-      use: { baseURL: "https://localhost:8443", ignoreHTTPSErrors: false },
+      use: { baseURL: process.env.NEIROOT_TEST_BASE_URL ?? "https://localhost:8443", ignoreHTTPSErrors: false },
     },
   ],
   webServer: process.env.NEIROOT_INTEGRATION

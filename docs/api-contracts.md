@@ -2,6 +2,8 @@
 
 Для модели «одно предприятие — один тенант» принят [контракт v2](api/enterprise-access-v2.md). Web использует `GET /api/v2/session` у BFF и `GET /api/v2/me/ecosystem` через BFF. Личная экосистема определяется по подтверждённому аккаунту. `PUT /api/v2/me/ecosystem/name` требует сессию, точный Origin и CSRF-токен. При успехе ответ 204. Идентификатор личной экосистемы сохраняется при переименовании. [OpenAPI](api/openapi.json).
 
+Порядок меню v2 доступен через `GET /api/v2/me/navigation`, `PUT /api/v2/me/navigation/modules` и `PUT /api/v2/me/navigation/modules/{moduleId}/sections`. Форматы `{modules, sections}` и `{items}` и правила списков совпадают с [v1](#личный-порядок-навигации). Модуль экосистемы в v2 имеет ключ `ecosystem`. Списки принадлежат подтверждённому аккаунту. В пути и теле нет ID предприятия или пользователя. При незавершённом первом входе сервер возвращает 403 (`onboarding_required`). Для сохранения требуются точный Origin и CSRF-токен. [OpenAPI](api/openapi.json).
+
 Внутренний маршрут Core `POST /api/v2/enterprises` требует Bearer-токен, завершённый первый вход, заголовок `Idempotency-Key` и тело `{"name":"Мастерская"}`. Первое успешное обращение и повтор дают 200 с `id` и `name`. Другие данные с занятым ключом дают 409, незавершённый вход — 403, временная недоступность подготовки — 503. Создание предприятия из Web относится к [шагу 4 этапа 1](work/personal-ecosystem.md#шаги). Ниже описаны операции v1.
 
 Единый источник: [api/openapi.json](api/openapi.json), OpenAPI 3.0.3. Сгенерированные Go-модели — internal/contracts/api.gen.go, TypeScript — apps/web/src/shared/api/schema.gen.ts. Править генерацию напрямую нельзя; команды — [development.md](development.md).

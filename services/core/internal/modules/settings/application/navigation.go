@@ -32,10 +32,7 @@ func (s *NavigationService) Read(ctx context.Context, p security.Principal, tena
 		if err != nil {
 			return err
 		}
-		result.Modules = domain.CompleteNavigationOrder(saved["modules"], result.Modules)
-		for module, items := range result.Sections {
-			result.Sections[module] = domain.CompleteNavigationOrder(saved["sections:"+module], items)
-		}
+		result = result.WithSavedOrders(saved)
 		return nil
 	})
 	return result, err

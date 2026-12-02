@@ -112,7 +112,7 @@
 
 ![Текущая реализация — Web · API v2](platform/текущая-реализация-веб-интерфейс-апи-2.png)
 
-[Открыть PNG](platform/текущая-реализация-веб-интерфейс-апи-2.png) · [Редактировать в draw.io](platform/текущая-реализация-веб-интерфейс-апи-2.drawio) · [Оболочка и выбор экрана](../../apps/web/src/app/ApplicationV2.tsx) · [Состав меню](../../apps/web/src/app/navigation-model.ts) · [Правило обновления навигации на схеме](review.md#навигация-web).
+[Открыть PNG](platform/текущая-реализация-веб-интерфейс-апи-2.png) · [Редактировать в draw.io](platform/текущая-реализация-веб-интерфейс-апи-2.drawio) · [Оболочка и выбор экрана](../../apps/web/src/app/ApplicationV2.tsx) · [Состав меню](../../apps/web/src/app/navigation-model.ts) · [Чтение и сохранение личного порядка](../../apps/web/src/app/navigation-menu.tsx) · [Правило обновления навигации на схеме](review.md#навигация-web).
 
 ## Схемы Core
 
