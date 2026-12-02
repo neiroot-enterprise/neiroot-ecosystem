@@ -2,6 +2,7 @@ package inbound
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -12,8 +13,8 @@ import (
 	"net/http"
 )
 
-func (h HTTP) catalogRoutes(r chi.Router) {
-	handler := func(kind, action string) http.HandlerFunc {
+func catalogHandler(execute func(context.Context, app.CatalogCommand) (any, error), writeError func(http.ResponseWriter, *http.Request, error)) func(string, string) http.HandlerFunc {
+	return func(kind, action string) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			q := app.CatalogCommand{Kind: kind, Action: action, Tenant: chi.URLParam(r, "tenantId"), Subject: identity.Current(r.Context()).Subject, BusinessID: chi.URLParam(r, "businessId"), OrganizationID: chi.URLParam(r, "organizationId"), EmployeeID: chi.URLParam(r, "employeeId"), Key: r.Header.Get("Idempotency-Key"), Search: r.URL.Query().Get("search"), Status: r.URL.Query().Get("status")}
 			for _, param := range []string{"tenantId", "businessId", "departmentId", "organizationId", "employeeId"} {
@@ -60,9 +61,9 @@ func (h HTTP) catalogRoutes(r chi.Router) {
 				platform.WriteError(w, r, platform.Fail(422, "invalid_input", "Поля не подходят для этого действия."))
 				return
 			}
-			value, err := h.Catalog.Execute(r.Context(), q)
+			value, err := execute(r.Context(), q)
 			if err != nil {
-				platform.WriteError(w, r, err)
+				writeError(w, r, err)
 				return
 			}
 			status := 200
@@ -76,6 +77,10 @@ func (h HTTP) catalogRoutes(r chi.Router) {
 			platform.JSON(w, status, value)
 		}
 	}
+}
+
+func (h HTTP) catalogRoutes(r chi.Router) {
+	handler := catalogHandler(h.Catalog.Execute, platform.WriteError)
 	for _, kind := range []string{"businesses", "organizations"} {
 		id := "businessId"
 		if kind == "organizations" {

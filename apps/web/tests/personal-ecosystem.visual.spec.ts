@@ -16,6 +16,13 @@ async function mockSession(page: Page, readName: () => string | null) {
   await page.route("**/api/v2/me/ecosystem", (route) => route.fulfill({
     json: { id: "synthetic-ecosystem", name: readName(), enterprises: [] },
   }));
+  await page.route((url) => url.pathname === "/api/v2/enterprises", (route) => route.fulfill({
+    json: { items: [], total: 0, limit: 25, offset: 0 },
+  }));
+  await page.route("**/api/v2/enterprises/sample", (route) => route.fulfill({
+    status: 404,
+    json: { code: "business_not_found", message: "Предприятие не найдено." },
+  }));
 }
 
 test("the default site uses the v2 session and opens the personal structure", async ({ page }) => {
@@ -103,7 +110,7 @@ test("v2 module navigation, department tabs and legacy bookmarks follow the brow
   await expect(page).toHaveURL(/\/ecosystem\/businesses\/departments$/);
   await expect(departments).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "Отделы", level: 1 })).toBeVisible();
-  await expect(page.getByText("Раздел в разработке.")).toBeVisible();
+  await expect(page.getByText("Выберите предприятие для просмотра дерева отделов.")).toBeVisible();
   await page.goBack();
   await expect(list).toBeVisible();
 

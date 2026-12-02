@@ -28,6 +28,7 @@ func (p interruptedPreparation) Prepare(ctx context.Context, r app.EnterpriseRes
 
 // Run with a disposable PostgreSQL cluster. Its lifecycle owns all generated databases.
 func TestEnterpriseRealPostgres(t *testing.T) {
+	const currentWorkspaceSchema = 3
 	migrationURL := os.Getenv("ENTERPRISE_TEST_MIGRATION_URL")
 	if migrationURL == "" {
 		t.Skip("requires isolated PostgreSQL cluster")
@@ -115,7 +116,7 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 		var database string
 		var version int64
 		err = db.Pool.QueryRow(ctx, "SELECT database_name,schema_version FROM ecosystem.enterprise_registry WHERE id=$1 AND node_id='test'", enterprise.ID).Scan(&database, &version)
-		if err != nil || version != 2 || (database == databaseA) != (enterprise.ID == a.ID) {
+		if err != nil || version != currentWorkspaceSchema || (database == databaseA) != (enterprise.ID == a.ID) {
 			t.Fatalf("placement: %s %d %v", database, version, err)
 		}
 		cfg := db.Pool.Config().ConnConfig.Copy()
@@ -148,7 +149,7 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := provider.Down(ctx); err != nil {
+	if _, err := provider.DownTo(ctx, 1); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := workspace.ExecContext(ctx, "INSERT INTO company.employees(id) VALUES ($1)", platform.UUID()); err != nil {
@@ -164,11 +165,11 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 		if _, err := ownerRegistry.Exec(ctx, "UPDATE ecosystem.enterprise_registry SET schema_version=1 WHERE id=$1", a.ID); err != nil {
 			t.Fatal(err)
 		}
-		if err := provision.UpgradePublishedEcosystemSchemas(ctx, ownerRegistry); err != nil {
+		if err := provision.UpgradePublishedWorkspaces(ctx, ownerRegistry); err != nil {
 			t.Fatal(err)
 		}
 		var upgradedVersion int64
-		if err := ownerRegistry.QueryRow(ctx, "SELECT schema_version FROM ecosystem.enterprise_registry WHERE id=$1", a.ID).Scan(&upgradedVersion); err != nil || upgradedVersion != 2 {
+		if err := ownerRegistry.QueryRow(ctx, "SELECT schema_version FROM ecosystem.enterprise_registry WHERE id=$1", a.ID).Scan(&upgradedVersion); err != nil || upgradedVersion != currentWorkspaceSchema {
 			t.Fatalf("upgraded registry version: %d %v", upgradedVersion, err)
 		}
 		var localID string
