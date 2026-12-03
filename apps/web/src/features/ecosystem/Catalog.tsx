@@ -1,3 +1,4 @@
+import { enterpriseEmployeesPage } from "./employee-scope";
 import { TableColumnMenu, useTableColumns } from '@/shared/ui/table-column-menu';
 import { ListHeader } from '@/shared/ui/list-header';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/shared/ui/select';
@@ -118,6 +119,7 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
   const query = useData<Item>(tenant, path);
   const action = useAction(tenant);
   const [tab, setTab] = useState('departments');
+  const navigate = useNavigate();
   const [dialog, setDialog] = useState<'edit' | 'archive' | 'restore'>();
   if (query.isPending) return <Busy />;
   if (tenant.version === 'v2' && query.error instanceof APIError && query.error.code === 'onboarding_required') {
@@ -153,10 +155,13 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
           )}
         </div>
         {organization ? <RelationPanel tenant={tenant} item={item} kind={kind} /> : (
-          <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
+          <Tabs value={tab} onValueChange={(value) => {
+            if (value === 'employees' && tenant.version === 'v2') navigate(enterpriseEmployeesPage(id));
+            else setTab(String(value));
+          }}>
             <TabsList aria-label="Карточка предприятия">
               <TabsTrigger value="departments">Отделы</TabsTrigger>
-              {tenant.version !== 'v2' && <TabsTrigger value="employees">Сотрудники</TabsTrigger>}
+              <TabsTrigger value="employees">Сотрудники</TabsTrigger>
               <TabsTrigger value="organizations">Организации</TabsTrigger>
             </TabsList>
             <TabsContent value="departments">

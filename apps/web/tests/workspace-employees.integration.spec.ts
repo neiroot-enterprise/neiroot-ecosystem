@@ -1,0 +1,339 @@
+import { randomInt, randomUUID } from "node:crypto";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+
+const password = "WorkspaceEmployeeSynthetic!42";
+const personal = "/api/v2/me/ecosystem";
+
+function person(firstName: string) {
+  return {
+    firstName, lastName: "Тест",
+    email: `employee-${randomUUID()}@example.test`,
+    phone: "+7" + randomInt(9_000_000_000, 10_000_000_000),
+  };
+}
+
+async function register(page: Page, account: ReturnType<typeof person>, url: string) {
+  await page.goto(url);
+  await page.getByRole("link", { name: "Зарегистрироваться", exact: true }).click();
+  await page.locator("#lastName").fill(account.lastName);
+  await page.locator("#firstName").fill(account.firstName);
+  await page.getByRole("button", { name: "Далее", exact: true }).click();
+  await page.locator("#username").fill(account.phone);
+  await page.locator("#email").fill(account.email);
+  await page.locator("#password").fill(password);
+  await page.locator("#password-confirm").fill(password);
+  await page.getByRole("button", { name: "Зарегистрироваться", exact: true }).click();
+}
+
+async function namePersonalEcosystem(page: Page, name: string) {
+  const title = page.getByRole("textbox", { name: "Название экосистемы" });
+  await expect(title).toBeVisible();
+  await title.fill(name);
+  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+}
+
+test("employees join an isolated enterprise using both identity flows", async ({ browser, baseURL }) => {
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
+  test.setTimeout(150_000);
+  const base = new URL(baseURL!).origin;
+  const contexts: BrowserContext[] = [];
+  const pageFor = async (mobile = false) => {
+    const context = await browser.newContext({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+    });
+    contexts.push(context);
+    return context.newPage();
+  };
+  const request = async (page: Page, method: string, url: string, data?: unknown, key?: string) => {
+    const session = await (await page.request.get(base + "/api/v2/session")).json();
+    return page.request.fetch(base + url, {
+      method, data, headers: {
+        Origin: base,
+        ...(session.csrfToken ? { "X-CSRF-Token": session.csrfToken } : {}),
+        ...(key ? { "Idempotency-Key": key } : {}),
+      },
+    });
+  };
+  const create = async (owner: Page, url: string, data: unknown, key: string = randomUUID()) => {
+    const response = await request(owner, "POST", url, data, key);
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+
+  try {
+    const owner = await pageFor();
+    await register(owner, person("Владелец"), base + "/");
+    await namePersonalEcosystem(owner, "Кабинет владельца");
+    await expect(owner).toHaveURL(base + "/ecosystem/structure");
+    const a = await create(owner, "/api/v2/enterprises", { name: "Мастерская А" });
+    const b = await create(owner, "/api/v2/enterprises", { name: "Мастерская Б" });
+    const aPath = `/api/v2/enterprises/${a.id}`;
+    const bPath = `/api/v2/enterprises/${b.id}`;
+    const employeesPath = `/ecosystem/businesses/${a.id}/employees`;
+    const first = await create(owner, aPath + "/departments", { name: "Первый отдел" });
+    const second = await create(owner, aPath + "/departments", { name: "Второй отдел" });
+    const foreign = await create(owner, bPath + "/departments", { name: "Чужой отдел" });
+
+    await owner.goto(base + `/ecosystem/businesses/${a.id}`);
+    await owner.getByRole("tab", { name: "Сотрудники" }).click();
+    await expect(owner).toHaveURL(base + employeesPath);
+    await expect(owner.getByText("Всего сотрудников: 0")).toBeVisible();
+    await owner.getByRole("button", { name: "Назначить себя" }).click();
+    await owner.getByRole("combobox", { name: "Отдел для назначения" }).click();
+    await owner.getByRole("option", { name: "Первый отдел" }).click();
+    await owner.getByRole("button", { name: "Назначить", exact: true }).click();
+    await expect(owner.getByText("Всего сотрудников: 1")).toBeVisible();
+    const own = (await (await request(owner, "GET", aPath + "/employees/access")).json()).employeeId;
+    const secondAssignment = await request(owner, "PUT", aPath + "/employees/owner/assignments", { departmentId: second.id });
+    expect(secondAssignment.status(), await secondAssignment.text()).toBe(200);
+    expect((await secondAssignment.json()).id).toBe(own);
+    expect((await (await request(owner, "GET", aPath + "/employees")).json()).total).toBe(1);
+    const ownAssignments = await request(owner, "GET", aPath + `/employees/${own}/assignments`);
+    expect((await ownAssignments.json()).items.map((item: { departmentId: string | null }) => item.departmentId)).toEqual(expect.arrayContaining([first.id, second.id]));
+    expect((await request(owner, "PATCH", aPath + `/employees/${own}/role`, { role: "user" })).status()).toBe(403);
+
+    const otherTab = await owner.context().newPage();
+    await otherTab.goto(base + `/ecosystem/businesses/${b.id}/employees`);
+    await expect(otherTab.getByText("Всего сотрудников: 0")).toBeVisible();
+    await expect(owner.getByText("Всего сотрудников: 1")).toBeVisible();
+    const regular = person("Пароль");
+    const payload = { ...regular, role: "user", mode: "password", password };
+    const key = randomUUID();
+    const created = await create(owner, aPath + "/employees", payload, key);
+    expect(created.employee.accessState).toBe("active");
+    expect((await create(owner, aPath + "/employees", payload, key)).employee.id).toBe(created.employee.id);
+    expect((await request(owner, "POST", aPath + "/employees", { ...payload, role: "admin" }, key)).status()).toBe(409);
+
+    const invitee = person("Приглашение");
+    await owner.getByRole("link", { name: "Добавить сотрудника", exact: true }).click();
+    await owner.locator("#lastName").fill(invitee.lastName);
+    await owner.locator("#firstName").fill(invitee.firstName);
+    await owner.locator("#phone").fill(invitee.phone);
+    await owner.locator("#email").fill(invitee.email);
+    const invitationResponse = owner.waitForResponse(response =>
+      new URL(response.url()).pathname === aPath + "/employees" && response.request().method() === "POST");
+    await owner.getByRole("button", { name: "Создать сотрудника", exact: true }).click();
+    const formResponse = await invitationResponse;
+    expect(formResponse.status()).toBe(201);
+    const invitation = await formResponse.json();
+    await expect(owner.getByRole("heading", { name: "Сотрудник создан" })).toBeVisible();
+    await owner.getByRole("link", { name: "Карточка сотрудника", exact: true }).click();
+    await expect(owner.getByRole("heading", { name: "Тест Приглашение", exact: true })).toBeVisible();
+    const invitationPath = aPath + `/employees/${invitation.employee.id}/invitation`;
+    const refresh = await request(owner, "POST", invitationPath + "/refresh");
+    expect(refresh.status()).toBe(200);
+    expect((await refresh.json()).invitationUrl).toBe(invitation.invitationUrl);
+    expect((await request(owner, "DELETE", invitationPath)).status()).toBe(204);
+    expect((await request(owner, "POST", invitationPath + "/refresh")).status()).toBe(410);
+    const issued = await create(owner, invitationPath, undefined);
+    expect(issued.invitationUrl).not.toBe(invitation.invitationUrl);
+    const invitationUrl = new URL(issued.invitationUrl);
+    const token = new URLSearchParams(invitationUrl.hash.slice(1)).get("token");
+    expect((await request(owner, "POST", bPath + "/invitations/resolve", { token })).status()).toBe(404);
+
+    const employee = await pageFor();
+    await employee.goto(base + "/");
+    await employee.locator("#username").fill(regular.email);
+    await employee.locator("#password").fill(password);
+    await employee.locator("#kc-login").click();
+    await expect(employee.getByRole("heading", { name: "Назовите личную экосистему" })).toBeVisible();
+    expect((await request(employee, "GET", aPath + "/employees/access")).status()).toBe(403);
+    await namePersonalEcosystem(employee, "Кабинет по паролю");
+    await employee.getByRole("link", { name: "Мастерская А", exact: true }).click();
+    await expect(employee).toHaveURL(base + employeesPath + "/" + created.employee.id);
+    await expect(employee.getByRole("heading", { name: "Тест Пароль", exact: true })).toBeVisible();
+    expect((await request(employee, "GET", aPath + "/employees")).status()).toBe(403);
+    expect((await request(employee, "GET", aPath + `/employees/${own}`)).status()).toBe(404);
+    expect((await request(employee, "GET", bPath + `/employees/${created.employee.id}`)).status()).toBe(404);
+    expect((await request(employee, "PUT", aPath + "/employees/owner/assignments", { departmentId: null })).status()).toBe(403);
+    expect((await request(employee, "POST", aPath + "/invitations/accept", { token })).status()).toBe(403);
+    const rolePath = aPath + `/employees/${created.employee.id}/role`;
+    expect((await request(owner, "PATCH", rolePath, { role: "admin" })).status()).toBe(204);
+    expect((await request(employee, "GET", aPath + "/employees")).status()).toBe(200);
+    expect((await request(owner, "PATCH", rolePath, { role: "user" })).status()).toBe(204);
+    expect((await request(employee, "GET", aPath + "/employees")).status()).toBe(403);
+
+    const assignmentsPath = aPath + `/employees/${created.employee.id}/assignments`;
+    expect((await request(owner, "PATCH", assignmentsPath, { add: [{ departmentId: first.id }, { departmentId: foreign.id }], remove: [] })).status()).toBe(404);
+    expect((await (await request(employee, "GET", assignmentsPath)).json()).items).toEqual([]);
+    expect((await request(owner, "PATCH", assignmentsPath, { add: [{}], remove: [] })).status()).toBe(422);
+    await owner.goto(base + employeesPath + "/" + created.employee.id);
+    await owner.getByRole("region", { name: "Предприятия и отделы" }).getByRole("button", { name: "Изменить" }).click();
+    const editor = owner.getByRole("dialog", { name: "Предприятия и отделы сотрудника" });
+    await editor.getByRole("button", { name: "Отделы предприятия «Мастерская А»" }).click();
+    await editor.getByRole("checkbox", { name: "Первый отдел" }).check();
+    await editor.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await expect(editor).toBeHidden();
+    await employee.reload();
+    await expect(employee.getByText("Первый отдел", { exact: true })).toBeVisible();
+
+    const invited = await pageFor(true);
+    await invited.goto(base + "/invite");
+    await expect(invited.getByText("Откройте исходную ссылку, которую вам отправили.")).toBeVisible();
+    await expect(invited.getByText("Приглашение не найдено.")).toHaveCount(0);
+    const resolveInvitation = await request(invited, "POST", aPath + "/invitations/resolve", { token });
+    expect(resolveInvitation.headers()["cache-control"]).toContain("no-store");
+    const initial = await resolveInvitation.json();
+    expect(initial).toMatchObject({ ...invitee, accountCreated: false });
+    expect(initial).not.toHaveProperty("role");
+
+    await invited.goto(invitationUrl.toString());
+    await expect(invited).toHaveURL(base + "/invite");
+    const surname = invited.getByRole("textbox", { name: "Фамилия", exact: true });
+    const firstName = invited.getByRole("textbox", { name: "Имя", exact: true });
+    const phone = invited.getByRole("textbox", { name: "Телефон", exact: true });
+    const email = invited.getByRole("textbox", { name: "Email", exact: true });
+    await expect(surname).toHaveValue(invitee.lastName);
+    await expect(firstName).toHaveValue(invitee.firstName);
+    await expect(phone).toHaveValue(invitee.phone);
+    await expect(email).toHaveValue(invitee.email);
+    await expect(invited.getByText("Роль в экосистеме")).toHaveCount(0);
+    expect(await invited.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await invited.setViewportSize({ width: 1280, height: 900 });
+    expect((await surname.boundingBox())?.y).toBe((await firstName.boundingBox())?.y);
+    await invited.screenshot({ path: test.info().outputPath("invite-desktop-light.png") });
+    await invited.setViewportSize({ width: 390, height: 844 });
+    await invited.evaluate(() => localStorage.setItem("neiroot-theme", "dark"));
+    await invited.reload();
+    await expect(invited.locator("html")).toHaveClass(/dark/);
+    await expect(email).toHaveValue(invitee.email);
+    await invited.screenshot({ path: test.info().outputPath("invite-mobile-dark.png"), fullPage: true });
+    await surname.focus();
+    await invited.keyboard.press("Tab");
+    await expect(firstName).toBeFocused();
+
+    const corrected = { ...person("Исправленное имя"), lastName: "Исправленная фамилия" };
+    const registerPath = aPath + "/invitations/register";
+    const registration = { ...corrected, middleName: "", password, token };
+    expect((await request(invited, "POST", registerPath, { ...registration, role: "owner" })).status()).toBe(400);
+    expect((await request(invited, "POST", bPath + "/invitations/register", registration)).status()).toBe(404);
+    expect((await request(invited, "POST", registerPath, { ...registration, phone: regular.phone })).status()).toBe(409);
+
+    await surname.fill(corrected.lastName);
+    await firstName.fill(corrected.firstName);
+    await phone.fill(corrected.phone);
+    await email.fill(corrected.email);
+    await invited.getByLabel("Пароль", { exact: true }).fill(password);
+    await invited.getByLabel("Повторите пароль", { exact: true }).fill("DifferentPassword!42");
+    await invited.getByRole("button", { name: "Создать аккаунт", exact: true }).click();
+    await expect(invited.getByText("Пароли не совпадают.")).toBeVisible();
+    await invited.getByLabel("Повторите пароль", { exact: true }).fill(password);
+    await invited.getByRole("button", { name: "Создать аккаунт", exact: true }).click();
+    await expect(invited.getByRole("button", { name: "Войти и продолжить" })).toBeVisible();
+    await expect(invited.getByText("Аккаунт создан. Войдите со своим паролем, чтобы принять приглашение.")).toBeVisible();
+    await expect(invited.getByText("Действует до", { exact: false })).toHaveCount(0);
+    expect((await request(invited, "POST", registerPath, registration)).status()).toBe(204);
+
+    const employeePath = aPath + "/employees/" + invitation.employee.id;
+    const ownerEmployee = async () => (await (await request(owner, "GET", employeePath)).json());
+    expect(await ownerEmployee()).toMatchObject(invitee);
+    await owner.goto(base + employeesPath + "/" + invitation.employee.id);
+    await expect(owner.getByRole("heading", { name: "Тест Приглашение", exact: true })).toBeVisible();
+    expect((await request(employee, "POST", aPath + "/invitations/accept", { token })).status()).toBe(403);
+    await invited.reload();
+    const oauthStart = invited.waitForResponse(response =>
+      new URL(response.url()).pathname === "/api/auth/login" && response.status() === 200);
+    await invited.getByRole("button", { name: "Войти и продолжить" }).click();
+    const start = await oauthStart;
+    expect(start.request().method()).toBe("POST");
+    await expect(invited.locator("#kc-login")).toBeVisible();
+    expect(invited.url()).not.toContain(token);
+    // Keycloak shares the application origin in Compose. Drop this tab's saved
+    // link to prove the callback itself restores the original invitation.
+    await invited.evaluate(() => sessionStorage.removeItem("neiroot-enterprise-invitation"));
+    await invited.locator("#username").fill(corrected.email);
+    await invited.locator("#password").fill(password);
+    await invited.locator("#kc-login").click();
+    await expect(invited).toHaveURL(base + "/invite");
+    await expect(invited.getByRole("heading", { name: "Назовите личную экосистему" })).toBeVisible();
+    await expect(invited.getByText("Вы вошли как " + corrected.lastName + " " + corrected.firstName, { exact: true })).toBeVisible();
+    await expect(invited.getByText("Действует до", { exact: false })).toHaveCount(0);
+    expect((await request(invited, "POST", aPath + "/invitations/accept", { token })).status()).toBe(403);
+    await invited.reload();
+    await namePersonalEcosystem(invited, "Кабинет по приглашению");
+    await expect(invited).toHaveURL(base + "/ecosystem/structure");
+    await invited.getByRole("link", { name: "Мастерская А", exact: true }).click();
+    await expect(invited.getByRole("heading", { name: corrected.lastName + " " + corrected.firstName, exact: true })).toBeVisible();
+    expect(await ownerEmployee()).toMatchObject({ ...corrected, id: invitation.employee.id, role: invitation.employee.role });
+    const creationKey = formResponse.request().headers()["idempotency-key"];
+    expect(creationKey).toBeTruthy();
+    const originalRequest = { ...invitee, middleName: "", role: invitation.employee.role, mode: "invite" };
+    expect((await create(owner, aPath + "/employees", originalRequest, creationKey)).employee.id).toBe(invitation.employee.id);
+    expect((await request(owner, "POST", aPath + "/employees", { ...originalRequest, ...corrected }, creationKey)).status()).toBe(409);
+    await owner.bringToFront();
+    await expect(owner.getByRole("heading", { name: corrected.lastName + " " + corrected.firstName, exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(invited.locator("html")).toHaveClass(/dark/);
+    await expect(invited.getByRole("link", { name: "Список сотрудников", exact: true })).toBeVisible();
+    expect((await request(invited, "POST", aPath + "/invitations/accept", { token })).status()).toBe(200);
+    expect((await request(invited, "POST", registerPath, registration)).status()).toBe(409);
+    expect((await request(invited, "GET", personal)).status()).toBe(200);
+
+    const existing = await pageFor();
+    const existingAccount = person("Существующий");
+    await register(existing, existingAccount, base + "/");
+    await namePersonalEcosystem(existing, "Готовый личный кабинет");
+    await expect(existing).toHaveURL(base + "/ecosystem/structure");
+    const ready = await (await request(existing, "GET", personal)).json();
+    const existingInvitation = await create(owner, bPath + "/employees", { ...existingAccount, role: "user", mode: "invite" });
+    const existingToken = new URLSearchParams(new URL(existingInvitation.invitationUrl).hash.slice(1)).get("token");
+    const existingRegistration = await request(existing, "POST", bPath + "/invitations/register", { ...existingAccount, middleName: "", password, token: existingToken });
+    expect(existingRegistration.status()).toBe(409);
+    expect((await existingRegistration.json()).code).toBe("account_exists");
+    await employee.goto(existingInvitation.invitationUrl);
+    await expect(employee.getByText("Войдите с email, указанным в приглашении.", { exact: true })).toBeVisible();
+    await expect(employee.getByRole("button", { name: "Принять приглашение" })).toHaveCount(0);
+    await expect(employee.getByRole("heading", { name: "Назовите личную экосистему" })).toHaveCount(0);
+    const newLogin = employee.waitForResponse(response =>
+      new URL(response.url()).pathname === "/api/auth/login" && response.status() === 200);
+    await employee.getByRole("button", { name: "Войти другим аккаунтом" }).press("Space");
+    expect((await newLogin).request().method()).toBe("POST");
+    await expect(employee.locator("#kc-login")).toBeVisible();
+    expect(new URL(employee.url()).searchParams.get("prompt")).toBe("login");
+    await employee.locator("#username").fill(existingAccount.email);
+    await employee.locator("#password").fill(password);
+    await employee.locator("#kc-login").click();
+    await expect(employee).toHaveURL(base + "/invite");
+    await expect(employee.getByText("Вы вошли как " + existingAccount.lastName + " " + existingAccount.firstName, { exact: true })).toBeVisible();
+    await expect(employee.getByRole("heading", { name: "Назовите личную экосистему" })).toHaveCount(0);
+    await employee.getByRole("button", { name: "Принять приглашение" }).click();
+    await expect(employee).toHaveURL(base + "/ecosystem/structure");
+    const joined = await (await request(employee, "GET", personal)).json();
+    expect(joined).toMatchObject({ id: ready.id, name: ready.name, enterprises: [{ id: b.id, role: "user" }] });
+
+    await owner.goto(base + "/ecosystem/employees");
+    const directory = owner.getByRole("table");
+    await expect(directory.getByRole("columnheader", { name: "Предприятие" })).toBeAttached();
+    await expect(directory.getByRole("row", { name: /Тест Пароль/ })).toContainText("Мастерская А");
+    await expect(directory.getByRole("row", { name: /Тест Существующий/ })).toContainText("Мастерская Б");
+    await expect(owner.getByText("Всего сотрудников: 4")).toBeVisible();
+
+    await owner.getByRole("button", { name: "Добавить сотрудника", exact: true }).click();
+    const picker = owner.getByRole("dialog", { name: "Выберите предприятие" });
+    await expect(picker.getByRole("link", { name: "Мастерская А", exact: true })).toHaveAttribute("href", employeesPath + "/new");
+    await owner.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
+
+    const filter = owner.getByRole("combobox", { name: "Предприятие", exact: true });
+    await filter.press("Space");
+    await owner.getByRole("option", { name: "Мастерская Б", exact: true }).click();
+    await expect(owner.getByText("Всего сотрудников: 1")).toBeVisible();
+    await expect(directory.getByRole("row", { name: /Тест Пароль/ })).toHaveCount(0);
+    await expect(directory.getByRole("link", { name: "Тест Существующий", exact: true })).toHaveAttribute(
+      "href", `/ecosystem/businesses/${b.id}/employees/${existingInvitation.employee.id}`);
+
+    await filter.click();
+    await owner.getByRole("option", { name: "Все предприятия", exact: true }).click();
+    await owner.getByRole("textbox", { name: "Поиск сотрудников" }).fill("Пароль");
+    await expect(owner.getByText("Всего сотрудников: 1")).toBeVisible();
+    await expect(directory.getByRole("row", { name: /Тест Пароль/ })).toContainText("Мастерская А");
+    await expect(directory.getByRole("row", { name: /Тест Существующий/ })).toHaveCount(0);
+
+    await invited.getByRole("link", { name: "Список сотрудников", exact: true }).click();
+    await expect(invited.getByText("Предприятие · Мастерская А", { exact: true })).toBeVisible();
+    await expect(invited.getByText("Всего сотрудников: 1")).toBeVisible();
+    await expect(invited.getByText("Тест Пароль", { exact: true })).toHaveCount(0);
+    await expect(invited.getByRole("link", { name: "Добавить сотрудника", exact: true })).toHaveCount(0);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});

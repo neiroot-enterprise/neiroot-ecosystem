@@ -3,7 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Network } from "lucide-react";
 import { CatalogPage, NameDialog } from "@/features/ecosystem/Catalog";
-import { api, setCSRF } from "@/shared/api/client";
+import { WorkspaceEmployees } from "@/features/ecosystem/WorkspaceEmployees";
+import { Employees } from "@/features/ecosystem/Employees";
+import { enterpriseEmployeesPage } from "@/features/ecosystem/employee-scope";
+import { api, roleNames, setCSRF } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { cn } from "@/shared/lib/utils";
 import { Button, buttonVariants } from "@/shared/ui/button";
@@ -11,7 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/sha
 import { Brand, Busy, ErrorMessage } from "@/shared/ui/components";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { ThemeToggle } from "@/shared/ui/theme-toggle";
-import { AppHeader, AppSidebar, EcosystemNameForm, FullPage, Login, Placeholder, subSections } from "./Application";
+import { AppHeader, AppSidebar, EcosystemNameForm, FullPage, Invite, Login, Placeholder, subSections } from "./Application";
 import { NotificationsPage, ProfilePage, notificationsPath, profilePath } from "./account-pages";
 import { legacyWorkspaceLocation, modules } from "./navigation-model";
 
@@ -36,6 +39,7 @@ function saveName(name: string) {
 export function ApplicationV2() {
   const client = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const [logoutError, setLogoutError] = useState<unknown>();
   const session = useQuery({
     queryKey: sessionKey,
@@ -68,6 +72,11 @@ export function ApplicationV2() {
       client.removeQueries({ queryKey: ["personal-ecosystem"] });
       client.removeQueries({ queryKey: ["catalog"] });
       client.removeQueries({ queryKey: ["navigation"] });
+      client.removeQueries({ queryKey: ["employees"] });
+      client.removeQueries({ queryKey: ["employee"] });
+      client.removeQueries({ queryKey: ["employee-access"] });
+      client.removeQueries({ queryKey: ["employee-invitation"] });
+      client.removeQueries({ queryKey: ["invitation"] });
       navigate("/login", { replace: true });
     } catch (error) {
       setLogoutError(error);
@@ -77,9 +86,34 @@ export function ApplicationV2() {
 
   if (session.isPending) return <FullPage><Busy text="Загрузка Neiroot Ecosystem…" /></FullPage>;
   if (session.isError) return <LoadError error={session.error} retry={() => void session.refetch()} />;
+  if (location.pathname === "/invite") return <WorkspaceInvite account={account} />;
   if (!account) return <Login />;
 
   return <PersonalWorkspace key={account.subject} account={account} onLogout={logout} logoutError={logoutError} />;
+}
+
+function WorkspaceInvite({ account }: { account?: Account }) {
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const name = useQuery({
+    enabled: !!account,
+    queryKey: ["personal-ecosystem", account?.subject, "name"],
+    queryFn: ({ signal }) => api<PersonalEcosystemName>(ecosystemNamePath, { signal }),
+  });
+  const onboarding = !account ? undefined
+    : name.isPending ? <Busy />
+    : name.isError ? <div className="space-y-2"><ErrorMessage error={name.error} /><Button variant="outline" onClick={() => void name.refetch()}>Повторить</Button></div>
+    : name.data.name === null ? (
+      <div className="space-y-2">
+        <h2 className="font-medium">Назовите личную экосистему</h2>
+        <EcosystemNameForm saveName={saveName} onSaved={async () => { await name.refetch(); }}
+          draftKey={`neiroot:invite-ecosystem-name:${account.subject}`} autoFocus />
+      </div>
+    ) : undefined;
+  return <Invite session={account} workspace onboarding={onboarding} nameReady={name.isSuccess && name.data.name !== null} onAccepted={async () => {
+    await client.invalidateQueries({ queryKey: ["personal-ecosystem", account?.subject] });
+    navigate(structurePath, { replace: true });
+  }} />;
 }
 
 function PersonalWorkspace({ account, onLogout, logoutError }: {
@@ -93,6 +127,7 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
   const path = location.pathname.replace(/\/$/, "");
   const redirect = legacyWorkspaceLocation(location);
   const isEnterpriseCard = path.startsWith("/ecosystem/businesses/");
+  const employees = /^\/ecosystem\/businesses\/([0-9a-f-]{36})\/employees(?:\/([0-9a-f-]{36}|new))?$/.exec(path);
   const ecosystemKey = ["personal-ecosystem", account.subject] as const;
   const ecosystemNameKey = [...ecosystemKey, "name"] as const;
   const ecosystem = useQuery({
@@ -143,7 +178,8 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
     );
   }
 
-  const [moduleId, sectionId = ""] = path.split("/").filter(Boolean);
+  const [moduleId, pathSection = ""] = path.split("/").filter(Boolean);
+  const sectionId = employees ? "employees" : pathSection;
   const selected = modules.find((module) => module.id === moduleId);
   const section = selected?.sections.find(([id]) => id === sectionId);
   const isAccountPage = path === profilePath || path === notificationsPath;
@@ -175,7 +211,9 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
                   </CardContent>
                 </Card>
               </section>
-            ) : selected?.id === "ecosystem" && section?.[0] === "structure" && personal ? <Structure ecosystem={personal} subject={account.subject} />
+            ) : employees ? <WorkspaceEmployees key={employees[1]} enterpriseId={employees[1]} employeeId={employees[2]} subject={account.subject} />
+            : selected?.id === "ecosystem" && section?.[0] === "employees" && personal ? <Employees directory={{ subject: account.subject, enterprises: personal.enterprises }} />
+            : selected?.id === "ecosystem" && section?.[0] === "structure" && personal ? <Structure ecosystem={personal} subject={account.subject} />
             : selected?.id === "ecosystem" && (section?.[0] === "businesses" || section?.[0] === "organizations") ? (
               <CatalogPage kind={section[0]} tenant={{ id: account.subject, name: headerName ?? "", role: "owner", version: "v2" }} />
             )
@@ -229,8 +267,8 @@ function Structure({ ecosystem, subject }: { ecosystem: PersonalEcosystem; subje
             <ul className="divide-y">
               {ecosystem.enterprises.map((enterprise) => (
                 <li key={enterprise.id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
-                  <Link to={`/ecosystem/businesses/${enterprise.id}`} className="font-medium wrap-anywhere hover:text-primary hover:underline">{enterprise.name}</Link>
-                  <span className="text-sm text-muted-foreground">Владелец</span>
+                  <Link to={enterprise.role === "owner" ? `/ecosystem/businesses/${enterprise.id}` : enterpriseEmployeesPage(enterprise.id)} className="font-medium wrap-anywhere hover:text-primary hover:underline">{enterprise.name}</Link>
+                  <span className="text-sm text-muted-foreground">{roleNames[enterprise.role]}</span>
                 </li>
               ))}
             </ul>

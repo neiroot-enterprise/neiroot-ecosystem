@@ -1,0 +1,221 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="workspace-invite-registration" name="Текущая реализация — Ядро (Core) · регистрация по приглашению v2">
+    <mxGraphModel background="#182331" adaptiveColors="none" page="1" pageScale="1" pageWidth="1640" pageHeight="1200" grid="1" gridSize="10">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="canvas" parent="1" vertex="1" value="" style="fillColor=#182331;strokeColor=none;">
+          <mxGeometry as="geometry" x="0" y="0" width="1640" height="1200" />
+        </mxCell>
+        <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Ядро (Core) · регистрация по приглашению v2" style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=middle;fontSize=30;fontColor=#F1F5F9;fontStyle=1;">
+          <mxGeometry as="geometry" x="32" y="20" width="1576" height="50" />
+        </mxCell>
+        <mxCell id="purpose" parent="1" vertex="1" value="&lt;b&gt;Функциональное назначение —&lt;/b&gt; приглашённый проверяет и исправляет данные, задаёт пароль и подключается к предприятию с назначенной ролью. Владелец видит изменения в исходной карточке после принятия." style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="32" y="76" width="1576" height="45" />
+        </mxCell>
+        <mxCell id="technical" parent="1" vertex="1" value="&lt;b&gt;Техническая реализация —&lt;/b&gt; Web обращается через BFF. Core хранит черновик регистрации в рабочей базе, создаёт аккаунт через Keycloak и обновляет карточку, членство и Outbox в одной транзакции принятия." style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="32" y="124" width="1576" height="45" />
+        </mxCell>
+        <mxCell id="actor0" parent="1" vertex="1" value="&lt;b&gt;Web&lt;/b&gt;&lt;br&gt;Страница приглашения" style="html=1;whiteSpace=wrap;rounded=0;fontFamily=Arial;fontSize=17;fontColor=#171B1E;fillColor=#B5C6D8;strokeColor=#48627C;">
+          <mxGeometry as="geometry" x="19" y="184" width="222" height="58" />
+        </mxCell>
+        <mxCell id="lane0" parent="1" edge="1" value="" style="html=1;strokeColor=#6D89A5;strokeWidth=1.2;endArrow=none;dashed=1;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="130" y="242" />
+            <mxPoint as="targetPoint" x="130" y="1137" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="actor1" parent="1" vertex="1" value="&lt;b&gt;Web BFF&lt;/b&gt;&lt;br&gt;HTTP и OAuth" style="html=1;whiteSpace=wrap;rounded=0;fontFamily=Arial;fontSize=17;fontColor=#171B1E;fillColor=#B5C6D8;strokeColor=#48627C;">
+          <mxGeometry as="geometry" x="289" y="184" width="222" height="58" />
+        </mxCell>
+        <mxCell id="lane1" parent="1" edge="1" value="" style="html=1;strokeColor=#6D89A5;strokeWidth=1.2;endArrow=none;dashed=1;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="400" y="242" />
+            <mxPoint as="targetPoint" x="400" y="1137" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="actor2" parent="1" vertex="1" value="&lt;b&gt;Core&lt;/b&gt;&lt;br&gt;«Настройки» и «Моя экосистема»" style="html=1;whiteSpace=wrap;rounded=0;fontFamily=Arial;fontSize=17;fontColor=#171B1E;fillColor=#B5C6D8;strokeColor=#48627C;">
+          <mxGeometry as="geometry" x="569" y="184" width="222" height="58" />
+        </mxCell>
+        <mxCell id="lane2" parent="1" edge="1" value="" style="html=1;strokeColor=#6D89A5;strokeWidth=1.2;endArrow=none;dashed=1;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="680" y="242" />
+            <mxPoint as="targetPoint" x="680" y="1137" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="actor3" parent="1" vertex="1" value="&lt;b&gt;Рабочая база&lt;/b&gt;&lt;br&gt;PostgreSQL · settings / ecosystem" style="html=1;whiteSpace=wrap;rounded=0;fontFamily=Arial;fontSize=17;fontColor=#171B1E;fillColor=#B5C6D8;strokeColor=#48627C;">
+          <mxGeometry as="geometry" x="859" y="184" width="222" height="58" />
+        </mxCell>
+        <mxCell id="lane3" parent="1" edge="1" value="" style="html=1;strokeColor=#6D89A5;strokeWidth=1.2;endArrow=none;dashed=1;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="970" y="242" />
+            <mxPoint as="targetPoint" x="970" y="1137" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="actor4" parent="1" vertex="1" value="&lt;b&gt;Keycloak&lt;/b&gt;&lt;br&gt;Аккаунты и вход" style="html=1;whiteSpace=wrap;rounded=0;fontFamily=Arial;fontSize=17;fontColor=#171B1E;fillColor=#B5C6D8;strokeColor=#48627C;">
+          <mxGeometry as="geometry" x="1134" y="184" width="222" height="58" />
+        </mxCell>
+        <mxCell id="lane4" parent="1" edge="1" value="" style="html=1;strokeColor=#6D89A5;strokeWidth=1.2;endArrow=none;dashed=1;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="1245" y="242" />
+            <mxPoint as="targetPoint" x="1245" y="1137" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="actor5" parent="1" vertex="1" value="&lt;b&gt;Общий реестр&lt;/b&gt;&lt;br&gt;Участие в кабинете" style="html=1;whiteSpace=wrap;rounded=0;fontFamily=Arial;fontSize=17;fontColor=#171B1E;fillColor=#B5C6D8;strokeColor=#48627C;">
+          <mxGeometry as="geometry" x="1399" y="184" width="222" height="58" />
+        </mxCell>
+        <mxCell id="lane5" parent="1" edge="1" value="" style="html=1;strokeColor=#6D89A5;strokeWidth=1.2;endArrow=none;dashed=1;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="1510" y="242" />
+            <mxPoint as="targetPoint" x="1510" y="1137" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="read" parent="1" vertex="1" value="Открытие ссылки · до входа" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;fontStyle=1;align=left;spacingLeft=12;fontColor=#F1F5F9;fillColor=#243549;strokeColor=#48627C;">
+          <mxGeometry as="geometry" x="32" y="253" width="1576" height="33" />
+        </mxCell>
+        <mxCell id="resolve-web" parent="1" edge="1" value="POST /invitations/resolve" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="130" y="307" />
+            <mxPoint as="targetPoint" x="400" y="307" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="resolve-core" parent="1" edge="1" value="ID предприятия и секрет" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="400" y="340" />
+            <mxPoint as="targetPoint" x="680" y="340" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="read-profile" parent="1" edge="1" value="Проверить срок, прочитать карточку" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="680" y="374" />
+            <mxPoint as="targetPoint" x="970" y="374" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="prefill" parent="1" edge="1" value="ФИО, телефон и email" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;dashed=1;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="680" y="408" />
+            <mxPoint as="targetPoint" x="400" y="408" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="prefill-web" parent="1" edge="1" value="Данные для формы" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;dashed=1;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="400" y="438" />
+            <mxPoint as="targetPoint" x="130" y="438" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="register" parent="1" vertex="1" value="Регистрация нового аккаунта" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;fontStyle=1;align=left;spacingLeft=12;fontColor=#F1F5F9;fillColor=#243549;strokeColor=#48627C;">
+          <mxGeometry as="geometry" x="32" y="457" width="1576" height="33" />
+        </mxCell>
+        <mxCell id="register-web" parent="1" edge="1" value="POST /invitations/register" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="130" y="509" />
+            <mxPoint as="targetPoint" x="400" y="509" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="register-core" parent="1" edge="1" value="Исправленные данные и пароль" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="400" y="542" />
+            <mxPoint as="targetPoint" x="680" y="542" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="reserve" parent="1" edge="1" value="Сохранить данные и ID операции" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="680" y="575" />
+            <mxPoint as="targetPoint" x="970" y="575" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="provision" parent="1" edge="1" value="Создать аккаунт через Admin API" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="680" y="608" />
+            <mxPoint as="targetPoint" x="1245" y="608" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="subject" parent="1" edge="1" value="Subject нового аккаунта" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;dashed=1;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="1245" y="641" />
+            <mxPoint as="targetPoint" x="680" y="641" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bind" parent="1" edge="1" value="Записать subject в черновик" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="680" y="674" />
+            <mxPoint as="targetPoint" x="970" y="674" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="login" parent="1" edge="1" value="Вход с новым паролем" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="130" y="770" />
+            <mxPoint as="targetPoint" x="1245" y="770" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="callback" parent="1" edge="1" value="Браузер возвращает OAuth-код в BFF" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;dashed=1;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="1245" y="802" />
+            <mxPoint as="targetPoint" x="400" y="802" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="accept" parent="1" vertex="1" value="Подключение нового аккаунта · автоматически после сохранения названия личной экосистемы" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;fontStyle=1;align=left;spacingLeft=12;fontColor=#F1F5F9;fillColor=#243549;strokeColor=#48627C;">
+          <mxGeometry as="geometry" x="32" y="856" width="1576" height="33" />
+        </mxCell>
+        <mxCell id="accept-web" parent="1" edge="1" value="POST /invitations/accept" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="130" y="910" />
+            <mxPoint as="targetPoint" x="400" y="910" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="accept-core" parent="1" edge="1" value="Запрос с OAuth-токеном" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="400" y="942" />
+            <mxPoint as="targetPoint" x="680" y="942" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="accept-atomic" parent="1" edge="1" value="Карточка, членство и Outbox" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="680" y="980" />
+            <mxPoint as="targetPoint" x="970" y="980" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="project" parent="1" edge="1" value="Применить участие по issuer, subject и роли" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="680" y="1014" />
+            <mxPoint as="targetPoint" x="1510" y="1014" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="done" parent="1" edge="1" value="Принятие подтверждено" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;dashed=1;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="680" y="1047" />
+            <mxPoint as="targetPoint" x="400" y="1047" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="done-web" parent="1" edge="1" value="Ответ 200 · Web открывает структуру" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;dashed=1;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="400" y="1079" />
+            <mxPoint as="targetPoint" x="130" y="1079" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="note" parent="1" vertex="1" value="Сохранённые данные и ID операции позволяют повторить вызов Keycloak после сбоя. До принятия карточка не меняется. При принятии Core сверяет subject и email и использует роль из членства." style="text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=middle;">
+          <mxGeometry as="geometry" x="32" y="1143" width="1576" height="38" />
+        </mxCell>
+        <mxCell id="oauth-start" parent="1" edge="1" value="POST /api/auth/login" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="130" y="705" />
+            <mxPoint as="targetPoint" x="400" y="705" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="oauth-cookie" parent="1" edge="1" value="URL входа и зашифрованная cookie" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;dashed=1;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="400" y="737" />
+            <mxPoint as="targetPoint" x="130" y="737" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="oauth-resume" parent="1" edge="1" value="Возврат к исходному приглашению" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=15;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;verticalAlign=bottom;dashed=1;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="400" y="834" />
+            <mxPoint as="targetPoint" x="130" y="834" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

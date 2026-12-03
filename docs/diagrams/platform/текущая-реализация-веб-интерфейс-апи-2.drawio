@@ -1,3 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
 <mxfile>
   <diagram name="Текущая реализация — Web · API v2">
     <mxGraphModel background="#182331" page="0" grid="1" connect="1" adaptiveColors="none">
@@ -7,10 +8,10 @@
         <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Web · API v2" style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=30;fontStyle=1;fontColor=#F1F5F9;align=left;verticalAlign=middle;">
           <mxGeometry x="22" y="12" width="1100" height="44" as="geometry" />
         </mxCell>
-        <mxCell id="purpose" parent="1" vertex="1" value="&lt;b&gt;Функциональное назначение — личный кабинет и справочники предприятий&lt;/b&gt;&lt;br&gt;При первом входе пользователь задаёт название личной экосистемы. В кабинете он настраивает порядок меню, создаёт и открывает свои предприятия, работает с отделами и организациями." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
+        <mxCell id="purpose" parent="1" vertex="1" value="&lt;b&gt;Функциональное назначение — личный кабинет, предприятия и сотрудники&lt;/b&gt;&lt;br&gt;После первого входа пользователь открывает свои предприятия и места работы. Владелец и администратор ведут сотрудников. Сотрудник читает свою карточку и назначения." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
           <mxGeometry x="22" y="58" width="1100" height="65" as="geometry" />
         </mxCell>
-        <mxCell id="note" parent="1" vertex="1" value="&lt;b&gt;Техническая реализация:&lt;/b&gt; React использует сессию v2 и загружает личное меню через BFF. Карточка открывается по ID, в том числе со старой ссылки на отделы. Для шапки Web отдельно читает название (GET /api/v2/me/ecosystem/name)." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
+        <mxCell id="note" parent="1" vertex="1" value="&lt;b&gt;Техническая реализация —&lt;/b&gt; React использует сессию v2 и обращается через BFF к API предприятий. При другом email BFF запрашивает новый вход в Keycloak. После входа Web открывает исходное приглашение." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
           <mxGeometry x="22" y="134" width="1100" height="62" as="geometry" />
         </mxCell>
         <mxCell id="web" parent="1" vertex="1" value="&lt;b&gt;Web · приложение в браузере&lt;/b&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#CCD7E3;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;verticalAlign=top;align=left;spacingTop=9;spacingLeft=12;">
@@ -25,14 +26,14 @@
         <mxCell id="shell" parent="1" vertex="1" value="&lt;b&gt;Оболочка и навигация&lt;/b&gt;&lt;br&gt;В шапке — название экосистемы&lt;br&gt;Порядок по умолчанию&lt;br&gt;1. Моя экосистема · 2. Деньги&lt;br&gt;3. Продажи · 4. Настройки" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;">
           <mxGeometry x="412" y="399" width="300" height="98" as="geometry" />
         </mxCell>
-        <mxCell id="work" parent="1" vertex="1" value="&lt;b&gt;Структура экосистемы&lt;/b&gt;&lt;br&gt;Моя экосистема · /ecosystem/structure&lt;br&gt;Создание и открытие по ID" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;">
+        <mxCell id="work" parent="1" vertex="1" value="&lt;b&gt;Структура экосистемы&lt;/b&gt;&lt;br&gt;Моя экосистема · /ecosystem/structure&lt;br&gt;Предприятия и места работы по ID" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;">
           <mxGeometry x="772" y="399" width="300" height="98" as="geometry" />
         </mxCell>
-        <mxCell id="catalogs" parent="1" vertex="1" value="&lt;b&gt;Предприятия и справочники&lt;/b&gt;&lt;br&gt;Список → карточка предприятия&lt;br&gt;Вкладки «Отделы» и «Организации»" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;">
+        <mxCell id="catalogs" parent="1" vertex="1" value="&lt;b&gt;Карточка предприятия&lt;/b&gt;&lt;br&gt;Вкладки «Отделы», «Сотрудники»&lt;br&gt;и «Организации»" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;">
           <mxGeometry x="772" y="550" width="300" height="87" as="geometry" />
         </mxCell>
-        <mxCell id="account" parent="1" vertex="1" value="Отделы хранятся в рабочей базе предприятия. Карточки организаций и их связи хранятся в общей базе Core.&lt;br&gt;Сотрудники в Web v2 пока в разработке." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=middle;">
-          <mxGeometry x="28" y="828" width="1040" height="54" as="geometry" />
+        <mxCell id="account" parent="1" vertex="1" value="Пункт «Сотрудники» сразу открывает доступные карточки с предприятием и фильтром. Вкладка в карточке предприятия открывает его список.&lt;br&gt;Core проверяет права для каждой рабочей базы.&lt;br&gt;Web предлагает принять приглашение после входа с указанным в нём email." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=middle;">
+          <mxGeometry x="28" y="828" width="1040" height="76" as="geometry" />
         </mxCell>
         <mxCell id="bff" parent="1" vertex="1" value="&lt;b&gt;Web BFF&lt;/b&gt;&lt;br&gt;/api/auth и /api/v2" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;">
           <mxGeometry x="374" y="748" width="377" height="64" as="geometry" />
@@ -55,12 +56,12 @@
             <mxPoint x="0" y="-11" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="entry-bff" parent="1" edge="1" source="entry" target="bff" value="Вход и сохранение названия" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#6D89A5;fontColor=#171B1E;fontFamily=Arial;fontSize=14;labelBackgroundColor=#CCD7E3;strokeWidth=1.5;exitX=0.42;exitY=1;entryX=0.12;entryY=0;labelPlacement=auto;">
+        <mxCell id="entry-bff" parent="1" edge="1" source="entry" target="bff" value="Вход и смена аккаунта" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#6D89A5;fontColor=#171B1E;fontFamily=Arial;fontSize=14;labelBackgroundColor=#CCD7E3;strokeWidth=1.5;exitX=0.42;exitY=1;entryX=0.12;entryY=0;labelPlacement=auto;">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="-45" y="0" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="shell-bff" parent="1" edge="1" source="shell" target="bff" value="Личная экосистема и порядок меню" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#6D89A5;fontColor=#C9D7E5;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;exitX=0.59;exitY=1;entryX=0.57;entryY=0;labelPlacement=auto;">
+        <mxCell id="shell-bff" parent="1" edge="1" source="shell" target="bff" value="Личное меню" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#6D89A5;fontColor=#C9D7E5;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;exitX=0.59;exitY=1;entryX=0.57;entryY=0;labelPlacement=auto;">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="0" y="70" as="offset" />
           </mxGeometry>
@@ -77,13 +78,25 @@
         <mxCell id="structure-catalogs" parent="1" edge="1" source="work" target="catalogs" value="Открытие по ID" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#48627C;fontColor=#171B1E;fontFamily=Arial;fontSize=14;labelBackgroundColor=#CCD7E3;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="catalogs-bff" parent="1" edge="1" source="catalogs" target="bff" value="Предприятия и справочники" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#6D89A5;fontColor=#C9D7E5;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;exitX=0.78;exitY=1;entryX=0.86;entryY=0;">
+        <mxCell id="catalogs-bff" parent="1" edge="1" source="catalogs" target="bff" value="Справочники" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeColor=#6D89A5;fontColor=#C9D7E5;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;strokeWidth=1.5;exitX=0.78;exitY=1;entryX=0.86;entryY=0;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="1006" y="715" />
               <mxPoint x="698" y="715" />
             </Array>
           </mxGeometry>
+        </mxCell>
+        <mxCell id="employees" parent="1" vertex="1" value="&lt;b&gt;Сотрудники&lt;/b&gt;&lt;br&gt;Общий список с предприятием и фильтром&lt;br&gt;Создание, карточка и назначения" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;">
+          <mxGeometry x="412" y="550" width="270" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="catalog-employees" parent="1" edge="1" source="catalogs" target="employees" value="Вкладка" style="html=1;whiteSpace=nowrap;edgeStyle=orthogonalEdgeStyle;endArrow=open;strokeColor=#48627C;fontColor=#171B1E;fontFamily=Arial;fontSize=14;labelBackgroundColor=#CCD7E3;exitX=0;exitY=0.5;entryX=1;entryY=0.5;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="shell-employees" parent="1" edge="1" source="shell" target="employees" value="Общий список" style="html=1;whiteSpace=nowrap;edgeStyle=orthogonalEdgeStyle;endArrow=open;strokeColor=#48627C;fontColor=#171B1E;fontFamily=Arial;fontSize=14;labelBackgroundColor=#CCD7E3;exitX=0.37;exitY=1;entryX=0.42;entryY=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="employees-bff" parent="1" edge="1" source="employees" target="bff" value="Сотрудники v2" style="html=1;whiteSpace=nowrap;edgeStyle=orthogonalEdgeStyle;endArrow=open;strokeColor=#6D89A5;fontColor=#C9D7E5;fontFamily=Arial;fontSize=14;labelBackgroundColor=#182331;exitX=0.50;exitY=1;entryX=0.46;entryY=0;">
+          <mxGeometry as="geometry" relative="1" />
         </mxCell>
       </root>
     </mxGraphModel>

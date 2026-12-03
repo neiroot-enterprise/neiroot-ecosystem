@@ -16,7 +16,7 @@ type Repository interface {
 	List(context.Context, string, string, int, int) ([]domain.Employee, int, error)
 	Link(context.Context, string, string, string, string) error
 }
-type Grant struct{ Role, InvitationState string }
+type Grant struct{ Role, InvitationState, Subject string }
 type Access interface {
 	Authorize(context.Context, string, string, bool) error
 	EnsureGrant(context.Context, string, string, string, string) error
@@ -31,11 +31,13 @@ type Transactions interface {
 	Within(context.Context, string, func(context.Context) error) error
 }
 type Service struct {
-	Repo      Repository
-	Access    Access
-	Identity  Identity
-	Tx        Transactions
-	PublicURL string
+	Repo              Repository
+	Access            Access
+	Identity          Identity
+	Tx                Transactions
+	PublicURL         string
+	Workspace         bool
+	AuthorizeEmployee func(context.Context, string, string, string) error
 }
 type Employee = contracts.Employee
 type Input = contracts.CreateEmployeeInput
@@ -47,7 +49,7 @@ func dto(e domain.Employee, g Grant) Employee {
 func (s *Service) List(ctx context.Context, subject, tenant, search string, limit, offset int) (any, error) {
 	var result any
 	err := s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-		if err := s.Access.Authorize(ctx, tenant, subject, false); err != nil {
+		if err := s.Access.Authorize(ctx, tenant, subject, s.Workspace); err != nil {
 			return err
 		}
 		rows, total, err := s.Repo.List(ctx, tenant, search, limit, offset)
@@ -74,7 +76,11 @@ func (s *Service) List(ctx context.Context, subject, tenant, search string, limi
 func (s *Service) Get(ctx context.Context, subject, tenant, id string) (Employee, error) {
 	var result Employee
 	err := s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-		if err := s.Access.Authorize(ctx, tenant, subject, false); err != nil {
+		authorize := func() error { return s.Access.Authorize(ctx, tenant, subject, false) }
+		if s.AuthorizeEmployee != nil {
+			authorize = func() error { return s.AuthorizeEmployee(ctx, tenant, subject, id) }
+		}
+		if err := authorize(); err != nil {
 			return err
 		}
 		e, err := s.Repo.Get(ctx, tenant, id)
@@ -95,30 +101,26 @@ func (s *Service) Create(ctx context.Context, subject, tenant, key string, input
 	if len(key) < 16 || len(key) > 100 {
 		return result, platform.Fail(400, "idempotency_required", "Необходим ключ повторной отправки.")
 	}
-	phone, err := platform.Phone(input.Phone)
-	if err != nil {
-		return result, err
-	}
-	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
-	input.LastName = strings.TrimSpace(input.LastName)
-	input.FirstName = strings.TrimSpace(input.FirstName)
-	input.MiddleName = strings.TrimSpace(input.MiddleName)
-	if input.LastName == "" || input.FirstName == "" {
-		return result, platform.Fail(422, "invalid_name", "Укажите фамилию и имя сотрудника.")
-	}
-	input.Phone = phone
 	if input.Role != "admin" && input.Role != "user" {
 		return result, platform.Fail(422, "invalid_role", "Выберите роль администратора или пользователя.")
 	}
 	if input.Mode != "password" && input.Mode != "invite" {
 		return result, platform.Fail(422, "invalid_mode", "Выберите способ подключения.")
 	}
-	if input.Mode == "password" && (len([]rune(input.Password)) < 8 || len(input.Password) > 256) {
-		return result, platform.Fail(422, "invalid_password", "Пароль должен содержать от 8 до 256 символов.")
+	if input.Mode == "password" {
+		if err := ValidateEmployeePassword(input.Password); err != nil {
+			return result, err
+		}
 	}
-	e := domain.Employee{ID: platform.UUID(), TenantID: tenant, FullName: strings.TrimSpace(input.LastName + " " + input.FirstName + " " + input.MiddleName), LastName: input.LastName, FirstName: input.FirstName, MiddleName: input.MiddleName, Phone: phone, Email: input.Email, AccessState: "pending", IdempotencyKey: key}
-	if err = e.Validate(); err != nil {
-		return result, platform.Fail(422, err.Error(), "Проверьте ФИО, email и телефон.")
+	e, err := EmployeeProfile(security.PersonName{LastName: input.LastName, FirstName: input.FirstName, MiddleName: input.MiddleName}, input.Phone, input.Email)
+	if err != nil {
+		return result, err
+	}
+	e.ID, e.TenantID, e.AccessState, e.IdempotencyKey = platform.UUID(), tenant, "pending", key
+	var legacyFingerprint string
+	if s.Workspace {
+		legacyFingerprint = string(input.Mode) + ":" + string(input.Role)
+		e.RequestFingerprint = e.CreationFingerprint(legacyFingerprint)
 	}
 	err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
 		if err := s.Access.Authorize(ctx, tenant, subject, true); err != nil {
@@ -137,10 +139,18 @@ func (s *Service) Create(ctx context.Context, subject, tenant, key string, input
 			return err
 		}
 		if found {
-			if prior.LastName != e.LastName || prior.FirstName != e.FirstName || prior.MiddleName != e.MiddleName || prior.Phone != e.Phone || prior.Email != e.Email {
+			matches := s.Workspace && prior.RequestFingerprint == e.RequestFingerprint
+			if !matches && !(prior.RequestFingerprint == legacyFingerprint && prior.SameProfile(e)) {
 				return platform.Fail(409, "idempotency_conflict", "Этот ключ уже использован для другой карточки.")
 			}
 			e = prior
+			if s.Workspace {
+				grants, err := s.Access.Grants(ctx, tenant, []string{e.ID})
+				if err != nil {
+					return err
+				}
+				e.Subject = grants[e.ID].Subject
+			}
 			return nil
 		}
 		if err = s.Repo.Create(ctx, e); err != nil {
@@ -154,7 +164,7 @@ func (s *Service) Create(ctx context.Context, subject, tenant, key string, input
 			if err != nil {
 				return err
 			}
-			result.InvitationURL = s.PublicURL + "/invite#token=" + token
+			result.InvitationURL = platform.EmployeeInvitationURL(s.PublicURL, s.Workspace, tenant, token)
 		}
 		return nil
 	})
@@ -180,6 +190,22 @@ func (s *Service) Create(ctx context.Context, subject, tenant, key string, input
 			return result, err
 		}
 	}
+	if s.Workspace && input.Mode == "invite" && result.InvitationURL == "" {
+		if invitation, ok := s.Access.(interface {
+			ExistingEmployeeInvitation(context.Context, string, string) (string, error)
+		}); ok {
+			if err := s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
+				if err := s.Access.Authorize(ctx, tenant, subject, true); err != nil {
+					return err
+				}
+				var err error
+				result.InvitationURL, err = invitation.ExistingEmployeeInvitation(ctx, tenant, e.ID)
+				return err
+			}); err != nil {
+				return result, err
+			}
+		}
+	}
 	result.Employee, err = s.Get(ctx, subject, tenant, e.ID)
 	return result, err
 }
@@ -187,6 +213,13 @@ func (s *Service) Create(ctx context.Context, subject, tenant, key string, input
 // Used only by authenticated onboarding/invitation scenarios through an internal module port.
 func (s *Service) AddOwner(ctx context.Context, tenant string, p security.Principal) (string, error) {
 	e := domain.Employee{ID: platform.UUID(), TenantID: tenant, Subject: p.Subject, FullName: p.FullName, LastName: p.LastName, FirstName: p.FirstName, MiddleName: p.MiddleName, Phone: p.Phone, Email: p.Email, AccessState: "active", IdempotencyKey: "owner:" + p.Subject}
+	if s.Workspace {
+		e.IdempotencyKey = ""
+		e.Email = strings.ToLower(strings.TrimSpace(e.Email))
+		if e.FullName == "" {
+			e.FullName = strings.TrimSpace(e.LastName + " " + e.FirstName)
+		}
+	}
 	if err := e.Validate(); err != nil {
 		return "", platform.Fail(422, "invalid_profile", "Заполните профиль аккаунта.")
 	}

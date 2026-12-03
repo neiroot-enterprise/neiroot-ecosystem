@@ -47,6 +47,12 @@ func Open(ctx context.Context, url string) (*DB, error) {
 	}
 	return &DB{p}, nil
 }
+
+// SeparateTransaction retains request cancellation and starts a transaction on another database.
+func SeparateTransaction(ctx context.Context) context.Context {
+	return context.WithValue(ctx, txKey{}, struct{}{})
+}
+
 func (d *DB) Within(ctx context.Context, tenant string, fn func(context.Context) error) error {
 	if _, ok := ctx.Value(txKey{}).(pgx.Tx); ok {
 		return fn(ctx)

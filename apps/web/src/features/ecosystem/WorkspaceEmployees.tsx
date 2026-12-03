@@ -1,0 +1,107 @@
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, Navigate, useBlocker } from "react-router-dom";
+import { APIError, api } from "@/shared/api/client";
+import type { components } from "@/shared/api/schema.gen";
+import { Button, buttonVariants } from "@/shared/ui/button";
+import { Busy, ErrorMessage } from "@/shared/ui/components";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { CreateEmployee, EmployeeCard, Employees } from "./Employees";
+import { EmployeeConfirmationSheet } from "./employee-confirmation-sheet";
+import { employeeAPI, enterpriseEmployeesPage, type EmployeeScope } from "./employee-scope";
+
+type Access = components["schemas"]["EnterpriseEmployeeAccess"];
+export function WorkspaceEmployees({ enterpriseId, employeeId, subject }: { enterpriseId: string; employeeId?: string; subject: string }) {
+  const page = enterpriseEmployeesPage(enterpriseId);
+  const scope = { version: "v2" as const, id: enterpriseId };
+  const access = useQuery({
+    queryKey: ["employee-access", subject, enterpriseId],
+    queryFn: ({ signal }) => api<Access>(`${employeeAPI(scope)}/access`, { signal }),
+  });
+  const [dirty, setDirty] = useState(false);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    dirty && currentLocation.pathname !== nextLocation.pathname);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  if (access.isPending) return <Busy />;
+  if (access.error instanceof APIError && access.error.code === "onboarding_required") {
+    return <Navigate to="/ecosystem/structure" replace />;
+  }
+  if (access.error || !access.data) {
+    return <div className="space-y-3"><ErrorMessage error={access.error} /><Button variant="outline" onClick={() => void access.refetch()}>Повторить</Button></div>;
+  }
+  const { name, role, archived, employeeId: own } = access.data;
+  const tenant: EmployeeScope = { ...scope, name, role, archived };
+  if (role === "user" && !employeeId && own) return <Navigate to={`${page}/${own}`} replace />;
+  return (
+    <>
+      {!employeeId && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link className={buttonVariants({ variant: "ghost" })} to={role === "owner" ? `/ecosystem/businesses/${enterpriseId}` : "/ecosystem/employees"}>
+            {role === "owner" ? "К карточке предприятия" : "К списку сотрудников"}
+          </Link>
+          {role === "owner" && !archived && <AssignOwner tenant={tenant} />}
+        </div>
+      )}
+      {employeeId === "new" ? <CreateEmployee tenant={tenant} onDirty={setDirty} />
+        : employeeId ? <EmployeeCard key={employeeId} tenant={tenant} id={employeeId} onDirty={setDirty} />
+        : <Employees tenant={tenant} />}
+      <EmployeeConfirmationSheet
+        open={blocker.state === "blocked"}
+        onOpenChange={open => { if (!open && blocker.state === "blocked") blocker.reset(); }}
+        title="Есть несохранённые данные"
+        description="Покинуть форму и отменить введённые изменения?"
+        cancelLabel="Продолжить"
+        confirmLabel="Покинуть"
+        destructive
+        onConfirm={() => { setDirty(false); if (blocker.state === "blocked") blocker.proceed(); }}
+      />
+    </>
+  );
+}
+
+function AssignOwner({ tenant }: { tenant: EmployeeScope }) {
+  const [open, setOpen] = useState(false);
+  const [department, setDepartment] = useState("enterprise");
+  const client = useQueryClient();
+  const departments = useQuery({
+    queryKey: ["catalog", tenant.id, `${employeeAPI(tenant)}/departments`],
+    queryFn: ({ signal }) => api<components["schemas"]["CatalogList"]>(`${employeeAPI(tenant)}/departments`, { signal }),
+    enabled: open,
+  });
+  const save = useMutation({
+    mutationFn: () => api(`${employeeAPI(tenant)}/owner/assignments`, {
+      method: "PUT",
+      body: JSON.stringify({ departmentId: department === "enterprise" ? null : department }),
+    }),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["employees", tenant.id] }),
+        client.invalidateQueries({ queryKey: ["employees", "directory"] }),
+        client.invalidateQueries({ queryKey: ["employee-access"] }),
+      ]);
+      setOpen(false);
+    },
+  });
+  return open ? (
+    <form className="flex flex-wrap items-center gap-2" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
+      <Select value={department} onValueChange={value => setDepartment(value ?? "enterprise")}>
+        <SelectTrigger aria-label="Отдел для назначения"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="enterprise">Без отдела</SelectItem>
+          {departments.data?.items.filter(item => !item.effectiveArchived).map(item =>
+            <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <Button type="submit" disabled={save.isPending}>Назначить</Button>
+      <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => { setOpen(false); save.reset(); }}>Отмена</Button>
+      <ErrorMessage error={save.error || departments.error} />
+    </form>
+  ) : (
+    <Button variant="outline" onClick={() => { setDepartment("enterprise"); setOpen(true); }}>Назначить себя</Button>
+  );
+}

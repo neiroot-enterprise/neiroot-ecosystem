@@ -29,7 +29,7 @@ func (p interruptedPreparation) Prepare(ctx context.Context, r app.EnterpriseRes
 
 // Run with a disposable PostgreSQL cluster. Its lifecycle owns all generated databases.
 func TestEnterpriseRealPostgres(t *testing.T) {
-	const currentWorkspaceSchema = 3
+	const currentWorkspaceSchema = 6
 	migrationURL := os.Getenv("ENTERPRISE_TEST_MIGRATION_URL")
 	if migrationURL == "" {
 		t.Skip("requires isolated PostgreSQL cluster")
@@ -127,7 +127,13 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 		var localID, localIssuer, localSubject string
-		err = workspace.QueryRow(ctx, "SELECT enterprise_id,issuer,subject,(SELECT count(*) FROM ecosystem.employees) FROM ecosystem.ownership").Scan(&localID, &localIssuer, &localSubject, &count)
+		err = pgx.BeginFunc(ctx, workspace, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, "SELECT set_config('app.tenant_id',$1,true)", enterprise.ID); err != nil {
+				return err
+			}
+			return tx.QueryRow(ctx, `SELECT enterprise_id,issuer,subject,(SELECT count(*) FROM ecosystem.employees)
+				FROM ecosystem.ownership`).Scan(&localID, &localIssuer, &localSubject, &count)
+		})
 		workspace.Close(ctx)
 		if err != nil || localID != enterprise.ID || localIssuer != issuer || localSubject != subject || count != 0 {
 			t.Fatalf("workspace: %s %s %s %d %v", localID, localIssuer, localSubject, count, err)
@@ -165,7 +171,8 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 	if _, err := provider.DownTo(ctx, 1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := workspace.ExecContext(ctx, "INSERT INTO company.employees(id) VALUES ($1)", platform.UUID()); err != nil {
+	legacyEmployeeID := platform.UUID()
+	if _, err := workspace.ExecContext(ctx, "INSERT INTO company.employees(id) VALUES ($1)", legacyEmployeeID); err != nil {
 		t.Fatal(err)
 	}
 	ownerRegistry, err := pgx.Connect(ctx, migrationURL)
@@ -186,8 +193,98 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 			t.Fatalf("upgraded registry version: %d %v", upgradedVersion, err)
 		}
 		var localID string
-		if err := workspace.QueryRowContext(ctx, "SELECT enterprise_id,(SELECT count(*) FROM ecosystem.employees) FROM ecosystem.ownership").Scan(&localID, &count); err != nil || localID != a.ID || count != 1 {
-			t.Fatalf("upgraded workspace: %s %d %v", localID, count, err)
+		if err := workspace.QueryRowContext(ctx, "SELECT enterprise_id FROM ecosystem.ownership").Scan(&localID); err != nil || localID != a.ID {
+			t.Fatalf("upgraded workspace owner: %s %v", localID, err)
 		}
 	}
+	workspaceConfig := db.Pool.Config().ConnConfig.Copy()
+	workspaceConfig.Database = databaseA
+	runtimeDB := stdlib.OpenDB(*workspaceConfig)
+	defer runtimeDB.Close()
+	runtime, err := runtimeDB.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer runtime.Close()
+	if err := runtime.QueryRowContext(ctx, "SELECT count(*) FROM ecosystem.employees").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("employee visible without tenant context: %d %v", count, err)
+	}
+	tx, err := runtime.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id',$1,true)", a.ID); err != nil {
+		t.Fatal(err)
+	}
+	var persistedEmployeeID, persistedTenantID string
+	var hasPersonalData bool
+	err = tx.QueryRowContext(ctx, `SELECT id, tenant_id, full_name IS NOT NULL OR access_state IS NOT NULL
+		FROM ecosystem.employees`).Scan(&persistedEmployeeID, &persistedTenantID, &hasPersonalData)
+	if err != nil || persistedEmployeeID != legacyEmployeeID || persistedTenantID != a.ID || hasPersonalData {
+		t.Fatalf("upgraded employee: id=%s tenant=%s personal_data=%t err=%v", persistedEmployeeID, persistedTenantID, hasPersonalData, err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("v3 departments survive upgrade", func(t *testing.T) {
+		b := results[0]
+		var databaseB string
+		if err := ownerRegistry.QueryRow(ctx, "SELECT database_name FROM ecosystem.enterprise_registry WHERE id=$1", b.ID).Scan(&databaseB); err != nil {
+			t.Fatal(err)
+		}
+		config := ownerConfig.Copy()
+		config.Database = databaseB
+		previousWorkspace := stdlib.OpenDB(*config)
+		defer previousWorkspace.Close()
+		previousProvider, err := goose.NewProvider(goose.DialectPostgres, previousWorkspace,
+			os.DirFS("internal/modules/ecosystem/adapters/outbound/enterprise_migrations"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := previousProvider.DownTo(ctx, 3); err != nil {
+			t.Fatal(err)
+		}
+		departmentID := platform.UUID()
+		conn, err := pgx.ConnectConfig(ctx, config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close(ctx)
+		withWorkspace := func(use func(pgx.Tx) error) error {
+			return pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+				if _, err := tx.Exec(ctx, "SELECT set_config('app.tenant_id',$1,true)", b.ID); err != nil {
+					return err
+				}
+				return use(tx)
+			})
+		}
+		if err := withWorkspace(func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `INSERT INTO ecosystem.departments (id, tenant_id, business_id, name, position, created_at)
+				VALUES ($1,$2,$2,'Existing department',2,now())`, departmentID, b.ID)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ownerRegistry.Exec(ctx, "UPDATE ecosystem.enterprise_registry SET schema_version=3 WHERE id=$1", b.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := provision.UpgradePublishedWorkspaces(ctx, ownerRegistry); err != nil {
+			t.Fatal(err)
+		}
+		if err := withWorkspace(func(tx pgx.Tx) error {
+			var name string
+			var position int
+			if err := tx.QueryRow(ctx, "SELECT name,position FROM ecosystem.departments WHERE id=$1", departmentID).Scan(&name, &position); err != nil {
+				return err
+			}
+			if name != "Existing department" || position != 2 {
+				t.Errorf("existing department changed: name=%q position=%d", name, position)
+			}
+			return nil
+		}); err != nil {
+			t.Fatalf("existing department lost during upgrade: %v", err)
+		}
+	})
 }

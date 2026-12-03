@@ -1,3 +1,4 @@
+import { employeeAPI, type EmployeeScope } from "./employee-scope";
 import "./employee-assignments.css";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import "@fontsource-variable/geist";
@@ -8,7 +9,7 @@ import {
   Search,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { api, canManage, type Tenant } from "@/shared/api/client";
+import { api, canManage } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
@@ -60,11 +61,16 @@ const targetKey = (assignment: {
   businessId: string;
   departmentId?: string | null;
 }) => `${assignment.businessId}:${assignment.departmentId || ""}`;
-const root = (tenant: Tenant) => `/api/v1/tenants/${tenant.id}`;
-function useCatalog<T>(tenant: Tenant, path: string) {
+const root = (tenant: EmployeeScope) => `/api/v1/tenants/${tenant.id}`;
+function departmentPath(tenant: EmployeeScope, business: string) {
+  return tenant.version === "v2"
+    ? `${employeeAPI(tenant)}/departments`
+    : `${root(tenant)}/businesses/${business}/departments?status=all`;
+}
+function useCatalog<T>(tenant: EmployeeScope, path: string) {
   return useQuery({
     queryKey: ["catalog", tenant.id, path],
-    queryFn: () => api<T>(root(tenant) + path),
+    queryFn: () => api<T>(path),
   });
 }
 function RetryError({ error, retry }: { error: unknown; retry: () => void }) {
@@ -99,14 +105,28 @@ export function EmployeeAssignments({
   id,
   onDirty,
 }: {
-  tenant: Tenant;
+  tenant: EmployeeScope;
   id: string;
   onDirty: Dirty;
 }) {
-  const query = useCatalog<components["schemas"]["AssignmentList"]>(
-    tenant,
-    `/employees/${id}/assignments?status=all`,
-  );
+  const query = useQuery({
+    queryKey: ["catalog", tenant.id, employeeAPI(tenant), "assignments", id],
+    queryFn: async () => {
+      const path = `${employeeAPI(tenant)}/${id}/assignments?status=all`;
+      if (tenant.version !== "v2") return api<components["schemas"]["AssignmentList"]>(path);
+      const data = await api<components["schemas"]["EnterpriseEmployeeAssignmentList"]>(path);
+      return {
+        items: data.items.map(item => ({
+          ...item,
+          departmentId: item.departmentId ?? undefined,
+          employeeName: "",
+          employeeId: id,
+          businessId: tenant.id,
+          businessName: tenant.name,
+        })),
+      };
+    },
+  });
   const [editing, setEditing] = useState<Assignment[]>();
   const editButton = useRef<HTMLButtonElement>(null);
   const groups = new Map<
@@ -121,12 +141,12 @@ export function EmployeeAssignments({
   }
   const departmentQueries = useQueries({
     queries: [...groups].map(([businessId, group]) => ({
-      queryKey: ["catalog", tenant.id, `/businesses/${businessId}/departments?status=all`],
+      queryKey: ["catalog", tenant.id, departmentPath(tenant, businessId)],
       queryFn: () =>
         api<ItemList>(
-          root(tenant) + `/businesses/${businessId}/departments?status=all`,
+          departmentPath(tenant, businessId),
         ),
-      enabled: !!query.data && group.departments.length > 0,
+      enabled: !!query.data && group.departments.length > 0 && (tenant.version !== "v2" || canManage(tenant.role)),
     })),
   });
   return (
@@ -139,7 +159,7 @@ export function EmployeeAssignments({
         <CardTitle>
           <h2 id="employee-assignments-title">Предприятия и отделы</h2>
         </CardTitle>
-        {canManage(tenant.role) && (
+        {canManage(tenant.role) && !tenant.archived && (
           <CardAction className="row-span-1 flex h-0 items-center self-center">
             <Button
               ref={editButton}
@@ -208,7 +228,7 @@ export function EmployeeAssignments({
                       <ItemTitle className="line-clamp-none w-auto min-w-0 leading-5">
                         <Link
                           className="-mx-1 min-w-0 rounded-sm px-1 text-primary no-underline [overflow-wrap:anywhere] hover:bg-accent hover:text-accent-foreground hover:no-underline focus-visible:bg-accent focus-visible:outline-ring"
-                          to={`/ecosystem/businesses/${businessId}`}
+                          to={tenant.version === "v2" && tenant.role !== "owner" ? "/ecosystem/employees" : `/ecosystem/businesses/${businessId}`}
                         >
                           {membership.businessName}
                         </Link>
@@ -230,7 +250,7 @@ export function EmployeeAssignments({
             })}
           </ul>
         )}
-        {canManage(tenant.role) && (
+        {canManage(tenant.role) && !tenant.archived && (
           <AssignmentEditor
             active={editing !== undefined}
             tenant={tenant}
@@ -260,7 +280,7 @@ function AssignmentEditor({
   onSaved,
 }: {
   active: boolean;
-  tenant: Tenant;
+  tenant: EmployeeScope;
   employeeId: string;
   initial: Assignment[];
   returnFocus: RefObject<HTMLButtonElement | null>;
@@ -290,12 +310,21 @@ function AssignmentEditor({
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [confirmClose, setConfirmClose] = useState(false);
   const query = useInfiniteQuery({
-    queryKey: ["catalog", tenant.id, "employee-assignment-businesses", search],
+    queryKey: ["catalog", tenant.id, tenant.version, "employee-assignment-businesses", search],
     initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) => api<ItemList>(
-      `${root(tenant)}/businesses?status=all&limit=25&offset=${pageParam}&search=${encodeURIComponent(search)}`,
-      { signal },
-    ),
+    queryFn: ({ pageParam, signal }): Promise<ItemList> => {
+      if (tenant.version === "v2") {
+        const items: Item[] = tenant.name.toLocaleLowerCase().includes(search.toLocaleLowerCase())
+          ? [{ id: tenant.id, name: tenant.name, parentId: null, archived: !!tenant.archived,
+              effectiveArchived: !!tenant.archived, position: 0, createdAt: "" }]
+          : [];
+        return Promise.resolve({ items, total: items.length, limit: 25, offset: 0 });
+      }
+      return api<ItemList>(
+        `${root(tenant)}/businesses?status=all&limit=25&offset=${pageParam}&search=${encodeURIComponent(search)}`,
+        { signal },
+      );
+    },
     getNextPageParam: (page, _pages, offset) => {
       const next = offset + page.items.length;
       return page.items.length > 0 && next < page.total ? next : undefined;
@@ -335,9 +364,12 @@ function AssignmentEditor({
   const dirty = changes.add.length > 0 || changes.remove.length > 0;
   const mutation = useMutation({
     mutationFn: () =>
-      api<void>(`${root(tenant)}/employees/${employeeId}/assignments`, {
+      api<void>(`${employeeAPI(tenant)}/${employeeId}/assignments`, {
         method: "PATCH",
-        body: JSON.stringify(changes),
+        body: JSON.stringify(tenant.version === "v2" ? {
+          add: changes.add.map(({ departmentId }) => ({ departmentId })),
+          remove: changes.remove.map(({ departmentId }) => ({ departmentId })),
+        } : changes),
       }),
     onSuccess: async () => {
       onDirty(false);
@@ -590,7 +622,7 @@ function BusinessChoice({
   onExpanded,
   onToggle,
 }: {
-  tenant: Tenant;
+  tenant: EmployeeScope;
   business: Item;
   selected: Selection;
   expanded: boolean;
@@ -666,7 +698,7 @@ function DepartmentChoices({
   saving,
   onToggle,
 }: {
-  tenant: Tenant;
+  tenant: EmployeeScope;
   business: Item;
   selected: Selection;
   saving: boolean;
@@ -678,7 +710,7 @@ function DepartmentChoices({
 }) {
   const query = useCatalog<ItemList>(
     tenant,
-    `/businesses/${business.id}/departments?status=all`,
+    departmentPath(tenant, business.id),
   );
   const children = new Map<string, Item[]>();
   for (const department of query.data?.items || []) {

@@ -47,11 +47,17 @@ type Employees interface {
 	Pending(context.Context, string, string) error
 }
 type Service struct {
-	Repo      Repository
-	Tx        Transactions
-	Employees Employees
-	PublicURL string
-	Now       func() time.Time
+	Repo          Repository
+	Tx            Transactions
+	Employees     Employees
+	PublicURL     string
+	Now           func() time.Time
+	Workspace     bool
+	CheckMutation func() error
+	EmployeeEmail func(context.Context, string, string) (string, error)
+	Registrations InvitationRegistrations
+	Profiles      InvitationProfiles
+	Identity      ecosystem.Identity
 }
 
 func (s *Service) clock() time.Time {
@@ -69,6 +75,9 @@ func (s *Service) Authorize(ctx context.Context, tenant, subject string, manage 
 	if manage && !role.CanManage() {
 		return platform.Fail(403, "forbidden", "Изменения доступны владельцу и администратору экосистемы.")
 	}
+	if manage && s.CheckMutation != nil {
+		return s.CheckMutation()
+	}
 	return nil
 }
 func (s *Service) EnsureGrant(ctx context.Context, tenant, employee, email, role string) error {
@@ -78,7 +87,7 @@ func (s *Service) Grants(ctx context.Context, tenant string, ids []string) (map[
 	items, err := s.Repo.Grants(ctx, tenant, ids)
 	result := map[string]ecosystem.Grant{}
 	for id, g := range items {
-		result[id] = ecosystem.Grant{Role: string(g.Role), InvitationState: g.InvitationState}
+		result[id] = ecosystem.Grant{Role: string(g.Role), InvitationState: g.InvitationState, Subject: g.Subject}
 	}
 	return result, err
 }
@@ -152,6 +161,12 @@ func (s *Service) Issue(ctx context.Context, tenant, employee string) (string, e
 	if grant.Subject != "" {
 		return "", platform.Fail(409, "already_active", "Сотрудник уже подключён к экосистеме.")
 	}
+	if s.EmployeeEmail != nil {
+		grant.Email, err = s.EmployeeEmail(ctx, tenant, employee)
+		if err != nil {
+			return "", err
+		}
+	}
 	token := platform.Random()
 	inv := Invitation{ID: platform.UUID(), TenantID: tenant, EmployeeID: employee, Email: grant.Email, Hash: hash(token), Token: token, ExpiresAt: s.clock().Add(7 * 24 * time.Hour)}
 	return token, s.Repo.Issue(ctx, inv)
@@ -222,7 +237,7 @@ func (s *Service) Reissue(ctx context.Context, p security.Principal, tenant, emp
 	if err != nil {
 		return "", err
 	}
-	return s.PublicURL + "/invite#token=" + token, nil
+	return platform.EmployeeInvitationURL(s.PublicURL, s.Workspace, tenant, token), nil
 }
 func (s *Service) Revoke(ctx context.Context, p security.Principal, tenant, employee string) error {
 	return s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
@@ -238,6 +253,11 @@ func (s *Service) Revoke(ctx context.Context, p security.Principal, tenant, empl
 		}
 		if _, ok := grants[employee]; !ok {
 			return platform.Fail(404, "employee_not_found", "Сотрудник не найден.")
+		}
+		if s.Registrations != nil {
+			if err := s.Registrations.ClearRegistration(ctx, tenant, employee); err != nil {
+				return err
+			}
 		}
 		return s.Repo.Revoke(ctx, tenant, employee)
 	})
@@ -274,6 +294,9 @@ func (s *Service) Resolve(ctx context.Context, token string) (any, error) {
 	if err = s.valid(inv); err != nil {
 		return nil, err
 	}
+	if s.Workspace {
+		return s.resolveWorkspaceInvitation(ctx, inv)
+	}
 	var name string
 	err = s.Tx.Within(ctx, inv.TenantID, func(ctx context.Context) error {
 		var err error
@@ -288,14 +311,11 @@ func (s *Service) Accept(ctx context.Context, p security.Principal, token string
 	if err != nil {
 		return tenant, err
 	}
-	if !strings.EqualFold(inv.Email, p.Email) {
-		return tenant, platform.Fail(403, "invitation_email_mismatch", "Войдите с email, указанным в приглашении.")
+	if !s.Workspace && !strings.EqualFold(inv.Email, p.Email) {
+		return tenant, invitationEmailMismatch()
 	}
 	err = s.Tx.Within(ctx, inv.TenantID, func(ctx context.Context) error {
-		if err := s.Repo.LockGrant(ctx, inv.TenantID, inv.EmployeeID); err != nil {
-			return err
-		}
-		locked, err := s.Repo.Lookup(ctx, hash(token), true)
+		locked, err := s.lockInvitation(ctx, inv)
 		if err != nil {
 			return err
 		}
@@ -310,6 +330,11 @@ func (s *Service) Accept(ctx context.Context, p security.Principal, token string
 		}
 		if err = s.valid(locked); err != nil {
 			return err
+		}
+		if s.Workspace {
+			if err := s.applyInviteeProfile(ctx, locked, p); err != nil {
+				return err
+			}
 		}
 		if err = s.Repo.Activate(ctx, inv.TenantID, inv.EmployeeID, p.Subject); err != nil {
 			return err
@@ -329,4 +354,18 @@ func (s *Service) Accept(ctx context.Context, p security.Principal, token string
 		return err
 	})
 	return tenant, err
+}
+
+func (s *Service) ExistingEmployeeInvitation(ctx context.Context, tenant, employee string) (string, error) {
+	inv, err := s.Repo.CurrentInvitation(ctx, tenant, employee)
+	if err != nil {
+		return "", err
+	}
+	if s.valid(inv) != nil {
+		return "", nil
+	}
+	if inv.Token == "" {
+		return "", platform.Fail(503, "invitation_unavailable", "Не удалось загрузить ссылку приглашения.")
+	}
+	return platform.EmployeeInvitationURL(s.PublicURL, s.Workspace, tenant, inv.Token), nil
 }

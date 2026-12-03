@@ -166,21 +166,42 @@ func (s *server) core(ctx context.Context, v *session, path string) ([]byte, int
 }
 func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	state, nonce, verifier := platform.Random(), platform.Random(), oauth2.GenerateVerifier()
-	returnTo := r.URL.Query().Get("returnTo")
+	query := r.URL.Query()
+	returnTo := query.Get("returnTo")
 	if returnTo != "/invite" {
 		returnTo = "/"
+	}
+	flowValue := state
+	if r.Method == http.MethodPost {
+		path, err := invitationReturnPath(w, r)
+		if err != nil {
+			writeAuthError(w, r, err)
+			return
+		}
+		returnTo = "/invite"
+		flowValue = s.invitationFlowValue(state, path)
 	}
 	_, err := s.DB.Pool.Exec(r.Context(), "INSERT INTO oauth_flows(id_hash,verifier,nonce,return_to,expires_at) VALUES($1,$2,$3,$4,$5)", hash(state), s.encrypt(verifier), nonce, returnTo, time.Now().Add(10*time.Minute))
 	if err != nil {
 		platform.WriteError(w, r, err)
 		return
 	}
-	cookie(w, flowCookieName(state), state, 600)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	cookie(w, flowCookieName(state), flowValue, 600)
 	config := s.OAuth
-	if r.URL.Query().Get("signup") == "1" {
+	options := []oauth2.AuthCodeOption{oauth2.S256ChallengeOption(verifier), oauth2.SetAuthURLParam("nonce", nonce), oauth2.SetAuthURLParam("ui_locales", "ru")}
+	if r.Method == http.MethodGet && query.Get("signup") == "1" {
 		config.Endpoint.AuthURL = strings.TrimSuffix(config.Endpoint.AuthURL, "/auth") + "/registrations"
+	} else if returnTo == "/invite" && (r.Method == http.MethodPost || query.Get("switchAccount") == "1") {
+		options = append(options, oauth2.SetAuthURLParam("prompt", "login"))
 	}
-	http.Redirect(w, r, config.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier), oauth2.SetAuthURLParam("nonce", nonce), oauth2.SetAuthURLParam("ui_locales", "ru")), 302)
+	authorizationURL := config.AuthCodeURL(state, options...)
+	if r.Method == http.MethodPost {
+		platform.JSON(w, http.StatusOK, contracts.InvitationLoginRedirect{AuthorizationURL: authorizationURL})
+		return
+	}
+	http.Redirect(w, r, authorizationURL, http.StatusFound)
 }
 func (s *server) callback(w http.ResponseWriter, r *http.Request) {
 	state := r.URL.Query().Get("state")
@@ -224,7 +245,9 @@ func (s *server) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cookie(w, "__Host-neiroot", v.ID, 8*3600)
-	http.Redirect(w, r, s.PublicURL+returnTo, 302)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	http.Redirect(w, r, s.PublicURL+s.restoreInvitationPath(r, state, flowName, returnTo), 302)
 }
 func (s *server) info(w http.ResponseWriter, r *http.Request) {
 	v, err := s.getSession(w, r)
@@ -393,9 +416,12 @@ func main() {
 	})
 	r.Get("/metrics", platform.Metrics)
 	r.Get("/api/auth/login", s.login)
+	r.Post("/api/auth/login", s.login)
 	r.Get("/api/auth/callback", s.callback)
 	r.Get("/api/v1/session", s.info)
 	r.Get("/api/v2/session", s.sessionV2(identity.NewVerifier(issuer, internal, "core-api")))
+	r.Post("/api/v2/enterprises/{enterpriseId:[0-9a-f-]{36}}/invitations/resolve", s.Proxy.ServeHTTP)
+	r.Post("/api/v2/enterprises/{enterpriseId:[0-9a-f-]{36}}/invitations/register", s.Proxy.ServeHTTP)
 	r.Post("/api/v1/invitations/resolve", func(w http.ResponseWriter, r *http.Request) { s.Proxy.ServeHTTP(w, r) })
 	r.Group(func(r chi.Router) {
 		r.Use(s.protect)
