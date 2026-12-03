@@ -84,7 +84,7 @@ func main() {
 		r.Use(identity.Auth(issuer, platform.Env("OIDC_INTERNAL_ISSUER"), "core-api"))
 		sh.Protected(r)
 		ecosystemHTTP.PersonalEcosystemRoutes(r, personalEcosystems, issuer)
-		ecosystemHTTP.EnterpriseCatalogRoutes(r, ecosystemApp.EnterpriseCatalogService{Catalogs: ecosystemPG.EnterpriseCatalogs{Registry: db, Node: node}}, issuer)
+		ecosystemHTTP.EnterpriseCatalogRoutes(r, ecosystemApp.EnterpriseCatalogService{Catalogs: &ecosystemPG.EnterpriseCatalogs{Registry: db, Node: node}}, issuer)
 		settingsHTTP.AccountNavigationRoutes(r, accountNavigation, issuer)
 		r.Post("/api/v2/enterprises", ecosystemHTTP.CreateEnterprise(enterprises, issuer))
 		r.Route("/api/v1/tenants/{tenantId:[0-9a-f-]{36}}", func(r chi.Router) { ch.Routes(r); sh.Tenant(r) })
