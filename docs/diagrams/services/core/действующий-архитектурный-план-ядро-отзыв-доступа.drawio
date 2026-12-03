@@ -8,7 +8,7 @@
         <mxCell id="title" parent="1" vertex="1" value="Действующий архитектурный план — Ядро (Core) · отзыв доступа" style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=26;fontStyle=1;fontColor=#f1f5f9;">
           <mxGeometry x="28" y="15" width="965" height="46" as="geometry" />
         </mxCell>
-        <mxCell id="note" parent="1" vertex="1" value="Недоступен общий реестр. Этап 3 · У Анны прекращается последнее основание участия. Сессия остаётся действительной." style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=15;fontColor=#bdcfe0;">
+        <mxCell id="note" parent="1" vertex="1" value="Недоступен общий реестр. Этап 2 · У Анны прекращается последнее основание участия. Сессия остаётся действительной." style="html=1;fontFamily=Arial;whiteSpace=wrap;text;align=left;fontSize=15;fontColor=#bdcfe0;">
           <mxGeometry x="28" y="61" width="965" height="36" as="geometry" />
         </mxCell>
         <mxCell id="http" parent="1" vertex="1" value="Кабинет Анны" style="html=1;fontFamily=Arial;whiteSpace=wrap;shape=umlLifeline;size=50;perimeter=lifelinePerimeter;align=center;verticalAlign=top;spacingTop=13;fontSize=16;fillColor=#23364b;strokeColor=#87aecf;fontColor=#f1f5f9;">
