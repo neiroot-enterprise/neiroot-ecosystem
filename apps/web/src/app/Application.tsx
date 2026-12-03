@@ -88,7 +88,7 @@ import {
   EmployeeCard,
 } from "@/features/ecosystem/Employees";
 import { EmployeeConfirmationSheet } from "@/features/ecosystem/employee-confirmation-sheet";
-import { legacyModulePath, modules, type Module } from "./navigation-model";
+import { legacyWorkspaceLocation, modules, type Module } from "./navigation-model";
 import { NavigationMenu } from "./navigation-menu";
 import { CatalogPage } from "@/features/ecosystem/Catalog";
 
@@ -236,9 +236,9 @@ export function Application() {
       />
     );
   if (location.pathname === "/") return <Navigate to="/ecosystem/employees" replace />;
-  const legacyPath = legacyModulePath(location.pathname);
-  if (legacyPath) {
-    return <Navigate to={{ pathname: legacyPath, search: location.search, hash: location.hash }} replace />;
+  const redirect = legacyWorkspaceLocation(location);
+  if (redirect) {
+    return <Navigate to={redirect} replace />;
   }
   const segments = location.pathname.split("/").filter(Boolean);
   const selected =
@@ -755,22 +755,15 @@ export function Placeholder({
 }) {
   const [active, setActive] = useState("0");
   return (
-    <section className="space-y-4">
+    <section className="space-y-2">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
           {title}
         </h1>
       </div>
-      <Tabs
-        className="gap-4"
-        value={active}
-        onValueChange={(value) => setActive(String(value))}
-      >
+      <Tabs value={active} onValueChange={(value) => setActive(String(value))}>
         {subSections && (
-          <TabsList
-            variant="line"
-            className="max-w-full justify-start overflow-x-auto"
-          >
+          <TabsList aria-label={title}>
             {subSections.map((text, index) => (
               <TabsTrigger key={text} value={String(index)}>
                 {text}

@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Network } from "lucide-react";
 import { CatalogPage, NameDialog } from "@/features/ecosystem/Catalog";
-import { departmentsPath } from "@/features/ecosystem/enterprise-directory-tabs";
 import { api, setCSRF } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { cn } from "@/shared/lib/utils";
@@ -14,7 +13,7 @@ import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { ThemeToggle } from "@/shared/ui/theme-toggle";
 import { AppHeader, AppSidebar, EcosystemNameForm, FullPage, Login, Placeholder, subSections } from "./Application";
 import { NotificationsPage, ProfilePage, notificationsPath, profilePath } from "./account-pages";
-import { legacyModulePath, modules } from "./navigation-model";
+import { legacyWorkspaceLocation, modules } from "./navigation-model";
 
 type Session = components["schemas"]["SessionV2"];
 type Account = components["schemas"]["AuthenticatedSessionV2"];
@@ -92,23 +91,23 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
   const location = useLocation();
   const navigate = useNavigate();
   const path = location.pathname.replace(/\/$/, "");
-  const legacyPath = legacyModulePath(location.pathname);
-  const enterprisePath = legacyModulePath(path) ?? path;
-  const isEnterpriseCard = enterprisePath.startsWith("/ecosystem/businesses/") && enterprisePath !== departmentsPath;
+  const redirect = legacyWorkspaceLocation(location);
+  const isEnterpriseCard = path.startsWith("/ecosystem/businesses/");
   const ecosystemKey = ["personal-ecosystem", account.subject] as const;
   const ecosystemNameKey = [...ecosystemKey, "name"] as const;
   const ecosystem = useQuery({
-    enabled: !isEnterpriseCard,
+    enabled: !redirect && !isEnterpriseCard,
     queryKey: ecosystemKey,
     queryFn: ({ signal }) => api<PersonalEcosystem>("/api/v2/me/ecosystem", { signal }),
   });
   const ecosystemName = useQuery({
-    enabled: isEnterpriseCard,
+    enabled: !redirect && isEnterpriseCard,
     queryKey: ecosystemNameKey,
     queryFn: ({ signal }) => api<PersonalEcosystemName>(ecosystemNamePath, { signal }),
     staleTime: 0,
   });
 
+  if (redirect) return <Navigate to={redirect} replace />;
   if (!isEnterpriseCard && ecosystem.isPending) return <FullPage><Busy text="Открываем личную экосистему…" /></FullPage>;
   if (!isEnterpriseCard && ecosystem.isError) return <LoadError error={ecosystem.error} retry={() => void ecosystem.refetch()} />;
 
@@ -142,10 +141,6 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
         </Card>
       </FullPage>
     );
-  }
-
-  if (legacyPath) {
-    return <Navigate to={{ pathname: legacyPath, search: location.search, hash: location.hash }} replace />;
   }
 
   const [moduleId, sectionId = ""] = path.split("/").filter(Boolean);

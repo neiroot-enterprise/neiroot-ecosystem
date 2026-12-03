@@ -137,8 +137,18 @@ test("the enterprise header shows the saved ecosystem name without loading its e
   await expect(page.getByRole("textbox", { name: "Название экосистемы" })).toHaveValue(name);
 });
 
-test("v2 module navigation, department tabs and legacy bookmarks follow the browser URL", async ({ page }) => {
+test("v2 module navigation and old department links lead to the right enterprise", async ({ page }) => {
   await mockSession(page, () => "Тестовая личная экосистема с длинным названием для проверки шапки");
+  const business = "a0000000-0000-0000-0000-000000000001";
+  const item = { id: business, name: "Мастерская", archived: false };
+  await page.route("**/api/v2/me/ecosystem/name", route => route.fulfill({
+    json: { name: "Тестовая личная экосистема с длинным названием для проверки шапки" },
+  }));
+  await page.route(url => url.pathname === "/api/v2/enterprises", route => route.fulfill({
+    json: { items: [item], total: 1, limit: 25, offset: 0 },
+  }));
+  await page.route(`**/api/v2/enterprises/${business}`, route => route.fulfill({ json: item }));
+  await page.route(`**/api/v2/enterprises/${business}/departments?*`, route => route.fulfill({ json: { items: [] } }));
   await page.goto("/ecosystem/structure");
 
   const menu = page.getByRole("list", { name: "Модули" });
@@ -161,25 +171,28 @@ test("v2 module navigation, department tabs and legacy bookmarks follow the brow
   await enterprises.press("Enter");
   await expect(page).toHaveURL(/\/ecosystem\/businesses$/);
   await expect(enterprises).toHaveAttribute("aria-current", "page");
-  const directory = page.getByRole("tablist", { name: "Разделы предприятий" });
-  const list = directory.getByRole("tab", { name: "Список предприятий", selected: true });
-  const departments = directory.getByRole("tab", { name: "Отделы" });
-  await list.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(departments).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/ecosystem\/businesses\/departments$/);
+  const enterpriseLink = page.getByRole("link", { name: "Мастерская", exact: true });
+  const departments = page.getByRole("tab", { name: "Отделы", exact: true });
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Поиск предприятий" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Состояние" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Добавить предприятие" })).toBeVisible();
+  await enterpriseLink.click();
+  await expect(page).toHaveURL(`/ecosystem/businesses/${business}`);
   await expect(departments).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("heading", { name: "Отделы", level: 1 })).toBeVisible();
-  await expect(page.getByText("Выберите предприятие для просмотра дерева отделов.")).toBeVisible();
   await page.goBack();
-  await expect(list).toBeVisible();
+  await expect(enterpriseLink).toBeVisible();
 
-  await page.goto("/company/businesses/departments?business=sample#tree");
-  await expect(page).toHaveURL(/\/ecosystem\/businesses\/departments\?business=sample#tree$/);
-  await expect(departments).toHaveAttribute("aria-selected", "true");
-  await page.goBack();
-  await expect(list).toBeVisible();
+  for (const prefix of ["ecosystem", "company"]) {
+    await page.goto(`/${prefix}/businesses/departments/?filter=active&business=${business}&filter=mine#tree`);
+    await expect(page).toHaveURL(`/ecosystem/businesses/${business}?filter=active&filter=mine#tree`);
+    await expect(departments).toHaveAttribute("aria-selected", "true");
+    await page.goBack();
+    await expect(enterpriseLink).toBeVisible();
+    await page.goto(`/${prefix}/businesses/departments?filter=mine#list`);
+    await expect(page).toHaveURL("/ecosystem/businesses?filter=mine#list");
+    await expect(enterpriseLink).toBeVisible();
+  }
   await page.goto("/company/catalog/?search=sample#results");
   await expect(page).toHaveURL(/\/sales\/catalog\?search=sample#results$/);
   await expect(menu.getByRole("link", { name: "Номенклатура" })).toHaveAttribute("aria-current", "page");
@@ -195,32 +208,91 @@ test("v2 module navigation, department tabs and legacy bookmarks follow the brow
   await expect(page).toHaveURL(/\/account\/profile$/);
   await expect(page.getByRole("region", { name: "Профиль" }).getByText(account.email, { exact: true })).toBeVisible();
 
-  await page.goto("/ecosystem/businesses/departments");
-  for (const width of [1280, 390]) {
-    await page.setViewportSize({ width, height: 844 });
-    for (const dark of [false, true]) {
-      const currentThemeIsDark = await page.locator("html").evaluate((root) => root.classList.contains("dark"));
-      if (dark !== currentThemeIsDark) {
-        await page.getByRole("button", { name: dark ? "Включить тёмную тему" : "Включить светлую тему" }).click();
-      }
-      await expect(departments).toHaveAttribute("aria-selected", "true");
-      await expect(departments).toHaveCSS("background-color", await page.evaluate(() => {
-        const probe = document.createElement("span");
-        probe.style.backgroundColor = "var(--sidebar-accent)";
-        document.body.append(probe);
-        const color = getComputedStyle(probe).backgroundColor;
-        probe.remove();
-        return color;
-      }));
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    }
-  }
+  await page.goto("/ecosystem/businesses");
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Открыть меню" }).click();
   const drawer = page.getByRole("dialog", { name: "Главное меню" });
   await expect(drawer).toBeVisible();
   await drawer.getByRole("link", { name: "Сотрудники" }).click();
   await expect(drawer).toBeHidden();
   await expect(page).toHaveURL(/\/ecosystem\/employees$/);
+});
+
+test("all visible v2 tab groups use the same keyboard and color treatment", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await mockSession(page, () => "Тестовая экосистема");
+  await page.route("**/api/v2/me/ecosystem/name", route => route.fulfill({ json: { name: "Тестовая экосистема" } }));
+  await page.route("**/api/v2/enterprises/sample", route => route.fulfill({
+    json: { id: "sample", name: "Мастерская", archived: false },
+  }));
+  await page.route(/\/api\/v2\/enterprises\/sample\/(departments|organizations)\?/, route =>
+    route.fulfill({ json: { items: [], total: 0, limit: 25, offset: 0 } }));
+
+  const groups = [
+    ["/ecosystem/businesses/sample", "Карточка предприятия", ["Отделы", "Организации"]],
+    ["/money/cash", "Касса", ["Список касс", "Движение по кассе"]],
+    ["/money/banks", "Банки", ["Банковские счета", "Движение по счетам"]],
+    ["/money/loans", "Кредиты и займы", ["Договоры", "Начисления"]],
+    ["/money/payroll", "Зарплата", ["Движение по зарплате", "Виды начислений и удержаний"]],
+    ["/ecosystem/contracts", "Договоры", ["Список договоров"]],
+    ["/ecosystem/counterparties", "Контрагенты", ["Список контрагентов"]],
+    ["/sales/invoices", "Счета на оплату", ["Список счетов на оплату"]],
+    ["/sales/acts", "Акты выполненных работ", ["Список актов выполненных работ"]],
+    ["/sales/catalog", "Номенклатура", ["Список номенклатуры"]],
+  ] as const;
+  for (const [path, title, labels] of groups) {
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await page.goto(path);
+    const list = page.getByRole("tablist", { name: title, exact: true });
+    await expect(list.getByRole("tab")).toHaveText([...labels]);
+    const first = list.getByRole("tab", { name: labels[0], exact: true, selected: true });
+    await expect(first).toBeVisible();
+    for (const { width, dark } of [{ width: 1280, dark: false }, { width: 390, dark: true }]) {
+      await page.setViewportSize({ width, height: 844 });
+      const currentThemeIsDark = await page.locator("html").evaluate(root => root.classList.contains("dark"));
+      if (dark !== currentThemeIsDark) {
+        await page.getByRole("button", { name: dark ? "Включить тёмную тему" : "Включить светлую тему" }).click();
+      }
+      const palette = await page.evaluate((darkMode) => {
+        const probe = document.createElement("span");
+        document.body.append(probe);
+        const background = (color: string) => {
+          probe.style.backgroundColor = color;
+          return getComputedStyle(probe).backgroundColor;
+        };
+        probe.style.color = "var(--sidebar-accent-foreground)";
+        const result = {
+          active: background("var(--sidebar-accent)"),
+          text: getComputedStyle(probe).color,
+          list: background(darkMode ? "var(--muted)" : "color-mix(in srgb, var(--muted) 96%, var(--foreground))"),
+        };
+        probe.remove();
+        return result;
+      }, dark);
+      await expect(list).toHaveCSS("background-color", palette.list);
+      await expect(list).toHaveCSS("height", "32px");
+      await expect(first).toHaveCSS("background-color", palette.active);
+      await expect(first).toHaveCSS("color", palette.text);
+      expect(await list.evaluate((element) => {
+        const group = element.parentElement!;
+        const top = group.previousElementSibling!.getBoundingClientRect().bottom;
+        const bottom = group.querySelector('[role="tabpanel"]:not([hidden])')!.getBoundingClientRect().top;
+        const bounds = element.getBoundingClientRect();
+        return [bounds.top - top, bottom - bounds.bottom];
+      })).toEqual([8, 8]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+
+    await first.focus();
+    await page.keyboard.press("ArrowRight");
+    const next = list.getByRole("tab", { name: labels.at(-1), exact: true });
+    await expect(next).toBeFocused();
+    await expect(next).toHaveCSS("outline-style", "solid");
+    if (labels.length > 1) await expect(next).toHaveAttribute("aria-selected", "false");
+    await page.keyboard.press("Enter");
+    await expect(next).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tabpanel", { name: labels.at(-1), exact: true })).toBeVisible();
+  }
 });
 
 test("v2 menu keeps navigation usable when loading or saving the personal order fails", async ({ page }) => {

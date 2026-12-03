@@ -10,7 +10,7 @@
         <mxCell id="purpose" parent="1" vertex="1" value="&lt;b&gt;Функциональное назначение — личный кабинет и справочники предприятий&lt;/b&gt;&lt;br&gt;При первом входе пользователь задаёт название личной экосистемы. В кабинете он настраивает порядок меню, создаёт и открывает свои предприятия, работает с отделами и организациями." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
           <mxGeometry x="22" y="58" width="1100" height="65" as="geometry" />
         </mxCell>
-        <mxCell id="note" parent="1" vertex="1" value="&lt;b&gt;Техническая реализация:&lt;/b&gt; React использует сессию v2 и загружает личное меню через BFF. Карточка открывается по ID из адреса. Для её шапки Web отдельно читает название (GET /api/v2/me/ecosystem/name)." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
+        <mxCell id="note" parent="1" vertex="1" value="&lt;b&gt;Техническая реализация:&lt;/b&gt; React использует сессию v2 и загружает личное меню через BFF. Карточка открывается по ID, в том числе со старой ссылки на отделы. Для шапки Web отдельно читает название (GET /api/v2/me/ecosystem/name)." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=top;">
           <mxGeometry x="22" y="134" width="1100" height="62" as="geometry" />
         </mxCell>
         <mxCell id="web" parent="1" vertex="1" value="&lt;b&gt;Web · приложение в браузере&lt;/b&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#CCD7E3;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;verticalAlign=top;align=left;spacingTop=9;spacingLeft=12;">
@@ -28,7 +28,7 @@
         <mxCell id="work" parent="1" vertex="1" value="&lt;b&gt;Структура экосистемы&lt;/b&gt;&lt;br&gt;Моя экосистема · /ecosystem/structure&lt;br&gt;Создание и открытие по ID" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;">
           <mxGeometry x="772" y="399" width="300" height="98" as="geometry" />
         </mxCell>
-        <mxCell id="catalogs" parent="1" vertex="1" value="&lt;b&gt;Предприятие и справочники&lt;/b&gt;&lt;br&gt;Карточка предприятия · Отделы&lt;br&gt;Организации и их связи" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;">
+        <mxCell id="catalogs" parent="1" vertex="1" value="&lt;b&gt;Предприятия и справочники&lt;/b&gt;&lt;br&gt;Список → карточка предприятия&lt;br&gt;Вкладки «Отделы» и «Организации»" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=16;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;strokeWidth=1.5;spacing=6;">
           <mxGeometry x="772" y="550" width="300" height="87" as="geometry" />
         </mxCell>
         <mxCell id="account" parent="1" vertex="1" value="Отделы хранятся в рабочей базе предприятия. Карточки организаций и их связи хранятся в общей базе Core.&lt;br&gt;Сотрудники в Web v2 пока в разработке." style="html=1;whiteSpace=wrap;text;fontFamily=Arial;fontSize=18;fontColor=#C9D7E5;align=left;verticalAlign=middle;">

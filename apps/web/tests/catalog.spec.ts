@@ -326,8 +326,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
       page.getByText("Коммерческий отдел", { exact: true }),
     ).toBeVisible();
     await page
-      .getByRole("button", { name: "Сотрудники", exact: true })
-      .first()
+      .getByRole("tab", { name: "Сотрудники", exact: true })
       .click();
     await page
       .getByRole("button", { name: "Назначить сотрудника", exact: true })
@@ -917,7 +916,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
       path: "test-results/catalog-desktop.png",
       fullPage: true,
     });
-    // The same action menu is used in the department directory and closes outside.
+    // The former department directory link opens the enterprise card. The menu closes outside.
     await page.goto(
       base + `/ecosystem/businesses/departments?business=${business}`,
     );
@@ -925,7 +924,8 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
       .getByRole("button", { name: "Действия отдела Разработка", exact: true })
       .click();
     await expect(menu).toBeVisible();
-    await page.getByRole("heading", { name: "Отделы", exact: true }).click();
+    await expect(page).toHaveURL(base + `/ecosystem/businesses/${business}`);
+    await page.getByRole("heading", { name: /^Отделы / }).click();
     await expect(menu).not.toBeVisible();
     await indentation("Разработка", leafName, 24);
     // Deep trees retain every level and scroll inside the tree, not the page.

@@ -15,11 +15,7 @@
 .enterprise-ui .field { display: grid; gap: .5rem; min-width: 0; color: var(--muted-foreground); }
 .enterprise-ui .field input { color: var(--foreground); }
 .enterprise-ui select { width: 100%; min-width: 0; height: 2rem; padding: 0 .5rem; border: 1px solid var(--input); border-radius: var(--radius-lg); background: var(--card); color: var(--foreground); font: inherit; font-weight: 500; }
-.enterprise-ui :is(select, a, summary, [tabindex]):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.enterprise-ui .tabs { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 1px solid var(--border); padding-bottom: .5rem; }
-.enterprise-ui .tabs :is(a,button) { border: 0; background: transparent; box-shadow: none; border-radius: var(--radius-lg); padding: .5rem .75rem; color: var(--muted-foreground); }
-.enterprise-ui .tabs :is(.active,[aria-current=page]) { background: var(--accent); color: var(--accent-foreground); font-weight: 500; }
-.enterprise-ui .tabs :is(a,button):hover { background: var(--accent); color: var(--accent-foreground); }
+.enterprise-ui :is(select, a, [tabindex]:not([data-slot="tabs-trigger"])):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .enterprise-ui .back { display: inline-flex; align-items: center; justify-self: start; min-height: 2rem; padding: .25rem .625rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); font-weight: 500; }
 .enterprise-ui .pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; color: var(--muted-foreground); }
 .enterprise-ui .pagination > div { display: flex; align-items: center; gap: .75rem; }
@@ -31,11 +27,6 @@
 .enterprise-ui .catalog-link-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: .75rem; }
 .enterprise-ui .catalog-link-list li > :first-child { flex: 1; min-width: 8rem; overflow-wrap: anywhere; }
 .enterprise-ui .catalog-link-list a:hover { color: var(--primary); }
-.enterprise-ui .catalog-options { display: flex; flex-wrap: wrap; gap: .5rem; }
-.enterprise-ui .catalog-options button { white-space: normal; height: auto; min-height: 2rem; overflow-wrap: anywhere; }
-.enterprise-ui details { border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); }
-.enterprise-ui summary { cursor: pointer; font-weight: 500; }
-.enterprise-ui details[open] > summary { margin-bottom: 1rem; }
 .enterprise-ui .department-tree-scroll { overflow: auto; max-width: 100%; padding: .25rem; }
 @media (min-width: 768px) { .enterprise-ui h1 { font-size: 1.875rem; line-height: 2.25rem; } }
 @media (max-width: 639px) {
@@ -59,13 +50,6 @@
   padding: 0.75rem 0;
   border-bottom: 1px solid var(--border);
   overflow-wrap: anywhere;
-}
-
-.enterprise-ui .catalog-options {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  margin-top: 0.75rem;
 }
 
 .enterprise-ui .department-tree-scroll {

@@ -90,12 +90,30 @@ export const sectionIcons: Record<string, LucideIcon> = {
   access: ShieldCheck,
 };
 
-export function legacyModulePath(pathname: string): string | undefined {
-  if (pathname === "/company/catalog" || pathname === "/company/catalog/") {
-    return "/sales/catalog";
+export function legacyWorkspaceLocation({ pathname, search, hash }: {
+  pathname: string;
+  search: string;
+  hash: string;
+}) {
+  const isLegacyModule = pathname === "/company" || pathname.startsWith("/company/");
+  const targetPath = isLegacyModule ? "/ecosystem" + pathname.slice("/company".length) : pathname;
+  if (targetPath.replace(/\/$/, "") === "/ecosystem/businesses/departments") {
+    const params = new URLSearchParams(search);
+    const business = params.get("business");
+    params.delete("business");
+    const hasEnterpriseID = business && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(business);
+    return {
+      pathname: hasEnterpriseID ? `/ecosystem/businesses/${business}` : "/ecosystem/businesses",
+      search: params.toString(),
+      hash,
+    };
   }
-  if (pathname === "/company" || pathname.startsWith("/company/")) {
-    return "/ecosystem" + pathname.slice("/company".length);
+  if (isLegacyModule) {
+    return {
+      pathname: targetPath.replace(/\/$/, "") === "/ecosystem/catalog" ? "/sales/catalog" : targetPath,
+      search,
+      hash,
+    };
   }
 }
 

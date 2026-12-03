@@ -948,31 +948,7 @@ for (const catalog of [
         }
 
       }
-      if (catalog.kind==='businesses') {
-        const listTab=page.getByRole('tab',{name:'Список предприятий',exact:true});
-        const departmentsTab=page.getByRole('tab',{name:'Отделы',exact:true});
-        const tabSpacing=()=>page.locator('nav[data-slot="tabs"]').evaluate(element=>{
-          const bounds=element.getBoundingClientRect();
-          return {
-            above:bounds.top-element.previousElementSibling!.getBoundingClientRect().bottom,
-            below:element.nextElementSibling!.getBoundingClientRect().top-bounds.bottom,
-          };
-        });
-        expect(await tabSpacing()).toEqual({above:8,below:8});
-        await expect(listTab).toHaveAttribute('aria-selected','true');
-        await listTab.focus();
-        await page.keyboard.press('ArrowRight');
-        await expect(departmentsTab).toBeFocused();
-        await page.keyboard.press('Enter');
-        await expect(page).toHaveURL(/\/ecosystem\/businesses\/departments$/);
-        await expect(departmentsTab).toHaveAttribute('aria-selected','true');
-        expect(await tabSpacing()).toEqual({above:8,below:8});
-        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-        await page.screenshot({path:`test-results/departments-tabs-${width}-${dark?'dark':'light'}.png`,fullPage:true});
-        await listTab.click();
-        await expect(page).toHaveURL(/\/ecosystem\/businesses$/);
-        await expect(listTab).toHaveAttribute('aria-selected','true');
-      }
+      if (catalog.kind==='businesses') await expect(page.getByRole('tablist')).toHaveCount(0);
     }
   }
   await page.getByRole('button',{name:`Добавить ${catalog.singular}`}).focus();
@@ -995,6 +971,25 @@ for (const catalog of [
   fail=false;
   await page.getByRole('button',{name:'Повторить',exact:true}).click();
   await expect(page.getByText('Ничего не найдено',{exact:true})).toBeVisible();
+});
+
+test("v1 enterprise card keeps all three tabs after a legacy department link", async ({ page }) => {
+  const enterprise = { id: "a0000000-0000-0000-0000-000000000001", name: "Мастерская", archived: false };
+  await fixture(page);
+  const api = `**/api/v1/tenants/${tenant.id}/businesses/${enterprise.id}`;
+  await page.route(api, route => route.fulfill({ json: enterprise }));
+  await page.route(`${api}/departments?*`, route => route.fulfill({ json: { items: [] } }));
+  await page.goto(`/company/businesses/departments?business=${enterprise.id}&view=tree#section`);
+  await expect(page).toHaveURL(`/ecosystem/businesses/${enterprise.id}?view=tree#section`);
+  const tabs = page.getByRole("tablist", { name: "Карточка предприятия" });
+  await expect(tabs.getByRole("tab")).toHaveText(["Отделы", "Сотрудники", "Организации"]);
+  const departments = tabs.getByRole("tab", { name: "Отделы", selected: true });
+  await expect(departments).toBeVisible();
+  await departments.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.getByRole("tab", { name: "Сотрудники" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("tabpanel", { name: "Сотрудники" })).toBeVisible();
 });
 
 for (const kind of ['organizations','businesses']) test(`${kind}: pagination keeps footer visible on return`, async ({page}) => {

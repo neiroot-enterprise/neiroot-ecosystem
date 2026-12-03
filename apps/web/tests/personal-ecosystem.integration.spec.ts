@@ -71,9 +71,11 @@ test("first login and navigation settings persist for the current account", asyn
     const page = await newPage();
     await page.goto(base + path);
     await page.getByRole("link", { name: "Зарегистрироваться", exact: true }).click();
+    const next = page.getByRole("button", { name: "Далее", exact: true });
+    await expect(next).toBeVisible();
     await page.locator("#lastName").fill("Тест");
     await page.locator("#firstName").fill("Кабинет");
-    await page.getByRole("button", { name: "Далее", exact: true }).click();
+    await next.click();
     await expect(page.locator("#username")).toBeVisible();
     await page.locator("#username").fill(phone);
     await page.locator("#email").fill(email);
