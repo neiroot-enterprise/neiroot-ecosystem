@@ -77,21 +77,6 @@ func (e GuestSessionAuthenticated) Valid() bool {
 	}
 }
 
-// Defines values for PersonalEnterpriseRole.
-const (
-	PersonalEnterpriseRoleOwner PersonalEnterpriseRole = "owner"
-)
-
-// Valid indicates whether the value is a known member of the PersonalEnterpriseRole enum.
-func (e PersonalEnterpriseRole) Valid() bool {
-	switch e {
-	case PersonalEnterpriseRoleOwner:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for Role.
 const (
 	RoleAdmin Role = "admin"
@@ -347,6 +332,27 @@ func (e GetDepartmentTreeV2ParamsStatus) Valid() bool {
 	}
 }
 
+// Defines values for GetEnterpriseEmployeeAssignmentsV2ParamsStatus.
+const (
+	GetEnterpriseEmployeeAssignmentsV2ParamsStatusActive   GetEnterpriseEmployeeAssignmentsV2ParamsStatus = "active"
+	GetEnterpriseEmployeeAssignmentsV2ParamsStatusAll      GetEnterpriseEmployeeAssignmentsV2ParamsStatus = "all"
+	GetEnterpriseEmployeeAssignmentsV2ParamsStatusArchived GetEnterpriseEmployeeAssignmentsV2ParamsStatus = "archived"
+)
+
+// Valid indicates whether the value is a known member of the GetEnterpriseEmployeeAssignmentsV2ParamsStatus enum.
+func (e GetEnterpriseEmployeeAssignmentsV2ParamsStatus) Valid() bool {
+	switch e {
+	case GetEnterpriseEmployeeAssignmentsV2ParamsStatusActive:
+		return true
+	case GetEnterpriseEmployeeAssignmentsV2ParamsStatusAll:
+		return true
+	case GetEnterpriseEmployeeAssignmentsV2ParamsStatusArchived:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListEnterpriseOrganizationsV2ParamsStatus.
 const (
 	ListEnterpriseOrganizationsV2ParamsStatusActive   ListEnterpriseOrganizationsV2ParamsStatus = "active"
@@ -577,6 +583,56 @@ type EmployeeList struct {
 	Total  int        `json:"total"`
 }
 
+// EnterpriseEmployeeAccess defines model for EnterpriseEmployeeAccess.
+type EnterpriseEmployeeAccess struct {
+	Archived bool `json:"archived"`
+
+	// EmployeeID Empty until an owner explicitly creates their own employee card.
+	EmployeeID string `json:"employeeId"`
+	Name       string `json:"name"`
+	Role       Role   `json:"role"`
+}
+
+// EnterpriseEmployeeAssignment A direct enterprise assignment has a null departmentId and an empty departmentName. Archived includes an archived ancestor.
+type EnterpriseEmployeeAssignment struct {
+	Archived       bool                `json:"archived"`
+	DepartmentID   *openapi_types.UUID `json:"departmentId"`
+	DepartmentName string              `json:"departmentName"`
+}
+
+// EnterpriseEmployeeAssignmentList defines model for EnterpriseEmployeeAssignmentList.
+type EnterpriseEmployeeAssignmentList struct {
+	Items []EnterpriseEmployeeAssignment `json:"items"`
+}
+
+// EnterpriseEmployeeAssignmentReference Null refers to the enterprise assignment itself. A department ID refers to a department of the enterprise in the path.
+type EnterpriseEmployeeAssignmentReference struct {
+	DepartmentID *openapi_types.UUID `json:"departmentId"`
+}
+
+// EnterpriseInvitation defines model for EnterpriseInvitation.
+type EnterpriseInvitation struct {
+	AccountCreated bool      `json:"accountCreated"`
+	Email          string    `json:"email"`
+	EnterpriseName string    `json:"enterpriseName"`
+	ExpiresAt      time.Time `json:"expiresAt"`
+	FirstName      string    `json:"firstName"`
+	LastName       string    `json:"lastName"`
+	MiddleName     string    `json:"middleName"`
+	Phone          string    `json:"phone"`
+}
+
+// EnterpriseInvitationRegistration defines model for EnterpriseInvitationRegistration.
+type EnterpriseInvitationRegistration struct {
+	Email      string  `json:"email"`
+	FirstName  string  `json:"firstName"`
+	LastName   string  `json:"lastName"`
+	MiddleName string  `json:"middleName"`
+	Password   *string `json:"password,omitempty"`
+	Phone      string  `json:"phone"`
+	Token      string  `json:"token"`
+}
+
 // GuestSession defines model for GuestSession.
 type GuestSession struct {
 	Authenticated GuestSessionAuthenticated `json:"authenticated"`
@@ -596,6 +652,17 @@ type Invitation struct {
 type InvitationLink struct {
 	ExpiresAt     *time.Time `json:"expiresAt,omitempty"`
 	InvitationURL string     `json:"invitationUrl"`
+}
+
+// InvitationLoginInput defines model for InvitationLoginInput.
+type InvitationLoginInput struct {
+	EnterpriseID string `json:"enterpriseId"`
+	Token        string `json:"token"`
+}
+
+// InvitationLoginRedirect defines model for InvitationLoginRedirect.
+type InvitationLoginRedirect struct {
+	AuthorizationURL string `json:"authorizationUrl"`
 }
 
 // Me defines model for Me.
@@ -662,13 +729,10 @@ type PersonalEcosystemNameResult struct {
 
 // PersonalEnterprise defines model for PersonalEnterprise.
 type PersonalEnterprise struct {
-	Id   string                 `json:"id"`
-	Name string                 `json:"name"`
-	Role PersonalEnterpriseRole `json:"role"`
+	Id   string `json:"id"`
+	Name string `json:"name"`
+	Role Role   `json:"role"`
 }
-
-// PersonalEnterpriseRole defines model for PersonalEnterprise.Role.
-type PersonalEnterpriseRole string
 
 // RestoreCatalogInput defines model for RestoreCatalogInput.
 type RestoreCatalogInput struct {
@@ -716,8 +780,17 @@ type UpdateEmployeeAssignmentsInput struct {
 	Remove []AssignmentReference `json:"remove"`
 }
 
+// UpdateEnterpriseEmployeeAssignmentsInput Apply both sets atomically. Adding a department ensures the enterprise assignment exists. Removing the enterprise removes its department assignments.
+type UpdateEnterpriseEmployeeAssignmentsInput struct {
+	Add    []EnterpriseEmployeeAssignmentReference `json:"add"`
+	Remove []EnterpriseEmployeeAssignmentReference `json:"remove"`
+}
+
 // CatalogOperationError defines model for CatalogOperationError.
 type CatalogOperationError = APIError
+
+// EnterpriseEmployeeOperationError defines model for EnterpriseEmployeeOperationError.
+type EnterpriseEmployeeOperationError = APIError
 
 // ListbusinessesParams defines parameters for Listbusinesses.
 type ListbusinessesParams struct {
@@ -864,6 +937,71 @@ type CreateDepartmentV2Params struct {
 	IdempotencyKey string `json:"Idempotency-Key"`
 }
 
+// ListEnterpriseEmployeesV2Params defines parameters for ListEnterpriseEmployeesV2.
+type ListEnterpriseEmployeesV2Params struct {
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int    `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// CreateEnterpriseEmployeeV2Params defines parameters for CreateEnterpriseEmployeeV2.
+type CreateEnterpriseEmployeeV2Params struct {
+	IdempotencyKey string `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
+// AssignEnterpriseOwnerV2Params defines parameters for AssignEnterpriseOwnerV2.
+type AssignEnterpriseOwnerV2Params struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
+// GetEnterpriseEmployeeAssignmentsV2Params defines parameters for GetEnterpriseEmployeeAssignmentsV2.
+type GetEnterpriseEmployeeAssignmentsV2Params struct {
+	Status *GetEnterpriseEmployeeAssignmentsV2ParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// GetEnterpriseEmployeeAssignmentsV2ParamsStatus defines parameters for GetEnterpriseEmployeeAssignmentsV2.
+type GetEnterpriseEmployeeAssignmentsV2ParamsStatus string
+
+// UpdateEnterpriseEmployeeAssignmentsV2Params defines parameters for UpdateEnterpriseEmployeeAssignmentsV2.
+type UpdateEnterpriseEmployeeAssignmentsV2Params struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
+// RevokeEnterpriseInvitationV2Params defines parameters for RevokeEnterpriseInvitationV2.
+type RevokeEnterpriseInvitationV2Params struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
+// ReissueEnterpriseInvitationV2Params defines parameters for ReissueEnterpriseInvitationV2.
+type ReissueEnterpriseInvitationV2Params struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
+// RefreshEnterpriseInvitationV2Params defines parameters for RefreshEnterpriseInvitationV2.
+type RefreshEnterpriseInvitationV2Params struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
+// ChangeEnterpriseEmployeeRoleV2Params defines parameters for ChangeEnterpriseEmployeeRoleV2.
+type ChangeEnterpriseEmployeeRoleV2Params struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
+// AcceptEnterpriseInvitationV2Params defines parameters for AcceptEnterpriseInvitationV2.
+type AcceptEnterpriseInvitationV2Params struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
 // ListEnterpriseOrganizationsV2Params defines parameters for ListEnterpriseOrganizationsV2.
 type ListEnterpriseOrganizationsV2Params struct {
 	Status *ListEnterpriseOrganizationsV2ParamsStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -919,6 +1057,9 @@ type ListOrganizationEnterpriseesV2Params struct {
 
 // ListOrganizationEnterpriseesV2ParamsStatus defines parameters for ListOrganizationEnterpriseesV2.
 type ListOrganizationEnterpriseesV2ParamsStatus string
+
+// StartInvitationLoginJSONRequestBody defines body for StartInvitationLogin for application/json ContentType.
+type StartInvitationLoginJSONRequestBody = InvitationLoginInput
 
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = TokenInput
@@ -994,6 +1135,27 @@ type MoveDepartmentV2JSONRequestBody = MoveDepartmentInput
 
 // RestoreDepartmentV2JSONRequestBody defines body for RestoreDepartmentV2 for application/json ContentType.
 type RestoreDepartmentV2JSONRequestBody = RestoreCatalogInput
+
+// CreateEnterpriseEmployeeV2JSONRequestBody defines body for CreateEnterpriseEmployeeV2 for application/json ContentType.
+type CreateEnterpriseEmployeeV2JSONRequestBody = CreateEmployeeInput
+
+// AssignEnterpriseOwnerV2JSONRequestBody defines body for AssignEnterpriseOwnerV2 for application/json ContentType.
+type AssignEnterpriseOwnerV2JSONRequestBody = EnterpriseEmployeeAssignmentReference
+
+// UpdateEnterpriseEmployeeAssignmentsV2JSONRequestBody defines body for UpdateEnterpriseEmployeeAssignmentsV2 for application/json ContentType.
+type UpdateEnterpriseEmployeeAssignmentsV2JSONRequestBody = UpdateEnterpriseEmployeeAssignmentsInput
+
+// ChangeEnterpriseEmployeeRoleV2JSONRequestBody defines body for ChangeEnterpriseEmployeeRoleV2 for application/json ContentType.
+type ChangeEnterpriseEmployeeRoleV2JSONRequestBody = RoleInput
+
+// AcceptEnterpriseInvitationV2JSONRequestBody defines body for AcceptEnterpriseInvitationV2 for application/json ContentType.
+type AcceptEnterpriseInvitationV2JSONRequestBody = TokenInput
+
+// RegisterEnterpriseInviteeV2JSONRequestBody defines body for RegisterEnterpriseInviteeV2 for application/json ContentType.
+type RegisterEnterpriseInviteeV2JSONRequestBody = EnterpriseInvitationRegistration
+
+// ResolveEnterpriseInvitationV2JSONRequestBody defines body for ResolveEnterpriseInvitationV2 for application/json ContentType.
+type ResolveEnterpriseInvitationV2JSONRequestBody = TokenInput
 
 // RestoreEnterpriseV2JSONRequestBody defines body for RestoreEnterpriseV2 for application/json ContentType.
 type RestoreEnterpriseV2JSONRequestBody = RestoreCatalogInput

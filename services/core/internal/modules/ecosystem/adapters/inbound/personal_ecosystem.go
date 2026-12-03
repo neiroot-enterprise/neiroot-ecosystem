@@ -23,7 +23,7 @@ func PersonalEcosystemRoutes(r chi.Router, service app.PersonalEcosystemService,
 		enterprises := make([]contracts.PersonalEnterprise, 0, len(result.Enterprises))
 		for _, enterprise := range result.Enterprises {
 			enterprises = append(enterprises, contracts.PersonalEnterprise{
-				Id: enterprise.ID, Name: enterprise.Name, Role: "owner",
+				Id: enterprise.ID, Name: enterprise.Name, Role: contracts.Role(enterprise.Role),
 			})
 		}
 		platform.JSON(w, http.StatusOK, contracts.PersonalEcosystem{

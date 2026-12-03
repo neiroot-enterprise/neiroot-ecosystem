@@ -16,6 +16,66 @@
     }
   ],
   "paths": {
+    "/api/auth/login": {
+      "post": {
+        "operationId": "startInvitationLogin",
+        "summary": "Start sign-in for an enterprise invitation",
+        "description": "BFF binds the invitation to the OAuth flow in an encrypted HttpOnly cookie. The returned authorization URL contains OAuth parameters only.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationLoginInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorize using the returned URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationLoginRedirect"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid invitation input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unable to start sign-in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/session": {
       "get": {
         "operationId": "getSession",
@@ -6878,6 +6938,1030 @@
         }
       }
     },
+    "/api/v2/enterprises/{enterpriseId}/employees/access": {
+      "get": {
+        "operationId": "getEnterpriseEmployeeAccessV2",
+        "summary": "Read current employee access",
+        "description": "Returns the signed-in account role and employee card ID where one exists.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnterpriseEmployeeAccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/departments": {
+      "get": {
+        "operationId": "listEnterpriseEmployeeDepartmentsV2",
+        "summary": "List departments for employee assignments",
+        "description": "Enterprise owners and administrators can read the local department tree.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees": {
+      "get": {
+        "operationId": "listEnterpriseEmployeesV2",
+        "summary": "List enterprise employees",
+        "description": "Enterprise owner or administrator. Search full name, email or phone. Newest first. The list and count are restricted to the named enterprise.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createEnterpriseEmployeeV2",
+        "summary": "Create an enterprise employee",
+        "description": "Enterprise owner or administrator. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The server session CSRF token. The BFF checks the request Origin."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEmployeeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Employee or invitation created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateEmployeeResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}": {
+      "get": {
+        "operationId": "getEnterpriseEmployeeV2",
+        "summary": "Read an enterprise employee",
+        "description": "Enterprise owner or administrator may read a local card. An employee may read their own card. An inaccessible or missing card returns the same 404.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Employee"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/role": {
+      "patch": {
+        "operationId": "changeEnterpriseEmployeeRoleV2",
+        "summary": "Change an employee role",
+        "description": "Enterprise owner or administrator may assign admin or user. The owner role is protected.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The server session CSRF token. The BFF checks the request Origin."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Change applied"
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/invitation": {
+      "get": {
+        "operationId": "getEnterpriseInvitationLinkV2",
+        "summary": "Read the active invitation link",
+        "description": "Enterprise owner or administrator. Reading does not replace the link or extend its validity.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "410": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "reissueEnterpriseInvitationV2",
+        "summary": "Issue a replacement invitation link",
+        "description": "Enterprise owner or administrator. The previous link becomes invalid.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The server session CSRF token. The BFF checks the request Origin."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Employee or invitation created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "410": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "revokeEnterpriseInvitationV2",
+        "summary": "Cancel the employee invitation",
+        "description": "Enterprise owner or administrator. Cancellation also stops automatic link refresh.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The server session CSRF token. The BFF checks the request Origin."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Change applied"
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "410": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/invitation/refresh": {
+      "post": {
+        "operationId": "refreshEnterpriseInvitationV2",
+        "summary": "Refresh the invitation link",
+        "description": "Enterprise owner or administrator. A valid link is returned unchanged. An expired pending link is replaced once. Cancellation and acceptance prevent rotation.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The server session CSRF token. The BFF checks the request Origin."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "410": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/invitations/resolve": {
+      "post": {
+        "operationId": "resolveEnterpriseInvitationV2",
+        "summary": "Check an invitation link",
+        "description": "Public lookup by enterprise ID and invitation secret. Returns contact fields for the registration form. The token must match an invitation in the workspace and is supplied only in the JSON body.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnterpriseInvitation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "410": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/invitations/register": {
+      "post": {
+        "operationId": "registerEnterpriseInviteeV2",
+        "summary": "Create an account from an employee invitation",
+        "description": "Creates a new account with the invitee’s corrected contact details and chosen password. No membership or employee changes are applied until the new account authenticates and accepts the invitation.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterpriseInvitationRegistration"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Account created. Sign in to accept the invitation."
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "410": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/invitations/accept": {
+      "post": {
+        "operationId": "acceptEnterpriseInvitationV2",
+        "summary": "Accept the employee invitation",
+        "description": "Requires a session and completed personal ecosystem onboarding. An account created by the invitation must match its recorded subject and email. An existing account must match the original invitation email. Any registered corrections are applied to the original employee card. A retry by the same account returns the same participation. Role is derived server-side.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The server session CSRF token. The BFF checks the request Origin."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalEnterprise"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "410": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/assignments": {
+      "get": {
+        "operationId": "getEnterpriseEmployeeAssignmentsV2",
+        "summary": "List employee assignments",
+        "description": "Enterprise owner or administrator, or the employee reading their own assignments. Status filters effective archive state in the enterprise from the path.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "archived",
+                "all"
+              ],
+              "default": "active"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnterpriseEmployeeAssignmentList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateEnterpriseEmployeeAssignmentsV2",
+        "summary": "Update employee assignments",
+        "description": "Enterprise owner or administrator. Only assignments in the enterprise from the path may change. The change is atomic and does not change the employee role.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The server session CSRF token. The BFF checks the request Origin."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEnterpriseEmployeeAssignmentsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Change applied"
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/owner/assignments": {
+      "put": {
+        "operationId": "assignEnterpriseOwnerV2",
+        "summary": "Assign the enterprise owner",
+        "description": "Only the confirmed enterprise owner can assign themselves. The first assignment creates their employee card. Repeating an assignment returns the same card and does not duplicate it.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The server session CSRF token. The BFF checks the request Origin."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterpriseEmployeeAssignmentReference"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Employee"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
     "/api/v2/me/organizations": {
       "get": {
         "operationId": "listOrganizationsV2",
@@ -8397,6 +9481,41 @@
           }
         }
       },
+      "InvitationLoginInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enterpriseId": {
+            "type": "string",
+            "format": "uuid",
+            "x-go-name": "EnterpriseID",
+            "x-go-type": "string"
+          },
+          "token": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "enterpriseId",
+          "token"
+        ]
+      },
+      "InvitationLoginRedirect": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "authorizationUrl": {
+            "type": "string",
+            "format": "uri",
+            "x-go-name": "AuthorizationURL",
+            "x-go-type": "string"
+          }
+        },
+        "required": [
+          "authorizationUrl"
+        ]
+      },
       "TokenInput": {
         "type": "object",
         "additionalProperties": false,
@@ -8933,6 +10052,207 @@
           }
         }
       },
+      "EnterpriseEmployeeAccess": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "employeeId",
+          "name",
+          "archived"
+        ],
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "employeeId": {
+            "type": "string",
+            "description": "Empty until an owner explicitly creates their own employee card.",
+            "x-go-name": "EmployeeID"
+          },
+          "name": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EnterpriseInvitationRegistration": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "middleName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 256,
+            "format": "password",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "token",
+          "lastName",
+          "firstName",
+          "middleName",
+          "phone",
+          "email",
+          "password"
+        ]
+      },
+      "EnterpriseInvitation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enterpriseName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "middleName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "accountCreated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enterpriseName",
+          "email",
+          "expiresAt",
+          "lastName",
+          "firstName",
+          "middleName",
+          "phone",
+          "accountCreated"
+        ]
+      },
+      "EnterpriseEmployeeAssignmentReference": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "departmentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "x-go-name": "DepartmentID"
+          }
+        },
+        "required": [
+          "departmentId"
+        ],
+        "description": "Null refers to the enterprise assignment itself. A department ID refers to a department of the enterprise in the path."
+      },
+      "EnterpriseEmployeeAssignment": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "departmentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "x-go-name": "DepartmentID"
+          },
+          "departmentName": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "departmentId",
+          "departmentName",
+          "archived"
+        ],
+        "description": "A direct enterprise assignment has a null departmentId and an empty departmentName. Archived includes an archived ancestor."
+      },
+      "EnterpriseEmployeeAssignmentList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnterpriseEmployeeAssignment"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "UpdateEnterpriseEmployeeAssignmentsInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "add": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnterpriseEmployeeAssignmentReference"
+            },
+            "uniqueItems": true
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnterpriseEmployeeAssignmentReference"
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "add",
+          "remove"
+        ],
+        "description": "Apply both sets atomically. Adding a department ensures the enterprise assignment exists. Removing the enterprise removes its department assignments."
+      },
       "PersonalEnterprise": {
         "type": "object",
         "required": [
@@ -8948,15 +10268,10 @@
             "type": "string"
           },
           "role": {
-            "type": "string",
-            "enum": [
-              "owner"
-            ]
+            "$ref": "#/components/schemas/Role"
           }
         }
-      }
-    },
-    "securitySchemes": {
+      },
       "sessionCookie": {
         "type": "apiKey",
         "in": "cookie",
@@ -8968,6 +10283,16 @@
       }
     },
     "responses": {
+      "EnterpriseEmployeeOperationError": {
+        "description": "Employee operation failed. APIError.code distinguishes malformed input, missing permissions, onboarding, unavailable records, conflicts and dependency failures.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/APIError"
+            }
+          }
+        }
+      },
       "CatalogOperationError": {
         "description": "Request failed",
         "content": {

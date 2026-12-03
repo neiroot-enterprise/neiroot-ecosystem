@@ -5,6 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"neiroot/internal/platform/storage"
 	app "neiroot/services/core/internal/modules/ecosystem/application"
 )
 
@@ -19,27 +20,34 @@ func (p PersonalEcosystems) Load(ctx context.Context, issuer, subject string) (a
 	if err != nil {
 		return app.PersonalEcosystem{}, err
 	}
-	rows, err := p.Pool.Query(ctx, `
-		SELECT p.id::text, p.name, e.enterprise_id::text, e.name
-		FROM ecosystem.personal_ecosystems p
-		LEFT JOIN ecosystem.owned_enterprises e ON e.ecosystem_id = p.id
-		WHERE p.issuer = $1 AND p.subject = $2
-		ORDER BY e.name, e.enterprise_id`, issuer, subject)
-	if err != nil {
-		return app.PersonalEcosystem{}, err
+	result := app.PersonalEcosystem{Enterprises: []app.PersonalEnterprise{}}
+	if err := p.Pool.QueryRow(ctx, `SELECT id::text,name FROM ecosystem.personal_ecosystems
+		WHERE issuer=$1 AND subject=$2`, issuer, subject).Scan(&result.ID, &result.Name); err != nil {
+		return result, err
 	}
-	defer rows.Close()
-	result := app.PersonalEcosystem{Enterprises: []app.Enterprise{}}
-	for rows.Next() {
-		var id, name *string
-		if err := rows.Scan(&result.ID, &result.Name, &id, &name); err != nil {
-			return app.PersonalEcosystem{}, err
+	db := storage.DB{Pool: p.Pool}
+	err = db.Within(ctx, result.ID, func(ctx context.Context) error {
+		rows, err := db.Q(ctx).Query(ctx, `SELECT enterprise_id::text,name,role FROM ecosystem.owned_enterprises
+			WHERE ecosystem_id=$1
+			UNION ALL
+			SELECT r.id::text,r.name,p.role FROM ecosystem.enterprise_participations p
+			JOIN ecosystem.enterprise_registry r ON r.id=p.enterprise_id
+			WHERE p.ecosystem_id=$1 AND r.ecosystem_id<>$1 AND r.schema_version IS NOT NULL AND NOT r.archived
+			ORDER BY 2,1`, result.ID)
+		if err != nil {
+			return err
 		}
-		if id != nil && name != nil {
-			result.Enterprises = append(result.Enterprises, app.Enterprise{ID: *id, Name: *name})
+		defer rows.Close()
+		for rows.Next() {
+			var item app.PersonalEnterprise
+			if err := rows.Scan(&item.ID, &item.Name, &item.Role); err != nil {
+				return err
+			}
+			result.Enterprises = append(result.Enterprises, item)
 		}
-	}
-	return result, rows.Err()
+		return rows.Err()
+	})
+	return result, err
 }
 
 func (p PersonalEcosystems) Completed(ctx context.Context, issuer, subject string) (bool, error) {

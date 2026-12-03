@@ -13,6 +13,14 @@ function applyTheme(theme:Theme){
  meta?.setAttribute('content',theme==='dark'?'#111512':'#f6f7f8');
 }
 
+export function restoreTheme() {
+  try {
+    if (localStorage.getItem(storageKey) === 'dark') applyTheme('dark');
+  } catch {
+    // The light theme is available when storage is disabled.
+  }
+}
+
 export function ThemeToggle({showLabel=false,className}:{showLabel?:boolean;className?:string}){
  const[theme,setTheme]=useState<Theme>(()=>document.documentElement.classList.contains('dark')?'dark':'light');
  const next=theme==='dark'?'light':'dark';

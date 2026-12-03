@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start sign-in for an enterprise invitation
+         * @description BFF binds the invitation to the OAuth flow in an encrypted HttpOnly cookie. The returned authorization URL contains OAuth parameters only.
+         */
+        post: operations["startInvitationLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/session": {
         parameters: {
             query?: never;
@@ -823,6 +843,262 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/enterprises/{enterpriseId}/employees/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read current employee access
+         * @description Returns the signed-in account role and employee card ID where one exists.
+         */
+        get: operations["getEnterpriseEmployeeAccessV2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List departments for employee assignments
+         * @description Enterprise owners and administrators can read the local department tree.
+         */
+        get: operations["listEnterpriseEmployeeDepartmentsV2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List enterprise employees
+         * @description Enterprise owner or administrator. Search full name, email or phone. Newest first. The list and count are restricted to the named enterprise.
+         */
+        get: operations["listEnterpriseEmployeesV2"];
+        put?: never;
+        /**
+         * Create an enterprise employee
+         * @description Enterprise owner or administrator. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.
+         */
+        post: operations["createEnterpriseEmployeeV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an enterprise employee
+         * @description Enterprise owner or administrator may read a local card. An employee may read their own card. An inaccessible or missing card returns the same 404.
+         */
+        get: operations["getEnterpriseEmployeeV2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an employee role
+         * @description Enterprise owner or administrator may assign admin or user. The owner role is protected.
+         */
+        patch: operations["changeEnterpriseEmployeeRoleV2"];
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the active invitation link
+         * @description Enterprise owner or administrator. Reading does not replace the link or extend its validity.
+         */
+        get: operations["getEnterpriseInvitationLinkV2"];
+        put?: never;
+        /**
+         * Issue a replacement invitation link
+         * @description Enterprise owner or administrator. The previous link becomes invalid.
+         */
+        post: operations["reissueEnterpriseInvitationV2"];
+        /**
+         * Cancel the employee invitation
+         * @description Enterprise owner or administrator. Cancellation also stops automatic link refresh.
+         */
+        delete: operations["revokeEnterpriseInvitationV2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/invitation/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh the invitation link
+         * @description Enterprise owner or administrator. A valid link is returned unchanged. An expired pending link is replaced once. Cancellation and acceptance prevent rotation.
+         */
+        post: operations["refreshEnterpriseInvitationV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/invitations/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check an invitation link
+         * @description Public lookup by enterprise ID and invitation secret. Returns contact fields for the registration form. The token must match an invitation in the workspace and is supplied only in the JSON body.
+         */
+        post: operations["resolveEnterpriseInvitationV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/invitations/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an account from an employee invitation
+         * @description Creates a new account with the invitee’s corrected contact details and chosen password. No membership or employee changes are applied until the new account authenticates and accepts the invitation.
+         */
+        post: operations["registerEnterpriseInviteeV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the employee invitation
+         * @description Requires a session and completed personal ecosystem onboarding. An account created by the invitation must match its recorded subject and email. An existing account must match the original invitation email. Any registered corrections are applied to the original employee card. A retry by the same account returns the same participation. Role is derived server-side.
+         */
+        post: operations["acceptEnterpriseInvitationV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List employee assignments
+         * @description Enterprise owner or administrator, or the employee reading their own assignments. Status filters effective archive state in the enterprise from the path.
+         */
+        get: operations["getEnterpriseEmployeeAssignmentsV2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update employee assignments
+         * @description Enterprise owner or administrator. Only assignments in the enterprise from the path may change. The change is atomic and does not change the employee role.
+         */
+        patch: operations["updateEnterpriseEmployeeAssignmentsV2"];
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/owner/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Assign the enterprise owner
+         * @description Only the confirmed enterprise owner can assign themselves. The first assignment creates their employee card. Repeating an assignment returns the same card and does not duplicate it.
+         */
+        put: operations["assignEnterpriseOwnerV2"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/me/organizations": {
         parameters: {
             query?: never;
@@ -1130,6 +1406,15 @@ export interface components {
             message: string;
             requestId: string;
         };
+        InvitationLoginInput: {
+            /** Format: uuid */
+            enterpriseId: string;
+            token: string;
+        };
+        InvitationLoginRedirect: {
+            /** Format: uri */
+            authorizationUrl: string;
+        };
         TokenInput: {
             token: string;
         };
@@ -1263,14 +1548,72 @@ export interface components {
         PersonalEcosystemName: {
             name: string;
         };
+        EnterpriseEmployeeAccess: {
+            role: components["schemas"]["Role"];
+            /** @description Empty until an owner explicitly creates their own employee card. */
+            employeeId: string;
+            name: string;
+            archived: boolean;
+        };
+        EnterpriseInvitationRegistration: {
+            token: string;
+            lastName: string;
+            firstName: string;
+            middleName: string;
+            phone: string;
+            email: string;
+            /** Format: password */
+            password: string;
+        };
+        EnterpriseInvitation: {
+            enterpriseName: string;
+            email: string;
+            /** Format: date-time */
+            expiresAt: string;
+            lastName: string;
+            firstName: string;
+            middleName: string;
+            phone: string;
+            accountCreated: boolean;
+        };
+        /** @description Null refers to the enterprise assignment itself. A department ID refers to a department of the enterprise in the path. */
+        EnterpriseEmployeeAssignmentReference: {
+            /** Format: uuid */
+            departmentId: string | null;
+        };
+        /** @description A direct enterprise assignment has a null departmentId and an empty departmentName. Archived includes an archived ancestor. */
+        EnterpriseEmployeeAssignment: {
+            /** Format: uuid */
+            departmentId: string | null;
+            departmentName: string;
+            archived: boolean;
+        };
+        EnterpriseEmployeeAssignmentList: {
+            items: components["schemas"]["EnterpriseEmployeeAssignment"][];
+        };
+        /** @description Apply both sets atomically. Adding a department ensures the enterprise assignment exists. Removing the enterprise removes its department assignments. */
+        UpdateEnterpriseEmployeeAssignmentsInput: {
+            add: components["schemas"]["EnterpriseEmployeeAssignmentReference"][];
+            remove: components["schemas"]["EnterpriseEmployeeAssignmentReference"][];
+        };
         PersonalEnterprise: {
             id: string;
             name: string;
-            /** @enum {string} */
-            role: "owner";
+            role: components["schemas"]["Role"];
         };
+        sessionCookie: Record<string, never>;
+        coreBearer: Record<string, never>;
     };
     responses: {
+        /** @description Employee operation failed. APIError.code distinguishes malformed input, missing permissions, onboarding, unavailable records, conflicts and dependency failures. */
+        EnterpriseEmployeeOperationError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["APIError"];
+            };
+        };
         /** @description Request failed */
         CatalogOperationError: {
             headers: {
@@ -1288,6 +1631,57 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    startInvitationLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationLoginInput"];
+            };
+        };
+        responses: {
+            /** @description Authorize using the returned URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationLoginRedirect"];
+                };
+            };
+            /** @description Invalid invitation input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Origin rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Unable to start sign-in */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     getSession: {
         parameters: {
             query?: never;
@@ -6644,6 +7038,522 @@ export interface operations {
             409: components["responses"]["CatalogOperationError"];
             422: components["responses"]["CatalogOperationError"];
             503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    getEnterpriseEmployeeAccessV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseEmployeeAccess"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    listEnterpriseEmployeeDepartmentsV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogList"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    listEnterpriseEmployeesV2: {
+        parameters: {
+            query?: {
+                search?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeList"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    createEnterpriseEmployeeV2: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEmployeeInput"];
+            };
+        };
+        responses: {
+            /** @description Employee or invitation created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateEmployeeResult"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    getEnterpriseEmployeeV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Employee"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    changeEnterpriseEmployeeRoleV2: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                enterpriseId: string;
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleInput"];
+            };
+        };
+        responses: {
+            /** @description Change applied */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    getEnterpriseInvitationLinkV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationLink"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            410: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    reissueEnterpriseInvitationV2: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                enterpriseId: string;
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Employee or invitation created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationLink"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            410: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    revokeEnterpriseInvitationV2: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                enterpriseId: string;
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Change applied */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            410: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    refreshEnterpriseInvitationV2: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                enterpriseId: string;
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationLink"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            410: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    resolveEnterpriseInvitationV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenInput"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseInvitation"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            410: components["responses"]["EnterpriseEmployeeOperationError"];
+            422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    registerEnterpriseInviteeV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterpriseInvitationRegistration"];
+            };
+        };
+        responses: {
+            /** @description Account created. Sign in to accept the invitation. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            410: components["responses"]["EnterpriseEmployeeOperationError"];
+            422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    acceptEnterpriseInvitationV2: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenInput"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalEnterprise"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            410: components["responses"]["EnterpriseEmployeeOperationError"];
+            422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    getEnterpriseEmployeeAssignmentsV2: {
+        parameters: {
+            query?: {
+                status?: "active" | "archived" | "all";
+            };
+            header?: never;
+            path: {
+                enterpriseId: string;
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseEmployeeAssignmentList"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    updateEnterpriseEmployeeAssignmentsV2: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                enterpriseId: string;
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEnterpriseEmployeeAssignmentsInput"];
+            };
+        };
+        responses: {
+            /** @description Change applied */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    assignEnterpriseOwnerV2: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterpriseEmployeeAssignmentReference"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Employee"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
         };
     };
     listOrganizationsV2: {

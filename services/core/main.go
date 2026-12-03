@@ -79,12 +79,20 @@ func main() {
 		Onboarding: personalEcosystems,
 	}
 	issuer := platform.Env("OIDC_ISSUER")
+	employeeWorkspaces := employeeWorkspaceHTTP{
+		workspaces: ecosystemPG.EmployeeWorkspaces{Registry: db, Node: node},
+		personal:   personalEcosystems, identity: ecosystem.Identity, cipher: invitationCipher, issuer: issuer,
+		publicURL: ecosystem.PublicURL,
+	}
+	go employeeWorkspaces.runParticipationPublisher(ctx)
+	employeeWorkspaces.public(r)
 	sh.Public(r)
 	r.Group(func(r chi.Router) {
 		r.Use(identity.Auth(issuer, platform.Env("OIDC_INTERNAL_ISSUER"), "core-api"))
 		sh.Protected(r)
+		employeeWorkspaces.protected(r)
 		ecosystemHTTP.PersonalEcosystemRoutes(r, personalEcosystems, issuer)
-		ecosystemHTTP.EnterpriseCatalogRoutes(r, ecosystemApp.EnterpriseCatalogService{Catalogs: ecosystemPG.EnterpriseCatalogs{Registry: db, Node: node}}, issuer)
+		ecosystemHTTP.EnterpriseCatalogRoutes(r, ecosystemApp.EnterpriseCatalogService{Catalogs: &ecosystemPG.EnterpriseCatalogs{Registry: db, Node: node}}, issuer)
 		settingsHTTP.AccountNavigationRoutes(r, accountNavigation, issuer)
 		r.Post("/api/v2/enterprises", ecosystemHTTP.CreateEnterprise(enterprises, issuer))
 		r.Route("/api/v1/tenants/{tenantId:[0-9a-f-]{36}}", func(r chi.Router) { ch.Routes(r); sh.Tenant(r) })

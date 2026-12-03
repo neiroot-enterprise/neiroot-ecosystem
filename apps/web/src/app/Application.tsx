@@ -1,3 +1,4 @@
+import type { components } from "@/shared/api/schema.gen";
 import {
   useCallback,
   useEffect,
@@ -16,6 +17,7 @@ import {
   UserRound,
 } from "lucide-react";
 import {
+  APIError,
   api,
   setCSRF,
   type Session,
@@ -87,6 +89,7 @@ import {
   CreateEmployee,
   EmployeeCard,
 } from "@/features/ecosystem/Employees";
+import { InvitationRegistration } from "@/features/ecosystem/InvitationRegistration";
 import { EmployeeConfirmationSheet } from "@/features/ecosystem/employee-confirmation-sheet";
 import { legacyWorkspaceLocation, modules, type Module } from "./navigation-model";
 import { NavigationMenu } from "./navigation-menu";
@@ -797,27 +800,62 @@ export function DevelopmentNotice({ title, message }: { title?: string; message:
   );
 }
 
-function Invite({
+export function Invite({
   session,
   onAccepted,
+  workspace = false,
+  onboarding,
+  nameReady = false,
 }: {
-  session?: Session;
+  session?: { authenticated: boolean; email?: string; firstName?: string; lastName?: string; fullName?: string };
   onAccepted: () => Promise<void>;
+  workspace?: boolean;
+  onboarding?: React.ReactNode;
+  nameReady?: boolean;
 }) {
-  const [token] = useState(() => {
-    const params = new URLSearchParams(window.location.hash.slice(1));
-    const value =
-      params.get("token") || sessionStorage.getItem("neiroot-invitation") || "";
-    if (value) {
-      sessionStorage.setItem("neiroot-invitation", value);
-      history.replaceState(null, "", "/invite");
+  const storageKey = workspace ? "neiroot-enterprise-invitation" : "neiroot-invitation";
+  const navigate = useNavigate();
+  const [registeredToken, setRegisteredToken] = useState<string>();
+  const autoStartedToken = useRef<string | undefined>(undefined);
+  const location = useLocation();
+  const [savedTarget, setSavedTarget] = useState<{ token: string; enterpriseId: string | null } | null>(() => {
+    try {
+      const saved = sessionStorage.getItem(storageKey);
+      if (!saved) return null;
+      if (!workspace) return { token: saved, enterpriseId: null };
+      const parsed = JSON.parse(saved);
+      if (typeof parsed?.token === "string" && (parsed.enterpriseId === null || typeof parsed.enterpriseId === "string")) {
+        return { token: parsed.token, enterpriseId: parsed.enterpriseId };
+      }
+    } catch {
+      // The fragment can still be used when session storage is unavailable.
     }
-    return value;
+    return null;
   });
+  const params = new URLSearchParams(location.hash.slice(1));
+  const incomingToken = params.get("token");
+  const incomingEnterprise = workspace ? params.get("enterpriseId") : null;
+  const token = incomingToken || savedTarget?.token;
+  const enterpriseId = incomingToken ? incomingEnterprise : savedTarget?.enterpriseId;
+  useEffect(() => {
+    if (!incomingToken) return;
+    const target = { token: incomingToken, enterpriseId: incomingEnterprise };
+    setSavedTarget(target);
+    try {
+      sessionStorage.setItem(storageKey, workspace ? JSON.stringify(target) : incomingToken);
+    } catch {
+      // Keep using the invitation in memory for this page.
+    }
+    void navigate("/invite", { replace: true });
+  }, [incomingToken, incomingEnterprise, navigate, storageKey, workspace]);
+  const root = workspace && enterpriseId
+    ? `/api/v2/enterprises/${encodeURIComponent(enterpriseId)}/invitations`
+    : "/api/v1/invitations";
   const query = useQuery({
-    queryKey: ["invitation", token],
+    queryKey: ["invitation", root, token],
+    enabled: !!token,
     queryFn: () =>
-      api<Invitation>("/api/v1/invitations/resolve", {
+      api<Invitation | components["schemas"]["EnterpriseInvitation"]>(`${root}/resolve`, {
         method: "POST",
         body: JSON.stringify({ token }),
       }),
@@ -825,29 +863,76 @@ function Invite({
   });
   const accept = useMutation({
     mutationFn: () =>
-      api<Tenant>("/api/v1/invitations/accept", {
+      api<unknown>(`${root}/accept`, {
         method: "POST",
         body: JSON.stringify({ token }),
       }),
     onSuccess: async () => {
-      sessionStorage.removeItem("neiroot-invitation");
+      try { sessionStorage.removeItem(storageKey); } catch { /* Storage is optional. */ }
       await onAccepted();
     },
   });
+  const invitationLogin = "/api/auth/login?returnTo=/invite&switchAccount=1";
+  const startLogin = async () => {
+    if (!enterpriseId || !token) {
+      window.location.assign(invitationLogin);
+      return;
+    }
+    const result = await api<components["schemas"]["InvitationLoginRedirect"]>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ enterpriseId, token }),
+    });
+    window.location.assign(result.authorizationUrl);
+  };
+  const login = useMutation({ mutationFn: startLogin });
+  const switchAccount = useMutation({
+    mutationFn: async (registration: boolean) => {
+      try {
+        await api("/api/auth/logout", { method: "POST" });
+      } catch (error) {
+        if (!(error instanceof APIError && error.code === "sso_logout_failed")) throw error;
+      }
+      if (registration) window.location.assign("/invite");
+      else await startLogin();
+    },
+  });
+  const employeeInvitation = query.data && "enterpriseName" in query.data ? query.data : undefined;
+  const recipientMatches = session?.email?.toLowerCase() === query.data?.email.toLowerCase();
+  const accountCreated = !!employeeInvitation && (employeeInvitation.accountCreated || registeredToken === token);
+  const automaticAcceptance = !!(accountCreated && session?.authenticated && recipientMatches && nameReady);
+  const showInvitationDetails = !employeeInvitation ||
+    (!session?.authenticated ? !accountCreated : !recipientMatches);
+  const displayName = [session?.lastName, session?.firstName].map(part => part?.trim()).filter(Boolean).join(" ") ||
+    session?.fullName?.trim() || session?.email;
+  const { isIdle, mutate: acceptInvitation } = accept;
+
+  useEffect(() => {
+    if (!automaticAcceptance || !isIdle || autoStartedToken.current === token) return;
+    autoStartedToken.current = token;
+    acceptInvitation();
+  }, [automaticAcceptance, isIdle, token, acceptInvitation]);
+
   return (
     <FullPage>
       <Card className="w-full max-w-lg">
         <CardHeader>
           <Brand />
-          <CardTitle className="pt-5 text-2xl">Приглашение в команду</CardTitle>
-          {query.data && (
+          {showInvitationDetails && <CardTitle className="pt-5 text-2xl">Приглашение в команду</CardTitle>}
+          {showInvitationDetails && query.data && (
             <CardDescription>
-              Экосистема «{query.data.tenantName}»
+              {"enterpriseName" in query.data ? `Предприятие «${query.data.enterpriseName}»` : `Экосистема «${query.data.tenantName}»`}
             </CardDescription>
           )}
         </CardHeader>
         <CardContent className="space-y-4">
-          {query.isPending ? (
+          {!token ? (
+            <>
+              <FieldDescription>Откройте исходную ссылку, которую вам отправили.</FieldDescription>
+              <Link className={buttonVariants({ variant: "outline", className: "w-full" })} to="/">
+                {session?.authenticated ? "В личную экосистему" : "На главную"}
+              </Link>
+            </>
+          ) : query.isPending ? (
             <Busy />
           ) : query.error ? (
             <>
@@ -864,7 +949,7 @@ function Invite({
             </>
           ) : (
             <>
-              <div className="rounded-xl bg-muted/50 p-4 text-sm">
+              {showInvitationDetails && <div className="rounded-xl bg-muted/50 p-4 text-sm">
                 <p>
                   Приглашение для <strong>{query.data!.email}</strong>
                 </p>
@@ -872,34 +957,43 @@ function Invite({
                   Действует до{" "}
                   {new Date(query.data!.expiresAt).toLocaleString("ru-RU")}
                 </p>
-              </div>
+              </div>}
               {session?.authenticated ? (
                 <>
                   <FieldDescription>
-                    Вы вошли как {session.email}
+                    Вы вошли как {employeeInvitation ? displayName : session.email}
                   </FieldDescription>
-                  <ErrorMessage error={accept.error} />
-                  <Button
-                    className="w-full"
-                    disabled={accept.isPending}
-                    onClick={() => accept.mutate()}
-                  >
-                    {accept.isPending ? "Подключаем…" : "Принять приглашение"}
-                  </Button>
-                  {session.email.toLowerCase() !==
-                    query.data!.email.toLowerCase() && (
-                    <Button
-                      variant="outline"
-                      className="w-full"
-                      onClick={async () => {
-                        await api("/api/auth/logout", { method: "POST" });
-                        window.location.href =
-                          "/api/auth/login?returnTo=/invite";
-                      }}
-                    >
-                      Войти другим аккаунтом
-                    </Button>
+                  {recipientMatches ? (
+                    <>
+                      <ErrorMessage error={accept.error} />
+                      {automaticAcceptance && !accept.isError ? <Busy text="Подключаем к предприятию…" /> : onboarding || <Button
+                        className="w-full"
+                        disabled={accept.isPending}
+                        onClick={() => accept.mutate()}
+                      >
+                        {accept.isPending ? "Подключаем…" : automaticAcceptance ? "Повторить подключение" : "Принять приглашение"}
+                      </Button>}
+                    </>
+                  ) : (
+                    <>
+                      <ErrorMessage error={switchAccount.error ?? new Error("Войдите с email, указанным в приглашении.")} />
+                      <Button className="w-full" disabled={switchAccount.isPending} onClick={() => switchAccount.mutate(false)}>
+                        {switchAccount.isPending ? "Переключаем аккаунт…" : "Войти другим аккаунтом"}
+                      </Button>
+                      {employeeInvitation && !employeeInvitation.accountCreated && (
+                        <Button variant="outline" className="w-full" disabled={switchAccount.isPending} onClick={() => switchAccount.mutate(true)}>
+                          Создать аккаунт по приглашению
+                        </Button>
+                      )}
+                    </>
                   )}
+                </>
+              ) : employeeInvitation ? (
+                <>
+                  <ErrorMessage error={login.error} />
+                  <InvitationRegistration key={token} invitation={employeeInvitation} root={root} token={token}
+                    onLogin={() => login.mutate()} loginPending={login.isPending}
+                    accountCreated={accountCreated} onCreated={() => setRegisteredToken(token)} />
                 </>
               ) : (
                 <>
@@ -914,7 +1008,7 @@ function Invite({
                       variant: "outline",
                       className: "w-full",
                     })}
-                    href="/api/auth/login?returnTo=/invite"
+                    href={invitationLogin}
                   >
                     У меня уже есть аккаунт
                   </a>

@@ -1,0 +1,382 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"neiroot/internal/contracts"
+	"neiroot/internal/platform"
+	"neiroot/internal/platform/identity"
+	"neiroot/internal/security"
+	ecosystemPG "neiroot/services/core/internal/modules/ecosystem/adapters/outbound"
+	ecosystemApp "neiroot/services/core/internal/modules/ecosystem/application"
+	settingsPG "neiroot/services/core/internal/modules/settings/adapters/outbound"
+	settingsApp "neiroot/services/core/internal/modules/settings/application"
+	settingsDomain "neiroot/services/core/internal/modules/settings/domain"
+)
+
+const employeeWorkspacePath = "/api/v2/enterprises/{enterpriseId:[0-9a-f-]{36}}"
+const employeePath = "/employees/{employeeId:[0-9a-f-]{36}}"
+
+type employeeWorkspaceHTTP struct {
+	workspaces        ecosystemPG.EmployeeWorkspaces
+	personal          ecosystemApp.PersonalEcosystemService
+	identity          ecosystemApp.Identity
+	cipher            *settingsPG.InvitationCipher
+	issuer, publicURL string
+}
+
+type employeeSession struct {
+	workspace        ecosystemPG.EmployeeWorkspace
+	settings         *settingsApp.Service
+	members          settingsPG.WorkspaceRepository
+	repo             ecosystemPG.WorkspaceEmployees
+	employees        *ecosystemApp.Service
+	assignments      ecosystemApp.WorkspaceAssignments
+	actor            security.Principal
+	tenant, employee string
+}
+
+func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (employeeSession, error) {
+	workspace, err := h.workspaces.Open(ctx, tenant)
+	if err != nil {
+		return employeeSession{}, err
+	}
+	repo := ecosystemPG.WorkspaceEmployees{Repository: ecosystemPG.Repository{DB: workspace.DB}}
+	members := settingsPG.WorkspaceRepository{
+		Repository: settingsPG.Repository{DB: workspace.DB, InvitationCipher: h.cipher},
+		Issuer:     h.issuer, Name: workspace.Name, IsOwner: repo.Owns,
+	}
+	settings := &settingsApp.Service{Repo: &members, Tx: workspace.DB, PublicURL: h.publicURL, Workspace: true,
+		Registrations: &members, Profiles: &repo, Identity: h.identity,
+		CheckMutation: func() error {
+			if workspace.Archived {
+				return platform.Fail(409, "enterprise_archived", "Предприятие находится в архиве.")
+			}
+			return nil
+		},
+		EmployeeEmail: func(ctx context.Context, tenant, employee string) (string, error) {
+			record, err := repo.Get(ctx, tenant, employee)
+			return record.Email, err
+		},
+	}
+	employees := &ecosystemApp.Service{Repo: &repo, Tx: workspace.DB, Access: settings, Identity: h.identity,
+		PublicURL: h.publicURL, Workspace: true,
+		AuthorizeEmployee: func(ctx context.Context, tenant, subject, employee string) error {
+			role, own, err := members.Membership(ctx, tenant, subject)
+			if err != nil || (!role.CanManage() && own != employee) {
+				var failure *platform.Error
+				if err != nil && !errors.As(err, &failure) {
+					return err
+				}
+				return platform.Fail(404, "employee_not_found", "Сотрудник не найден.")
+			}
+			return nil
+		},
+	}
+	settings.Employees = employees
+	return employeeSession{workspace: workspace, settings: settings, members: members, repo: repo, employees: employees,
+		assignments: ecosystemApp.WorkspaceAssignments{Repo: &repo, Tx: workspace.DB, Employees: employees},
+		actor:       identity.Current(ctx), tenant: tenant}, nil
+}
+
+type employeeAction func(http.ResponseWriter, *http.Request, employeeSession) (any, error)
+
+type departmentTarget struct {
+	DepartmentID json.RawMessage `json:"departmentId"`
+}
+
+func (target departmentTarget) reference() (contracts.EnterpriseEmployeeAssignmentReference, error) {
+	var reference contracts.EnterpriseEmployeeAssignmentReference
+	if err := json.Unmarshal(target.DepartmentID, &reference.DepartmentID); err != nil {
+		return reference, platform.Fail(422, "invalid_department", "Укажите отдел или назначение без отдела.")
+	}
+	return reference, nil
+}
+
+func assignmentReferences(targets []departmentTarget) ([]contracts.EnterpriseEmployeeAssignmentReference, error) {
+	if targets == nil {
+		return nil, platform.Fail(422, "invalid_assignments", "Укажите добавляемые и снимаемые назначения.")
+	}
+	items := make([]contracts.EnterpriseEmployeeAssignmentReference, 0, len(targets))
+	for _, target := range targets {
+		item, err := target.reference()
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, nil
+}
+
+func (h employeeWorkspaceHTTP) action(status int, public, publish bool, handle employeeAction) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if public {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		ctx := r.Context()
+		tenant := chi.URLParam(r, "enterpriseId")
+		employee := chi.URLParam(r, "employeeId")
+		if _, err := uuid.Parse(tenant); err != nil {
+			platform.WriteError(w, r, platform.Fail(404, "enterprise_not_found", "Предприятие не найдено."))
+			return
+		}
+		if employee != "" {
+			if _, err := uuid.Parse(employee); err != nil {
+				platform.WriteError(w, r, platform.Fail(404, "employee_not_found", "Сотрудник не найден."))
+				return
+			}
+		}
+		if !public {
+			completed, err := h.personal.Completed(ctx, h.issuer, identity.Current(ctx).Subject)
+			if err != nil {
+				platform.WriteError(w, r, platform.Fail(503, "ecosystem_unavailable", "Личная экосистема временно недоступна."))
+				return
+			}
+			if !completed {
+				platform.WriteError(w, r, platform.Fail(403, "onboarding_required", "Сначала назовите личную экосистему."))
+				return
+			}
+		}
+		session, err := h.session(ctx, tenant)
+		if err != nil {
+			platform.WriteError(w, r, err)
+			return
+		}
+		defer session.workspace.DB.Pool.Close()
+		session.employee = employee
+		value, err := handle(w, r, session)
+		if err == nil && publish {
+			if failure := session.members.PublishPending(ctx, tenant, h.workspaces.PublishParticipation); failure != nil {
+				err = platform.Fail(503, "participation_pending", "Изменение сохранено. Повторите запрос для обновления личной экосистемы.")
+			}
+		}
+		if err != nil {
+			platform.WriteError(w, r, err)
+			return
+		}
+		if status == http.StatusNoContent {
+			w.WriteHeader(status)
+			return
+		}
+		platform.JSON(w, status, value)
+	}
+}
+
+func (h employeeWorkspaceHTTP) public(r chi.Router) {
+	public := func(status int, handle employeeAction) http.HandlerFunc {
+		return h.action(status, true, false, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			if s.workspace.Archived {
+				return nil, platform.Fail(404, "invitation_not_found", "Приглашение не найдено.")
+			}
+			return handle(w, r, s)
+		})
+	}
+	r.Post(employeeWorkspacePath+"/invitations/resolve", public(200, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+		var input contracts.TokenInput
+		if err := platform.Decode(w, r, &input); err != nil {
+			return nil, err
+		}
+		return s.settings.Resolve(r.Context(), input.Token)
+	}))
+	r.Post(employeeWorkspacePath+"/invitations/register", public(204, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+		var input contracts.EnterpriseInvitationRegistration
+		if err := platform.Decode(w, r, &input); err != nil {
+			return nil, err
+		}
+		return nil, s.settings.RegisterInvitee(r.Context(), input)
+	}))
+}
+
+func (h employeeWorkspaceHTTP) protected(r chi.Router) {
+	r.Route(employeeWorkspacePath, func(r chi.Router) {
+		r.Get("/employees/access", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			var role settingsDomain.Role
+			var employee string
+			err := s.workspace.DB.Within(r.Context(), s.tenant, func(ctx context.Context) error {
+				var err error
+				role, employee, err = s.members.Membership(ctx, s.tenant, s.actor.Subject)
+				return err
+			})
+			return contracts.EnterpriseEmployeeAccess{Role: contracts.Role(role), EmployeeID: employee, Name: s.workspace.Name, Archived: s.workspace.Archived}, err
+		}))
+		r.Get("/employees/departments", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			var departments contracts.CatalogList
+			err := s.workspace.DB.Within(r.Context(), s.tenant, func(ctx context.Context) error {
+				role, err := s.members.Role(ctx, s.tenant, s.actor.Subject)
+				if err != nil {
+					return err
+				}
+				if !role.CanManage() {
+					return platform.Fail(403, "forbidden", "Справочник доступен владельцу и администратору.")
+				}
+				departments, err = s.repo.Departments(ctx, s.tenant)
+				return err
+			})
+			return departments, err
+		}))
+
+		r.Get("/employees", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			limit, offset, err := platform.Pagination(r)
+			if err != nil {
+				return nil, err
+			}
+			return s.employees.List(r.Context(), s.actor.Subject, s.tenant, r.URL.Query().Get("search"), limit, offset)
+		}))
+		r.Post("/employees", h.action(201, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			var input contracts.CreateEmployeeInput
+			if err := platform.Decode(w, r, &input); err != nil {
+				return nil, err
+			}
+			return s.employees.Create(r.Context(), s.actor.Subject, s.tenant, r.Header.Get("Idempotency-Key"), input)
+		}))
+		r.Get(employeePath, h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			return s.employees.Get(r.Context(), s.actor.Subject, s.tenant, s.employee)
+		}))
+		r.Patch(employeePath+"/role", h.action(204, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			var input contracts.RoleInput
+			if err := platform.Decode(w, r, &input); err != nil {
+				return nil, err
+			}
+			return nil, s.settings.ChangeRole(r.Context(), s.actor, s.tenant, s.employee, string(input.Role))
+		}))
+		r.Get(employeePath+"/invitation", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			return s.invitation(r.Context(), false)
+		}))
+		r.Post(employeePath+"/invitation/refresh", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			return s.invitation(r.Context(), true)
+		}))
+		r.Post(employeePath+"/invitation", h.action(201, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			if _, err := s.settings.Reissue(r.Context(), s.actor, s.tenant, s.employee); err != nil {
+				return nil, err
+			}
+			return s.invitation(r.Context(), false)
+		}))
+		r.Delete(employeePath+"/invitation", h.action(204, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			return nil, s.settings.Revoke(r.Context(), s.actor, s.tenant, s.employee)
+		}))
+		r.Post("/invitations/accept", h.action(200, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			var input contracts.TokenInput
+			if err := platform.Decode(w, r, &input); err != nil {
+				return nil, err
+			}
+			if err := s.settings.CheckMutation(); err != nil {
+				return nil, err
+			}
+			item, err := s.settings.Accept(r.Context(), s.actor, input.Token)
+			return contracts.PersonalEnterprise{Id: item.ID, Name: item.Name, Role: contracts.Role(item.Role)}, err
+		}))
+		r.Get(employeePath+"/assignments", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			return s.assignments.Read(r.Context(), s.tenant, s.actor.Subject, s.employee, r.URL.Query().Get("status"))
+		}))
+		r.Patch(employeePath+"/assignments", h.action(204, false, false, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			var input struct {
+				Add    []departmentTarget `json:"add"`
+				Remove []departmentTarget `json:"remove"`
+			}
+			if err := platform.Decode(w, r, &input); err != nil {
+				return nil, err
+			}
+			add, err := assignmentReferences(input.Add)
+			if err != nil {
+				return nil, err
+			}
+			remove, err := assignmentReferences(input.Remove)
+			if err != nil {
+				return nil, err
+			}
+			return nil, s.assignments.Update(r.Context(), s.tenant, s.actor.Subject, s.employee,
+				contracts.UpdateEnterpriseEmployeeAssignmentsInput{Add: add, Remove: remove})
+		}))
+		r.Put("/employees/owner/assignments", h.action(200, false, false, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			var input departmentTarget
+			if err := platform.Decode(w, r, &input); err != nil {
+				return nil, err
+			}
+			target, err := input.reference()
+			if err != nil {
+				return nil, err
+			}
+			return s.assignOwner(r.Context(), target)
+		}))
+	})
+}
+
+func (s employeeSession) invitation(ctx context.Context, refresh bool) (contracts.InvitationLink, error) {
+	var inv settingsApp.Invitation
+	var err error
+	if refresh {
+		inv, err = s.settings.RefreshInvitation(ctx, s.actor, s.tenant, s.employee)
+	} else {
+		inv, err = s.settings.InvitationLink(ctx, s.actor, s.tenant, s.employee)
+	}
+	if err != nil {
+		return contracts.InvitationLink{}, err
+	}
+	return contracts.InvitationLink{InvitationURL: platform.EmployeeInvitationURL(s.settings.PublicURL, true, s.tenant, inv.Token), ExpiresAt: &inv.ExpiresAt}, nil
+}
+
+func (s employeeSession) assignOwner(ctx context.Context, input contracts.EnterpriseEmployeeAssignmentReference) (contracts.Employee, error) {
+	return s.assignments.AssignOwner(ctx, s.tenant, s.actor, input, ecosystemApp.OwnerAssignmentAccess{
+		EmployeeID: func(ctx context.Context, tenant, subject string) (string, error) {
+			role, employee, err := s.members.Membership(ctx, tenant, subject)
+			if err != nil {
+				return "", err
+			}
+			if role != settingsDomain.Owner {
+				return "", platform.Fail(403, "owner_required", "Действие доступно владельцу предприятия.")
+			}
+			return employee, nil
+		},
+		Grant: func(ctx context.Context, tenant, employee string, actor security.Principal) error {
+			return s.members.EnsureGrant(ctx, tenant, employee, actor.Email, settingsDomain.Owner, actor.Subject)
+		},
+	})
+}
+
+func (h employeeWorkspaceHTTP) runParticipationPublisher(ctx context.Context) {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			h.publishParticipations(ctx)
+		}
+	}
+}
+
+func (h employeeWorkspaceHTTP) publishParticipations(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	ids, err := h.workspaces.ReadyIDs(ctx)
+	if err != nil {
+		if ctx.Err() == nil {
+			slog.Warn("participation outbox registry unavailable")
+		}
+		return
+	}
+	for _, id := range ids {
+		workspace, err := h.workspaces.Open(ctx, id)
+		if err != nil {
+			continue
+		}
+		repo := settingsPG.WorkspaceRepository{Repository: settingsPG.Repository{DB: workspace.DB}}
+		err = repo.PublishPending(ctx, id, h.workspaces.PublishParticipation)
+		workspace.DB.Pool.Close()
+		if err != nil && ctx.Err() == nil {
+			slog.Warn("participation outbox postponed", "enterpriseId", id)
+		}
+		if ctx.Err() != nil {
+			return
+		}
+	}
+}

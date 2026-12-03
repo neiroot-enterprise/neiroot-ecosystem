@@ -12,7 +12,11 @@ var ErrInvalidPersonalEcosystemName = errors.New("invalid personal ecosystem nam
 type PersonalEcosystem struct {
 	ID          string
 	Name        *string
-	Enterprises []Enterprise
+	Enterprises []PersonalEnterprise
+}
+
+type PersonalEnterprise struct {
+	ID, Name, Role string
 }
 
 type PersonalEcosystemStore interface {

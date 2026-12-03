@@ -24,7 +24,14 @@ func matchingFlowCookie(r *http.Request, state string) (string, bool) {
 	}
 	for _, name := range []string{flowCookieName(state), "__Host-neiroot-flow"} {
 		c, err := r.Cookie(name)
-		if err == nil && subtle.ConstantTimeCompare([]byte(c.Value), []byte(state)) == 1 {
+		if err != nil {
+			continue
+		}
+		value := c.Value
+		if name == flowCookieName(state) {
+			value, _, _ = strings.Cut(value, ".")
+		}
+		if subtle.ConstantTimeCompare([]byte(value), []byte(state)) == 1 {
 			return name, true
 		}
 	}
