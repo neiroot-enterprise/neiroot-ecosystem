@@ -135,8 +135,8 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
     <section>
       <Link className="back" to={`/ecosystem/${kind}`}>← {title(kind)}</Link>
       <div className="grid min-w-0 gap-2">
-        <div className="section-heading">
-          <div>
+        <div className="section-heading catalog-entity-heading">
+          <div className="min-w-0 flex-1">
             <h1>{item.name}</h1>
             {organization && <p>ИНН {item.inn}</p>}
             {item.archived && <p className="status pending">В архиве · Только просмотр</p>}
@@ -291,7 +291,7 @@ function RelationPanel({tenant,item,kind}:{tenant:CatalogScope;item:Item;kind:Ki
  const other:Kind=kind==='businesses'?'organizations':'businesses',path=`/${kind}/${item.id}/${other}`;
  const[adding,setAdding]=useState(false),[status,setStatus]=useState(item.archived?'all':'active'),[offset,setOffset]=useState(0),[remove,setRemove]=useState<Item>();
  const query=useData<ItemList>(tenant,path+`?status=${status}&limit=25&offset=${offset}`),action=useAction(tenant),manage=canManage(tenant.role)&&!item.archived;
- return <CatalogPanel className="panel catalog-panel"><div className="catalog-toolbar"><h2>{title(other)}</h2><ArchiveFilter value={status} onChange={s=>{setStatus(s);setOffset(0)}}/>{manage&&<CatalogButton className="button primary" onClick={()=>setAdding(true)}>Связать {kind==='businesses'?'организацию':'предприятие'}</CatalogButton>}</div><QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={action.error}/>{query.isPending?<Busy/>:query.data&&<><ul className="catalog-link-list">{query.data.items.map(link=><li key={link.id}><Link to={`/ecosystem/${other}/${link.id}`}>{link.name}{link.effectiveArchived?' (архив)':''}</Link>{manage&&!link.effectiveArchived&&<CatalogButton className="button" onClick={()=>setRemove(link)}>Снять связь</CatalogButton>}</li>)}</ul>{!query.data.items.length&&<p className="empty">Связей пока нет</p>}<Pages total={query.data.total} offset={offset} onChange={setOffset}/></>}
+ return <CatalogPanel className="catalog-panel catalog-relations"><div className="catalog-toolbar"><h2>{title(other)}</h2><ArchiveFilter variant="default" value={status} onChange={s=>{setStatus(s);setOffset(0)}}/>{manage&&<CatalogButton className="button primary" onClick={()=>setAdding(true)}>Связать {kind==='businesses'?'организацию':'предприятие'}</CatalogButton>}</div><QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={action.error}/>{query.isPending?<Busy/>:query.data&&<><ul className="catalog-link-list">{query.data.items.map(link=><li key={link.id}><Link to={`/ecosystem/${other}/${link.id}`}>{link.name}{link.effectiveArchived?' (архив)':''}</Link>{manage&&!link.effectiveArchived&&<CatalogButton className="button" onClick={()=>setRemove(link)}>Снять связь</CatalogButton>}</li>)}</ul>{!query.data.items.length&&<p className="empty">Связей пока нет</p>}<Pages total={query.data.total} offset={offset} onChange={setOffset}/></>}
  {adding&&<ItemPicker tenant={tenant} kind={other} onClose={()=>setAdding(false)} onSelect={async id=>{await action.mutateAsync({path:`${path}/${id}`,method:'PUT'});setAdding(false)}}/>}
  {remove&&<ConfirmAction title="Снять связь?" text={`Связь с «${remove.name}» будет снята. Оба объекта сохранятся.`} onClose={()=>setRemove(undefined)} onSave={async()=>{await action.mutateAsync({path:`${path}/${remove.id}`,method:'DELETE'});setRemove(undefined)}}/>}</CatalogPanel>;
 }

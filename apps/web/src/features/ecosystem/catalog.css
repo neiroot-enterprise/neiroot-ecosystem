@@ -172,3 +172,13 @@
 /* Selection rows retain card insets and reserve space for the action. */
 .enterprise-ui .catalog-picker-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: .75rem; }
 .enterprise-ui .catalog-picker-list li > :first-child { min-width: 0; }
+
+.enterprise-ui .catalog-entity-heading { align-items: flex-start; }
+.enterprise-ui .catalog-entity-heading > .catalog-actions { flex-shrink: 0; }
+.enterprise-ui .catalog-relations .catalog-toolbar { align-items: center; }
+.enterprise-ui .catalog-relations .catalog-link-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: .75rem; }
+.enterprise-ui .catalog-relations .catalog-link-list li > :first-child { min-width: 0; }
+@media (max-width: 639px) {
+ .enterprise-ui .catalog-entity-heading { flex-direction: column; }
+ .enterprise-ui .catalog-entity-heading > :first-child { width: 100%; }
+}
