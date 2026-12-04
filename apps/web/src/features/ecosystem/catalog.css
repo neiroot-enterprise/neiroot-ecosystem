@@ -163,3 +163,12 @@
 .enterprise-ui .enterprise-list { gap: 0; padding-block: 0; }
 .enterprise-ui .enterprise-list > [role="alert"] { margin: 1rem; }
 .enterprise-ui .enterprise-list .field { grid-template-columns: auto minmax(0, 10rem); align-items: center; }
+
+.enterprise-ui.catalog-confirmation { text-align: center; }
+.enterprise-ui.catalog-confirmation [data-slot="alert-dialog-title"] { padding-right: 0; }
+.enterprise-ui.catalog-confirmation .form-actions { flex-wrap: nowrap; justify-content: center; }
+.enterprise-ui.catalog-confirmation .form-actions > button { min-width: 0; white-space: normal; height: auto; min-height: 2rem; }
+
+/* Selection rows retain card insets and reserve space for the action. */
+.enterprise-ui .catalog-picker-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: .75rem; }
+.enterprise-ui .catalog-picker-list li > :first-child { min-width: 0; }

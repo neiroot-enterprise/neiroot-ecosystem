@@ -21,7 +21,7 @@ export function CatalogModal({ title, children, onClose, confirmation = false }:
   const returnFocus = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => { returnFocus.current = document.activeElement as HTMLElement; }, []);
   if (confirmation) return <AlertDialog open onOpenChange={open => { if (!open) onClose(); }}>
-    <AlertDialogContent size="sm" className="enterprise-ui max-w-[calc(100%-2rem)] text-sm" finalFocus={returnFocus}
+    <AlertDialogContent size="sm" className="enterprise-ui catalog-confirmation data-[size=sm]:max-w-[calc(100%-2rem)] sm:data-[size=sm]:max-w-sm text-sm" finalFocus={returnFocus}
       initialFocus={() => document.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-content"] button:last-child')}>
       <AlertDialogTitle className="pr-6 leading-6">{title}</AlertDialogTitle>{children}
     </AlertDialogContent>
