@@ -193,6 +193,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const names = ['lastName', 'firstName', 'middle_name'].map(name => form.elements.namedItem(name));
   const fullName = form.elements.namedItem('full_name');
   if (names.some(input => !input) || !fullName) return;
+  // Regrouping detaches inputs. Preserve focus so early typing is not sent to body.
+  const activeInput = form.contains(document.activeElement) ? document.activeElement : null;
   const group = input => input.closest('.pf-v5-c-form__group');
   const identity = document.createElement('section'), account = document.createElement('section');
   identity.className = account.className = 'neiroot-step';
@@ -247,4 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const identityError = identity.querySelector('[aria-invalid="true"],.pf-m-error');
   const accountError = account.querySelector('[aria-invalid="true"],.pf-m-error');
   show(!identityError && accountError ? 1 : 0, false);
+  if (activeInput instanceof HTMLInputElement && !activeInput.closest('[hidden]')) {
+    activeInput.focus({ preventScroll: true });
+  }
 });
