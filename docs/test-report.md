@@ -4,7 +4,7 @@
 
 ## Текущий статус приёмки
 
-4 декабря: пункты 1–7 пройдены. [Сбой регистрации исправлен](test-reports/2026-12-registration-focus.md). [Общая приёмка](work/personal-ecosystem-acceptance.md) · [Сотрудники](test-reports/2026-12-stage1-employees.md) · [Права и Outbox](test-reports/2026-12-stage1-access.md).
+4 декабря: [пункты 1–8 пройдены](test-reports/2026-12-stage1-interface.md). [Сбой регистрации исправлен](test-reports/2026-12-registration-focus.md). [Общая приёмка](work/personal-ecosystem-acceptance.md) · [Сотрудники](test-reports/2026-12-stage1-employees.md) · [Права и Outbox](test-reports/2026-12-stage1-access.md).
 
 
 ### Приёмка шага 5

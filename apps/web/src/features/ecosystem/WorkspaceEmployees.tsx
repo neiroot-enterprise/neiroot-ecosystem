@@ -27,29 +27,26 @@ export function WorkspaceEmployees({ enterpriseId, employeeId, subject }: { ente
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  if (access.isPending) return <Busy />;
+  if (access.isPending) return <div className={!employeeId ? "p-4" : undefined}><Busy /></div>;
   if (access.error instanceof APIError && access.error.code === "onboarding_required") {
     return <Navigate to="/ecosystem/structure" replace />;
   }
   if (access.error || !access.data) {
-    return <div className="space-y-3"><ErrorMessage error={access.error} /><Button variant="outline" onClick={() => void access.refetch()}>Повторить</Button></div>;
+    return <div className={!employeeId ? "space-y-3 p-4" : "space-y-3"}><ErrorMessage error={access.error} /><Button variant="outline" onClick={() => void access.refetch()}>Повторить</Button></div>;
   }
   const { name, role, archived, employeeId: own } = access.data;
   const tenant: EmployeeScope = { ...scope, name, role, archived };
   if (role === "user" && !employeeId && own) return <Navigate to={`${page}/${own}`} replace />;
   return (
     <>
-      {!employeeId && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {employeeId === "new" ? <CreateEmployee tenant={tenant} onDirty={setDirty} />
+        : employeeId ? <EmployeeCard key={employeeId} tenant={tenant} id={employeeId} onDirty={setDirty} />
+        : <Employees tenant={tenant} toolbar={<div className="flex flex-wrap items-center justify-between gap-3">
           <Link className={buttonVariants({ variant: "ghost" })} to={role === "owner" ? `/ecosystem/businesses/${enterpriseId}` : "/ecosystem/employees"}>
             {role === "owner" ? "К карточке предприятия" : "К списку сотрудников"}
           </Link>
           {role === "owner" && !archived && <AssignOwner tenant={tenant} />}
-        </div>
-      )}
-      {employeeId === "new" ? <CreateEmployee tenant={tenant} onDirty={setDirty} />
-        : employeeId ? <EmployeeCard key={employeeId} tenant={tenant} id={employeeId} onDirty={setDirty} />
-        : <Employees tenant={tenant} />}
+        </div>} />}
       <EmployeeConfirmationSheet
         open={blocker.state === "blocked"}
         onOpenChange={open => { if (!open && blocker.state === "blocked") blocker.reset(); }}

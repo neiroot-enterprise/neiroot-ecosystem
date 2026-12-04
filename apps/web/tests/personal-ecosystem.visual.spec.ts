@@ -78,7 +78,9 @@ test("the default site uses the v2 session and opens the personal structure", as
   }
   await sidebar.getByRole("link", { name: "Сотрудники" }).click();
   await expect(page.getByRole("heading", { name: "Сотрудники", exact: true, level: 1 })).toBeVisible();
+  await expect(page.getByText("Сотрудники доступных вам предприятий.", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Пока нет сотрудников", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(await page.evaluate(() => innerHeight));
 
   await page.getByRole("link", { name: "Настройки личной экосистемы" }).click();
   await input.fill("Обновлённое название");
