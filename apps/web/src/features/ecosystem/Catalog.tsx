@@ -3,12 +3,12 @@ import { TableColumnMenu, useTableColumns } from '@/shared/ui/table-column-menu'
 import { ListHeader } from '@/shared/ui/list-header';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { ListPagination } from '@/shared/ui/list-pagination';
-import {useEffect,useRef,useState,type CSSProperties,type DragEvent} from 'react';
+import {useEffect,useRef,useState,type CSSProperties,type PointerEvent} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {Link,Navigate,useLocation,useNavigate} from 'react-router-dom';
 import {api,APIError,canManage,type Tenant,type EmployeeList} from '../../shared/api/client';
 import {CatalogButton, CatalogInput, CatalogPanel, CatalogModal as Modal} from './catalog-ui';
-import {ChevronDown, ChevronRight, GripVertical} from 'lucide-react';
+import {ChevronDown, ChevronRight} from 'lucide-react';
 import './catalog.css';
 import {Table, TableHeader, TableBody, TableRow, TableHead, TableCell} from '@/shared/ui/table';
 import {Badge} from '@/shared/ui/badge';
@@ -229,25 +229,75 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
  const query=useData<ItemList>(tenant,`/businesses/${business.id}/departments?status=all`),action=useAction(tenant);
  useEffect(()=>{setStatus(business.archived?'all':'active')},[business.archived]);
  const all=query.data?.items||[],byId=new Map(all.map(d=>[d.id,d])),manage=canManage(tenant.role)&&!business.archived;
- const {rows,ordered}=departmentRows(all,status,collapsed);
+ const[preview,setPreview]=useState<Item[]|null>(null);
+ const hold=useRef<(()=>void)|null>(null), suppressClick=useRef(0);
+ useEffect(()=>()=>hold.current?.(),[business.id,status]);
+ const displayedCollapsed=dragging?new Set(collapsed).add(dragging):collapsed;
+ const {rows,ordered}=departmentRows(preview||all,status,displayedCollapsed);
  const siblings=(d:Item)=>ordered(d.parentId||null).filter(x=>!x.effectiveArchived);
  const move=async(d:Item,parentId:string|null,beforeId:string|null)=>{await action.mutateAsync({path:`/businesses/${business.id}/departments/${d.id}/move`,data:{parentId,beforeId}});setNotice(`Отдел «${d.name}» перемещён`)};
  const attempt=(work:()=>Promise<unknown>)=>{void work().catch(()=>{/* Mutation error remains visible until the next attempt. */})};
- const dropAt=(event:DragEvent<HTMLElement>,target:Item)=>{
-  event.preventDefault();event.stopPropagation();const source=byId.get(event.dataTransfer.getData('text/plain')||dragging);setDrop(undefined);setDragging('');if(!source||source.id===target.id)return;
-  const rect=event.currentTarget.getBoundingClientRect(),fraction=(event.clientY-rect.top)/rect.height;
-  const peers=siblings(target),index=peers.findIndex(d=>d.id===target.id);
-  attempt(()=>move(source,fraction<.25||fraction>.75?target.parentId||null:target.id,fraction<.25?target.id:fraction>.75?peers[index+1]?.id||null:null));
+ const isWithin=(id:string,parent:string)=>{const seen=new Set<string>();let current:string|null|undefined=id;while(current&&!seen.has(current)){if(current===parent)return true;seen.add(current);current=byId.get(current)?.parentId}return false};
+ const holdRow=(event:PointerEvent<HTMLElement>,source:Item)=>{
+  if(event.button!==0||!event.isPrimary||!manage||source.effectiveArchived||action.isPending||(event.target as HTMLElement).closest('button,a,input'))return;
+  hold.current?.();
+  const row=event.currentTarget,node=row.closest<HTMLElement>('.department-node')!,tree=node.parentElement!;
+  const x=event.clientX,y=event.clientY,rect=row.getBoundingClientRect();
+  let active=false,ghost:HTMLElement|null=null,destination:{parentId:string|null;beforeId:string|null}|null=null;
+  let latest=all,lastTarget='';
+  const style=document.createElement('style');style.textContent='*{cursor:grabbing!important;user-select:none!important}';
+  const cleanup=()=>{clearTimeout(timer);window.removeEventListener('pointermove',moving);window.removeEventListener('pointerup',released);window.removeEventListener('pointercancel',cancel);window.removeEventListener('keydown',key);window.removeEventListener('blur',cancel);window.removeEventListener('touchmove',touch);ghost?.remove();style.remove();hold.current=null};
+  const finish=(commit:boolean)=>{cleanup();if(!active)return;suppressClick.current=Date.now()+400;setDragging('');setDrop(undefined);if(commit&&destination&&(destination.parentId!==(source.parentId||null)||latest.some(d=>d.position!==byId.get(d.id)?.position)))attempt(()=>move(source,destination!.parentId,destination!.beforeId).finally(()=>setPreview(null)));else setPreview(null)};
+  const cancel=()=>finish(false),key=(e:globalThis.KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();cancel()}},touch=(e:TouchEvent)=>{if(active)e.preventDefault()};
+  const released=(e:globalThis.PointerEvent)=>{if(e.pointerId===event.pointerId)finish(true)};
+  const moving=(e:globalThis.PointerEvent)=>{
+   if(e.pointerId!==event.pointerId)return;
+   if(!active){if(Math.hypot(e.clientX-x,e.clientY-y)>8)cleanup();return}
+   e.preventDefault();if(ghost){ghost.style.left=`${rect.left+e.clientX-x}px`;ghost.style.top=`${rect.top+e.clientY-y}px`}
+   const viewport=tree.closest<HTMLElement>('.department-tree-scroll');if(viewport){const bounds=viewport.getBoundingClientRect();if(e.clientY<bounds.top+32)viewport.scrollBy(0,-8);else if(e.clientY>bounds.bottom-32)viewport.scrollBy(0,8)}
+   if(e.clientY<70)window.scrollBy(0,-8);else if(e.clientY>innerHeight-70)window.scrollBy(0,8);
+   // Use layout boxes: animated transforms must not move the drop zones.
+   const area=tree.getBoundingClientRect();
+   if(e.clientX<area.left||e.clientX>area.right||e.clientY<area.top||e.clientY>area.bottom){setDrop(undefined);destination=null;lastTarget='';return}
+   const boxes=[...tree.querySelectorAll<HTMLElement>('[data-department-id]')].map(el=>({el,top:el.parentElement!.getBoundingClientRect().top+el.offsetTop,height:el.offsetHeight}));
+   const under=boxes.find(box=>e.clientY>=box.top&&e.clientY<=box.top+box.height);
+   // The empty source row represents the already selected insertion position.
+   if(under&&isWithin(under.el.dataset.departmentId!,source.id))return;
+   const candidates=boxes.filter(box=>!isWithin(box.el.dataset.departmentId!,source.id)&&!byId.get(box.el.dataset.departmentId!)?.effectiveArchived);
+   const hit=under||candidates.reduce<(typeof boxes)[number]|undefined>((best,box)=>{const distance=Math.max(box.top-e.clientY,e.clientY-box.top-box.height,0);const previous=best?Math.max(best.top-e.clientY,e.clientY-best.top-best.height,0):Infinity;return distance<previous?box:best},undefined);
+   const item=hit?byId.get(hit.el.dataset.departmentId!):undefined;
+   if(!hit||!item||item.effectiveArchived)return;
+   const f=(e.clientY-hit.top)/hit.height,zone=f<.25?'before':f>.75?'after':'inside';
+   const signature=item.id+zone;if(signature===lastTarget)return;lastTarget=signature;
+   const parentId=zone==='inside'?item.id:(latest.find(d=>d.id===item.id)?.parentId||null);
+   if(parentId&&isWithin(parentId,source.id))return;
+   const peers=latest.filter(d=>(d.parentId||null)===parentId&&d.id!==source.id).sort((a,b)=>a.position-b.position);
+   const index=zone==='inside'?peers.length:peers.findIndex(d=>d.id===item.id)+(zone==='after'?1:0);
+   const beforeId=peers[index]?.id||null;destination={parentId,beforeId};
+   const ids=peers.map(d=>d.id);ids.splice(index,0,source.id);
+   latest=all.map(d=>d.id===source.id?{...d,parentId,position:index}:ids.includes(d.id)?{...d,position:ids.indexOf(d.id)}:d);
+   const before=new Map([...tree.querySelectorAll<HTMLElement>('[data-department-id]')].map(el=>[el.dataset.departmentId,el.getBoundingClientRect().top]));
+   setPreview(latest);setDrop({id:item.id,zone:zone==='inside'?'inside':'preview'});
+   requestAnimationFrame(()=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(const el of tree.querySelectorAll<HTMLElement>('[data-department-id]')){const old=before.get(el.dataset.departmentId);if(old!==undefined){const delta=old-el.getBoundingClientRect().top;if(delta)el.animate([{transform:`translateY(${delta}px)`},{transform:'translateY(0)'}],{duration:160,easing:'ease-out'})}}});
+  };
+  const timer=window.setTimeout(()=>{
+   active=true;window.getSelection()?.removeAllRanges();setDragging(source.id);suppressClick.current=Infinity;document.head.append(style);
+   ghost=document.createElement('div');ghost.setAttribute('aria-hidden','true');ghost.inert=true;
+   for(const el of tree.querySelectorAll<HTMLElement>('.department-node')){const candidate=el.querySelector<HTMLElement>('[data-department-id]');if(candidate?.dataset.departmentId===source.id){const clone=candidate.cloneNode(true) as HTMLElement;clone.removeAttribute('data-department-id');const toggle=clone.querySelector<HTMLElement>('[aria-expanded]');if(toggle?.getAttribute('aria-expanded')==='true'){toggle.setAttribute('aria-expanded','false');const icon=toggle.querySelector<SVGElement>('svg');if(icon)icon.style.transform='rotate(-90deg)'}clone.style.marginInlineStart=`${candidate.getBoundingClientRect().left-rect.left}px`;clone.style.minWidth='0';ghost.append(clone)}}
+   Object.assign(ghost.style,{position:'fixed',left:`${rect.left}px`,top:`${rect.top}px`,width:`${rect.width}px`,pointerEvents:'none',zIndex:'100',borderRadius:'8px',boxShadow:'0 8px 24px #0003',outline:'2px solid var(--primary)',background:'var(--card)',color:'var(--foreground)'});ghost.className='enterprise-ui department-drag-preview';document.body.append(ghost);
+  },500);
+  window.addEventListener('pointermove',moving,{passive:false});window.addEventListener('pointerup',released);window.addEventListener('pointercancel',cancel);window.addEventListener('keydown',key);window.addEventListener('blur',cancel);window.addEventListener('touchmove',touch,{passive:false});hold.current=cancel;
  };
- return <CatalogPanel className="panel catalog-panel"><div className="catalog-toolbar"><h2>Отделы {business.name}</h2><ArchiveFilter value={status} onChange={setStatus}/>{manage&&<CatalogButton className="button primary" onClick={()=>setDialog({type:'create'})}>Добавить отдел</CatalogButton>}</div><p className="field-help">Перетащите за маркер ↕: верх строки — перед отделом, середина — внутрь, низ — после. Те же действия доступны в меню.</p>
+ return <CatalogPanel className="panel catalog-panel"><div className="catalog-toolbar"><h2>Отделы {business.name}</h2><ArchiveFilter value={status} onChange={setStatus}/>{manage&&<CatalogButton className="button primary" onClick={()=>setDialog({type:'create'})}>Добавить отдел</CatalogButton>}</div><p className="field-help">Удерживайте строку полсекунды и перетащите: верх строки — перед отделом, середина — внутрь, низ — после. Те же действия доступны в меню.</p>
  <QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={action.error}/>{notice&&<p role="status" className="success-note">{notice}</p>}
- {query.isPending?<Busy/>:!rows.length?<p className="empty">{status==='archived'?'В архиве нет отделов':'Отделов пока нет'}</p>:<div className="department-tree-scroll" role="region" aria-label="Дерево отделов" tabIndex={0}><ul className="department-tree" aria-label="Иерархия отделов" style={{'--max-depth':rows.reduce((max,row)=>Math.max(max,row.depth),0)} as CSSProperties}>{rows.map(({item:d,depth,last,guides,hasChildren,hiddenParentPath})=>{
+ {query.isPending?<Busy/>:!rows.length?<p className="empty">{status==='archived'?'В архиве нет отделов':'Отделов пока нет'}</p>:<div className="department-tree-scroll" role="region" aria-label="Дерево отделов" tabIndex={0}><ul className="department-tree" aria-label="Иерархия отделов" style={{'--max-depth':rows.reduce((max,row)=>Math.max(max,row.depth),0),paddingBottom:dragging?'3.5rem':undefined} as CSSProperties}>{rows.map(({item:d,depth,last,guides,hasChildren,hiddenParentPath})=>{
  const active=manage&&!d.effectiveArchived,peers=siblings(d),index=peers.findIndex(x=>x.id===d.id),parent=d.parentId?byId.get(d.parentId):undefined;
- return <li key={d.id} className="department-node" style={{'--depth':depth} as CSSProperties}>
+ return <li key={d.id} className={`department-node ${dragging&&isWithin(d.id,dragging)?'opacity-0':''}`} style={{'--depth':depth} as CSSProperties}>
  {guides.map(level=><span key={level} className="department-guide" aria-hidden="true" style={{'--guide-level':level} as CSSProperties}/>)}
  {depth>0&&<span className={`department-branch${last?' last':''}`} aria-hidden="true"/>}{hasChildren&&<span className="department-stem" aria-hidden="true"/>}
- <div className={`department-row ${drop?.id===d.id?'drop-'+drop.zone:''}`} onDragOver={event=>{if(active){event.preventDefault();const rect=event.currentTarget.getBoundingClientRect(),f=(event.clientY-rect.top)/rect.height;setDrop({id:d.id,zone:f<.25?'before':f>.75?'after':'inside'})}}} onDrop={event=>{if(active)dropAt(event,d)}}>
- <div className="department-title"><CatalogButton className="icon-button" aria-label={`${collapsed.has(d.id)?'Развернуть':'Свернуть'} ${d.name}`} aria-expanded={!collapsed.has(d.id)} disabled={!ordered(d.id).length} onClick={()=>setCollapsed(old=>{const next=new Set(old);next.has(d.id)?next.delete(d.id):next.add(d.id);return next})}>{collapsed.has(d.id)?<ChevronRight size={16}/>:<ChevronDown size={16}/>}</CatalogButton>{active&&<span className="drag-handle" title="Перетащить отдел" draggable onDragStart={event=>{setDragging(d.id);event.dataTransfer.setData('text/plain',d.id);event.dataTransfer.effectAllowed='move'}} onDragEnd={()=>{setDragging('');setDrop(undefined)}} aria-hidden="true"><GripVertical size={16}/></span>}<strong>{d.name}</strong>{d.effectiveArchived&&<span className="status pending">Архив</span>}
+ <div data-department-id={d.id} className={`department-row ${drop?.id===d.id?'drop-'+drop.zone:''}`} onPointerDown={event=>holdRow(event,d)} onContextMenu={event=>{if(active)event.preventDefault()}} onClickCapture={event=>{if(Date.now()<suppressClick.current){event.preventDefault();event.stopPropagation()}}}>
+
+ <div className="department-title"><CatalogButton className="icon-button" aria-label={`${displayedCollapsed.has(d.id)?'Развернуть':'Свернуть'} ${d.name}`} aria-expanded={!displayedCollapsed.has(d.id)} disabled={!ordered(d.id).length} onClick={()=>setCollapsed(old=>{const next=new Set(old);next.has(d.id)?next.delete(d.id):next.add(d.id);return next})}>{displayedCollapsed.has(d.id)?<ChevronRight size={16}/>:<ChevronDown size={16}/>}</CatalogButton><strong>{d.name}</strong>{d.effectiveArchived&&<span className="status pending">Архив</span>}
  <ActionsMenu label={`Действия отдела ${d.name}`} actions={[
  ...(tenant.version==='v2'?[]:[{label:'Сотрудники',onSelect:()=>setDialog({type:'employees',item:d})}]),
  ...(active?[

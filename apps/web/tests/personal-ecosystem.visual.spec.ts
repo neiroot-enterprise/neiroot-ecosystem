@@ -362,3 +362,70 @@ test("holding a navigation row reorders it without following the link", async ({
   await page.mouse.up();
   await expect(page.locator('.navigation-drag-preview')).toHaveCount(0);
 });
+
+for (const width of [1280, 390]) test(`departments move by holding the row at ${width}px`, async ({ page }, testInfo) => {
+  await page.setViewportSize({ width, height: 900 });
+  await mockSession(page, () => "Тестовая экосистема");
+  await page.route("**/api/v2/me/ecosystem/name", route => route.fulfill({ json: {name:"Тестовая экосистема"} }));
+  let items = [
+    { id: 'a', name: 'Отдел А', parentId: null as string | null, position: 0, archived: false, effectiveArchived: false },
+    { id: 'child', name: 'Подотдел А', parentId: 'a', position: 0, archived: false, effectiveArchived: false },
+    { id: 'd', name: 'Отдел Г', parentId: null as string | null, position: 3, archived: false, effectiveArchived: false },
+    { id: 'e', name: 'Отдел Д', parentId: null as string | null, position: 4, archived: false, effectiveArchived: false },
+    { id: 'c', name: 'Отдел В', parentId: null as string | null, position: 2, archived: false, effectiveArchived: false },
+    { id: 'b', name: 'Отдел Б', parentId: null as string | null, position: 1, archived: false, effectiveArchived: false },
+  ];
+  const moves: {parentId:string|null;beforeId:string|null}[] = [];
+  let fail = false;
+  await page.route('**/api/v2/enterprises/a0000000-0000-0000-0000-000000000001', route => route.fulfill({ json: {id:'a0000000-0000-0000-0000-000000000001',name:'Мастерская',archived:false} }));
+  await page.route('**/api/v2/enterprises/a0000000-0000-0000-0000-000000000001/departments?*', route => route.fulfill({ json: {items} }));
+  await page.route('**/api/v2/enterprises/a0000000-0000-0000-0000-000000000001/departments/*/move', route => {
+    const data = route.request().postDataJSON(); moves.push(data);
+    if (fail) return route.fulfill({status:503,json:{code:'unavailable',message:'Не удалось переместить отдел.'}});
+    const id = route.request().url().split('/').at(-2)!;
+    const peers = items.filter(item => item.parentId === data.parentId && item.id !== id).sort((a,b) => a.position-b.position);
+    const index = data.beforeId ? peers.findIndex(item => item.id === data.beforeId) : peers.length;
+    const ids = peers.map(item=>item.id); ids.splice(index,0,id);
+    items = items.map(item => item.id === id ? {...item,parentId:data.parentId,position:index} : ids.includes(item.id) ? {...item,position:ids.indexOf(item.id)} : item);
+    return route.fulfill({json:{}});
+  });
+  await page.goto('/ecosystem/businesses/a0000000-0000-0000-0000-000000000001');
+  if(width===390) await page.getByRole('button',{name:'Включить тёмную тему'}).click();
+  const touch=width===390?await page.context().newCDPSession(page):null;
+  if(touch)await touch.send('Emulation.setTouchEmulationEnabled',{enabled:true});
+  const row = (id:string) => page.locator(`[data-department-id="${id}"]`);
+  const drag = async (id:string,to:string,fraction:number,cancel=false) => {
+    await row(id).scrollIntoViewIfNeeded();
+    const source=(await row(id).boundingBox())!;
+    if(touch)await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:source.x+source.width/2,y:source.y+source.height/2}]});else{await page.mouse.move(source.x+source.width/2,source.y+source.height/2);await page.mouse.down();}
+    await expect(page.locator('.department-drag-preview')).toBeVisible();
+    await expect(page.locator('.department-drag-preview .department-row')).toHaveCount(1);
+    if(id==='a')await expect(row('child')).toHaveCount(0);
+    const target=(await row(to).boundingBox())!;
+    if(touch)await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:target.x+target.width/2,y:target.y+target.height*fraction}]});else await page.mouse.move(target.x+target.width/2,target.y+target.height*fraction);
+    await page.waitForTimeout(180);
+    if(fraction>1){for(const delta of [1,-1,2]){const point={x:target.x+target.width/2,y:target.y+target.height*fraction+delta};if(touch)await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point]});else await page.mouse.move(point.x,point.y);}}
+    await page.screenshot({path:testInfo.outputPath('department-drag.png')});
+    if(cancel)await page.keyboard.press('Escape');
+    if(touch)await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});else await page.mouse.up();await expect(page.locator('.department-drag-preview')).toHaveCount(0);
+  };
+  await drag('b','a',.1);
+  await expect.poll(()=>moves.length).toBe(1);expect(moves[0]).toEqual({parentId:null,beforeId:'a'});
+  await drag('b','a',.5);
+  await expect.poll(()=>moves.length).toBe(2);expect(moves[1]).toEqual({parentId:'a',beforeId:null});
+  await expect.poll(()=>items.find(item=>item.id==='b')?.parentId).toBe('a');
+  await drag('a','a',.5,true);expect(moves).toHaveLength(2);await expect(row('child')).toBeVisible();
+  await drag('a','c',.9);await expect.poll(()=>moves.length).toBe(3);await expect(row('child')).toBeVisible();await expect(row('b')).toBeVisible();
+  fail=true;await drag('b','a',.1);
+  await expect(page.getByRole('alert')).toContainText('Не удалось переместить отдел.');
+  expect(items.find(item=>item.id==='b')?.parentId).toBe('a');
+  await page.waitForTimeout(450);
+  await row('a').getByRole('button',{name:'Свернуть Отдел А',exact:true}).click();
+  await expect(row('child')).toHaveCount(0);
+  await drag('a','a',.5,true);await expect(row('child')).toHaveCount(0);
+  fail=false;
+  await drag('a','d',1.05);expect(moves.at(-1)).toEqual({parentId:null,beforeId:'e'});
+  await expect.poll(()=>items.find(item=>item.id==='a')?.position).toBe(2);
+  await drag('a','e',1.5);expect(moves.at(-1)).toEqual({parentId:null,beforeId:null});
+  await expect.poll(()=>items.find(item=>item.id==='a')?.position).toBe(3);
+});
