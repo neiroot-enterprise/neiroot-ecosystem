@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, GripVertical, TriangleAlert } from "lucide-react";
@@ -67,6 +67,7 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
   const scrollSpeed = useRef(0);
   const scrollElement = useRef<HTMLElement | null>(null);
   const mounted = useRef(true);
+  const cancelPointer = useRef<(() => void) | null>(null);
   const preferences = query.data ?? defaults;
   const available = (list: string) => list === "modules" ? defaults.modules : defaultSections[list];
   const order = (list: string): string[] => {
@@ -74,15 +75,15 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
     if (overrides[list]) return overrides[list];
     return completeOrder(list === "modules" ? preferences.modules : preferences.sections[list], available(list));
   };
-  const enabled = Boolean(base) && !isMobile && query.isSuccess && !query.isFetching;
+  const enabled = Boolean(base) && query.isSuccess && !query.isFetching;
   const stopScroll = () => { cancelAnimationFrame(scrollFrame.current); scrollFrame.current = 0; scrollSpeed.current = 0; };
   const changeTransfer = (next: Transfer | null) => { transferRef.current = next; setTransfer(next); };
   useEffect(() => { if (selectedId) setOpenModule(selectedId); }, [selectedId, sectionId]);
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; cancelAnimationFrame(scrollFrame.current); transferRef.current = null; };
+    return () => { mounted.current = false; cancelPointer.current?.(); cancelAnimationFrame(scrollFrame.current); transferRef.current = null; };
   }, []);
-  useEffect(() => { changeTransfer(null); stopScroll(); }, [isMobile, compact, selectedId, sectionId]);
+  useEffect(() => { cancelPointer.current?.(); changeTransfer(null); stopScroll(); }, [isMobile, compact, selectedId, sectionId]);
 
   const save = async (list: string, items: string[]) => {
     if (!base || pendingRef.current.has(list)) return;
@@ -154,40 +155,71 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
     }
   };
   const source = (list: string, id: string, name: string) => ({
-    draggable: enabled && !pending.has(list),
+    draggable: false,
+    onContextMenu: (event: MouseEvent) => { if (enabled) event.preventDefault(); },
     "aria-describedby": enabled ? "navigation-move-help" : undefined,
     onKeyDown: (event: KeyboardEvent) => keyboard(event, list, id, name),
-    onDragStart: (event: DragEvent) => {
-      event.stopPropagation();
-      if (!begin(list, id, name, false)) { event.preventDefault(); return; }
-      event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData("application/x-neiroot-navigation", `${list}:${id}`);
-      suppressedSource.current = { list, id };
-      suppressionUntil.current = Infinity;
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      if (event.button !== 0 || !event.isPrimary || !enabled || pendingRef.current.has(list) || transferRef.current) return;
+      if ((event.target as HTMLElement).closest('[data-sidebar="menu-action"]')) return;
+      cancelPointer.current?.();
+      const x = event.clientX, y = event.clientY;
+      const row = event.currentTarget.closest<HTMLElement>(`[data-nav-list="${list}"][data-nav-id="${id}"]`);
+      if (!row) return;
+      let active = false, ghost: HTMLElement | null = null;
+      const bounds = row.getBoundingClientRect();
+      const oldCursor = document.body.style.cursor, oldSelect = document.body.style.userSelect;
+      const dragStyle = document.createElement('style');
+      dragStyle.textContent = '* { cursor: grabbing !important; }';
+      const touchMove = (e: TouchEvent) => { if (active) e.preventDefault(); };
+      const cleanup = () => {
+        clearTimeout(timer); window.removeEventListener('pointermove', moving); window.removeEventListener('pointerup', released);
+        window.removeEventListener('pointercancel', cancelled); window.removeEventListener('keydown', escape); window.removeEventListener('blur', cancelled);
+        window.removeEventListener('touchmove', touchMove); dragStyle.remove(); ghost?.remove(); document.body.style.cursor = oldCursor; document.body.style.userSelect = oldSelect;
+        cancelPointer.current = null;
+      };
+      const done = (commit: boolean) => { cleanup(); if (active) { suppressionUntil.current = Date.now() + 400; finish(commit); } };
+      const cancelled = () => done(false);
+      const released = (e: globalThis.PointerEvent) => { if (e.pointerId === event.pointerId) done(active); };
+      const escape = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); done(false); } };
+      const moving = (e: globalThis.PointerEvent) => {
+        if (e.pointerId !== event.pointerId) return;
+        if (!active) { if (Math.hypot(e.clientX-x,e.clientY-y)>8) cleanup(); return; }
+        e.preventDefault();
+        if (ghost) { ghost.style.left = `${bounds.left+e.clientX-x}px`; ghost.style.top = `${bounds.top+e.clientY-y}px`; }
+        scroll(e);
+        const current = transferRef.current;
+        if (!current) return;
+        const rows = [...(menuRef.current?.querySelectorAll<HTMLElement>(`[data-nav-list="${list}"]`) ?? [])];
+        const others = rows.filter(el => el.dataset.navId !== id);
+        const index = others.filter(el => { const r=el.getBoundingClientRect(); return e.clientY > r.top+r.height/2; }).length;
+        const items = move(current.items,id,index);
+        if (items.join() !== current.items.join()) {
+          const before = new Map(rows.map(el=>[el.dataset.navId,el.getBoundingClientRect().top]));
+          changeTransfer({...current,items});
+          requestAnimationFrame(()=> { for (const el of rows) { const delta=(before.get(el.dataset.navId) ?? 0)-el.getBoundingClientRect().top; if(delta && !matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{transform:`translateY(${delta}px)`},{transform:'translateY(0)'}],{duration:160,easing:'ease-out'}); } });
+        }
+      };
+      const timer = window.setTimeout(()=> {
+        if (!begin(list,id,name,false)) { cleanup(); return; }
+        active = true; document.head.append(dragStyle); suppressedSource.current={list,id}; suppressionUntil.current=Infinity;
+        ghost = row.cloneNode(true) as HTMLElement;
+        ghost.removeAttribute('id'); ghost.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+        ghost.setAttribute('aria-hidden','true'); ghost.inert=true;
+        Object.assign(ghost.style,{position:'fixed',left:`${bounds.left}px`,top:`${bounds.top}px`,width:`${bounds.width}px`,height:`${bounds.height}px`,pointerEvents:'none',zIndex:'100',listStyle:'none',background:'var(--sidebar)',color:'var(--sidebar-foreground)',borderRadius:'8px',boxShadow:'0 8px 24px #0003',opacity:'0.95'});
+        ghost.classList.add('navigation-drag-preview'); document.body.append(ghost);
+        document.body.style.cursor='grabbing'; document.body.style.userSelect='none';
+      },500);
+      window.addEventListener('touchmove',touchMove,{passive:false}); window.addEventListener('pointermove',moving,{passive:false}); window.addEventListener('pointerup',released);
+      window.addEventListener('pointercancel',cancelled); window.addEventListener('keydown',escape); window.addEventListener('blur',cancelled);
+      cancelPointer.current=cancelled;
     },
-    onDragEnd: (event: DragEvent) => { event.stopPropagation(); suppressionUntil.current = Date.now() + 250; finish(false); },
   });
   const target = (list: string, id: string) => ({
     "data-nav-list": list,
     "data-nav-id": id,
     "aria-busy": pending.has(list),
-    onDragOver: (event: DragEvent<HTMLElement>) => {
-      const current = transferRef.current;
-      if (!current || current.keyboard || current.list !== list) return;
-      event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "move";
-      if (current.id !== id) {
-        const bounds = event.currentTarget.getBoundingClientRect();
-        const remaining = current.items.filter(item => item !== current.id);
-        const index = remaining.indexOf(id) + (event.clientY > bounds.top + bounds.height / 2 ? 1 : 0);
-        const items = move(current.items, current.id, index);
-        if (items.join() !== current.items.join()) changeTransfer({ ...current, items });
-      }
-    },
-    onDrop: (event: DragEvent) => {
-      if (transferRef.current?.list !== list || transferRef.current.keyboard) return;
-      event.preventDefault(); event.stopPropagation(); suppressionUntil.current = Date.now() + 250; finish(true);
-    },
-    className: transfer?.list === list && transfer.id === id ? "outline outline-2 outline-primary outline-offset-1 rounded-md bg-sidebar-accent" : undefined,
+    className: transfer?.list === list && transfer.id === id ? (transfer.keyboard ? "outline outline-2 outline-primary outline-offset-1 rounded-md bg-sidebar-accent" : "opacity-0") : undefined,
   });
   const handle = (list: string, id: string, name: string) => base && !isMobile && (
     <Button variant="ghost" size="icon-xs" type="button" disabled={!enabled || pending.has(list)} focusableWhenDisabled={pending.has(list)}
@@ -198,7 +230,7 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
       <GripVertical className="size-3.5" />
     </Button>
   );
-  const scroll = (event: DragEvent) => {
+  const scroll = (event: { clientY: number }) => {
     if (!transferRef.current || transferRef.current.keyboard) return;
     const element = menuRef.current?.closest<HTMLElement>('[data-slot="sidebar-content"]');
     if (!element) return;
@@ -220,8 +252,7 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
       {error || "Не удалось загрузить личный порядок меню."}
       {query.isError && <Button variant="link" size="xs" onClick={() => void query.refetch()}>Повторить</Button>}
     </div>}
-    <SidebarMenu ref={menuRef} className="gap-px" aria-label="Модули" onDragOverCapture={scroll}
-      onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) stopScroll(); }}
+    <SidebarMenu ref={menuRef} className="gap-px" aria-label="Модули"
       onClickCapture={event => {
         const source = suppressedSource.current;
         if (!source || Date.now() >= suppressionUntil.current) return;
@@ -235,7 +266,7 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
         return <SidebarMenuItem key={id} {...target("modules", id)}>
           <Collapsible open={open} onOpenChange={next => { if (!transferRef.current) setOpenModule(next ? id : ""); }}>
             <SidebarMenuButton tooltip={module.name} data-module-button={id} isActive={id === selectedId}
-              {...(compact ? source("modules", id, module.name) : {})}
+              {...source("modules", id, module.name)}
               className="pr-14 group-data-[collapsible=icon]:pr-2 group-has-[[data-sidebar=menu-action]:hover]/menu-item:bg-sidebar-accent group-has-[[data-sidebar=menu-action]:hover]/menu-item:text-sidebar-accent-foreground"
               onClick={() => { if (transferRef.current) return; if (compact) { setOpenModule(id); onFollow(`/${id}/${order(id)[0]}`); } else setOpenModule(open ? "" : id); }}>
               <Icon /><span>{module.name}</span>
@@ -250,7 +281,7 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
                 const SectionIcon = sectionIcons[section];
                 const active = selectedId === id && sectionId === section;
                 return <SidebarMenuSubItem key={section} {...target(id, section)}>
-                  <SidebarMenuSubButton isActive={active} aria-current={active ? "page" : undefined}
+                  <SidebarMenuSubButton {...source(id, section, name)} isActive={active} aria-current={active ? "page" : undefined}
                     className={tenantId ? "md:pr-6" : cn("h-auto min-h-7 py-1 [&>span:last-child]:whitespace-normal!", personalNavigation && !isMobile && "pr-6")}
                     render={<Link to={`/${id}/${section}`} draggable={false} onClick={() => { if (isMobile) setOpenMobile(false); }} />}>
                     <SectionIcon /><span>{name}</span>

@@ -329,3 +329,36 @@ test("v2 menu keeps navigation usable when loading or saving the personal order 
   await expect(page).toHaveURL(/\/ecosystem\/businesses$/);
   await expect(handle).toBeFocused();
 });
+
+test("holding a navigation row reorders it without following the link", async ({ page }) => {
+  await mockSession(page, () => "Тестовая экосистема");
+  let saved: string[] | undefined;
+  await page.route("**/api/v2/me/navigation/modules/ecosystem/sections", route => {
+    saved = route.request().postDataJSON().items;
+    return route.fulfill({ json: { items: saved } });
+  });
+  await page.goto("/ecosystem/structure");
+  const row = page.getByRole("list", { name: "Модули", exact: true }).locator('[data-nav-list="ecosystem"][data-nav-id="businesses"]');
+  const next = page.getByRole("list", { name: "Модули", exact: true }).locator('[data-nav-list="ecosystem"][data-nav-id="employees"]');
+  const source = (await row.boundingBox())!;
+  const target = (await next.boundingBox())!;
+  await page.mouse.move(source.x + 30, source.y + source.height / 2);
+  await page.mouse.down();
+  await expect(page.locator('.navigation-drag-preview')).toBeVisible();
+  await expect(row).toHaveCSS('opacity', '0');
+  await page.mouse.move(target.x + 30, target.y + target.height - 1, { steps: 5 });
+  await expect.poll(() => page.getByRole("list", { name: "Модули", exact: true }).locator('[data-nav-list="ecosystem"]').evaluateAll(rows => rows.map(row => row.getAttribute('data-nav-id')))).toEqual([
+    "structure", "employees", "businesses", "organizations", "contracts", "counterparties", "partners",
+  ]);
+  await page.mouse.up();
+  await expect.poll(() => saved).toEqual(["structure", "employees", "businesses", "organizations", "contracts", "counterparties", "partners"]);
+  await expect(page).toHaveURL(/\/ecosystem\/structure$/);
+  await expect(page.locator('.navigation-drag-preview')).toHaveCount(0);
+  const moved = (await row.boundingBox())!;
+  await page.mouse.move(moved.x + 30, moved.y + moved.height / 2);
+  await page.mouse.down();
+  await expect(page.locator('.navigation-drag-preview')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.locator('.navigation-drag-preview')).toHaveCount(0);
+});
