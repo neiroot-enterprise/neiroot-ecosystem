@@ -4,7 +4,7 @@
 
 ## Текущий статус приёмки
 
-4 декабря: [пункты 1–8 пройдены](test-reports/2026-12-stage1-interface.md). [Сбой регистрации исправлен](test-reports/2026-12-registration-focus.md). [Общая приёмка](work/personal-ecosystem-acceptance.md) · [Сотрудники](test-reports/2026-12-stage1-employees.md) · [Права и Outbox](test-reports/2026-12-stage1-access.md).
+4 декабря: [пункты 1–9 пройдены](test-reports/2026-12-stage1-storage.md). [Сбой регистрации исправлен](test-reports/2026-12-registration-focus.md). [Общая приёмка](work/personal-ecosystem-acceptance.md) · [Сотрудники](test-reports/2026-12-stage1-employees.md) · [Права и Outbox](test-reports/2026-12-stage1-access.md).
 
 
 ### Приёмка шага 5
@@ -196,7 +196,7 @@ Playwright подтвердил ответ гостевой сессии v2, о�
 ## Оставшаяся приёмка
 
 1. Повторить весь набор интеграционных бизнес-сценариев в отдельном тестовом Compose project с очисткой синтетических данных.
-2. Проверить сохранность новых бизнес-данных после остановки и старта Docker volume в рамках этой приёмки.
+2. [Сохранность данных подтверждена](test-reports/2026-12-stage1-storage.md).
 3. Выполнить полноценную чистую установку в отдельном проекте без основной конфигурации, пользовательских данных и готового кеша зависимостей, затем пройти браузерный сценарий.
 
 Объём следующей работы — [implementation-plan.md](planning/implementation-plan.md#оставшаяся-приёмка). Конкретные команды и диагностика машины ведутся в .local/.
