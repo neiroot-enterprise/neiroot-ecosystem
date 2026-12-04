@@ -1,17 +1,18 @@
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
-const base='https://localhost:8443';
+import {execFileSync} from 'node:child_process';
+const base=process.env.NEIROOT_TEST_BASE_URL ?? 'https://localhost:8443';
 const password='SyntheticThemeCheck!42';
 async function logout(page:Page){
- const session=await (await page.request.get(base+'/api/v1/session')).json();
+ const session=await (await page.request.get(base+'/api/v2/session')).json();
  const response=await page.request.post(base+'/api/auth/logout',{headers:{Origin:base,'X-CSRF-Token':session.csrfToken}});
  expect(response.status()).toBe(204);
 }
 test('Auth theme: two steps, real registration and phone/email login',async({page})=>{
  test.setTimeout(90000);
  // Keep the realm-scoped provisioning token outside Playwright traces.
- const config=readFileSync('../../.env','utf8');
+ const config=readFileSync(process.env.NEIROOT_TEST_ENV_FILE ?? '../../.env','utf8');
  const secret=config.match(/^KEYCLOAK_PROVISIONER_SECRET=(.+)$/m)?.[1].trim();
  if(!secret)throw new Error('Test provisioning client configuration is missing');
  const auth=await fetch(base+'/auth/realms/neiroot/protocol/openid-connect/token',{method:'POST',body:new URLSearchParams({grant_type:'client_credentials',client_id:'neiroot-provisioner',client_secret:secret})});
@@ -42,10 +43,10 @@ test('Auth theme: two steps, real registration and phone/email login',async({pag
   await expect(page.locator('#username')).toHaveValue(/\+7 \(\d{3}\) \d{3}-\d{2}-\d{2}/);
   await page.screenshot({path:'test-results/registration-step2-desktop.png',fullPage:true});
   await page.getByRole('button',{name:'Зарегистрироваться',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Создайте экосистему'})).toBeVisible();
-  const session=await (await page.request.get(base+'/api/v1/session')).json();
+  await expect(page.getByRole('heading',{name:'Назовите личную экосистему'})).toBeVisible();
+  const session=await (await page.request.get(base+'/api/v2/session')).json();
   expect(session).toMatchObject({
-   fullName:'Тестовая Регистрация Проверка',firstName:'Регистрация',lastName:'Тестовая',tenants:[],
+   fullName:'Тестовая Регистрация Проверка',firstName:'Регистрация',lastName:'Тестовая',authenticated:true,
   });
   await logout(page);
   for(const username of [phone,email]) {
@@ -54,21 +55,28 @@ test('Auth theme: two steps, real registration and phone/email login',async({pag
    try {
     await parallel.goto(base);await expect(parallel.locator('#kc-login')).toBeVisible();
     await page.locator('#username').fill(username);await page.locator('#password').fill(password);await page.locator('#kc-login').click();
-    await expect(page.getByRole('heading',{name:'Создайте экосистему'})).toBeVisible();await logout(page);
+    await expect(page.getByRole('heading',{name:'Назовите личную экосистему'})).toBeVisible();await logout(page);
    } finally {await parallel.close()}
   }
-  // Accounts provisioned with the existing single-name contract must still sign in.
+  // Legacy single-name accounts supply the names required by the current realm.
   const created=await fetch(base+'/auth/admin/realms/neiroot/users',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({username:phone+'1',email:existingEmail,enabled:true,attributes:{full_name:['Тестовый Сотрудник']},credentials:[{type:'password',value:password,temporary:false}]})});
   expect(created.status).toBe(201);
   await page.goto(base);await page.locator('#username').fill(existingEmail);await page.locator('#password').fill(password);await page.locator('#kc-login').click();
-  await expect(page.getByRole('heading',{name:'Создайте экосистему'})).toBeVisible();await logout(page);
+  await expect(page.getByRole('heading',{name:'Обновление информации учетной записи'})).toBeVisible();
+  await page.locator('#lastName').fill('Тестовый');await page.locator('#firstName').fill('Сотрудник');
+  await page.getByRole('button',{name:'Подтвердить',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Назовите личную экосистему'})).toBeVisible();await logout(page);
  } finally {
   const headers={Authorization:`Bearer ${token}`};
   for(const cleanupEmail of [email,existingEmail]) {
   const response=await fetch(base+'/auth/admin/realms/neiroot/users?exact=true&email='+encodeURIComponent(cleanupEmail),{headers});
   if(!response.ok)throw new Error('Test account lookup failed');
   const users=await response.json() as {id:string}[];
-  for(const user of users){const removed=await fetch(base+'/auth/admin/realms/neiroot/users/'+user.id,{method:'DELETE',headers});if(!removed.ok)throw new Error('Test account cleanup failed');}
+  for(const user of users){
+   expect(user.id).toMatch(/^[a-f0-9-]{36}$/);
+   const compose=JSON.parse(process.env.NEIROOT_TEST_COMPOSE_ARGS ?? '["compose"]') as string[];
+   execFileSync('docker',[...compose,'exec','-T','postgres','psql','-U','postgres','-d','core','-v','ON_ERROR_STOP=1'],{cwd:'../..',input:`BEGIN;DELETE FROM settings.account_navigation_orders WHERE subject='${user.id}';DELETE FROM ecosystem.personal_ecosystems WHERE subject='${user.id}';COMMIT;`});
+   const removed=await fetch(base+'/auth/admin/realms/neiroot/users/'+user.id,{method:'DELETE',headers});if(!removed.ok)throw new Error('Test account cleanup failed');}
   }
  }
 });

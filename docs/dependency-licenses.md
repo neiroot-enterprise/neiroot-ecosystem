@@ -1,6 +1,6 @@
 # Версии и лицензии
 
-Реестр получен из package-lock.json и установленного Go module cache; полный граф с npm integrity — [dependency-licenses.json](dependency-licenses.json). Полное обновление: node scripts/update-license-inventory.cjs; NEIROOT_GO задаёт абсолютный путь к Go при необходимости. Пересборка этого Markdown по сохранённому JSON и прямым зависимостям lock-файлов: node scripts/update-license-inventory.cjs --render-only. Этот режим сохраняет JSON и дату сбора реестра (2026-11-12).
+Реестр получен из package-lock.json и установленного Go module cache; полный граф с npm integrity — [dependency-licenses.json](dependency-licenses.json). Полное обновление: node scripts/update-license-inventory.cjs; NEIROOT_GO задаёт абсолютный путь к Go при необходимости. Пересборка этого Markdown по сохранённому JSON и прямым зависимостям lock-файлов: node scripts/update-license-inventory.cjs --render-only. Этот режим сохраняет JSON и дату сбора реестра (2026-12-04).
 
 ## Runtime и инструменты
 
@@ -61,7 +61,7 @@
 | apps/web | dependencies | react | 19.3.0 | MIT |
 | apps/web | dependencies | react-dom | 19.3.0 | MIT |
 | apps/web | dependencies | react-hook-form | 7.89.0 | MIT |
-| apps/web | dependencies | react-router-dom | 7.18.4 | MIT |
+| apps/web | dependencies | react-router-dom | 7.18.7 | MIT |
 | apps/web | dependencies | tw-animate-css | 1.4.0 | MIT |
 | apps/web | dependencies | zod | 4.6.7 | MIT |
 | apps/web | devDependencies | @playwright/test | 1.63.0 | Apache-2.0 |
@@ -70,7 +70,7 @@
 | apps/web | devDependencies | @types/react | 19.3.0 | MIT |
 | apps/web | devDependencies | @types/react-dom | 19.3.0 | MIT |
 | apps/web | devDependencies | @vitejs/plugin-react | 6.1.1 | MIT |
-| apps/web | devDependencies | shadcn | 4.23.0 | MIT |
+| apps/web | devDependencies | shadcn | 4.24.0 | MIT |
 | apps/web | devDependencies | tailwindcss | 4.3.5 | MIT |
 | apps/web | devDependencies | typescript | 7.0.2 | Apache-2.0 |
 | apps/web | devDependencies | vite | 8.3.6 | MIT |

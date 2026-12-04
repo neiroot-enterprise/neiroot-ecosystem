@@ -188,6 +188,8 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
     return <Navigate to={{ pathname: `/${selected.id}/${selected.sections[0][0]}`, search: location.search, hash: location.hash }} replace />;
   }
 
+  const isEmployeeList = employees ? !employees[2]
+    : selected?.id === "ecosystem" && section?.[0] === "employees";
   return (
     <SidebarProvider defaultOpen={sidebarOpen()} className="min-h-svh bg-background text-foreground">
       <AppSidebar personalNavigation me={account} selected={selected} sectionId={sectionId} onLogout={onLogout} />
@@ -198,7 +200,7 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
             {showHeaderName && <span className="truncate">{headerName ?? "Личная экосистема"}</span>}
           </Link>
         </AppHeader>
-        <div className="mx-auto w-full max-w-[1440px] flex-1 p-4">
+        <div className={isEmployeeList ? "min-h-0 w-full flex-1" : "mx-auto w-full max-w-[1440px] flex-1 p-4"}>
           <ErrorMessage error={logoutError} className="mb-4" />
           {path === profilePath ? <ProfilePage account={account} />
             : path === notificationsPath ? <NotificationsPage />

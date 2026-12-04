@@ -20,7 +20,7 @@ export default defineConfig({
     },
     {
       name: "integration",
-      testMatch: "personal-ecosystem.integration.spec.ts",
+      testMatch: ["personal-ecosystem.integration.spec.ts", "auth-theme.spec.ts", "auth-registration.spec.ts"],
       use: { baseURL: process.env.NEIROOT_TEST_BASE_URL ?? "https://localhost:8443", ignoreHTTPSErrors: false },
     },
   ],

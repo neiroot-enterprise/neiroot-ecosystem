@@ -225,11 +225,12 @@ const employeeToggleColumns = [
   { id: "access", label: "Подключение" },
 ];
 
-type EmployeesProps =
+type EmployeesProps = (
   | { tenant: EmployeeScope; directory?: never }
-  | { directory: EmployeeDirectory; tenant?: never };
+  | { directory: EmployeeDirectory; tenant?: never }
+) & { toolbar?: import("react").ReactNode };
 
-export function Employees({ tenant, directory }: EmployeesProps) {
+export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   const page = tenant ? employeePage(tenant) : "/ecosystem/employees";
   const showEnterprise = !!directory;
   const [params, setParams] = useSearchParams();
@@ -355,14 +356,17 @@ export function Employees({ tenant, directory }: EmployeesProps) {
       viewportProps={{ ref: scrollViewport, role: "region", "aria-label": "Прокрутка списка сотрудников" }}
     >
     <section data-employee-list className="space-y-4">
+      {toolbar}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
             Сотрудники
           </h1>
-          {tenant && <p className="mt-1 text-sm text-muted-foreground">
-            Команда {tenant.version === "v2" ? "предприятия" : "экосистемы"} «{tenant.name}»
-          </p>}
+          <p className="mt-1 text-sm text-muted-foreground">
+            {tenant
+              ? `Команда ${tenant.version === "v2" ? "предприятия" : "экосистемы"} «${tenant.name}»`
+              : "Сотрудники доступных вам предприятий."}
+          </p>
         </div>
         {canCreate && (
           <Link className={buttonVariants()} to={`${page}/new`}>
