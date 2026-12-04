@@ -78,7 +78,7 @@ test("the default site uses the v2 session and opens the personal structure", as
   }
   await sidebar.getByRole("link", { name: "Сотрудники" }).click();
   await expect(page.getByRole("heading", { name: "Сотрудники", exact: true, level: 1 })).toBeVisible();
-  await expect(page.getByText("Этот раздел появится на следующем этапе.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Пока нет сотрудников", exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Настройки личной экосистемы" }).click();
   await input.fill("Обновлённое название");
@@ -229,7 +229,7 @@ test("all visible v2 tab groups use the same keyboard and color treatment", asyn
     route.fulfill({ json: { items: [], total: 0, limit: 25, offset: 0 } }));
 
   const groups = [
-    ["/ecosystem/businesses/sample", "Карточка предприятия", ["Отделы", "Организации"]],
+    ["/ecosystem/businesses/sample", "Карточка предприятия", ["Отделы", "Сотрудники", "Организации"]],
     ["/money/cash", "Касса", ["Список касс", "Движение по кассе"]],
     ["/money/banks", "Банки", ["Банковские счета", "Движение по счетам"]],
     ["/money/loans", "Кредиты и займы", ["Договоры", "Начисления"]],
@@ -284,7 +284,10 @@ test("all visible v2 tab groups use the same keyboard and color treatment", asyn
     }
 
     await first.focus();
-    await page.keyboard.press("ArrowRight");
+    for (let index = 0; index < Math.max(1, labels.length - 1); index++) {
+      await page.keyboard.press("ArrowRight");
+      await expect(list.getByRole("tab", { name: labels[(index + 1) % labels.length], exact: true })).toBeFocused();
+    }
     const next = list.getByRole("tab", { name: labels.at(-1), exact: true });
     await expect(next).toBeFocused();
     await expect(next).toHaveCSS("outline-style", "solid");

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-12",
+  "generatedAt": "2026-12-04",
   "npm": [
     {
       "workspace": "apps/web",
@@ -420,6 +420,14 @@
     },
     {
       "workspace": "apps/web",
+      "name": "@isaacs/nonrecursive-glob-match",
+      "version": "1.1.0",
+      "license": "BlueOak-1.0.0",
+      "dev": true,
+      "integrity": "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="
+    },
+    {
+      "workspace": "apps/web",
       "name": "@jridgewell/gen-mapping",
       "version": "0.3.13",
       "license": "MIT",
@@ -653,10 +661,10 @@
     {
       "workspace": "apps/web",
       "name": "@shadcn/registry",
-      "version": "0.2.1",
+      "version": "0.3.0",
       "license": "MIT",
       "dev": true,
-      "integrity": "sha512-wMvZ3DGdnhCwtpeFbwKybSGfCcP52bZX77jMKgZvupmirgyA5KRLlkeQXkI2RGHIaD8TX2iWe2wcIEjjqzg2FQ=="
+      "integrity": "sha512-FijhshH+UK7XyKzxNxooJfpBFKfug9XO59z5oiyqu7b7MnguP7XJ0nVSR3uIC8LMjyMowANTUGuEcqpa424eEA=="
     },
     {
       "workspace": "apps/web",
@@ -895,10 +903,10 @@
     {
       "workspace": "apps/web",
       "name": "@ts-morph/common",
-      "version": "0.27.0",
+      "version": "0.29.1",
       "license": "MIT",
       "dev": true,
-      "integrity": "sha512-Wf29UqxWDpc+i61k3oIOzcUfQt79PIT9y/MWfAGlrkjg6lBC1hwDECLXPVJAhWjiGbfBCxZd65F/LIZF3+jeJQ=="
+      "integrity": "sha512-P6hGYQ+taPsxmoY4svs0uFNiaLdOPDE+F5FqTBwoA76x8HmEggQXbEhSo78ZsyrGzUxbQfdr/5P7lHYUHF0r2Q=="
     },
     {
       "workspace": "apps/web",
@@ -1303,10 +1311,10 @@
     {
       "workspace": "apps/web",
       "name": "cross-spawn",
-      "version": "7.0.6",
+      "version": "7.1.2",
       "license": "MIT",
       "dev": true,
-      "integrity": "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA=="
+      "integrity": "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg=="
     },
     {
       "workspace": "apps/web",
@@ -2015,10 +2023,10 @@
     {
       "workspace": "apps/web",
       "name": "minimatch",
-      "version": "10.2.6",
+      "version": "11.0.10",
       "license": "BlueOak-1.0.0",
       "dev": true,
-      "integrity": "sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A=="
+      "integrity": "sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw=="
     },
     {
       "workspace": "apps/web",
@@ -2303,18 +2311,18 @@
     {
       "workspace": "apps/web",
       "name": "react-router",
-      "version": "7.18.4",
+      "version": "7.18.7",
       "license": "MIT",
       "dev": false,
-      "integrity": "sha512-PUPQcMhMGRAslLcvtlPz/kmzBEWPhLdgLFrL7pLNepBL6dX0lWj4WD2cUYVgYCuT3jxvghYFg81cDTj44DhetQ=="
+      "integrity": "sha512-nXl672FFobymVY/Ywbo0DnlXV/+VXOB5pOslCeuVqoegwwL7sau2yASdyGoWHvPRxAoqUBrAiFZRdli4nT7Wow=="
     },
     {
       "workspace": "apps/web",
       "name": "react-router-dom",
-      "version": "7.18.4",
+      "version": "7.18.7",
       "license": "MIT",
       "dev": false,
-      "integrity": "sha512-yrfmJHIpDG7taCpqKjT1G5B6q3O2K+RN8/fgNf0lTjCwiPbQ0ei6vXX9ZjQR+7ld8Tr7Z5xmyMnZ8YJrphWQUw=="
+      "integrity": "sha512-EBWBKV1TjvScebAIvidowN0Bfh9Bg7p54IDBRVJkFXz0wBKTBblDNLxUvCewx/GdzTiC7VWV/MOjWqsLWEMygA=="
     },
     {
       "workspace": "apps/web",
@@ -2415,10 +2423,10 @@
     {
       "workspace": "apps/web",
       "name": "shadcn",
-      "version": "4.23.0",
+      "version": "4.24.0",
       "license": "MIT",
       "dev": true,
-      "integrity": "sha512-lKgq7QPFgkV/6EOrMCwvEn7ZAw/YnM/grhxzJmK4cZdw3E4F3Ut2EmWvrn2E+vzJp1y/76mxU185OSkXo9Ff+Q=="
+      "integrity": "sha512-NzN1jNzE3pWtUm4OouCihBIldmzNWKLmueObGXg19MNS5c/UoN9jlTFb7mP2D2OgtBrWrP87XDViaydqSjXMRA=="
     },
     {
       "workspace": "apps/web",
@@ -2615,10 +2623,10 @@
     {
       "workspace": "apps/web",
       "name": "ts-morph",
-      "version": "26.0.0",
+      "version": "28.0.0",
       "license": "MIT",
       "dev": true,
-      "integrity": "sha512-ztMO++owQnz8c/gIENcM9XfCEzgoGphTv+nKpYNM1bgsdOVC/jRZuEBf6N+mLLDNg68Kl+GgUZfOySaRiG1/Ug=="
+      "integrity": "sha512-Wp3tnZ2bzwxyTZMtgWVzXDfm7lB1Drz+y9DmmYH/L702PQhPyVrp3pkou3yIz4qjS14GY9kcpmLiOOMvl8oG1g=="
     },
     {
       "workspace": "apps/web",
