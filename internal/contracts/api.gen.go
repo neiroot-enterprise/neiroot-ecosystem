@@ -1058,6 +1058,14 @@ type ListOrganizationEnterpriseesV2Params struct {
 // ListOrganizationEnterpriseesV2ParamsStatus defines parameters for ListOrganizationEnterpriseesV2.
 type ListOrganizationEnterpriseesV2ParamsStatus string
 
+// RecordSessionActivityParams defines parameters for RecordSessionActivity.
+type RecordSessionActivityParams struct {
+	XCSRFToken string `json:"X-CSRF-Token"`
+
+	// XNeirootActivityAgeMs Milliseconds since the last interaction. Delay can only shorten the extension.
+	XNeirootActivityAgeMs int `json:"X-Neiroot-Activity-Age-Ms"`
+}
+
 // StartInvitationLoginJSONRequestBody defines body for StartInvitationLogin for application/json ContentType.
 type StartInvitationLoginJSONRequestBody = InvitationLoginInput
 

@@ -81,7 +81,7 @@ test('Real personal navigation: persistence, browser gestures, accounts, ecosyst
     await page.goto(base+'/company/catalog');await expect(page).toHaveURL(/\/sales\/catalog$/);
     await page.screenshot({path:'test-results/navigation-real-desktop.png',animations:'disabled'});
     await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'Открыть меню',exact:true}).click();
-    await expect(page.getByRole('dialog')).toBeVisible();await expect(page.locator('[data-move-list]')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toBeVisible();await expect(page.locator('[data-move-list="modules"]').first()).toBeVisible();
     await page.screenshot({path:'test-results/navigation-real-mobile.png',animations:'disabled'});
   } finally {
     for(const context of contexts)await context.close();

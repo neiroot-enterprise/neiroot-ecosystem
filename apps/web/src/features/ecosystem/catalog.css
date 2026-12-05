@@ -24,10 +24,17 @@
 .enterprise-ui .status { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-md); padding: .125rem .5rem; font-size: .75rem; color: var(--muted-foreground); }
 .enterprise-ui .success-note { color: var(--primary); }
 .enterprise-ui .catalog-link-list { display: grid; gap: .5rem; }
-.enterprise-ui .catalog-link-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: .75rem; }
-.enterprise-ui .catalog-link-list li > :first-child { flex: 1; min-width: 8rem; overflow-wrap: anywhere; }
+.enterprise-ui .catalog-link-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .75rem;
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow-wrap: anywhere;
+}
 .enterprise-ui .catalog-link-list a:hover { color: var(--primary); }
-.enterprise-ui .department-tree-scroll { overflow: auto; max-width: 100%; padding: .25rem; }
 @media (min-width: 768px) { .enterprise-ui h1 { font-size: 1.875rem; line-height: 2.25rem; } }
 @media (max-width: 639px) {
  .enterprise-ui .catalog-toolbar { align-items: stretch; }
@@ -37,29 +44,19 @@
 }
 
 .enterprise-ui .department-tree {
+  overflow-anchor: none;
+  --department-indent: 1.5rem;
+  min-width: calc(13.75rem + var(--max-depth, 0) * var(--department-indent));
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.enterprise-ui .catalog-link-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--border);
-  overflow-wrap: anywhere;
-}
-
 .enterprise-ui .department-tree-scroll {
+  overflow: auto;
+  max-width: 100%;
   margin: -0.25rem;
   padding: 0.25rem;
-}
-
-.enterprise-ui .department-tree {
-  --department-indent: 1.5rem;
-  min-width: calc(13.75rem + var(--max-depth, 0) * var(--department-indent));
 }
 
 .enterprise-ui .department-node {
@@ -126,6 +123,9 @@
   border-inline-start: 1px solid var(--border);
 }
 
+.enterprise-ui .department-row[data-expandable] { cursor: pointer; }
+.enterprise-ui .department-row[data-expandable]:hover { border-color: var(--primary); }
+
 .enterprise-ui .department-title {
   display: flex;
   min-height: 2.5rem;
@@ -144,14 +144,12 @@
   overflow-wrap: anywhere;
 }
 
-.enterprise-ui .drag-handle {
-  padding: 0.5rem;
-  cursor: grab;
-  user-select: none;
+.enterprise-ui.department-drag-preview {
+  outline: 2px solid var(--primary);
+  background: var(--card);
+  color: var(--foreground);
 }
 
-.enterprise-ui .drop-before { border-top: 3px solid var(--primary); }
-.enterprise-ui .drop-after { border-bottom: 3px solid var(--primary); }
 .enterprise-ui .drop-inside { outline: 2px solid var(--primary); background: var(--accent); }
 
 @media (max-width: 639px) {
@@ -169,15 +167,9 @@
 .enterprise-ui.catalog-confirmation .form-actions { flex-wrap: nowrap; justify-content: center; }
 .enterprise-ui.catalog-confirmation .form-actions > button { min-width: 0; white-space: normal; height: auto; min-height: 2rem; }
 
-/* Selection rows retain card insets and reserve space for the action. */
-.enterprise-ui .catalog-picker-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: .75rem; }
-.enterprise-ui .catalog-picker-list li > :first-child { min-width: 0; }
-
 .enterprise-ui .catalog-entity-heading { align-items: flex-start; }
 .enterprise-ui .catalog-entity-heading > .catalog-actions { flex-shrink: 0; }
 .enterprise-ui .catalog-relations .catalog-toolbar { align-items: center; }
-.enterprise-ui .catalog-relations .catalog-link-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: .75rem; }
-.enterprise-ui .catalog-relations .catalog-link-list li > :first-child { min-width: 0; }
 @media (max-width: 639px) {
  .enterprise-ui .catalog-entity-heading { flex-direction: column; }
  .enterprise-ui .catalog-entity-heading > :first-child { width: 100%; }

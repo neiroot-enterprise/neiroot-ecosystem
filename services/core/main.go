@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"embed"
+	"errors"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	"neiroot/internal/platform"
@@ -15,7 +16,9 @@ import (
 	settingsPG "neiroot/services/core/internal/modules/settings/adapters/outbound"
 	settingsApp "neiroot/services/core/internal/modules/settings/application"
 	"net/http"
+	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -27,8 +30,17 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	node := platform.EnvDefault("ENTERPRISE_NODE_ID", "local")
-	workspaces := ecosystemPG.EnterpriseDatabases{AdminURL: platform.EnvDefault("ENTERPRISE_PROVISION_URL", ""), Node: node}
+	provisionURL, err := enterpriseProvisionURL(os.Getenv("ENTERPRISE_PROVISION_URL"), os.Getenv("ENTERPRISE_PROVISION_FILE"))
+	if err != nil {
+		panic(err)
+	}
+	workspaces := ecosystemPG.EnterpriseDatabases{AdminURL: provisionURL, Node: node}
 	if platform.EnvDefault("MIGRATE_ONLY", "") == "true" {
+		if os.Getenv("ENTERPRISE_PROVISION_FILE") != "" {
+			if err := verifyProvisionAccess(ctx, provisionURL); err != nil {
+				panic(err)
+			}
+		}
 		migrationURL := platform.Env("MIGRATION_DATABASE_URL")
 		if err := storage.Migrate(migrationURL, migrations); err != nil {
 			panic(err)
@@ -98,4 +110,34 @@ func main() {
 		r.Route("/api/v1/tenants/{tenantId:[0-9a-f-]{36}}", func(r chi.Router) { ch.Routes(r); sh.Tenant(r) })
 	})
 	platform.Run(ctx, platform.EnvDefault("LISTEN_ADDR", ":8080"), r)
+}
+
+// Explicit connections take precedence over the local Compose volume.
+// Deployments without either option retain the existing on-demand error response.
+func enterpriseProvisionURL(url, file string) (string, error) {
+	if url != "" || file == "" {
+		return url, nil
+	}
+	data, err := os.ReadFile(file)
+	if err != nil || strings.TrimSpace(string(data)) == "" {
+		return "", errors.New("missing enterprise provisioning configuration: check the provision volume or ENTERPRISE_PROVISION_URL")
+	}
+	return strings.TrimSpace(string(data)), nil
+}
+
+func verifyProvisionAccess(ctx context.Context, url string) error {
+	check, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	conn, err := pgx.Connect(check, url)
+	if err != nil {
+		// Driver errors may include credentials.
+		return errors.New("cannot connect to the enterprise provisioning database: check the provision volume or ENTERPRISE_PROVISION_URL")
+	}
+	defer conn.Close(ctx)
+	var allowed bool
+	err = conn.QueryRow(check, "SELECT rolcreatedb OR rolsuper FROM pg_roles WHERE rolname=current_user").Scan(&allowed)
+	if err != nil || !allowed {
+		return errors.New("enterprise provisioning requires a role with CREATEDB")
+	}
+	return nil
 }

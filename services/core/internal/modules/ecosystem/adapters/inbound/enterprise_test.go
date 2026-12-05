@@ -28,7 +28,7 @@ func TestEnterpriseV2ErrorResponses(t *testing.T) {
 	}{
 		{"identity", missingIdentity, 401, "unauthenticated", "Войдите в аккаунт."},
 		{"onboarding", fmt.Errorf("reserve: %w", app.ErrEnterpriseOnboardingRequired), 403, "onboarding_required", "Сначала задайте название личной экосистемы."},
-		{"conflict", app.ErrEnterpriseKeyConflict, 409, "idempotency_conflict", "Ключ уже использован для другого запроса."},
+		{"conflict", app.ErrEnterpriseKeyConflict, 409, "idempotency_conflict", "Название изменилось. Откройте форму заново и повторите сохранение."},
 		{"name", invalidName, 422, "invalid_name", "Наименование должно содержать от 1 до 200 символов."},
 		{"key", invalidKey, 422, "invalid_idempotency_key", "Укажите ключ операции длиной от 16 до 100 байт."},
 		{"unavailable", errors.New("private connection detail"), 503, "enterprise_unavailable", "Не удалось подготовить предприятие. Нажмите «Сохранить», чтобы повторить. Если ошибка повторяется, обратитесь к администратору."},

@@ -749,7 +749,8 @@ export interface paths {
         /** @description BFF session with verified identity and no active enterprise. */
         get: operations["getSessionV2"];
         put?: never;
-        post?: never;
+        /** @description Record interaction in an active browser session. Background reads never extend the idle deadline. */
+        post: operations["recordSessionActivity"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6754,10 +6755,72 @@ export interface operations {
             /** @description Authenticated or guest session */
             200: {
                 headers: {
+                    /** @description Remaining server session lifetime in milliseconds. Zero requests a new sign-in. Absent for a new guest or after explicit logout. */
+                    "X-Neiroot-Session-Remaining-Ms"?: number;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["SessionV2"];
+                };
+            };
+            /** @description Session or identity service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    recordSessionActivity: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": string;
+                /** @description Milliseconds since the last interaction. Delay can only shorten the extension. */
+                "X-Neiroot-Activity-Age-Ms": number;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activity recorded */
+            204: {
+                headers: {
+                    /** @description Remaining lifetime in milliseconds, limited by idle and absolute expiry. */
+                    "X-Neiroot-Session-Remaining-Ms"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid activity age */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Invalid origin or CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
                 };
             };
             /** @description Session or identity service unavailable */

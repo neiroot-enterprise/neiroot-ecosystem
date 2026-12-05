@@ -6544,10 +6544,95 @@
         "responses": {
           "200": {
             "description": "Authenticated or guest session",
+            "headers": {
+              "X-Neiroot-Session-Remaining-Ms": {
+                "description": "Remaining server session lifetime in milliseconds. Zero requests a new sign-in. Absent for a new guest or after explicit logout.",
+                "schema": { "type": "integer", "minimum": 0 }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SessionV2"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Session or identity service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "recordSessionActivity",
+        "description": "Record interaction in an active browser session. Background reads never extend the idle deadline.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Neiroot-Activity-Age-Ms",
+            "in": "header",
+            "required": true,
+            "description": "Milliseconds since the last interaction. Delay can only shorten the extension.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 28799999
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Activity recorded",
+            "headers": {
+              "X-Neiroot-Session-Remaining-Ms": {
+                "description": "Remaining lifetime in milliseconds, limited by idle and absolute expiry.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid activity age",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Invalid origin or CSRF token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
                 }
               }
             }

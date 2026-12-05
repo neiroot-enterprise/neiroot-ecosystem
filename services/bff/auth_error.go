@@ -52,7 +52,7 @@ a { display:block; text-align:center; background:#2f7d4a; color:white; padding:1
 a:focus-visible { outline:2px solid #2f7d4a; outline-offset:3px }
 small { display:block; margin-top:20px; color:#66706a; overflow-wrap:anywhere }
 </style></head>
-<body><main><img src="/neiroot-wordmark.png?v=20261005-2" alt="NEIROOT"><h1>Повторите вход</h1><p>{{.Message}}</p><a href="/api/auth/login">Войти снова</a>{{if .RequestID}}<small>Номер обращения: {{.RequestID}}</small>{{end}}</main></body></html>`))
+<body><main><img src="/neiroot-wordmark.png?v=20261005-2" alt="NEIROOT"><h1>Повторите вход</h1><p>{{.Message}}</p><a href="/api/auth/login?switchAccount=1">Войти снова</a>{{if .RequestID}}<small>Номер обращения: {{.RequestID}}</small>{{end}}</main></body></html>`))
 
 func writeAuthError(w http.ResponseWriter, r *http.Request, err error) {
 	if !strings.Contains(r.Header.Get("Accept"), "text/html") {

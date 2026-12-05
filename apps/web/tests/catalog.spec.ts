@@ -1,3 +1,4 @@
+import { moveRow } from "./hold-drag";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -286,11 +287,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
       expect(rootPosition.width).toBeCloseTo(otherRoot.width, 0);
     }).toPass({ timeout: 5000 });
     await indentation("Разработка", leafName, 24);
-    await row("Разработка")
-      .locator(".drag-handle")
-      .dragTo(row("Продажи").locator(".department-title"), {
-        targetPosition: { x: 180, y: 20 },
-      });
+    await moveRow(page, row("Разработка").locator("strong"), row("Продажи").locator(".department-title"), 0.5);
     await expect
       .poll(
         async () =>

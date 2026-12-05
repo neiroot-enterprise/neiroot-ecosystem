@@ -1,6 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 const base=process.env.NEIROOT_TEST_BASE_URL ?? 'https://localhost:8443';
 const password='SyntheticThemeCheck!42';
@@ -58,6 +58,110 @@ test('Auth theme: two steps, real registration and phone/email login',async({pag
     await expect(page.getByRole('heading',{name:'Назовите личную экосистему'})).toBeVisible();await logout(page);
    } finally {await parallel.close()}
   }
+  // Expire both browser bindings in this isolated context and advance only the page clock.
+  // The old form cannot succeed. One click must complete a new flow with the existing inputs.
+  const idle = await page.context().newPage();
+  try {
+   await idle.clock.install();
+   await idle.goto(base);
+   await idle.locator('#username').fill(email);
+   await idle.locator('#password').fill(password);
+   await idle.context().clearCookies({name:/^(AUTH_SESSION_ID|__Host-neiroot-flow-)/});
+   await idle.clock.fastForward('02:00:00');
+   await expect(idle.getByRole('alert')).toHaveCount(0);
+   await expect(idle.locator('#username')).toHaveValue(email);
+   let submissions=0;
+   idle.on('request',r=>{
+    if(r.method()==='POST'&&new URL(r.url()).pathname.endsWith('/login-actions/authenticate'))submissions++;
+   });
+   await idle.locator('#kc-login').click();
+   await expect(idle.getByRole('heading',{name:'Назовите личную экосистему'})).toBeVisible();
+   expect(submissions).toBe(1);
+   expect((await (await idle.request.get(base+'/api/v2/session')).json()).authenticated).toBe(true);
+   // Shorten only this synthetic session. A read or a rejected update must
+   // leave its deadline intact. Activity in another tab must extend both.
+   const cookie=(await idle.context().cookies(base)).find(c=>c.name==='__Host-neiroot')!;
+   const hash=createHash('sha256').update(cookie.value).digest('hex');
+   const compose=JSON.parse(process.env.NEIROOT_TEST_COMPOSE_ARGS ?? '["compose"]') as string[];
+   const setExpiry=(seconds:number)=>execFileSync('docker',[...compose,'exec','-T','postgres','psql','-U','postgres','-d','bff','-v','ON_ERROR_STOP=1'],
+    {cwd:'../..',input:`UPDATE sessions SET expires_at=now()+interval '${seconds} seconds' WHERE id_hash='${hash}';`});
+   const path=base+'/api/v2/session';
+   const remaining='x-neiroot-session-remaining-ms';
+   const csrf=(await (await idle.request.get(path)).json()).csrfToken;
+   const headers={Origin:base,'X-CSRF-Token':csrf,'X-Neiroot-Activity-Age-Ms':'0'};
+   setExpiry(3600);
+   expect((await idle.request.post(path,{headers:{...headers,'X-CSRF-Token':'invalid'}})).status()).toBe(403);
+   expect((await idle.request.post(path,{headers:{...headers,Origin:'https://invalid.example'}})).status()).toBe(403);
+   expect((await idle.request.post(path,{headers:{...headers,'X-Neiroot-Activity-Age-Ms':'-1'}})).status()).toBe(400);
+   expect(Number((await idle.request.get(path)).headers()[remaining])).toBeLessThanOrEqual(3600000);
+   await idle.reload();
+   await expect(idle.getByRole('heading',{name:'Назовите личную экосистему'})).toBeVisible();
+   const active=await idle.context().newPage();
+   try {
+    await active.goto(base);
+    await expect(active.getByRole('heading',{name:'Назовите личную экосистему'})).toBeVisible();
+    const renewed=active.waitForResponse(r=>r.url()===path && r.request().method()==='POST');
+    const synced=idle.waitForResponse(r=>r.url()===path && r.request().method()==='GET' && Number(r.headers()[remaining])>7*3600000);
+    await active.keyboard.press('Tab');
+    const response=await renewed;
+    expect(response.status()).toBe(204);
+    expect(Number(response.headers()[remaining])).toBeLessThanOrEqual(8*3600000);
+    await synced;
+   } finally {await active.close()}
+   await idle.clock.fastForward('07:59:00');
+   await expect(idle.getByRole('heading',{name:'Назовите личную экосистему'})).toBeVisible();
+   setExpiry(-1);
+   expect((await idle.request.post(path,{headers})).status()).toBe(401);
+   await idle.clock.fastForward('00:02:00');
+   const repeat=idle.getByRole('heading',{name:'Повторите вход'});
+   await expect(repeat).toBeVisible();
+   await expect(idle.getByRole('heading',{name:'Назовите личную экосистему'})).toHaveCount(0);
+   const card=await idle.locator('[data-slot="card"]').boundingBox();
+   if (!card) throw new Error('Missing repeat login card');
+   await idle.screenshot({path:test.info().outputPath('repeat-login.png'),
+    clip:{x:card.x-16,y:card.y-16,width:card.width+32,height:card.height+32}});
+   expect((await idle.request.get(base+'/api/v2/me/ecosystem')).status()).toBe(401);
+   await idle.setViewportSize({width:390,height:844});
+   await idle.evaluate(()=>localStorage.setItem('neiroot-theme','dark'));
+   await idle.reload();
+   await expect(repeat).toBeVisible();
+   expect(await idle.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+   await idle.screenshot({path:test.info().outputPath('repeat-login-mobile.png')});
+   // Simulate expiry of the identity provider's eight-hour session as well.
+   await idle.context().clearCookies({name:/^KEYCLOAK_(IDENTITY|SESSION)/});
+   await idle.getByRole('link',{name:'Войти снова'}).press('Enter');
+   await expect(idle.locator('#username')).toBeVisible();
+   await idle.locator('#username').fill(phone);
+   await idle.locator('#password').fill(password);
+   await idle.locator('#password').press('Enter');
+   await expect(idle.getByRole('heading',{name:'Назовите личную экосистему'})).toBeVisible();
+   expect(submissions).toBe(2);
+   // A still-active SSO in another tab must not be silently signed out.
+   await idle.context().clearCookies({name:'__Host-neiroot'});
+   await idle.reload();
+   await idle.getByRole('link',{name:'Войти снова'}).click();
+   await expect(idle.locator('#kc-attempted-username')).toBeVisible();
+   await expect(idle.getByRole('link',{name:'Другой телефон или email'})).toBeVisible();
+   await idle.locator('#password').fill(password);
+   await idle.locator('#kc-login').click();
+   await expect(idle.getByRole('heading',{name:'Назовите личную экосистему'})).toBeVisible();
+   expect(submissions).toBe(3);
+   await idle.context().clearCookies({name:'__Host-neiroot'});
+   await idle.reload();
+   await idle.getByRole('link',{name:'Войти снова'}).click();
+   await idle.getByRole('link',{name:'Другой телефон или email'}).click();
+   await expect(idle.locator('#username')).toBeEditable();
+   await idle.context().clearCookies({name:/^__Host-neiroot-flow-/});
+   await idle.clock.fastForward('00:11:00');
+   await idle.locator('#username').fill(email);
+   await idle.locator('#password').fill(password);
+   await idle.locator('#kc-login').click();
+   await expect(idle.getByRole('heading',{name:'Назовите личную экосистему'})).toBeVisible();
+   expect(submissions).toBe(4);
+   await logout(idle);
+   await idle.goto(base);
+   await expect(idle.locator('#kc-login')).toBeVisible();
+  } finally {await idle.close()}
   // Legacy single-name accounts supply the names required by the current realm.
   const created=await fetch(base+'/auth/admin/realms/neiroot/users',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({username:phone+'1',email:existingEmail,enabled:true,attributes:{full_name:['Тестовый Сотрудник']},credentials:[{type:'password',value:password,temporary:false}]})});
   expect(created.status).toBe(201);
@@ -194,7 +298,7 @@ test('Login logo renders in place without the theme script',async({page})=>{
 test('Stale callback shows a recovery page and keeps the JSON error contract',async({page})=>{
  const response=await page.goto(base+'/api/auth/callback?state=invalid');expect(response?.status()).toBe(400);
  await expect(page.getByRole('heading',{name:'Повторите вход'})).toBeVisible();
- await expect(page.getByRole('link',{name:'Войти снова'})).toHaveAttribute('href','/api/auth/login');
+ await expect(page.getByRole('link',{name:'Войти снова'})).toHaveAttribute('href','/api/auth/login?switchAccount=1');
  expect((await page.request.get(base+'/api/auth/callback?state=invalid',{headers:{Accept:'application/json'}})).status()).toBe(400);
  await page.getByRole('link',{name:'Войти снова'}).click();await expect(page.locator('#kc-login')).toBeVisible();
 });
@@ -338,3 +442,72 @@ for (const width of [1280,390]) {
   await page.screenshot({path:`test-results/login-base-nova-dark-error-${width}.png`,fullPage:true});
  });
 }
+
+for (const width of [1280, 390]) {
+ test(`Expired Keycloak form uses the shared alert appearance at ${width}px`, async ({page}, testInfo) => {
+  await page.setViewportSize({width,height:900});
+  await page.goto(base);
+  await expect(page.locator('#kc-login')).toBeVisible();
+  // Leave the restart cookie in place to exercise Keycloak's own loginTimeout response.
+  await page.context().clearCookies({name:'AUTH_SESSION_ID'});
+  await page.locator('#username').fill('timeout@example.test');
+  await page.locator('#password').fill('synthetic');
+  await page.locator('#kc-login').click();
+  const alert=page.getByRole('alert');
+  await expect(alert).toHaveText('Время ожидания истекло. Войдите снова.');
+  await expect(alert).toHaveCSS('border','1px solid rgb(225, 229, 233)');
+  await expect(alert).toHaveCSS('border-radius','10px');
+  await expect(alert).toHaveCSS('padding','8px 10px');
+  await expect(alert).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(alert.locator('.kc-feedback-text')).toHaveCSS('font-weight','400');
+  await expect(alert.locator('.pf-v5-c-alert__icon')).toHaveCSS('mask-image',/triangle-alert\.svg/);
+  await expect(page.locator('#username')).toBeFocused();
+  const card=page.locator('.pf-v5-c-login__main');
+  await card.screenshot({path:testInfo.outputPath('timeout-light.png')});
+  await page.locator('.neiroot-theme-toggle').click();
+  await expect(alert).toHaveCSS('background-color','rgb(23, 28, 24)');
+  await expect(alert).toHaveCSS('color','rgb(240, 113, 103)');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await card.screenshot({path:testInfo.outputPath('timeout-dark.png')});
+ });
+}
+
+test('An old login renews silently and a failed renewal never posts the old form',async({page})=>{
+ await page.clock.install();
+ await page.goto(base);
+ await expect(page.locator('#kc-login')).toBeVisible();
+ await expect(page.getByRole('alert')).toHaveCount(0);
+ await page.clock.fastForward('00:11:00');
+ await expect(page.getByRole('alert')).toHaveCount(0);
+ let posts=0;
+ page.on('request',request=>{if(request.method()==='POST')posts++});
+ await page.route('**/api/auth/login?switchAccount=1',route=>route.fulfill({status:503,body:'Unavailable'}),{times:1});
+ await page.locator('#username').fill('retry@example.test');
+ await page.locator('#password').fill('synthetic');
+ await page.locator('#password').press('Enter');
+ await expect(page.getByRole('alert')).toContainText('Не удалось обновить форму входа');
+ expect(posts).toBe(0);
+ await expect(page.locator('#kc-login')).toBeEnabled();
+ await page.locator('#kc-login').click();
+ await expect(page.locator('#input-error-username')).toBeVisible();
+ expect(posts).toBe(1);
+});
+
+test('Changing language keeps the deadline and an invitation keeps its own sign-in flow',async({page})=>{
+ await page.clock.install();
+ await page.goto(base);
+ await page.getByRole('button',{name:'Язык',exact:true}).click();
+ await page.getByRole('option',{name:'Английский',exact:true}).click();
+ await expect(page.locator('html')).toHaveAttribute('lang',/^en/);
+ await page.clock.fastForward('00:11:00');
+ await page.route('**/api/auth/login?switchAccount=1',route=>route.abort(),{times:1});
+ await page.locator('#username').fill('retry@example.test');
+ await page.locator('#password').fill('synthetic');
+ await page.locator('#kc-login').click();
+ await expect(page.getByRole('alert')).toContainText('Could not refresh');
+ await page.goto(base+'/api/auth/login?returnTo=/invite&switchAccount=1');
+ await expect(page.locator('#kc-login')).toBeVisible();
+ expect(new URL(page.url()).searchParams.has('neiroot_login_until')).toBe(false);
+ await page.clock.fastForward('00:11:00');
+ await expect(page.getByRole('alert')).toHaveCount(0);
+});

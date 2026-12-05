@@ -1,3 +1,4 @@
+import { moveRow } from "./hold-drag";
 import { execFileSync } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -133,7 +134,7 @@ test("first login and navigation settings persist for the current account", asyn
 
     const source = page.locator('[data-move-list="modules"][data-move-id="settings"]');
     const target = page.locator('[data-nav-list="modules"][data-nav-id="ecosystem"]');
-    await source.dragTo(target, { targetPosition: { x: 16, y: 4 } });
+    await moveRow(page, source, target, 0.01);
     const moved = ["settings", "ecosystem", "money", "sales"];
     await expect.poll(() => moduleOrder(page)).toEqual(moved);
     await expect.poll(async () => (await menu(page)).modules).toEqual(moved);
@@ -166,7 +167,7 @@ test("first login and navigation settings persist for the current account", asyn
       await device.getByRole("button", { name: "Открыть меню" }).click();
       await expect(device.getByRole("dialog", { name: "Главное меню" })).toBeVisible();
       await expect.poll(() => moduleOrder(device)).toEqual(moved);
-      await expect(device.locator("[data-move-list]")).toHaveCount(0);
+      await expect(device.locator('[data-move-list="modules"]').first()).toBeVisible();
     }
   } finally {
     for (const context of contexts) {

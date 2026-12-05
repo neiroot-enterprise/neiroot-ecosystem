@@ -24,6 +24,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os/signal"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -87,11 +88,17 @@ func (s *server) load(ctx context.Context, id string) (*session, error) {
 	v.Refresh, err = s.decrypt(refresh)
 	return v, err
 }
-func (s *server) save(ctx context.Context, v *session) error {
-	_, err := s.DB.Pool.Exec(ctx, "INSERT INTO sessions(id_hash,access_token,refresh_token,access_expires_at,expires_at,tenant_id,csrf) VALUES($1,$2,$3,$4,$5,nullif($6,'')::uuid,$7) ON CONFLICT(id_hash) DO UPDATE SET access_token=$2,refresh_token=$3,access_expires_at=$4,tenant_id=nullif($6,'')::uuid", hash(v.ID), s.encrypt(v.Access), s.encrypt(v.Refresh), v.AccessExpiry, v.Expiry, v.Tenant, v.CSRF)
+func (s *server) saveTenant(ctx context.Context, v *session) error {
+	tag, err := s.DB.Pool.Exec(ctx, "UPDATE sessions SET tenant_id=nullif($2,'')::uuid WHERE id_hash=$1 AND expires_at>now()", hash(v.ID), v.Tenant)
+	if err == nil && tag.RowsAffected() == 0 {
+		return expiredSession()
+	}
 	return err
 }
 func (s *server) getSession(w http.ResponseWriter, r *http.Request) (*session, error) {
+	return s.sessionForRequest(w, r, time.Time{})
+}
+func (s *server) sessionForRequest(w http.ResponseWriter, r *http.Request, activity time.Time) (*session, error) {
 	c, err := r.Cookie("__Host-neiroot")
 	if err != nil || len(c.Value) != 64 {
 		return nil, platform.Fail(401, "unauthenticated", "Войдите в аккаунт.")
@@ -103,18 +110,11 @@ func (s *server) getSession(w http.ResponseWriter, r *http.Request) (*session, e
 	if err != nil {
 		return nil, sessionLoadError(w, err)
 	}
-	if time.Until(v.AccessExpiry) < 30*time.Second {
-		ctx := context.WithValue(r.Context(), oauth2.HTTPClient, s.HTTP)
-		t, err := s.OAuth.TokenSource(ctx, &oauth2.Token{AccessToken: v.Access, RefreshToken: v.Refresh, Expiry: v.AccessExpiry}).Token()
-		if err != nil {
-			return nil, platform.Fail(401, "session_expired", "Сессия истекла. Войдите снова.")
-		}
-		v.Access = t.AccessToken
-		if t.RefreshToken != "" {
-			v.Refresh = t.RefreshToken
-		}
-		v.AccessExpiry = t.Expiry
-		if err = s.save(ctx, v); err != nil {
+	if !activity.IsZero() && !validCSRF(r, v) {
+		return nil, platform.Fail(403, "csrf_invalid", "Обновите страницу и повторите действие.")
+	}
+	if !activity.IsZero() || time.Until(v.AccessExpiry) < 30*time.Second {
+		if err := s.refreshSession(r.Context(), v, activity); err != nil {
 			return nil, err
 		}
 	}
@@ -137,6 +137,9 @@ func (s *server) safeOrigin(w http.ResponseWriter, r *http.Request, next http.Ha
 	}
 	next.ServeHTTP(w, r)
 }
+func validCSRF(r *http.Request, v *session) bool {
+	return subtle.ConstantTimeCompare([]byte(r.Header.Get("X-CSRF-Token")), []byte(v.CSRF)) == 1
+}
 func (s *server) protect(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		v, err := s.getSession(w, r)
@@ -145,7 +148,7 @@ func (s *server) protect(next http.Handler) http.Handler {
 			return
 		}
 		if r.Method != "GET" && r.Method != "HEAD" {
-			if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-CSRF-Token")), []byte(v.CSRF)) != 1 {
+			if !validCSRF(r, v) {
 				platform.WriteError(w, r, platform.Fail(403, "csrf_invalid", "Обновите страницу и повторите действие."))
 				return
 			}
@@ -164,6 +167,9 @@ func (s *server) core(ctx context.Context, v *session, path string) ([]byte, int
 	raw, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	return raw, res.StatusCode, err
 }
+
+const loginLifetime = 10 * time.Minute
+
 func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	state, nonce, verifier := platform.Random(), platform.Random(), oauth2.GenerateVerifier()
 	query := r.URL.Query()
@@ -181,20 +187,30 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		returnTo = "/invite"
 		flowValue = s.invitationFlowValue(state, path)
 	}
-	_, err := s.DB.Pool.Exec(r.Context(), "INSERT INTO oauth_flows(id_hash,verifier,nonce,return_to,expires_at) VALUES($1,$2,$3,$4,$5)", hash(state), s.encrypt(verifier), nonce, returnTo, time.Now().Add(10*time.Minute))
+	expires := time.Now().Add(loginLifetime)
+	_, err := s.DB.Pool.Exec(r.Context(), "INSERT INTO oauth_flows(id_hash,verifier,nonce,return_to,expires_at) VALUES($1,$2,$3,$4,$5)", hash(state), s.encrypt(verifier), nonce, returnTo, expires)
 	if err != nil {
 		platform.WriteError(w, r, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	cookie(w, flowCookieName(state), flowValue, 600)
+	cookie(w, flowCookieName(state), flowValue, int(loginLifetime/time.Second))
 	config := s.OAuth
 	options := []oauth2.AuthCodeOption{oauth2.S256ChallengeOption(verifier), oauth2.SetAuthURLParam("nonce", nonce), oauth2.SetAuthURLParam("ui_locales", "ru")}
 	if r.Method == http.MethodGet && query.Get("signup") == "1" {
 		config.Endpoint.AuthURL = strings.TrimSuffix(config.Endpoint.AuthURL, "/auth") + "/registrations"
-	} else if returnTo == "/invite" && (r.Method == http.MethodPost || query.Get("switchAccount") == "1") {
-		options = append(options, oauth2.SetAuthURLParam("prompt", "login"))
+	} else {
+		if returnTo == "/" {
+			// Only ordinary sign-in can restart without losing an invitation bound to its flow cookie.
+			options = append(options, oauth2.SetAuthURLParam("neiroot_login_until", strconv.FormatInt(expires.UnixMilli(), 10)))
+		}
+		// A direct visit to the login route after web expiry must not silently
+		// reopen the account through a longer-lived identity provider session.
+		_, markerErr := r.Cookie(signedInMarker)
+		if r.Method == http.MethodPost || query.Get("switchAccount") == "1" || (returnTo == "/" && markerErr == nil) {
+			options = append(options, oauth2.SetAuthURLParam("prompt", "login"))
+		}
 	}
 	authorizationURL := config.AuthCodeURL(state, options...)
 	if r.Method == http.MethodPost {
@@ -228,6 +244,7 @@ func (s *server) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := context.WithValue(r.Context(), oauth2.HTTPClient, s.HTTP)
+	started := time.Now()
 	token, err := s.OAuth.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(verifier))
 	if err != nil {
 		writeAuthError(w, r, platform.Fail(401, "login_failed", "Не удалось выполнить вход. Начните вход заново."))
@@ -239,12 +256,17 @@ func (s *server) callback(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, r, platform.Fail(401, "login_failed", "Не удалось подтвердить аккаунт. Начните вход заново."))
 		return
 	}
-	v := &session{ID: platform.Random(), Access: token.AccessToken, Refresh: token.RefreshToken, AccessExpiry: token.Expiry, Expiry: time.Now().Add(8 * time.Hour), CSRF: platform.Random()}
-	if err = s.save(ctx, v); err != nil {
+	limit, err := providerExpiry(token, started)
+	if err != nil {
 		writeAuthError(w, r, err)
 		return
 	}
-	cookie(w, "__Host-neiroot", v.ID, 8*3600)
+	v := &session{ID: platform.Random(), Access: token.AccessToken, Refresh: token.RefreshToken, AccessExpiry: token.Expiry, Expiry: sessionDeadline(time.Time{}, started, limit), CSRF: platform.Random()}
+	if _, err = s.DB.Pool.Exec(ctx, "INSERT INTO sessions(id_hash,access_token,refresh_token,access_expires_at,expires_at,csrf) VALUES($1,$2,$3,$4,$5,$6)", hash(v.ID), s.encrypt(v.Access), s.encrypt(v.Refresh), v.AccessExpiry, v.Expiry, v.CSRF); err != nil {
+		writeAuthError(w, r, err)
+		return
+	}
+	setSessionCookie(w, v)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	http.Redirect(w, r, s.PublicURL+s.restoreInvitationPath(r, state, flowName, returnTo), 302)
@@ -293,7 +315,7 @@ func (s *server) info(w http.ResponseWriter, r *http.Request) {
 		if len(info.Tenants) > 0 {
 			v.Tenant = info.Tenants[0].ID
 		}
-		if err = s.save(r.Context(), v); err != nil {
+		if err = s.saveTenant(r.Context(), v); err != nil {
 			platform.WriteError(w, r, err)
 			return
 		}
@@ -328,7 +350,7 @@ func (s *server) selectTenant(w http.ResponseWriter, r *http.Request) {
 	for _, item := range items {
 		if item.ID == input.TenantID {
 			v.Tenant = item.ID
-			if err = s.save(r.Context(), v); err != nil {
+			if err = s.saveTenant(r.Context(), v); err != nil {
 				platform.WriteError(w, r, err)
 				return
 			}
@@ -352,6 +374,7 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) {
 	}
 	_, err := s.DB.Pool.Exec(r.Context(), "DELETE FROM sessions WHERE id_hash=$1", hash(v.ID))
 	cookie(w, "__Host-neiroot", "", -1)
+	cookie(w, signedInMarker, "", -1)
 	if err != nil {
 		platform.WriteError(w, r, err)
 		return
@@ -419,6 +442,7 @@ func main() {
 	r.Post("/api/auth/login", s.login)
 	r.Get("/api/auth/callback", s.callback)
 	r.Get("/api/v1/session", s.info)
+	r.Post("/api/v2/session", s.recordActivity)
 	r.Get("/api/v2/session", s.sessionV2(identity.NewVerifier(issuer, internal, "core-api")))
 	r.Post("/api/v2/enterprises/{enterpriseId:[0-9a-f-]{36}}/invitations/resolve", s.Proxy.ServeHTTP)
 	r.Post("/api/v2/enterprises/{enterpriseId:[0-9a-f-]{36}}/invitations/register", s.Proxy.ServeHTTP)
