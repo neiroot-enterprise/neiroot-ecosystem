@@ -39,7 +39,7 @@ func writeEnterpriseError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, app.ErrEnterpriseOnboardingRequired):
 		err = platform.Fail(http.StatusForbidden, "onboarding_required", "Сначала задайте название личной экосистемы.")
 	case errors.Is(err, app.ErrEnterpriseKeyConflict):
-		err = platform.Fail(http.StatusConflict, "idempotency_conflict", "Ключ уже использован для другого запроса.")
+		err = platform.Fail(http.StatusConflict, "idempotency_conflict", "Название изменилось. Откройте форму заново и повторите сохранение.")
 	case errors.As(err, &invalidName):
 		err = platform.Fail(http.StatusUnprocessableEntity, "invalid_name", invalidName.Error())
 	case errors.Is(err, app.ErrInvalidEnterpriseKey):
@@ -47,7 +47,7 @@ func writeEnterpriseError(w http.ResponseWriter, r *http.Request, err error) {
 	default:
 		// Connection errors can contain a DSN. Only record the request correlation.
 		slog.Warn("enterprise preparation unavailable", "requestId", r.Header.Get("X-Request-ID"))
-		err = platform.Fail(http.StatusServiceUnavailable, "enterprise_unavailable", "Повторите создание предприятия с тем же ключом.")
+		err = platform.Fail(http.StatusServiceUnavailable, "enterprise_unavailable", "Не удалось подготовить предприятие. Нажмите «Сохранить», чтобы повторить. Если ошибка повторяется, обратитесь к администратору.")
 	}
 	platform.WriteError(w, r, err)
 }

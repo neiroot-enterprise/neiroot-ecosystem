@@ -1,3 +1,4 @@
+import { holdRow, moveRow } from "./hold-drag";
 import { test, expect, type Page } from '@playwright/test';
 
 const initial = {
@@ -85,28 +86,25 @@ test('navigation: defaults, keyboard, independent persistence, rollback, catalog
   expect(await moduleIds(page)).toEqual(['ecosystem','money','sales','settings']);
 });
 
-test('navigation: native pointer transfer, module boundaries, compact icons and keyboard',async({page})=>{
+test('navigation: hold transfer, module boundaries, compact icons and keyboard',async({page})=>{
   const state=await setup(page);await page.goto('/ecosystem/employees');
   await expect(handle(page,'modules','sales')).toBeEnabled();
-  await handle(page,'modules','sales').dragTo(page.locator('[data-nav-list="modules"][data-nav-id="ecosystem"]'),{targetPosition:{x:15,y:2}});
+  await moveRow(page,handle(page,'modules','sales'),page.locator('[data-nav-list="modules"][data-nav-id="ecosystem"]'),0.02);
   await expect.poll(()=>moduleIds(page)).toEqual(['sales','ecosystem','money','settings']);
   await expect(handle(page,'modules','sales')).toBeEnabled();
   await expect(page).toHaveURL(/\/ecosystem\/employees$/);
-  await handle(page,'ecosystem','partners').dragTo(page.locator('[data-nav-list="ecosystem"][data-nav-id="structure"]'),{targetPosition:{x:15,y:2}});
+  await moveRow(page,handle(page,'ecosystem','partners'),page.locator('[data-nav-list="ecosystem"][data-nav-id="structure"]'),0.02);
   await expect.poll(()=>sectionIds(page)).toEqual(['partners','structure','businesses','employees','organizations','contracts','counterparties']);
   await expect(handle(page,'ecosystem','partners')).toBeEnabled();
   const writes=state.writes.length;
   await page.getByRole('button',{name:'Деньги',exact:true}).click();
-  const data=await page.evaluateHandle(()=>new DataTransfer());
-  await handle(page,'money','cash').dispatchEvent('dragstart',{dataTransfer:data});
-  await page.getByRole('button',{name:'Моя экосистема',exact:true}).dispatchEvent('drop',{dataTransfer:data});
-  await handle(page,'money','cash').dispatchEvent('dragend',{dataTransfer:data});
+  await moveRow(page,handle(page,'money','cash'),page.locator('[data-module-button="ecosystem"]'));
   expect(state.writes.length).toBe(writes);
   await page.keyboard.press('Control+b');
   const icon=page.locator('[data-module-button="settings"]');
-  await icon.dragTo(page.locator('[data-nav-list="modules"][data-nav-id="sales"]'),{targetPosition:{x:12,y:2}});
+  await moveRow(page,icon,page.locator('[data-nav-list="modules"][data-nav-id="sales"]'),0.02);
   await expect.poll(()=>moduleIds(page)).toEqual(['settings','sales','ecosystem','money']);
-  await expect(icon).toHaveAttribute('draggable','true');
+  await expect(icon).toHaveAttribute('draggable','false');
   await expect.poll(()=>state.writes.length).toBe(writes+1);
   await expect(page.getByRole('status')).toHaveText('Порядок меню сохранён.');
   await icon.focus();await icon.press('Space');await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
@@ -118,17 +116,16 @@ test('navigation: native pointer transfer, module boundaries, compact icons and 
   await page.setViewportSize({width:1280,height:360});
   const scroller=page.locator('[data-slot="sidebar-content"]');
   await scroller.evaluate(element=>element.scrollTop=0);
-  const scrollData=await page.evaluateHandle(()=>new DataTransfer());
-  const scrollSource=handle(page,'ecosystem','structure');
-  await scrollSource.dispatchEvent('dragstart',{dataTransfer:scrollData});
+  await holdRow(page,handle(page,'ecosystem','structure'));
   const bounds=(await scroller.boundingBox())!;
-  await page.locator('[data-nav-list="ecosystem"][data-nav-id="structure"]').dispatchEvent('dragover',{dataTransfer:scrollData,clientY:bounds.y+bounds.height-3});
+  await page.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height-3);
   await expect.poll(()=>scroller.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
-  await scrollSource.dispatchEvent('dragend',{dataTransfer:scrollData});
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
   await page.setViewportSize({width:1280,height:900});
 });
 
-test('navigation: loading retry, future sections, themes and mobile read-only order',async({page})=>{
+test('navigation: loading retry, future sections, themes and mobile order',async({page})=>{
   const state=await setup(page);state.failRead=true;
   await page.goto('/ecosystem/employees');
   await expect(page.getByRole('alert')).toContainText('Не удалось загрузить');
@@ -145,7 +142,7 @@ test('navigation: loading retry, future sections, themes and mobile read-only or
     await page.setViewportSize({width:390,height:844});
     await page.getByRole('button',{name:'Открыть меню',exact:true}).click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await expect(page.locator('[data-move-list]')).toHaveCount(0);
+    await expect(page.locator('[data-move-list="modules"]').first()).toBeVisible();
     expect(await moduleIds(page)).toEqual(['sales','ecosystem','money','settings']);
     await expect(page.locator('[data-module-button][draggable="true"]')).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Меню профиля',exact:true})).toBeVisible();

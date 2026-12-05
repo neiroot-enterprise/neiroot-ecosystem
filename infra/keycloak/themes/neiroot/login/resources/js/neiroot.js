@@ -129,6 +129,130 @@ function addSignInThemeToggle(header) {
   header.append(button);
 }
 
+// Only the form deadline is retained across Keycloak language changes and failed attempts.
+// Credentials stay in the original inputs and are sent once by the browser to Keycloak.
+function enableLoginRenewal(form) {
+  const loginPath = '/auth/realms/neiroot/login-actions/authenticate';
+  const action = new URL(form.action);
+  if (action.origin !== location.origin || action.pathname !== loginPath ||
+      action.searchParams.get('client_id') !== 'neiroot-web') return;
+
+  function deadline(url, target) {
+    const tab = target.searchParams.get('tab_id');
+    if (!tab) return 0;
+    const key = 'neiroot-login-until:' + tab;
+    const value = Number(url.searchParams.get('neiroot_login_until') ??
+      new URLSearchParams(url.hash.slice(1)).get('neiroot_login_until'));
+    try {
+      if (value > 0) sessionStorage.setItem(key, String(value));
+      return Number(sessionStorage.getItem(key));
+    } catch {
+      return value;
+    }
+  }
+
+  const expires = deadline(new URL(location.href), action);
+  if (!Number.isSafeInteger(expires) || expires <= 0) return;
+  const ru = document.documentElement.lang.startsWith('ru');
+  const button = form.querySelector('#kc-login');
+  if (!button) return;
+  let renewing = false;
+  let notice;
+
+  function showNotice(text) {
+    if (!notice) {
+      notice = document.createElement('div');
+      notice.className = 'pf-v5-c-alert pf-m-inline pf-v5-u-mb-md pf-m-danger';
+      notice.setAttribute('role', 'alert');
+      const icon = document.createElement('div');
+      icon.className = 'pf-v5-c-alert__icon';
+      icon.setAttribute('aria-hidden', 'true');
+      const label = document.createElement('span');
+      label.className = 'pf-v5-c-alert__title kc-feedback-text';
+      notice.append(icon, label);
+      const existing = document.querySelector('.pf-v5-c-alert:has(> .kc-feedback-text)');
+      if (existing) existing.replaceWith(notice);
+      else form.closest('#kc-form').before(notice);
+    }
+    notice.lastElementChild.textContent = text;
+  }
+
+  // Keycloak may already know the account from another tab. Restarting that
+  // flow ends its SSO session, so leave the choice to the user.
+  const remembered = document.querySelector('#kc-attempted-username');
+  const restart = document.querySelector('#reset-login');
+  const group = remembered?.closest('.pf-v5-c-input-group');
+  const restartUrl = document.querySelector('#neiroot-restart')?.dataset.url;
+  if (group && restart && restartUrl) {
+    // Keycloak assigns a new tab_id on restart. Carry only the deadline through
+    // the redirect fragment, scoped to this navigation even with several tabs.
+    const url = new URL(restartUrl, location.href);
+    url.hash = 'neiroot_login_until=' + expires;
+    const change = document.createElement('a');
+    change.href = url.href;
+    change.className = 'neiroot-change-login';
+    change.textContent = ru ? 'Другой телефон или email' : 'Use another phone or email';
+    restart.remove();
+    group.after(change);
+  }
+
+  const register = document.querySelector('#kc-registration a');
+  register?.addEventListener('click', () => {
+    if (Date.now() >= expires - 5000) register.href = '/api/auth/login?signup=1';
+  });
+
+  async function refreshBeforeSubmit(event) {
+    // Allow time for the redirect and code exchange even near the deadline.
+    if (Date.now() < expires - 5000) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (renewing) return;
+    renewing = true;
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    try {
+      const response = await fetch('/api/auth/login?switchAccount=1', {
+        mode: 'same-origin', cache: 'no-store', referrerPolicy: 'no-referrer',
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) throw new Error('Login unavailable');
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const next = page.querySelector('#kc-form-login[method="post"]');
+      if (!next?.hasAttribute('action')) throw new Error('Missing login form');
+      const target = new URL(next.getAttribute('action'), response.url);
+      if (target.origin !== location.origin || target.pathname !== loginPath ||
+          target.searchParams.get('client_id') !== 'neiroot-web' ||
+          !target.searchParams.get('session_code') || !target.searchParams.get('execution') ||
+          !deadline(new URL(response.url), target)) throw new Error('Invalid login form');
+      // Never send a password against an identity selected in a different tab.
+      const nextIdentity = page.querySelector('#kc-attempted-username');
+      if (nextIdentity && (!remembered || remembered.value !== nextIdentity.value)) {
+        location.replace('/api/auth/login?switchAccount=1');
+        return;
+      }
+      if (remembered && !nextIdentity) {
+        const username = document.createElement('input');
+        username.type = 'hidden';
+        username.name = 'username';
+        username.value = remembered.value;
+        form.append(username);
+      }
+      form.action = target.href;
+      form.removeEventListener('submit', refreshBeforeSubmit, true);
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      form.requestSubmit(button);
+    } catch {
+      renewing = false;
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      showNotice(ru ? 'Не удалось обновить форму входа. Нажмите «Войти» ещё раз.'
+                    : 'Could not refresh the sign-in form. Please try again.');
+    }
+  }
+  form.addEventListener('submit', refreshBeforeSubmit, true);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const main = document.querySelector('.pf-v5-c-login__main');
   const script = document.querySelector('script[src*="neiroot.js"]');
@@ -152,7 +276,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (select) enhanceLanguageSelect(select, label);
   }
 
-  if (header) addSignInThemeToggle(header);
+  if (header) {
+    addSignInThemeToggle(header);
+    // The inherited Keycloak template renders the form message without a live role.
+    const alert = main?.querySelector('.pf-v5-c-alert:has(> .kc-feedback-text)');
+    if (alert) {
+      alert.setAttribute('role', alert.classList.contains('pf-m-danger') ? 'alert' : 'status');
+      alert.querySelector('.pf-v5-c-alert__icon')?.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  const login = document.querySelector('#kc-form-login');
+  if (login) enableLoginRenewal(login);
 
   const form = document.querySelector('#kc-register-form');
   const phone = document.querySelector('input[name="username"]');

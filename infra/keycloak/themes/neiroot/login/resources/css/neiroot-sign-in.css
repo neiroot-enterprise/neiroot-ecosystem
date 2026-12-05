@@ -167,6 +167,55 @@ body:has(:is(#kc-form-login, #kc-register-form)) {
     letter-spacing: -0.025em;
   }
 
+  /* Match the shared shadcn Alert on the server-rendered Keycloak form. */
+  & .pf-v5-c-alert:has(> .kc-feedback-text) {
+    display: grid;
+    grid-template: "icon title" auto / 16px minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--sign-in-border);
+    border-radius: var(--sign-in-radius);
+    background: var(--sign-in-card);
+    box-shadow: none;
+    color: var(--sign-in-foreground);
+    text-align: left;
+    font: 400 14px/20px var(--font-family);
+
+    & > .pf-v5-c-alert__title {
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      color: inherit;
+      font: inherit;
+      overflow-wrap: anywhere;
+      text-wrap: pretty;
+    }
+
+    & > .pf-v5-c-alert__icon {
+      width: 16px;
+      height: 16px;
+      margin: 2px 0 0;
+      color: inherit;
+      align-items: center;
+      justify-content: center;
+    }
+
+    &.pf-m-danger {
+      color: var(--sign-in-destructive);
+
+      & > .pf-v5-c-alert__title { opacity: .9; }
+
+      & > .pf-v5-c-alert__icon {
+        background: currentColor;
+        mask: url("../img/triangle-alert.svg") center / contain no-repeat;
+      }
+
+      & > .pf-v5-c-alert__icon > span { display: none; }
+    }
+  }
+
   & :is(#kc-form-login, #kc-register-form) {
     gap: 20px;
   }
@@ -373,7 +422,13 @@ body:has(:is(#kc-form-login, #kc-register-form)) {
     color: var(--sign-in-muted);
   }
 
-  & #kc-registration a {
+  & .neiroot-change-login {
+    display: inline-block;
+    margin-top: 8px;
+  }
+
+  & #kc-registration a,
+  & .neiroot-change-login {
     color: var(--sign-in-primary);
     font-weight: 500;
     text-decoration: underline;

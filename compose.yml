@@ -2,6 +2,7 @@ name: neiroot
 x-core-env: &core-env
   ENTERPRISE_NODE_ID: ${ENTERPRISE_NODE_ID:-local}
   ENTERPRISE_PROVISION_URL: ${ENTERPRISE_PROVISION_URL:-}
+  ENTERPRISE_PROVISION_FILE: /provision/url
   DATABASE_URL: postgres://core_app:${CORE_APP_PASSWORD}@postgres:5432/core?sslmode=disable
   PUBLIC_URL: https://localhost:8443
   OIDC_ISSUER: https://localhost:8443/auth/realms/neiroot
@@ -60,6 +61,19 @@ services:
       retries: 30
       start_period: 90s
     restart: unless-stopped
+  prepare-enterprise-role:
+    image: postgres:18.6-bookworm@sha256:3725f4e2499eef5134592b3b4ab79a543ed7f8e533b05b5b637af926630f6650
+    entrypoint: [sh, /prepare-enterprise-role.sh]
+    tmpfs: [/var/lib/postgresql]
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      EXPLICIT_PROVISION_URL: ${ENTERPRISE_PROVISION_URL:+1}
+    volumes:
+      - ./infra/prepare-enterprise-role.sh:/prepare-enterprise-role.sh:ro
+      - provision:/provision
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: 'no'
   core-migrate:
     build: {context: ., dockerfile: infra/Dockerfile.service, args: {SERVICE: core}}
     environment:
@@ -67,7 +81,11 @@ services:
       MIGRATION_DATABASE_URL: postgres://core_owner:${CORE_OWNER_PASSWORD}@postgres:5432/core?sslmode=disable
       ENTERPRISE_NODE_ID: ${ENTERPRISE_NODE_ID:-local}
       ENTERPRISE_PROVISION_URL: ${ENTERPRISE_PROVISION_URL:-}
+      ENTERPRISE_PROVISION_FILE: /provision/url
+    volumes:
+      - provision:/provision:ro
     depends_on:
+      prepare-enterprise-role: {condition: service_completed_successfully}
       postgres: {condition: service_healthy}
     restart: 'no'
   bff-migrate:
@@ -80,6 +98,8 @@ services:
     restart: 'no'
   core:
     build: {context: ., dockerfile: infra/Dockerfile.service, args: {SERVICE: core}}
+    volumes:
+      - provision:/provision:ro
     environment: *core-env
     depends_on:
       core-migrate: {condition: service_completed_successfully}
@@ -125,3 +145,4 @@ services:
     restart: unless-stopped
 volumes:
   pgdata:
+  provision:

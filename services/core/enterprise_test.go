@@ -57,24 +57,24 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 			t.Fatalf("expected %v, got %v", expected, err)
 		}
 	}
-	_, err = create(keyA, "А")
+	_, err = create(keyA, "Предприятие № 105 / 2026 & Co.")
 	checkError(err, app.ErrEnterpriseOnboardingRequired)
 	var ecosystem string
 	err = db.Pool.QueryRow(ctx, "INSERT INTO ecosystem.personal_ecosystems(issuer,subject) VALUES($1,$2) RETURNING id", issuer, subject).Scan(&ecosystem)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = create(keyA, "А")
+	_, err = create(keyA, "Предприятие № 105 / 2026 & Co.")
 	checkError(err, app.ErrEnterpriseOnboardingRequired)
 	if _, err = db.Pool.Exec(ctx, "UPDATE ecosystem.personal_ecosystems SET name='Test' WHERE id=$1", ecosystem); err != nil {
 		t.Fatal(err)
 	}
-	_, err = service.Create(ctx, "other-issuer", subject, keyA, "А")
+	_, err = service.Create(ctx, "other-issuer", subject, keyA, "Предприятие № 105 / 2026 & Co.")
 	checkError(err, app.ErrEnterpriseOnboardingRequired)
 	// Simulate an unavailable provisioning connection after durable reservation.
 	broken := service
 	broken.Workspaces = pg.EnterpriseDatabases{Node: "test"}
-	if _, err = broken.Create(ctx, issuer, subject, keyA, "А"); err == nil {
+	if _, err = broken.Create(ctx, issuer, subject, keyA, "Предприятие № 105 / 2026 & Co."); err == nil {
 		t.Fatal("expected preparation failure")
 	}
 	var reservedID, databaseA string
@@ -83,7 +83,7 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	broken.Workspaces = interruptedPreparation{provision}
-	if _, err = broken.Create(ctx, issuer, subject, keyA, "А"); err == nil {
+	if _, err = broken.Create(ctx, issuer, subject, keyA, "Предприятие № 105 / 2026 & Co."); err == nil {
 		t.Fatal("expected publication interruption")
 	}
 	var count int
@@ -91,11 +91,11 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 	if err != nil || count != 0 {
 		t.Fatalf("premature publication: %d %v", count, err)
 	}
-	a, err := create(keyA, "А")
+	a, err := create(keyA, "Предприятие № 105 / 2026 & Co.")
 	if err != nil || a.ID != reservedID {
 		t.Fatalf("resume: %v %v", a, err)
 	}
-	again, err := create(keyA, "А")
+	again, err := create(keyA, "Предприятие № 105 / 2026 & Co.")
 	if err != nil || again != a {
 		t.Fatalf("lost response retry: %v %v", again, err)
 	}
@@ -106,7 +106,7 @@ func TestEnterpriseRealPostgres(t *testing.T) {
 	var results [callers]app.Enterprise
 	var errs [callers]error
 	for i := range callers {
-		group.Go(func() { results[i], errs[i] = create(keyB, "Б") })
+		group.Go(func() { results[i], errs[i] = create(keyB, "105 № + &") })
 	}
 	group.Wait()
 	for i, b := range results {

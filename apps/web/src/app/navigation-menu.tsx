@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { containsPoint, holdDrag, reorderAnimation } from "@/shared/ui/hold-drag";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, GripVertical, TriangleAlert } from "lucide-react";
@@ -61,12 +62,11 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const menuRef = useRef<HTMLUListElement>(null);
-  const suppressionUntil = useRef(0);
-  const suppressedSource = useRef<{ list: string; id: string } | null>(null);
   const scrollFrame = useRef(0);
   const scrollSpeed = useRef(0);
-  const scrollElement = useRef<HTMLElement | null>(null);
+  const afterScroll = useRef<() => void>(() => {});
   const mounted = useRef(true);
+  const cancelPointer = useRef<(() => void) | null>(null);
   const preferences = query.data ?? defaults;
   const available = (list: string) => list === "modules" ? defaults.modules : defaultSections[list];
   const order = (list: string): string[] => {
@@ -74,15 +74,15 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
     if (overrides[list]) return overrides[list];
     return completeOrder(list === "modules" ? preferences.modules : preferences.sections[list], available(list));
   };
-  const enabled = Boolean(base) && !isMobile && query.isSuccess && !query.isFetching;
+  const enabled = Boolean(base) && query.isSuccess && !query.isFetching;
   const stopScroll = () => { cancelAnimationFrame(scrollFrame.current); scrollFrame.current = 0; scrollSpeed.current = 0; };
   const changeTransfer = (next: Transfer | null) => { transferRef.current = next; setTransfer(next); };
   useEffect(() => { if (selectedId) setOpenModule(selectedId); }, [selectedId, sectionId]);
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; cancelAnimationFrame(scrollFrame.current); transferRef.current = null; };
+    return () => { mounted.current = false; cancelPointer.current?.(); cancelAnimationFrame(scrollFrame.current); transferRef.current = null; };
   }, []);
-  useEffect(() => { changeTransfer(null); stopScroll(); }, [isMobile, compact, selectedId, sectionId]);
+  useEffect(() => { cancelPointer.current?.(); changeTransfer(null); stopScroll(); }, [isMobile, compact, selectedId, sectionId]);
 
   const save = async (list: string, items: string[]) => {
     if (!base || pendingRef.current.has(list)) return;
@@ -90,6 +90,7 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
     setPending(new Set(pendingRef.current));
     setOverrides(previous => ({ ...previous, [list]: items }));
     setError("");
+    setMessage("");
     try {
       const isModuleList = list === "modules";
       const response = await api<Order>(isModuleList ? `${base}/modules` : `${base}/modules/${toAPI(list)}/sections`, {
@@ -116,7 +117,7 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
     if (!enabled || pendingRef.current.has(list) || transferRef.current) return false;
     const items = order(list);
     changeTransfer({ list, id, name, items, original: items, keyboard });
-    setMessage(`Перемещение: ${name}. Используйте стрелки, Enter для сохранения, Escape для отмены.`);
+    setMessage(keyboard ? `Перемещение: ${name}. Используйте стрелки, Enter для сохранения, Escape для отмены.` : `Перемещение: ${name}. Отпустите в списке для сохранения или за его пределами для отмены.`);
     return true;
   };
   const finish = (commit: boolean) => {
@@ -127,7 +128,10 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
     if (current.keyboard) {
       requestAnimationFrame(() => {
         const selector = compact && current.list === "modules" ? `[data-module-button="${current.id}"]` : `[data-move-list="${current.list}"][data-move-id="${current.id}"]`;
-        menuRef.current?.querySelector<HTMLElement>(selector)?.focus();
+        // A later gesture or Tab may already have moved focus before this frame.
+        if (!transferRef.current && document.activeElement === document.body) {
+          menuRef.current?.querySelector<HTMLElement>(selector)?.focus();
+        }
       });
     }
     if (commit && current.items.join() !== current.original.join()) void save(current.list, current.items);
@@ -149,85 +153,116 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
         changeTransfer({ ...current, items });
         setMessage(`${name}: позиция ${items.indexOf(id) + 1} из ${items.length}.`);
         const element = event.currentTarget as HTMLElement;
-        requestAnimationFrame(() => { element.focus(); element.scrollIntoView({ block: "nearest" }); });
+        requestAnimationFrame(() => {
+          const active = transferRef.current;
+          if (!active?.keyboard || active.list !== list || active.id !== id) return;
+          if (document.activeElement === document.body) element.focus();
+          if (document.activeElement === element) element.scrollIntoView({ block: "nearest" });
+        });
       }
     }
   };
   const source = (list: string, id: string, name: string) => ({
-    draggable: enabled && !pending.has(list),
+    draggable: false,
     "aria-describedby": enabled ? "navigation-move-help" : undefined,
     onKeyDown: (event: KeyboardEvent) => keyboard(event, list, id, name),
-    onDragStart: (event: DragEvent) => {
-      event.stopPropagation();
-      if (!begin(list, id, name, false)) { event.preventDefault(); return; }
-      event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData("application/x-neiroot-navigation", `${list}:${id}`);
-      suppressedSource.current = { list, id };
-      suppressionUntil.current = Infinity;
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      if (event.button !== 0 || !event.isPrimary || !enabled || pendingRef.current.has(list) || transferRef.current) return;
+      if ((event.target as HTMLElement).closest('[data-sidebar="menu-action"]')) return;
+      cancelPointer.current?.();
+      const row = event.currentTarget.closest<HTMLElement>(`[data-nav-list="${list}"][data-nav-id="${id}"]`);
+      if (!row) return;
+      const group = row.parentElement;
+      if (!group) return;
+      const viewport = row.closest('[data-slot="sidebar-content"]');
+      const inside = (e: globalThis.PointerEvent) => containsPoint(viewport, e) && containsPoint(group, e);
+      const animation = reorderAnimation();
+      const update = (e: globalThis.PointerEvent) => {
+        const current = transferRef.current;
+        if (!current) return;
+        if (!inside(e)) {
+          stopScroll();
+          animation.stop();
+          if (current.items !== current.original) changeTransfer({ ...current, items: current.original });
+          return;
+        }
+        const rows = Array.from(group.querySelectorAll<HTMLElement>(`[data-nav-list="${list}"]`));
+        const index = rows.filter(el => {
+          if (el === row) return false;
+          const r = el.getBoundingClientRect();
+          const offset = getComputedStyle(el).transform;
+          const dy = offset === "none" ? 0 : new DOMMatrixReadOnly(offset).m42;
+          return e.clientY > r.top - dy + r.height / 2;
+        }).length;
+        if (index !== current.items.indexOf(id)) {
+          const items = move(current.items, id, index);
+          animation.run(rows, () => changeTransfer({ ...current, items }));
+        }
+      };
+      cancelPointer.current = holdDrag(event, row, {
+        immediate: event.currentTarget.hasAttribute("data-move-id"),
+        start() {
+          if (!begin(list, id, name, false)) return null;
+          const ghost = row.cloneNode(true) as HTMLElement;
+          ghost.classList.add("navigation-drag-preview");
+          Object.assign(ghost.style, { listStyle: "none", background: "var(--sidebar)", color: "var(--sidebar-foreground)", opacity: "0.95" });
+          return ghost;
+        },
+        move(e) {
+          update(e);
+          if (inside(e)) scroll(e, () => update(e));
+        },
+        finish(release) {
+          animation.stop();
+          finish(!!release && inside(release));
+        },
+      });
     },
-    onDragEnd: (event: DragEvent) => { event.stopPropagation(); suppressionUntil.current = Date.now() + 250; finish(false); },
   });
   const target = (list: string, id: string) => ({
     "data-nav-list": list,
     "data-nav-id": id,
     "aria-busy": pending.has(list),
-    onDragOver: (event: DragEvent<HTMLElement>) => {
-      const current = transferRef.current;
-      if (!current || current.keyboard || current.list !== list) return;
-      event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "move";
-      if (current.id !== id) {
-        const bounds = event.currentTarget.getBoundingClientRect();
-        const remaining = current.items.filter(item => item !== current.id);
-        const index = remaining.indexOf(id) + (event.clientY > bounds.top + bounds.height / 2 ? 1 : 0);
-        const items = move(current.items, current.id, index);
-        if (items.join() !== current.items.join()) changeTransfer({ ...current, items });
-      }
-    },
-    onDrop: (event: DragEvent) => {
-      if (transferRef.current?.list !== list || transferRef.current.keyboard) return;
-      event.preventDefault(); event.stopPropagation(); suppressionUntil.current = Date.now() + 250; finish(true);
-    },
-    className: transfer?.list === list && transfer.id === id ? "outline outline-2 outline-primary outline-offset-1 rounded-md bg-sidebar-accent" : undefined,
+    className: transfer?.list === list && transfer.id === id ? (transfer.keyboard ? "outline outline-2 outline-primary outline-offset-1 rounded-md bg-sidebar-accent" : "opacity-0") : undefined,
   });
-  const handle = (list: string, id: string, name: string) => base && !isMobile && (
+  const handle = (list: string, id: string, name: string) => base && (
     <Button variant="ghost" size="icon-xs" type="button" disabled={!enabled || pending.has(list)} focusableWhenDisabled={pending.has(list)}
       aria-label={`Переместить ${list === "modules" ? "модуль" : "раздел"} «${name}»`}
-      data-move-list={list} data-move-id={id} {...source(list, id, name)}
-      onClick={event => { event.preventDefault(); event.stopPropagation(); if (!transferRef.current) begin(list, id, name, true); }}
-      className={`absolute top-0.5 z-10 cursor-grab opacity-0 focus-visible:opacity-100 disabled:cursor-default active:cursor-grabbing ${list === "modules" ? "right-7 group-hover/menu-item:opacity-100" : "right-0 group-hover/menu-sub-item:opacity-100"}`}>
-      <GripVertical className="size-3.5" />
+      title="Перетащите, чтобы изменить порядок" data-move-list={list} data-move-id={id} {...source(list, id, name)}
+      onClick={event => { event.preventDefault(); event.stopPropagation(); if (event.detail === 0 && !transferRef.current) begin(list, id, name, true); }}
+      className={cn("absolute z-10 touch-none cursor-grab text-muted-foreground hover:text-sidebar-foreground disabled:cursor-default active:cursor-grabbing", list === "modules" ? "right-7 top-1" : "right-1 top-1/2 -translate-y-1/2")}>
+      <GripVertical className="size-4" />
     </Button>
   );
-  const scroll = (event: DragEvent) => {
+  const scroll = (event: { clientY: number }, update: () => void) => {
     if (!transferRef.current || transferRef.current.keyboard) return;
     const element = menuRef.current?.closest<HTMLElement>('[data-slot="sidebar-content"]');
     if (!element) return;
-    scrollElement.current = element;
+    afterScroll.current = update;
     const bounds = element.getBoundingClientRect();
     scrollSpeed.current = event.clientY < bounds.top + 40 ? -8 : event.clientY > bounds.bottom - 40 ? 8 : 0;
     if (!scrollSpeed.current) { stopScroll(); return; }
     if (!scrollFrame.current) {
-      const tick = () => { scrollElement.current?.scrollBy(0, scrollSpeed.current); scrollFrame.current = requestAnimationFrame(tick); };
+      const tick = () => {
+        const previous = element.scrollTop;
+        element.scrollBy(0, scrollSpeed.current);
+        if (element.scrollTop === previous) { stopScroll(); return; }
+        afterScroll.current();
+        if (scrollSpeed.current) scrollFrame.current = requestAnimationFrame(tick);
+      };
       scrollFrame.current = requestAnimationFrame(tick);
     }
   };
 
   return <>
     <p id="navigation-move-help" className="sr-only">Пробел — начать перемещение, стрелки — изменить позицию, Enter — сохранить, Escape — отменить.</p>
-    <p className="sr-only" role="status" aria-live="polite">{message}</p>
+    <p className="sr-only" role="status" aria-live="polite">{error || query.isError ? "" : message}</p>
     {compact && (error || query.isError) && <SidebarMenuButton tooltip={error || "Не удалось загрузить личный порядок меню. Нажмите, чтобы повторить."} aria-label={error || "Повторить загрузку личного порядка меню"} className="text-destructive" onClick={() => { if (query.isError) void query.refetch(); }}><TriangleAlert /><span>Ошибка порядка меню</span></SidebarMenuButton>}
     {(error || query.isError) && <div role="alert" className="p-2 text-xs text-destructive group-data-[collapsible=icon]:sr-only">
       {error || "Не удалось загрузить личный порядок меню."}
       {query.isError && <Button variant="link" size="xs" onClick={() => void query.refetch()}>Повторить</Button>}
     </div>}
-    <SidebarMenu ref={menuRef} className="gap-px" aria-label="Модули" onDragOverCapture={scroll}
-      onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) stopScroll(); }}
-      onClickCapture={event => {
-        const source = suppressedSource.current;
-        if (!source || Date.now() >= suppressionUntil.current) return;
-        const row = (event.target as HTMLElement).closest(`[data-nav-list="${source.list}"]`);
-        if (row?.getAttribute("data-nav-id") === source.id) { event.preventDefault(); event.stopPropagation(); }
-      }}>
+    <SidebarMenu ref={menuRef} className="gap-px" aria-label="Модули">
       {order("modules").map(id => {
         const module = modules.find(module => module.id === id)!;
         const Icon = module.icon;
@@ -235,7 +270,7 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
         return <SidebarMenuItem key={id} {...target("modules", id)}>
           <Collapsible open={open} onOpenChange={next => { if (!transferRef.current) setOpenModule(next ? id : ""); }}>
             <SidebarMenuButton tooltip={module.name} data-module-button={id} isActive={id === selectedId}
-              {...(compact ? source("modules", id, module.name) : {})}
+              {...source("modules", id, module.name)}
               className="pr-14 group-data-[collapsible=icon]:pr-2 group-has-[[data-sidebar=menu-action]:hover]/menu-item:bg-sidebar-accent group-has-[[data-sidebar=menu-action]:hover]/menu-item:text-sidebar-accent-foreground"
               onClick={() => { if (transferRef.current) return; if (compact) { setOpenModule(id); onFollow(`/${id}/${order(id)[0]}`); } else setOpenModule(open ? "" : id); }}>
               <Icon /><span>{module.name}</span>
@@ -250,8 +285,8 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
                 const SectionIcon = sectionIcons[section];
                 const active = selectedId === id && sectionId === section;
                 return <SidebarMenuSubItem key={section} {...target(id, section)}>
-                  <SidebarMenuSubButton isActive={active} aria-current={active ? "page" : undefined}
-                    className={tenantId ? "md:pr-6" : cn("h-auto min-h-7 py-1 [&>span:last-child]:whitespace-normal!", personalNavigation && !isMobile && "pr-6")}
+                  <SidebarMenuSubButton {...source(id, section, name)} isActive={active} aria-current={active ? "page" : undefined}
+                    className={tenantId ? "pr-7" : cn("h-auto min-h-7 py-1 [&>span:last-child]:whitespace-normal!", personalNavigation && "pr-7")}
                     render={<Link to={`/${id}/${section}`} draggable={false} onClick={() => { if (isMobile) setOpenMobile(false); }} />}>
                     <SectionIcon /><span>{name}</span>
                   </SidebarMenuSubButton>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Network } from "lucide-react";
@@ -16,6 +16,7 @@ import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { ThemeToggle } from "@/shared/ui/theme-toggle";
 import { AppHeader, AppSidebar, EcosystemNameForm, FullPage, Invite, Login, Placeholder, subSections } from "./Application";
 import { NotificationsPage, ProfilePage, notificationsPath, profilePath } from "./account-pages";
+import { readSession, sessionKey, useSessionActivity, type BrowserSession } from "./session-activity";
 import { legacyWorkspaceLocation, modules } from "./navigation-model";
 
 type Session = components["schemas"]["SessionV2"];
@@ -26,7 +27,6 @@ type PersonalEcosystemName = components["schemas"]["PersonalEcosystemNameResult"
 const structurePath = "/ecosystem/structure";
 const ecosystemSettingsPath = "/settings/ecosystem";
 const ecosystemNamePath = "/api/v2/me/ecosystem/name";
-const sessionKey = ["session-v2"] as const;
 
 function saveName(name: string) {
   const body: components["schemas"]["PersonalEcosystemName"] = { name };
@@ -36,6 +36,26 @@ function saveName(name: string) {
   });
 }
 
+function RepeatLogin({ invitation }: { invitation: boolean }) {
+  return (
+    <FullPage>
+      <Card className="w-full max-w-sm text-center">
+        <CardHeader className="gap-3">
+          <Brand className="justify-center" />
+          <h1 className="text-2xl font-bold">Повторите вход</h1>
+          <CardDescription role="alert">Срок сеанса истёк. Войдите снова, чтобы продолжить работу.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <a className={cn(buttonVariants(), "h-10 w-full")}
+            href={invitation ? "/api/auth/login?returnTo=/invite&switchAccount=1" : "/api/auth/login?switchAccount=1"}>
+            Войти снова
+          </a>
+        </CardContent>
+      </Card>
+    </FullPage>
+  );
+}
+
 export function ApplicationV2() {
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -43,7 +63,7 @@ export function ApplicationV2() {
   const [logoutError, setLogoutError] = useState<unknown>();
   const session = useQuery({
     queryKey: sessionKey,
-    queryFn: ({ signal }) => api<Session>("/api/v2/session", { signal }),
+    queryFn: ({ signal }) => readSession(signal),
   });
   const account = session.data?.authenticated ? session.data : undefined;
 
@@ -52,15 +72,39 @@ export function ApplicationV2() {
     return () => setCSRF("");
   }, [account?.csrfToken]);
 
+  const deadline = session.data?.deadline;
+  const expired = deadline === 0;
+  useSessionActivity(account?.csrfToken);
+  const expire = useCallback(() => {
+    void client.cancelQueries({ queryKey: sessionKey });
+    client.setQueryData<BrowserSession>(sessionKey, { authenticated: false, deadline: 0 });
+  }, [client]);
+
   useEffect(() => {
-    const expire = () => {
-      client.clear();
-      setCSRF("");
-      navigate("/login", { replace: true });
+    if (!expired) return;
+    setCSRF("");
+    client.removeQueries({ predicate: (query) => query.queryKey[0] !== sessionKey[0] });
+    client.getMutationCache().clear();
+  }, [client, expired]);
+
+  useEffect(() => {
+    if (!account || expired) return;
+    const check = () => {
+      if (deadline !== undefined && Date.now() >= deadline) expire();
     };
+    const timer = deadline === undefined ? undefined : window.setTimeout(expire, Math.max(0, deadline - Date.now()));
     window.addEventListener("neiroot:session-expired", expire);
-    return () => window.removeEventListener("neiroot:session-expired", expire);
-  }, [client, navigate]);
+    window.addEventListener("pageshow", check);
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("neiroot:session-expired", expire);
+      window.removeEventListener("pageshow", check);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [account, deadline, expired, expire]);
 
   const logout = async () => {
     setLogoutError(undefined);
@@ -84,6 +128,7 @@ export function ApplicationV2() {
     }
   };
 
+  if (expired) return <RepeatLogin invitation={location.pathname === "/invite"} />;
   if (session.isPending) return <FullPage><Busy text="Загрузка Neiroot Ecosystem…" /></FullPage>;
   if (session.isError) return <LoadError error={session.error} retry={() => void session.refetch()} />;
   if (location.pathname === "/invite") return <WorkspaceInvite account={account} />;

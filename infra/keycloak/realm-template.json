@@ -20,7 +20,7 @@
   "passwordPolicy": "length(8) and maxLength(256)",
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 28800,
-  "ssoSessionMaxLifespan": 28800,
+  "ssoSessionMaxLifespan": 86400,
   "clients": [
     {
       "clientId": "core-api",

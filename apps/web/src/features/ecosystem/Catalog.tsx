@@ -1,9 +1,10 @@
+import { containsPoint, holdDrag, reorderAnimation } from "@/shared/ui/hold-drag";
 import { enterpriseEmployeesPage } from "./employee-scope";
 import { TableColumnMenu, useTableColumns } from '@/shared/ui/table-column-menu';
 import { ListHeader } from '@/shared/ui/list-header';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { ListPagination } from '@/shared/ui/list-pagination';
-import {useEffect,useRef,useState,type CSSProperties,type DragEvent} from 'react';
+import {useEffect,useRef,useState,type CSSProperties,type PointerEvent} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {Link,Navigate,useLocation,useNavigate} from 'react-router-dom';
 import {api,APIError,canManage,type Tenant,type EmployeeList} from '../../shared/api/client';
@@ -40,7 +41,7 @@ const title=(kind:Kind)=>kind==='businesses'?'Предприятия':'Орга�
 function useData<T>(tenant:CatalogScope,path:string,keepPrevious=false){return useQuery({queryKey:[...catalogKey(tenant),path],queryFn:({signal})=>api<T>(catalogPath(tenant,path),{signal}),placeholderData:(previous,previousQuery)=>keepPrevious&&previousQuery?.queryKey[1]===tenant.id&&previousQuery.queryKey[2]===(tenant.version??'v1')?previous:undefined})}
 function useAction(tenant:CatalogScope){
  const client=useQueryClient();
- return useMutation({mutationFn:({path,method='POST',data,key}:{path:string;method?:string;data?:unknown;key?:string})=>api<Item>(catalogPath(tenant,path),{method,headers:key?{'Idempotency-Key':key}:undefined,body:data===undefined?undefined:JSON.stringify(data)}),onSuccess:async()=>{
+ return useMutation({mutationFn:({path,method='POST',data,key}:{path:string;method?:string;data?:unknown;key?:string;successMessage?:string})=>api<Item>(catalogPath(tenant,path),{method,headers:key?{'Idempotency-Key':key}:undefined,body:data===undefined?undefined:JSON.stringify(data)}),onSuccess:async()=>{
   await client.invalidateQueries({queryKey:catalogKey(tenant)});
   if(tenant.version==='v2') await client.invalidateQueries({queryKey:['personal-ecosystem',tenant.id],exact:true});
  }});
@@ -103,12 +104,25 @@ function ArchiveFilter({value,onChange,variant='compact'}:{value:string;onChange
  return standard?select:<label className="field">Состояние{select}</label>;
 }
 export function NameDialog({title:heading,initial,organization=false,onDirty=noop,onSave,onClose}:{title:string;initial?:Item;organization?:boolean;onDirty?:Dirty;onSave:(data:{name:string;inn?:string},key:string)=>Promise<void>;onClose:()=>void}){
- const[name,setName]=useState(initial?.name||''),[inn,setInn]=useState(initial?.inn||''),[error,setError]=useState<unknown>(),[saving,setSaving]=useState(false);const key=useRef(crypto.randomUUID());
+ const[name,setName]=useState(initial?.name||''),[inn,setInn]=useState(initial?.inn||''),[error,setError]=useState<unknown>(),[saving,setSaving]=useState(false);
+ // Retry the same payload with its original key, including after an edit is undone.
+ const keys=useRef(new Map<string,string>());
+ async function save(){
+  const data={name:name.trim(),...(organization?{inn}:{})};
+  const payload=JSON.stringify(data);
+  const key=keys.current.get(payload)??crypto.randomUUID();
+  keys.current.set(payload,key);
+  setSaving(true);
+  setError(undefined);
+  try{await onSave(data,key)}catch(err){setError(err)}finally{setSaving(false)}
+ }
+ const[innError,setInnError]=useState<Error>();
+ const displayedInnError=innError||(error instanceof APIError&&error.code==='invalid_inn'?error:undefined);
  const dirty=name!==(initial?.name||'')||inn!==(initial?.inn||'');
  useEffect(()=>{onDirty(dirty);return()=>onDirty(false)},[dirty,onDirty]);
  const [discard,setDiscard]=useState(false);
  const close=()=>{if(saving)return;if(!dirty)onClose();else setDiscard(true)};
- return <><Modal title={heading} onClose={close}><form onSubmit={async e=>{e.preventDefault();setSaving(true);setError(undefined);try{await onSave({name:name.trim(),...(organization?{inn}: {})},key.current)}catch(err){setError(err)}finally{setSaving(false)}}}><div className="field"><label htmlFor="catalog-name">Наименование</label><CatalogInput id="catalog-name" autoFocus required maxLength={200} value={name} onChange={e=>setName(e.target.value)}/></div>{organization&&<div className="field"><label htmlFor="catalog-inn">ИНН</label><CatalogInput id="catalog-inn" required inputMode="numeric" pattern="([0-9]{10}|[0-9]{12})" maxLength={12} value={inn} onChange={e=>setInn(e.target.value)} aria-describedby="inn-help"/><small id="inn-help">10 цифр для юридического лица или 12 для ИП.</small></div>}<ErrorMessage error={error}/><div className="form-actions"><CatalogButton className="button primary" disabled={saving||!name.trim()}>{saving?'Сохраняем…':'Сохранить'}</CatalogButton><CatalogButton type="button" className="button" disabled={saving} onClick={close}>Отмена</CatalogButton></div></form></Modal>{discard&&<Modal confirmation title="Отменить изменения?" onClose={()=>setDiscard(false)}><p>Несохранённые изменения будут потеряны.</p><div className="form-actions"><CatalogButton className="button danger" onClick={onClose}>Отменить</CatalogButton><CatalogButton className="button" onClick={()=>setDiscard(false)}>Продолжить редактирование</CatalogButton></div></Modal>}</>;
+ return <><Modal title={heading} onClose={close}><form onSubmit={e=>{e.preventDefault();void save()}}><div className="field"><label htmlFor="catalog-name">Наименование</label><CatalogInput id="catalog-name" autoFocus required maxLength={200} value={name} onChange={e=>{setName(e.target.value);if(!organization)setError(undefined)}}/></div>{organization&&<div className="field"><label htmlFor="catalog-inn">ИНН</label><CatalogInput id="catalog-inn" required inputMode="numeric" pattern="([0-9]{10}|[0-9]{12})" maxLength={12} value={inn} onChange={e=>{setInn(e.target.value);setInnError(undefined);if(error instanceof APIError&&error.code==='invalid_inn')setError(undefined)}} onInvalid={e=>{e.preventDefault();setError(undefined);setInnError(new Error('Введите без пробелов: 10 цифр для юридического лица или 12 для ИП.'));e.currentTarget.focus()}} aria-invalid={!!displayedInnError} aria-describedby={displayedInnError?"inn-error":"inn-help"}/>{!displayedInnError&&<small id="inn-help">Введите без пробелов: 10 цифр для юридического лица или 12 для ИП. Проверяется контрольная сумма ИНН.</small>}{displayedInnError&&<div id="inn-error"><ErrorMessage error={displayedInnError}/></div>}</div>}<ErrorMessage error={displayedInnError?undefined:error}/><div className="form-actions"><CatalogButton className="button primary" disabled={saving||!name.trim()}>{saving?'Сохраняем…':'Сохранить'}</CatalogButton><CatalogButton type="button" className="button" disabled={saving} onClick={close}>Отмена</CatalogButton></div></form></Modal>{discard&&<Modal confirmation title="Отменить изменения?" onClose={()=>setDiscard(false)}><p>Несохранённые изменения будут потеряны.</p><div className="form-actions"><CatalogButton className="button danger" onClick={onClose}>Отменить</CatalogButton><CatalogButton className="button" onClick={()=>setDiscard(false)}>Продолжить редактирование</CatalogButton></div></Modal>}</>;
 }
 function ArchiveDialog({name,onSave,onClose}:{name:string;onSave:()=>Promise<void>;onClose:()=>void}){
  const[error,setError]=useState<unknown>(),[saving,setSaving]=useState(false);
@@ -133,8 +147,8 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
     <section>
       <Link className="back" to={`/ecosystem/${kind}`}>← {title(kind)}</Link>
       <div className="grid min-w-0 gap-2">
-        <div className="section-heading">
-          <div>
+        <div className="section-heading catalog-entity-heading">
+          <div className="min-w-0 flex-1">
             <h1>{item.name}</h1>
             {organization && <p>ИНН {item.inn}</p>}
             {item.archived && <p className="status pending">В архиве · Только просмотр</p>}
@@ -211,8 +225,8 @@ function departmentRows(all:Item[],status:string,collapsed:Set<string>){
    const parent=item.parentId?rendered.get(item.parentId):undefined;
    const names:string[]=[],seen=new Set<string>();let parentId=item.parentId;
    if(parentId&&!visible.has(parentId))while(parentId&&!seen.has(parentId)){seen.add(parentId);const p=byId.get(parentId);if(!p)break;names.unshift(p.name);parentId=p.parentId}
-   const row:Row={item,depth:parent?parent.depth+1:0,parentId:parent?.item.id||null,hiddenParentPath:names.join(' / '),last:true,guides:[],hasChildren:false};
-   rows.push(row);rendered.set(item.id,row);if(parent)parent.hasChildren=true;
+   const row:Row={item,depth:parent?parent.depth+1:0,parentId:parent?.item.id||null,hiddenParentPath:names.join(' / '),last:true,guides:[],hasChildren:children.get(item.id)?.some(child=>visible.has(child.id))??false};
+   rows.push(row);rendered.set(item.id,row);
   }
   if(!visible.has(item.id)||!collapsed.has(item.id))for(const child of [...(children.get(item.id)||[])].reverse())stack.push(child);
  }
@@ -222,30 +236,167 @@ function departmentRows(all:Item[],status:string,collapsed:Set<string>){
 }
 
 function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:Item;onDirty:Dirty}){
- const[status,setStatus]=useState(business.archived?'all':'active'),[collapsed,setCollapsed]=useState<Set<string>>(new Set()),[dragging,setDragging]=useState(''),[drop,setDrop]=useState<{id:string;zone:string}>(),[notice,setNotice]=useState('');
+ const[status,setStatus]=useState(business.archived?'all':'active'),[collapsed,setCollapsed]=useState<Set<string>>(new Set()),[dragging,setDragging]=useState(''),[drop,setDrop]=useState<{id:string;zone:string}>();
  const[dialog,setDialog]=useState<{type:'create'|'rename'|'restore'|'archive'|'move'|'employees';item?:Item;parentId?:string}>();
  const query=useData<ItemList>(tenant,`/businesses/${business.id}/departments?status=all`),action=useAction(tenant);
  useEffect(()=>{setStatus(business.archived?'all':'active')},[business.archived]);
  const all=query.data?.items||[],byId=new Map(all.map(d=>[d.id,d])),manage=canManage(tenant.role)&&!business.archived;
- const {rows,ordered}=departmentRows(all,status,collapsed);
+ const[preview,setPreview]=useState<Item[]|null>(null);
+ const hold=useRef<(()=>void)|null>(null);
+ const toggleBranch=(id:string)=>setCollapsed(old=>{
+  const next=new Set(old);
+  if(next.has(id))next.delete(id);
+  else next.add(id);
+  return next;
+ });
+ // Keep the displayed order until React Query has delivered the result and refreshed tree.
+ useEffect(()=>{
+  if(!dragging&&!action.isPending)setPreview(null);
+ },[dragging,action.isPending]);
+ useEffect(()=>()=>hold.current?.(),[business.id,status]);
+ const displayedCollapsed=dragging?new Set(collapsed).add(dragging):collapsed;
+ const {rows,ordered}=departmentRows(preview||all,status,displayedCollapsed);
  const siblings=(d:Item)=>ordered(d.parentId||null).filter(x=>!x.effectiveArchived);
- const move=async(d:Item,parentId:string|null,beforeId:string|null)=>{await action.mutateAsync({path:`/businesses/${business.id}/departments/${d.id}/move`,data:{parentId,beforeId}});setNotice(`Отдел «${d.name}» перемещён`)};
+ const move=(d:Item,parentId:string|null,beforeId:string|null)=>action.mutateAsync({
+  path:`/businesses/${business.id}/departments/${d.id}/move`,
+  data:{parentId,beforeId},
+  successMessage:`Отдел «${d.name}» перемещён`,
+ });
+ const notice=action.isSuccess&&!query.error?action.variables.successMessage:undefined;
  const attempt=(work:()=>Promise<unknown>)=>{void work().catch(()=>{/* Mutation error remains visible until the next attempt. */})};
- const dropAt=(event:DragEvent<HTMLElement>,target:Item)=>{
-  event.preventDefault();event.stopPropagation();const source=byId.get(event.dataTransfer.getData('text/plain')||dragging);setDrop(undefined);setDragging('');if(!source||source.id===target.id)return;
-  const rect=event.currentTarget.getBoundingClientRect(),fraction=(event.clientY-rect.top)/rect.height;
-  const peers=siblings(target),index=peers.findIndex(d=>d.id===target.id);
-  attempt(()=>move(source,fraction<.25||fraction>.75?target.parentId||null:target.id,fraction<.25?target.id:fraction>.75?peers[index+1]?.id||null:null));
+ const isWithin=(id:string,parent:string)=>{const seen=new Set<string>();let current:string|null|undefined=id;while(current&&!seen.has(current)){if(current===parent)return true;seen.add(current);current=byId.get(current)?.parentId}return false};
+ const holdRow=(event:PointerEvent<HTMLElement>,source:Item)=>{
+  const target=event.target as HTMLElement;
+  const immediate=!!target.closest('[data-department-grip]');
+  if(event.button!==0||!event.isPrimary||!manage||source.effectiveArchived||action.isPending||!event.currentTarget.contains(target))return;
+  if(!immediate&&target.closest('button,a,input,[role="menuitem"]'))return;
+  hold.current?.();
+  const row=event.currentTarget;
+  const tree=row.closest<HTMLElement>('.department-tree')!;
+  const viewport=tree.closest<HTMLElement>('.department-tree-scroll')!;
+  const animation=reorderAnimation();
+  const inside=(e:globalThis.PointerEvent)=>{
+   if(containsPoint(tree,e)&&containsPoint(viewport,e))return true;
+   // Extend the last drop zone without adding and removing space in the document.
+   const bounds=tree.getBoundingClientRect(),clip=viewport.getBoundingClientRect();
+   return e.clientX>=Math.max(bounds.left,clip.left)&&e.clientX<Math.min(bounds.right,clip.right)
+    &&e.clientY>=bounds.bottom&&e.clientY<bounds.bottom+56;
+  };
+  let destination:{parentId:string|null;beforeId:string|null}|null=null;
+  let lastTarget='';
+  const reset=()=>{
+   animation.stop();
+   destination=null;
+   lastTarget='';
+   setPreview(null);
+   setDrop(undefined);
+  };
+  const original=siblings(source);
+  const nextId=original[original.findIndex(d=>d.id===source.id)+1]?.id??null;
+  const update=(e:globalThis.PointerEvent)=>{
+   if(!inside(e))return reset();
+   // Measure the stationary parent so an animated row cannot move its own drop zone.
+   const elements=Array.from(tree.querySelectorAll<HTMLElement>('[data-department-id]'));
+   const boxes=elements.map(el=>({
+    item:byId.get(el.dataset.departmentId!)!,
+    top:el.parentElement!.getBoundingClientRect().top+el.offsetTop,
+    height:el.offsetHeight,
+   }));
+   const under=boxes.find(box=>e.clientY>=box.top&&e.clientY<=box.top+box.height);
+   // The blank row is the current insertion position. Keep it when releasing here.
+   if(under&&isWithin(under.item.id,source.id))return;
+   const distance=(box:typeof boxes[number])=>Math.max(box.top-e.clientY,e.clientY-box.top-box.height,0);
+   const hit=under??boxes.filter(box=>!isWithin(box.item.id,source.id))
+    .reduce<(typeof boxes)[number]|undefined>((best,box)=>!best||distance(box)<distance(best)?box:best,undefined);
+   if(!hit||hit.item.effectiveArchived)return reset();
+   const {item}=hit;
+   const fraction=(e.clientY-hit.top)/hit.height;
+   const zone=fraction<.25?'before':fraction>.75?'after':'inside';
+   const signature=item.id+zone;
+   if(signature===lastTarget)return;
+   const parentId=zone==='inside'?item.id:(item.parentId??null);
+   if(parentId&&isWithin(parentId,source.id))return reset();
+   lastTarget=signature;
+   // The server orders active siblings only, even when the archive is visible.
+   const peers=ordered(parentId).filter(d=>!d.effectiveArchived&&d.id!==source.id);
+   const index=zone==='inside'?peers.length:peers.findIndex(d=>d.id===item.id)+(zone==='after'?1:0);
+   destination={parentId,beforeId:peers[index]?.id??null};
+   peers.splice(index,0,source);
+   const positions=new Map(peers.map((d,i)=>[d.id,i]));
+   animation.run(elements,()=>{
+    setPreview(all.map(d=>d.id===source.id?{...d,parentId,position:index}:
+     positions.has(d.id)?{...d,position:positions.get(d.id)!}:d));
+    setDrop({id:item.id,zone:zone==='inside'?'inside':'preview'});
+   });
+  };
+  hold.current=holdDrag(event,row,{
+   immediate,
+   start(){
+    setDragging(source.id);
+    const ghost=document.createElement('div');
+    ghost.className='enterprise-ui department-drag-preview';
+    const clone=row.cloneNode(true) as HTMLElement;
+    const toggle=clone.querySelector<HTMLElement>('[aria-expanded="true"]');
+    if(toggle){
+     toggle.setAttribute('aria-expanded','false');
+     const icon=toggle.querySelector<SVGElement>('svg');
+     if(icon)icon.style.transform='rotate(-90deg)';
+    }
+    clone.style.minWidth='0';
+    ghost.append(clone);
+    return ghost;
+   },
+   move(e){
+    if(inside(e)){
+     const bounds=viewport.getBoundingClientRect();
+     if(e.clientY<bounds.top+32)viewport.scrollBy(0,-8);
+     else if(e.clientY>bounds.bottom-32)viewport.scrollBy(0,8);
+     if(e.clientY<70)window.scrollBy(0,-8);
+     else if(e.clientY>innerHeight-70)window.scrollBy(0,8);
+    }
+    update(e);
+   },
+   finish(release){
+    animation.stop();
+    setDragging('');
+    setDrop(undefined);
+    const target=destination;
+    if(!release||!inside(release)||!target||
+       (target.parentId===(source.parentId??null)&&target.beforeId===nextId)){
+     setPreview(null);
+     return;
+    }
+    attempt(()=>move(source,target.parentId,target.beforeId));
+   },
+  });
  };
- return <CatalogPanel className="panel catalog-panel"><div className="catalog-toolbar"><h2>Отделы {business.name}</h2><ArchiveFilter value={status} onChange={setStatus}/>{manage&&<CatalogButton className="button primary" onClick={()=>setDialog({type:'create'})}>Добавить отдел</CatalogButton>}</div><p className="field-help">Перетащите за маркер ↕: верх строки — перед отделом, середина — внутрь, низ — после. Те же действия доступны в меню.</p>
- <QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={action.error}/>{notice&&<p role="status" className="success-note">{notice}</p>}
+ return <CatalogPanel className="panel catalog-panel"><div className="catalog-toolbar"><h2>Отделы {business.name}</h2><ArchiveFilter value={status} onChange={setStatus}/>{manage&&<CatalogButton className="button primary" onClick={()=>setDialog({type:'create'})}>Добавить отдел</CatalogButton>}</div>{manage&&<p className="field-help">Нажмите на строку, чтобы раскрыть отдел. Тяните за точки справа или удерживайте строку полсекунды. Для вложения отпустите в середине строки, для перестановки — сверху или снизу.</p>}
+ <QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={action.error}/>
  {query.isPending?<Busy/>:!rows.length?<p className="empty">{status==='archived'?'В архиве нет отделов':'Отделов пока нет'}</p>:<div className="department-tree-scroll" role="region" aria-label="Дерево отделов" tabIndex={0}><ul className="department-tree" aria-label="Иерархия отделов" style={{'--max-depth':rows.reduce((max,row)=>Math.max(max,row.depth),0)} as CSSProperties}>{rows.map(({item:d,depth,last,guides,hasChildren,hiddenParentPath})=>{
  const active=manage&&!d.effectiveArchived,peers=siblings(d),index=peers.findIndex(x=>x.id===d.id),parent=d.parentId?byId.get(d.parentId):undefined;
- return <li key={d.id} className="department-node" style={{'--depth':depth} as CSSProperties}>
+ return <li key={d.id} className={`department-node ${dragging&&isWithin(d.id,dragging)?'opacity-0':''}`} style={{'--depth':depth} as CSSProperties}>
  {guides.map(level=><span key={level} className="department-guide" aria-hidden="true" style={{'--guide-level':level} as CSSProperties}/>)}
- {depth>0&&<span className={`department-branch${last?' last':''}`} aria-hidden="true"/>}{hasChildren&&<span className="department-stem" aria-hidden="true"/>}
- <div className={`department-row ${drop?.id===d.id?'drop-'+drop.zone:''}`} onDragOver={event=>{if(active){event.preventDefault();const rect=event.currentTarget.getBoundingClientRect(),f=(event.clientY-rect.top)/rect.height;setDrop({id:d.id,zone:f<.25?'before':f>.75?'after':'inside'})}}} onDrop={event=>{if(active)dropAt(event,d)}}>
- <div className="department-title"><CatalogButton className="icon-button" aria-label={`${collapsed.has(d.id)?'Развернуть':'Свернуть'} ${d.name}`} aria-expanded={!collapsed.has(d.id)} disabled={!ordered(d.id).length} onClick={()=>setCollapsed(old=>{const next=new Set(old);next.has(d.id)?next.delete(d.id):next.add(d.id);return next})}>{collapsed.has(d.id)?<ChevronRight size={16}/>:<ChevronDown size={16}/>}</CatalogButton>{active&&<span className="drag-handle" title="Перетащить отдел" draggable onDragStart={event=>{setDragging(d.id);event.dataTransfer.setData('text/plain',d.id);event.dataTransfer.effectAllowed='move'}} onDragEnd={()=>{setDragging('');setDrop(undefined)}} aria-hidden="true"><GripVertical size={16}/></span>}<strong>{d.name}</strong>{d.effectiveArchived&&<span className="status pending">Архив</span>}
+ {depth>0&&<span className={`department-branch${last?' last':''}`} aria-hidden="true"/>}{hasChildren&&!displayedCollapsed.has(d.id)&&<span className="department-stem" aria-hidden="true"/>}
+ <div data-department-id={d.id} data-expandable={hasChildren||undefined}
+  className={`department-row ${drop?.id===d.id?'drop-'+drop.zone:''}`}
+  onPointerDown={event=>holdRow(event,d)}
+  onClick={event=>{
+   const target=event.target as HTMLElement;
+   if(!hasChildren||!event.currentTarget.contains(target)||target.closest('button,a,input'))return;
+   toggleBranch(d.id);
+  }}>
+ <div className="department-title">
+ {hasChildren?<CatalogButton type="button" className="icon-button" aria-label={`${displayedCollapsed.has(d.id)?'Развернуть':'Свернуть'} ${d.name}`}
+  aria-expanded={!displayedCollapsed.has(d.id)} onClick={()=>toggleBranch(d.id)}>
+  {displayedCollapsed.has(d.id)?<ChevronRight size={16}/>:<ChevronDown size={16}/>}
+ </CatalogButton>:<span className="size-8 shrink-0" aria-hidden="true"/>}
+ <strong>{d.name}</strong>{d.effectiveArchived&&<span className="status pending">Архив</span>}
+ {active&&<Button type="button" variant="ghost" size="icon-sm" data-department-grip=""
+  className="touch-none cursor-grab text-muted-foreground hover:text-foreground active:cursor-grabbing"
+  disabled={action.isPending} aria-label={`Переместить отдел «${d.name}»`} title="Потяните, чтобы переместить отдел"
+  onClick={event=>{if(event.detail===0)setDialog({type:'move',item:d})}}>
+  <GripVertical className="size-4"/>
+ </Button>}
  <ActionsMenu label={`Действия отдела ${d.name}`} actions={[
  ...(tenant.version==='v2'?[]:[{label:'Сотрудники',onSelect:()=>setDialog({type:'employees',item:d})}]),
  ...(active?[
@@ -260,6 +411,7 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
  ...(manage&&d.archived&&!business.archived&&(!parent||!parent.effectiveArchived)?[{label:'Восстановить',onSelect:()=>setDialog({type:'restore',item:d})}]:[])
  ]}/></div>{hiddenParentPath&&<p className="field-help department-parent-path">В составе: {hiddenParentPath}</p>}</div></li>;
  })}</ul></div>}
+ {notice&&<p role="status" className="success-note">{notice}</p>}
  {dialog&&['create','rename','restore'].includes(dialog.type)&&<NameDialog title={dialog.type==='create'?'Добавить отдел':dialog.type==='restore'?'Восстановить отдел: проверьте наименование':'Переименовать отдел'} initial={dialog.item} onDirty={onDirty} onClose={()=>setDialog(undefined)} onSave={async(data,key)=>{const type=dialog.type;await action.mutateAsync({path:`/businesses/${business.id}/departments${type==='create'?'':`/${dialog.item!.id}${type==='restore'?'/restore':''}`}`,method:type==='rename'?'PATCH':'POST',data:{...data,...(type==='create'?{parentId:dialog.parentId||null}:{})},key:type==='create'?key:undefined});setDialog(undefined)}}/>}
  {dialog?.type==='archive'&&<ArchiveDialog name={dialog.item!.name} onClose={()=>setDialog(undefined)} onSave={async()=>{await action.mutateAsync({path:`/businesses/${business.id}/departments/${dialog.item!.id}/archive`});setDialog(undefined)}}/>}
  {dialog?.type==='move'&&<MoveDialog item={dialog.item!} all={all} onClose={()=>setDialog(undefined)} onSave={async parent=>{await move(dialog.item!,parent,null);setDialog(undefined)}}/>}
@@ -289,7 +441,7 @@ function RelationPanel({tenant,item,kind}:{tenant:CatalogScope;item:Item;kind:Ki
  const other:Kind=kind==='businesses'?'organizations':'businesses',path=`/${kind}/${item.id}/${other}`;
  const[adding,setAdding]=useState(false),[status,setStatus]=useState(item.archived?'all':'active'),[offset,setOffset]=useState(0),[remove,setRemove]=useState<Item>();
  const query=useData<ItemList>(tenant,path+`?status=${status}&limit=25&offset=${offset}`),action=useAction(tenant),manage=canManage(tenant.role)&&!item.archived;
- return <CatalogPanel className="panel catalog-panel"><div className="catalog-toolbar"><h2>{title(other)}</h2><ArchiveFilter value={status} onChange={s=>{setStatus(s);setOffset(0)}}/>{manage&&<CatalogButton className="button primary" onClick={()=>setAdding(true)}>Связать {kind==='businesses'?'организацию':'предприятие'}</CatalogButton>}</div><QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={action.error}/>{query.isPending?<Busy/>:query.data&&<><ul className="catalog-link-list">{query.data.items.map(link=><li key={link.id}><Link to={`/ecosystem/${other}/${link.id}`}>{link.name}{link.effectiveArchived?' (архив)':''}</Link>{manage&&!link.effectiveArchived&&<CatalogButton className="button" onClick={()=>setRemove(link)}>Снять связь</CatalogButton>}</li>)}</ul>{!query.data.items.length&&<p className="empty">Связей пока нет</p>}<Pages total={query.data.total} offset={offset} onChange={setOffset}/></>}
+ return <CatalogPanel className="catalog-panel catalog-relations"><div className="catalog-toolbar"><h2>{title(other)}</h2><ArchiveFilter variant="default" value={status} onChange={s=>{setStatus(s);setOffset(0)}}/>{manage&&<CatalogButton className="button primary" onClick={()=>setAdding(true)}>Связать {kind==='businesses'?'организацию':'предприятие'}</CatalogButton>}</div><QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={action.error}/>{query.isPending?<Busy/>:query.data&&<><ul className="catalog-link-list">{query.data.items.map(link=><li key={link.id}><Link to={`/ecosystem/${other}/${link.id}`}>{link.name}{link.effectiveArchived?' (архив)':''}</Link>{manage&&!link.effectiveArchived&&<CatalogButton className="button" onClick={()=>setRemove(link)}>Снять связь</CatalogButton>}</li>)}</ul>{!query.data.items.length&&<p className="empty">Связей пока нет</p>}<Pages total={query.data.total} offset={offset} onChange={setOffset}/></>}
  {adding&&<ItemPicker tenant={tenant} kind={other} onClose={()=>setAdding(false)} onSelect={async id=>{await action.mutateAsync({path:`${path}/${id}`,method:'PUT'});setAdding(false)}}/>}
  {remove&&<ConfirmAction title="Снять связь?" text={`Связь с «${remove.name}» будет снята. Оба объекта сохранятся.`} onClose={()=>setRemove(undefined)} onSave={async()=>{await action.mutateAsync({path:`${path}/${remove.id}`,method:'DELETE'});setRemove(undefined)}}/>}</CatalogPanel>;
 }
