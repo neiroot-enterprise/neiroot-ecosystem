@@ -1,0 +1,63 @@
+package outbound
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	app "neiroot/services/core/internal/modules/ecosystem/application"
+)
+
+type AssignmentOperation struct {
+	Transfer        app.Transfer
+	Actor, Employee string
+	State           app.TransferState
+}
+
+func (r WorkspaceEmployees) AssignmentOperation(ctx context.Context, tenant, id string) (AssignmentOperation, bool, error) {
+	var op AssignmentOperation
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT actor,request,coalesce(target_employee_id::text,''),state
+		FROM ecosystem.assignment_operations WHERE tenant_id=$1 AND operation_id=$2`, tenant, id).
+		Scan(&op.Actor, &op.Transfer, &op.Employee, &op.State)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return op, false, nil
+	}
+	return op, err == nil, err
+}
+
+func (r WorkspaceEmployees) SaveAssignmentOperation(ctx context.Context, tenant string, op AssignmentOperation) error {
+	_, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.assignment_operations
+		(tenant_id,operation_id,actor,request,target_employee_id,state)
+		VALUES($1,$2,$3,$4,nullif($5,'')::uuid,$6)
+		ON CONFLICT (tenant_id,operation_id) DO UPDATE SET state=excluded.state,updated_at=now()`,
+		tenant, op.Transfer.ID, op.Actor, op.Transfer, op.Employee, op.State)
+	return err
+}
+
+func (r WorkspaceEmployees) PendingAssignmentOperations(ctx context.Context, tenant string) ([]AssignmentOperation, error) {
+	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT actor,request FROM ecosystem.assignment_operations
+		WHERE tenant_id=$1 AND target_employee_id IS NOT NULL AND state<>'completed' ORDER BY updated_at LIMIT 20`, tenant)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []AssignmentOperation
+	for rows.Next() {
+		var op AssignmentOperation
+		if err := rows.Scan(&op.Actor, &op.Transfer); err != nil {
+			return nil, err
+		}
+		out = append(out, op)
+	}
+	return out, rows.Err()
+}
+
+func (r WorkspaceEmployees) PendingEmployeeByEmail(ctx context.Context, tenant, email string) (string, error) {
+	var employee string
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT id::text FROM ecosystem.employees
+		WHERE tenant_id=$1 AND lower(email)=lower($2) AND access_state='pending'`, tenant, email).Scan(&employee)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return employee, err
+}

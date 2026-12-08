@@ -7977,6 +7977,78 @@
         }
       }
     },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/assignment-operations": {
+      "post": {
+        "operationId": "applyEnterpriseAssignmentOperation",
+        "summary": "Add or transfer an employee assignment between enterprises",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterpriseAssignmentOperationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnterpriseAssignmentOperationResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "description": "Resource not found"
+          },
+          "409": {
+            "description": "Existing assignment or conflicting operation"
+          },
+          "422": {
+            "description": "Invalid operation"
+          },
+          "503": {
+            "description": "Workspace temporarily unavailable"
+          }
+        }
+      }
+    },
     "/api/v2/enterprises/{enterpriseId}/employees/owner/assignments": {
       "put": {
         "operationId": "assignEnterpriseOwnerV2",
@@ -9243,6 +9315,51 @@
   },
   "components": {
     "schemas": {
+      "EnterpriseAssignmentOperationInput": {
+        "type": "object",
+        "required": [
+          "targetEnterpriseId",
+          "targetDepartmentId",
+          "sourceDepartmentId",
+          "keepSource"
+        ],
+        "properties": {
+          "targetEnterpriseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetDepartmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceDepartmentId": {
+            "type": "string",
+            "description": "Department ID, or empty for an enterprise-level source assignment."
+          },
+          "keepSource": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EnterpriseAssignmentOperationResult": {
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "awaiting_invitation",
+              "target_assigned",
+              "completed"
+            ]
+          },
+          "invitationUrl": {
+            "type": "string"
+          }
+        }
+      },
       "Role": {
         "type": "string",
         "enum": [

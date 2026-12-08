@@ -1,3 +1,4 @@
+import { EmployeeAssignmentOperation } from "./EmployeeAssignmentOperation";
 import { employeeAPI, type EmployeeScope } from "./employee-scope";
 import "./employee-assignments.css";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
@@ -160,7 +161,10 @@ export function EmployeeAssignments({
           <h2 id="employee-assignments-title">Предприятия и отделы</h2>
         </CardTitle>
         {canManage(tenant.role) && !tenant.archived && (
-          <CardAction className="row-span-1 flex h-0 items-center self-center">
+          <CardAction className="row-span-1 flex h-0 items-center gap-2 self-center">
+            {tenant.version === "v2" && query.data && (
+              <EmployeeAssignmentOperation tenant={tenant} employee={id} assignments={query.data.items} />
+            )}
             <Button
               ref={editButton}
               variant="outline"

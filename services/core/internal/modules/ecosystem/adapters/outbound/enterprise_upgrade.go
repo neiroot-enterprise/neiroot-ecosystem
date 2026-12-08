@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 )
 
-const workspaceSchemaVersion = 6
+const workspaceSchemaVersion = 7
 
 // UpgradePublishedWorkspaces upgrades ready workspaces before the new Core starts.
 // Unpublished workspaces are migrated by normal provisioning when it resumes.
