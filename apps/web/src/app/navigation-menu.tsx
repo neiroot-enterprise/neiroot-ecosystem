@@ -204,6 +204,8 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
         start() {
           if (!begin(list, id, name, false)) return null;
           const ghost = row.cloneNode(true) as HTMLElement;
+          ghost.querySelector('[data-slot="collapsible-content"]')?.remove();
+          ghost.querySelector('[aria-expanded="true"]')?.setAttribute("aria-expanded", "false");
           ghost.classList.add("navigation-drag-preview");
           Object.assign(ghost.style, { listStyle: "none", background: "var(--sidebar)", color: "var(--sidebar-foreground)", opacity: "0.95" });
           return ghost;
@@ -266,7 +268,7 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
       {order("modules").map(id => {
         const module = modules.find(module => module.id === id)!;
         const Icon = module.icon;
-        const open = openModule === id;
+        const open = openModule === id && !(transfer?.list === "modules" && transfer.id === id);
         return <SidebarMenuItem key={id} {...target("modules", id)}>
           <Collapsible open={open} onOpenChange={next => { if (!transferRef.current) setOpenModule(next ? id : ""); }}>
             <SidebarMenuButton tooltip={module.name} data-module-button={id} isActive={id === selectedId}
@@ -276,8 +278,8 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
               <Icon /><span>{module.name}</span>
             </SidebarMenuButton>
             {!compact && handle("modules", id, module.name)}
-            <CollapsibleTrigger render={<SidebarMenuAction className="hover:bg-transparent hover:text-sidebar-accent-foreground" aria-label={open ? "Свернуть раздел" : "Раскрыть раздел"} aria-expanded={open} />}>
-              <ChevronDown className={open ? "rotate-180 transition-transform" : "transition-transform"} />
+            <CollapsibleTrigger render={<SidebarMenuAction className="hover:bg-transparent hover:text-sidebar-accent-foreground [&[aria-expanded=true]>svg]:rotate-180" aria-label={open ? "Свернуть раздел" : "Раскрыть раздел"} aria-expanded={open} />}>
+              <ChevronDown className="transition-transform" />
             </CollapsibleTrigger>
             <CollapsibleContent><SidebarMenuSub>
               {order(id).map(section => {
