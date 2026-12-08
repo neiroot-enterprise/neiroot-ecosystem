@@ -364,6 +364,110 @@ test("holding a navigation row reorders it without following the link", async ({
   await expect(page.locator('.navigation-drag-preview')).toHaveCount(0);
 });
 
+for (const width of [1280, 390]) test(`moving an expanded navigation module at ${width}px collapses it until drop or cancel`, async ({ page }) => {
+  const mobile = width === 390;
+  await page.setViewportSize({ width, height: 900 });
+  await mockSession(page, () => "Тестовая экосистема");
+  const writes: string[][] = [];
+  await page.route("**/api/v2/me/navigation/modules", route => {
+    const { items } = route.request().postDataJSON();
+    writes.push(items);
+    return route.fulfill({ json: { items } });
+  });
+  await page.goto("/ecosystem/structure");
+  if (mobile) {
+    await page.getByRole("button", { name: "Включить тёмную тему" }).click();
+    await page.getByRole("button", { name: "Открыть меню" }).click();
+  }
+
+  const touch = mobile ? await page.context().newCDPSession(page) : null;
+  if (touch) await touch.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const modules = page.locator('[data-nav-list="modules"]');
+  const order = () => modules.evaluateAll(rows => rows.map(row => row.getAttribute("data-nav-id")));
+  const ecosystem = modules.filter({ has: page.locator('[data-module-button="ecosystem"]') });
+  const grip = ecosystem.getByRole("button", { name: "Переместить модуль «Моя экосистема»" });
+  const child = ecosystem.getByRole("link", { name: "Структура экосистемы" });
+  const money = page.locator('[data-nav-list="modules"][data-nav-id="money"]');
+  const preview = page.locator(".navigation-drag-preview");
+  const movedOrder = ["money", "ecosystem", "sales", "settings"];
+  await expect(grip).toBeEnabled();
+
+  for (const cancel of [true, false]) {
+    await expect(child).toBeVisible();
+    if (touch) {
+      const source = (await ecosystem.getByRole("button", { name: "Моя экосистема", exact: true }).boundingBox())!;
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: source.x + 30, y: source.y + source.height / 2 }] });
+    } else {
+      await holdRow(page, grip);
+    }
+    await expect(preview).toBeVisible();
+    await expect(preview.locator("a")).toHaveCount(0);
+    await expect(preview.locator('[aria-expanded="false"]')).toHaveCount(1);
+    await expect(child).toBeHidden();
+    const [sourceRow, targetRow] = await Promise.all([ecosystem.boundingBox(), money.boundingBox()]);
+    expect(sourceRow!.height).toBe(targetRow!.height);
+    const point = { x: targetRow!.x + 30, y: targetRow!.y + targetRow!.height - 2 };
+    if (touch) await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point] });
+    else await page.mouse.move(point.x, point.y);
+    await expect.poll(order).toEqual(movedOrder);
+    await expect(child).toBeHidden();
+
+    if (touch) {
+      await touch.send("Input.dispatchTouchEvent", { type: cancel ? "touchCancel" : "touchEnd", touchPoints: [] });
+    } else {
+      if (cancel) await page.keyboard.press("Escape");
+      await page.mouse.up();
+    }
+    await expect(preview).toHaveCount(0);
+    await expect(child).toBeVisible();
+    await expect.poll(order).toEqual(cancel ? defaultNavigation.modules : movedOrder);
+    await expect.poll(() => writes.length).toBe(cancel ? 0 : 1);
+  }
+  expect(writes).toEqual([movedOrder]);
+  await expect(page).toHaveURL(/\/ecosystem\/structure$/);
+});
+
+test("keyboard navigation restores the previous expansion and keeps focus on the moved module", async ({ page }) => {
+  await mockSession(page, () => "Тестовая экосистема");
+  const writes: string[][] = [];
+  await page.route("**/api/v2/me/navigation/modules", route => {
+    const { items } = route.request().postDataJSON();
+    writes.push(items);
+    return route.fulfill({ json: { items } });
+  });
+  await page.goto("/ecosystem/structure");
+  const menu = page.getByRole("list", { name: "Модули", exact: true });
+  const ecosystemGrip = menu.getByRole("button", { name: "Переместить модуль «Моя экосистема»" });
+  const structure = menu.getByRole("link", { name: "Структура экосистемы" });
+  const moneyGrip = menu.getByRole("button", { name: "Переместить модуль «Деньги»" });
+  await expect(ecosystemGrip).toBeEnabled();
+  await ecosystemGrip.focus();
+  for (const key of ["Escape", "Enter"]) {
+    await expect(structure).toBeVisible();
+    await page.keyboard.press("Space");
+    await expect(structure).toBeHidden();
+    await page.keyboard.press("ArrowDown");
+    await expect(ecosystemGrip).toBeFocused();
+    await expect(structure).toBeHidden();
+    await page.keyboard.press(key);
+    await expect(structure).toBeVisible();
+    await expect(ecosystemGrip).toBeFocused();
+    await expect.poll(() => writes.length).toBe(key === "Escape" ? 0 : 1);
+  }
+
+  await moneyGrip.focus();
+  await page.keyboard.press("Space");
+  await expect(structure).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-nav-list="modules"][data-nav-id="money"] [aria-expanded="false"]')).toBeVisible();
+  await expect(structure).toBeVisible();
+  await expect.poll(() => writes).toEqual([
+    ["money", "ecosystem", "sales", "settings"],
+    defaultNavigation.modules,
+  ]);
+});
+
 for (const width of [1280, 390]) test(`departments move by holding the row at ${width}px`, async ({ page }, testInfo) => {
   await page.setViewportSize({ width, height: 900 });
   await mockSession(page, () => "Тестовая экосистема");
