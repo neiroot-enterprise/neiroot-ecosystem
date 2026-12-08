@@ -107,7 +107,7 @@
     <mxCell id="notes" parent="1" vertex="1" value="Повтор с тем же ключом использует сохранённое состояние. Занятый отдел в Б отклоняет новый перевод. Для добавления назначение в А сохраняется." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
       <mxGeometry as="geometry" x="24" y="735" width="1382" height="35" />
     </mxCell>
-    <mxCell id="request-label" parent="1" vertex="1" value="Меню или перетаскивание · подтвердить операцию" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+    <mxCell id="request-label" parent="1" vertex="1" value="Меню «Действия» · подтвердить операцию" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="166" y="210" width="343" height="39" />
     </mxCell>
     <mxCell id="source-label" parent="1" vertex="1" value="Проверить карточку и права · сохранить ключ" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">

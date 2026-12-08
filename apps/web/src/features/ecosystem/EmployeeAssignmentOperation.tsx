@@ -23,6 +23,7 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
   const [target, setTarget] = useState("");
   const [department, setDepartment] = useState("");
   const [copied, setCopied] = useState(false);
+  const [result, setResult] = useState<Result>();
   const queryClient = useQueryClient();
   const personal = useQuery({
     queryKey: ["assignment-operation-enterprises"],
@@ -53,12 +54,17 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
       if (result.state === "completed") sessionStorage.removeItem(storageKey);
       return result;
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["catalog", tenant.id] }),
+    onSuccess: next => {
+      setResult(next);
+      if (next.state === "completed") void queryClient.invalidateQueries({ queryKey: ["catalog", tenant.id] });
+    },
   });
+  const invitationUrl = result?.state === "awaiting_invitation" ? result.invitationUrl : undefined;
   const selectTarget = (id: string) => {
     setTarget(id);
     setDepartment("");
     setCopied(false);
+    setResult(undefined);
     mutation.reset();
   };
   return (
@@ -74,86 +80,70 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}>Действия</Button>
       <SheetContent side="right" className="overflow-y-auto">
         <SheetHeader>
-          <SheetTitle>Назначение сотрудника</SheetTitle>
-          <SheetDescription>Выберите действие или перетащите назначение на другое предприятие.</SheetDescription>
+          <SheetTitle>{action === "add" ? "Добавить назначение" : action === "transfer" ? "Перевести сотрудника" : "Назначение сотрудника"}</SheetTitle>
+          <SheetDescription>
+            {action === "add" ? "Выберите предприятие и отдел для нового назначения." :
+              action === "transfer" ? "Выберите исходное назначение и новый отдел." :
+                "Добавьте ещё одно назначение или оформите перевод."}
+          </SheetDescription>
         </SheetHeader>
         <div className="space-y-4 px-4 pb-4">
-          {!!sources.length && !action && (
-            <ul aria-label="Действующие назначения" className="space-y-1">
-              {sources.map(item => (
-                <li key={item.departmentId ?? "enterprise"} draggable className="cursor-grab rounded-md border p-2"
-                  onDragStart={event => {
-                    event.dataTransfer.setData("application/x-neiroot-assignment", item.departmentId ?? "enterprise");
-                    event.dataTransfer.effectAllowed = "copyMove";
-                  }}>
-                  {item.departmentName || tenant.name}
-                </li>
-              ))}
-            </ul>
-          )}
-          {!action && targets.map(item => (
-            <div key={item.id} className="rounded-md border p-2" onDragOver={event => {
-              if (event.dataTransfer.types.includes("application/x-neiroot-assignment")) event.preventDefault();
-            }} onDrop={event => {
-              const value = event.dataTransfer.getData("application/x-neiroot-assignment");
-              const id = value === "enterprise" ? "" : value;
-              if (!value || !sources.some(item => (item.departmentId ?? "") === id)) return;
-              event.preventDefault();
-              selectTarget(item.id);
-              setSource(id);
-            }}>{item.name}</div>
-          ))}
           {!action && <div className="flex flex-wrap gap-2">
             <Button onClick={() => setAction("add")}>Добавить назначение</Button>
             <Button variant="outline" disabled={!sources.length} onClick={() => {
-              setSource(current => current || sources[0]?.departmentId || "");
+              setSource(sources[0]?.departmentId ?? "");
               setAction("transfer");
             }}>Перевести</Button>
           </div>}
-          {!action && target && <p className="text-sm">Выберите действие для «{targets.find(item => item.id === target)?.name}».</p>}
           {personal.isPending && open && <Busy />}
           <ErrorMessage error={personal.error || departments.error || mutation.error} />
           {action && <>
             {action === "transfer" && <label className="grid gap-1">
               Откуда
-              <select aria-label="Откуда" className={selectClass} value={source} disabled={mutation.isPending || !!mutation.data} onChange={event => setSource(event.target.value)}>
+              <select aria-label="Откуда" className={selectClass} value={source} disabled={mutation.isPending || !!result} onChange={event => setSource(event.target.value)}>
                 {sources.map(item => <option key={item.departmentId ?? "enterprise"} value={item.departmentId ?? ""}>{item.departmentName || tenant.name}</option>)}
               </select>
             </label>}
             <label className="grid gap-1">
               Предприятие
-              <select aria-label="Предприятие" className={selectClass} value={target} disabled={mutation.isPending || !!mutation.data} onChange={event => selectTarget(event.target.value)}>
+              <select aria-label="Предприятие" className={selectClass} value={target} disabled={mutation.isPending || !!result} onChange={event => selectTarget(event.target.value)}>
                 <option value="">Выберите предприятие</option>
                 {targets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
             <label className="grid gap-1">
               Отдел
-              <select aria-label="Отдел" className={selectClass} value={department} disabled={!target || mutation.isPending || !!mutation.data} onChange={event => setDepartment(event.target.value)}>
+              <select aria-label="Отдел" className={selectClass} value={department} disabled={!target || mutation.isPending || !!result} onChange={event => setDepartment(event.target.value)}>
                 <option value="">Выберите отдел</option>
                 {departments.data?.items.filter(item => !item.archived && !item.effectiveArchived).map(item =>
                   <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
             <p className="text-sm text-muted-foreground">{action === "add" ? "Прежнее назначение сохранится." : "Исходное назначение завершится после успешного оформления в новом отделе."}</p>
-            {mutation.data?.state === "awaiting_invitation" && <div className="space-y-2" role="status">
+            {result?.state === "awaiting_invitation" && <div className="space-y-2" role="status">
               <p>Ожидаем принятия приглашения сотрудником.</p>
-              {mutation.data.invitationUrl && <>
-                <input aria-label="Ссылка-приглашение" className={selectClass} value={mutation.data.invitationUrl} readOnly onFocus={event => event.currentTarget.select()} />
-                <Button variant="outline" onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(mutation.data!.invitationUrl!);
-                    setCopied(true);
-                  } catch {
-                    setCopied(false);
-                  }
-                }}>{copied ? "Ссылка скопирована" : "Скопировать ссылку"}</Button>
-              </>}
+              {invitationUrl && (
+                <input aria-label="Ссылка-приглашение" className={selectClass} value={invitationUrl} readOnly onFocus={event => event.currentTarget.select()} />
+              )}
             </div>}
-            {mutation.data?.state === "completed" ? <p role="status">{action === "add" ? "Назначение добавлено." : "Перевод оформлен."}</p> :
-              <Button disabled={!target || !department || mutation.isPending} onClick={() => mutation.mutate()}>
-                {mutation.isPending ? "Сохраняем…" : mutation.data ? "Проверить состояние" : action === "add" ? "Добавить назначение" : "Перевести"}
-              </Button>}
+            {result?.state === "completed" ? <p role="status" className="font-medium text-green-700 dark:text-green-300">{action === "add" ? "Назначение добавлено." : "Перевод оформлен."}</p> : (
+              <div className="flex items-stretch gap-2">
+                <Button className={invitationUrl ? "h-auto min-h-9 min-w-0 flex-1 whitespace-normal" : undefined}
+                  disabled={!target || !department || mutation.isPending} onClick={() => mutation.mutate()}>
+                  {result ? "Проверить состояние" : mutation.isPending ? "Сохраняем…" : action === "add" ? "Добавить назначение" : "Перевести"}
+                </Button>
+                {invitationUrl && (
+                  <Button variant="outline" className="h-auto min-h-9 min-w-0 flex-1 whitespace-normal" onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(invitationUrl);
+                      setCopied(true);
+                    } catch {
+                      setCopied(false);
+                    }
+                  }}>{copied ? "Ссылка скопирована" : "Скопировать ссылку"}</Button>
+                )}
+              </div>
+            )}
           </>}
         </div>
       </SheetContent>
