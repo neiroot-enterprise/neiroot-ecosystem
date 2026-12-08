@@ -902,6 +902,7 @@ export function Invite({
   const automaticAcceptance = !!(accountCreated && session?.authenticated && recipientMatches && nameReady);
   const showInvitationDetails = !employeeInvitation ||
     (!session?.authenticated ? !accountCreated : !recipientMatches);
+  const showConfirmationSummary = !!employeeInvitation && !!session?.authenticated && recipientMatches && !accountCreated;
   const displayName = [session?.lastName, session?.firstName].map(part => part?.trim()).filter(Boolean).join(" ") ||
     session?.fullName?.trim() || session?.email;
   const { isIdle, mutate: acceptInvitation } = accept;
@@ -915,9 +916,15 @@ export function Invite({
   return (
     <FullPage>
       <Card className="w-full max-w-lg">
-        <CardHeader>
-          <Brand />
+        <CardHeader className={showConfirmationSummary ? "justify-items-center text-center" : undefined}>
+          <Brand className={showConfirmationSummary ? "mb-3" : undefined} />
           {showInvitationDetails && <CardTitle className="pt-5 text-2xl">Приглашение в команду</CardTitle>}
+          {showConfirmationSummary && (
+            <>
+              <FieldDescription>Вы вошли как {displayName}</FieldDescription>
+              <CardDescription>Вас пригласили в предприятие «{employeeInvitation.enterpriseName}»</CardDescription>
+            </>
+          )}
           {showInvitationDetails && query.data && (
             <CardDescription>
               {"enterpriseName" in query.data ? `Предприятие «${query.data.enterpriseName}»` : `Экосистема «${query.data.tenantName}»`}
@@ -960,9 +967,11 @@ export function Invite({
               </div>}
               {session?.authenticated ? (
                 <>
-                  <FieldDescription>
-                    Вы вошли как {employeeInvitation ? displayName : session.email}
-                  </FieldDescription>
+                  {!showConfirmationSummary && (
+                    <FieldDescription>
+                      Вы вошли как {employeeInvitation ? displayName : session.email}
+                    </FieldDescription>
+                  )}
                   {recipientMatches ? (
                     <>
                       <ErrorMessage error={accept.error} />

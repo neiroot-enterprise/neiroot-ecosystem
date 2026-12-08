@@ -295,6 +295,7 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await expect(employee).toHaveURL(base + "/invite");
     await expect(employee.getByText("Вы вошли как " + existingAccount.lastName + " " + existingAccount.firstName, { exact: true })).toBeVisible();
     await expect(employee.getByRole("heading", { name: "Назовите личную экосистему" })).toHaveCount(0);
+    await expect(employee.getByText("Вас пригласили в предприятие «Мастерская Б»", { exact: true })).toBeVisible();
     await employee.getByRole("button", { name: "Принять приглашение" }).click();
     await expect(employee).toHaveURL(base + "/ecosystem/structure");
     const joined = await (await request(employee, "GET", personal)).json();
