@@ -16,9 +16,10 @@ type WorkspaceAssignmentRepository interface {
 }
 
 type WorkspaceAssignments struct {
-	Repo      WorkspaceAssignmentRepository
-	Tx        Transactions
-	Employees *Service
+	Repo         WorkspaceAssignmentRepository
+	Tx           Transactions
+	Employees    *Service
+	RevokeAccess func(context.Context, string, string) error
 }
 
 func (s WorkspaceAssignments) Read(ctx context.Context, tenant, actor, employee, status string) (contracts.EnterpriseEmployeeAssignmentList, error) {
@@ -51,7 +52,27 @@ func (s WorkspaceAssignments) Update(ctx context.Context, tenant, actor, employe
 		if _, err := s.Employees.Repo.Get(ctx, tenant, employee); err != nil {
 			return err
 		}
-		return s.Apply(ctx, tenant, employee, input)
+		if !containsEnterprise(input.Remove) || s.RevokeAccess == nil {
+			return s.Apply(ctx, tenant, employee, input)
+		}
+		before, err := s.Repo.Assignments(ctx, tenant, employee, "all")
+		if err != nil {
+			return err
+		}
+		if err := s.Apply(ctx, tenant, employee, input); err != nil {
+			return err
+		}
+		if len(before.Items) == 0 {
+			return nil
+		}
+		after, err := s.Repo.Assignments(ctx, tenant, employee, "all")
+		if err != nil {
+			return err
+		}
+		if len(after.Items) != 0 {
+			return nil
+		}
+		return s.RevokeAccess(ctx, tenant, employee)
 	})
 }
 

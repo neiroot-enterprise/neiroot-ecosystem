@@ -63,7 +63,7 @@ func (r WorkspaceEmployees) Owns(ctx context.Context, tenant, issuer, subject st
 	return owner, err
 }
 
-func (s EmployeeWorkspaces) PublishParticipation(ctx context.Context, enterprise, issuer, subject, role string) error {
+func (s EmployeeWorkspaces) PublishParticipation(ctx context.Context, enterprise, issuer, subject, role string, revoked bool) error {
 	var ecosystem string
 	err := s.Registry.Pool.QueryRow(ctx, `INSERT INTO ecosystem.personal_ecosystems (issuer,subject)
 		VALUES($1,$2) ON CONFLICT (issuer,subject) DO UPDATE SET subject=excluded.subject RETURNING id::text`,
@@ -72,6 +72,11 @@ func (s EmployeeWorkspaces) PublishParticipation(ctx context.Context, enterprise
 		return err
 	}
 	return s.Registry.Within(storage.SeparateTransaction(ctx), ecosystem, func(ctx context.Context) error {
+		if revoked {
+			_, err := s.Registry.Q(ctx).Exec(ctx, `DELETE FROM ecosystem.enterprise_participations
+				WHERE ecosystem_id=$1 AND enterprise_id=$2`, ecosystem, enterprise)
+			return err
+		}
 		_, err := s.Registry.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.enterprise_participations (ecosystem_id,enterprise_id,role)
 			VALUES($1,$2,$3) ON CONFLICT (ecosystem_id,enterprise_id) DO UPDATE SET role=excluded.role`, ecosystem, enterprise, role)
 		return err

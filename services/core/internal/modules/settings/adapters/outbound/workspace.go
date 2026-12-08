@@ -27,7 +27,7 @@ func (r WorkspaceRepository) Membership(ctx context.Context, tenant, subject str
 		return "", "", err
 	}
 	err = r.DB.Q(ctx).QueryRow(ctx, `SELECT role,employee_id::text FROM settings.memberships
-		WHERE tenant_id=$1 AND issuer=$2 AND subject=$3`, tenant, r.Issuer, subject).Scan(&role, &employee)
+		WHERE tenant_id=$1 AND issuer=$2 AND subject=$3 AND NOT access_revoked`, tenant, r.Issuer, subject).Scan(&role, &employee)
 	if owner && (err == nil || errors.Is(err, pgx.ErrNoRows)) {
 		return domain.Owner, employee, nil
 	}
@@ -116,29 +116,30 @@ func (r WorkspaceRepository) Lookup(ctx context.Context, hash string, lock bool)
 }
 
 func (r WorkspaceRepository) enqueueParticipation(ctx context.Context, tenant, employee string) error {
-	_, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO settings.participation_outbox (tenant_id,employee_id,issuer,subject,role)
-		SELECT tenant_id,employee_id,issuer,subject,role FROM settings.memberships WHERE tenant_id=$1 AND employee_id=$2
+	_, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO settings.participation_outbox (tenant_id,employee_id,issuer,subject,role,access_revoked)
+		SELECT tenant_id,employee_id,issuer,subject,role,access_revoked FROM settings.memberships WHERE tenant_id=$1 AND employee_id=$2
 		AND subject IS NOT NULL AND role IN ('user','admin')
-		ON CONFLICT (tenant_id,employee_id) DO UPDATE SET issuer=excluded.issuer,subject=excluded.subject,role=excluded.role`, tenant, employee)
+		ON CONFLICT (tenant_id,employee_id) DO UPDATE SET issuer=excluded.issuer,subject=excluded.subject,role=excluded.role,access_revoked=excluded.access_revoked`, tenant, employee)
 	return err
 }
 
 func (r WorkspaceRepository) PublishPending(ctx context.Context, tenant string,
-	publish func(context.Context, string, string, string, string) error) error {
+	publish func(context.Context, string, string, string, string, bool) error) error {
 	for {
 		published := false
 		err := r.DB.Within(ctx, tenant, func(ctx context.Context) error {
 			var employee, issuer, subject, role string
-			err := r.DB.Q(ctx).QueryRow(ctx, `SELECT employee_id::text,issuer,subject,role
+			var revoked bool
+			err := r.DB.Q(ctx).QueryRow(ctx, `SELECT employee_id::text,issuer,subject,role,access_revoked
 				FROM settings.participation_outbox WHERE tenant_id=$1 ORDER BY employee_id LIMIT 1
-				FOR UPDATE`, tenant).Scan(&employee, &issuer, &subject, &role)
+				FOR UPDATE`, tenant).Scan(&employee, &issuer, &subject, &role, &revoked)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil
 			}
 			if err != nil {
 				return err
 			}
-			if err := publish(ctx, tenant, issuer, subject, role); err != nil {
+			if err := publish(ctx, tenant, issuer, subject, role, revoked); err != nil {
 				return err
 			}
 			_, err = r.DB.Q(ctx).Exec(ctx, `DELETE FROM settings.participation_outbox WHERE tenant_id=$1 AND employee_id=$2`, tenant, employee)
@@ -149,4 +150,14 @@ func (r WorkspaceRepository) PublishPending(ctx context.Context, tenant string,
 			return err
 		}
 	}
+}
+
+func (r WorkspaceRepository) RevokeAssignmentAccess(ctx context.Context, tenant, employee string) error {
+	tag, err := r.DB.Q(ctx).Exec(ctx, `UPDATE settings.memberships SET access_revoked=true
+		WHERE tenant_id=$1 AND employee_id=$2 AND role IN ('user','admin')
+		AND subject IS NOT NULL AND NOT access_revoked`, tenant, employee)
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	return r.enqueueParticipation(ctx, tenant, employee)
 }

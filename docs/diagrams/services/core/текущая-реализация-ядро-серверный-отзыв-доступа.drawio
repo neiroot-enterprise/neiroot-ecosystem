@@ -1,0 +1,138 @@
+<mxfile host="app.diagrams.net"><diagram name="Серверный отзыв доступа" id="assignment-revocation"><mxGraphModel background="#182331" page="1" pageScale="1" pageWidth="1430" pageHeight="780" adaptiveColors="none">
+  <root>
+    <mxCell id="0" />
+    <mxCell id="1" parent="0" />
+    <mxCell id="canvas" parent="1" vertex="1" value="" style="fillColor=#182331;strokeColor=none;">
+      <mxGeometry as="geometry" x="0" y="0" width="1430" height="780" />
+    </mxCell>
+    <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Ядро (Core) · серверный отзыв доступа" style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;fontSize=28;fontStyle=1;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="24" y="16" width="1382" height="45" />
+    </mxCell>
+    <mxCell id="purpose" parent="1" vertex="1" value="Функциональное назначение — закрыть сотруднику рабочий доступ в А при снятии назначения на уровне предприятия." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+      <mxGeometry as="geometry" x="24" y="64" width="1382" height="35" />
+    </mxCell>
+    <mxCell id="tech" parent="1" vertex="1" value="Техническая реализация — Core сохраняет отзыв членства и Outbox в рабочей базе А. Проекция кабинета обновляется отдельно." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+      <mxGeometry as="geometry" x="24" y="103" width="1382" height="40" />
+    </mxCell>
+    <mxCell id="web" parent="1" vertex="1" value="Web через BFF" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
+      <mxGeometry as="geometry" x="23" y="160" width="274" height="46" />
+    </mxCell>
+    <mxCell id="lane-web" parent="1" edge="1" value="" style="strokeColor=#6D89A5;endArrow=none;dashed=1;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="160" y="206" />
+        <mxPoint as="targetPoint" x="160" y="733" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="core" parent="1" vertex="1" value="Core · Моя экосистема" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
+      <mxGeometry as="geometry" x="378" y="160" width="274" height="46" />
+    </mxCell>
+    <mxCell id="lane-core" parent="1" edge="1" value="" style="strokeColor=#6D89A5;endArrow=none;dashed=1;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="515" y="206" />
+        <mxPoint as="targetPoint" x="515" y="733" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="a" parent="1" vertex="1" value="PostgreSQL · рабочая база А" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
+      <mxGeometry as="geometry" x="738" y="160" width="274" height="46" />
+    </mxCell>
+    <mxCell id="lane-a" parent="1" edge="1" value="" style="strokeColor=#6D89A5;endArrow=none;dashed=1;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="875" y="206" />
+        <mxPoint as="targetPoint" x="875" y="733" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="b" parent="1" vertex="1" value="PostgreSQL · общий реестр" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
+      <mxGeometry as="geometry" x="1103" y="160" width="274" height="46" />
+    </mxCell>
+    <mxCell id="lane-b" parent="1" edge="1" value="" style="strokeColor=#6D89A5;endArrow=none;dashed=1;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="1240" y="206" />
+        <mxPoint as="targetPoint" x="1240" y="733" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="request" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="160" y="254" />
+        <mxPoint as="targetPoint" x="515" y="254" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="source" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="515" y="301" />
+        <mxPoint as="targetPoint" x="875" y="301" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="target" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="515" y="349" />
+        <mxPoint as="targetPoint" x="1240" y="349" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="invite" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="515" y="403" />
+        <mxPoint as="targetPoint" x="875" y="403" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="wait" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="515" y="455" />
+        <mxPoint as="targetPoint" x="160" y="455" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="accept" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="160" y="507" />
+        <mxPoint as="targetPoint" x="515" y="507" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="resume" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="515" y="559" />
+        <mxPoint as="targetPoint" x="875" y="559" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="finish" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="515" y="614" />
+        <mxPoint as="targetPoint" x="160" y="614" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="complete" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="515" y="666" />
+        <mxPoint as="targetPoint" x="1240" y="666" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="notes" parent="1" vertex="1" value="Если реестр недоступен, запись Outbox остаётся для повтора. Отзыв относится только к А. Уведомления открытой вкладки ещё не подключены." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+      <mxGeometry as="geometry" x="24" y="735" width="1382" height="35" />
+    </mxCell>
+    <mxCell id="request-label" parent="1" vertex="1" value="Владелец снимает назначение на уровне А" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="166" y="210" width="343" height="39" />
+    </mxCell>
+    <mxCell id="source-label" parent="1" vertex="1" value="Транзакция · снять назначения, отозвать членство, записать Outbox" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="521" y="257" width="348" height="39" />
+    </mxCell>
+    <mxCell id="target-label" parent="1" vertex="1" value="Удалить участие в А из проекции кабинета" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="521" y="305" width="713" height="39" />
+    </mxCell>
+    <mxCell id="invite-label" parent="1" vertex="1" value="Удалить обработанную запись Outbox" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="521" y="359" width="348" height="39" />
+    </mxCell>
+    <mxCell id="wait-label" parent="1" vertex="1" value="Подтвердить изменение владельцу" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="166" y="411" width="343" height="39" />
+    </mxCell>
+    <mxCell id="accept-label" parent="1" vertex="1" value="Сотрудник запрашивает карточку в А" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="166" y="463" width="343" height="39" />
+    </mxCell>
+    <mxCell id="resume-label" parent="1" vertex="1" value="Проверить рабочее членство · доступ отозван" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="521" y="515" width="348" height="39" />
+    </mxCell>
+    <mxCell id="finish-label" parent="1" vertex="1" value="Отклонить чтение карточки с HTTP 404" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="166" y="570" width="343" height="39" />
+    </mxCell>
+    <mxCell id="complete-label" parent="1" vertex="1" value="Кабинет при новом чтении получает список без А" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="521" y="622" width="713" height="39" />
+    </mxCell>
+  </root>
+</mxGraphModel></diagram></mxfile>
