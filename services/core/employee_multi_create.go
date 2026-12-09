@@ -1,0 +1,78 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+
+	"github.com/google/uuid"
+	"neiroot/internal/contracts"
+	"neiroot/internal/platform"
+	app "neiroot/services/core/internal/modules/ecosystem/application"
+)
+
+func (h employeeWorkspaceHTTP) createWorkspaceEmployee(w http.ResponseWriter, r *http.Request, source employeeSession) (any, error) {
+	var input struct {
+		contracts.CreateEmployeeInput
+		AdditionalEnterpriseIDs []uuid.UUID `json:"additionalEnterpriseIds"`
+	}
+	if err := platform.Decode(w, r, &input); err != nil {
+		return nil, err
+	}
+	ctx, actor := r.Context(), source.actor.Subject
+	key := r.Header.Get("Idempotency-Key")
+	ids := make([]string, 0, len(input.AdditionalEnterpriseIDs))
+	seen := map[string]bool{source.tenant: true}
+	for _, id := range input.AdditionalEnterpriseIDs {
+		tenant := id.String()
+		if id == uuid.Nil || seen[tenant] {
+			return nil, platform.Fail(422, "invalid_assignment_enterprises", "Проверьте выбранные предприятия.")
+		}
+		seen[tenant] = true
+		ids = append(ids, tenant)
+	}
+	slices.Sort(ids)
+	for _, tenant := range ids {
+		if err := h.authorizeEmployeeCreation(ctx, actor, tenant); err != nil {
+			return nil, err
+		}
+	}
+	scope := ""
+	if len(ids) != 0 {
+		scope = ":" + strings.Join(ids, ",")
+	}
+	created, err := source.assignments.CreateEmployee(ctx, actor, source.tenant, key, input.CreateEmployeeInput, scope)
+	if err != nil {
+		return nil, err
+	}
+	for _, tenant := range ids {
+		operationKey := uuid.NewSHA1(uuid.NameSpaceOID, []byte("employee-create:"+source.tenant+":"+created.Employee.ID+":"+tenant))
+		transfer := app.Transfer{
+			ID: operationKey.String(), KeepSource: true, SourceEnterprise: source.tenant,
+			SourceEmployee: created.Employee.ID, TargetEnterprise: tenant,
+		}
+		if _, err := h.advanceAssignmentOperation(ctx, source, actor, transfer); err != nil {
+			var failure *platform.Error
+			if errors.As(err, &failure) {
+				return nil, platform.Fail(failure.Status, failure.Code,
+					"Карточка создана в первом предприятии. Не удалось завершить все назначения. "+failure.Message)
+			}
+			return nil, platform.Fail(503, "employee_assignments_pending",
+				"Карточка создана в первом предприятии. Повторите сохранение для завершения назначений.")
+		}
+	}
+	return created, nil
+}
+
+func (h employeeWorkspaceHTTP) authorizeEmployeeCreation(ctx context.Context, actor, tenant string) error {
+	target, err := h.session(ctx, tenant)
+	if err != nil {
+		return err
+	}
+	defer target.workspace.DB.Pool.Close()
+	return target.workspace.DB.Within(ctx, tenant, func(ctx context.Context) error {
+		return target.settings.Authorize(ctx, tenant, actor, true)
+	})
+}

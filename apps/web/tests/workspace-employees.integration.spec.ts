@@ -34,7 +34,7 @@ async function namePersonalEcosystem(page: Page, name: string) {
 
 test("employees join an isolated enterprise using both identity flows", async ({ browser, baseURL }) => {
   test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
-  test.setTimeout(200_000);
+  test.setTimeout(230_000);
   const base = new URL(baseURL!).origin;
   const contexts: BrowserContext[] = [];
   const pageFor = async (mobile = false) => {
@@ -318,8 +318,10 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await expect(owner.getByText("Всего сотрудников: 4")).toBeVisible();
 
     await owner.getByRole("button", { name: "Добавить сотрудника", exact: true }).click();
-    const picker = owner.getByRole("dialog", { name: "Выберите предприятие" });
-    await expect(picker.getByRole("link", { name: "Мастерская А", exact: true })).toHaveAttribute("href", employeesPath + "/new");
+    const picker = owner.getByRole("dialog", { name: "Выберите предприятия" });
+    await picker.getByRole("checkbox", { name: "Мастерская А", exact: true }).check();
+    await expect(picker.getByRole("link", { name: "Продолжить", exact: true })).toHaveAttribute("href", employeesPath + "/new");
+    await owner.screenshot({ path: test.info().outputPath("employee-enterprise-picker-desktop.png"), animations: "disabled" });
     await owner.keyboard.press("Escape");
     await expect(picker).toBeHidden();
 
@@ -415,6 +417,61 @@ test("employees join an isolated enterprise using both identity flows", async ({
       sourceDepartmentId: "", targetEnterpriseId: b.id, targetDepartmentId: foreign.id, keepSource: true,
     }, randomUUID());
     expect(forbiddenAssignment.status()).toBe(403);
+
+    await owner.goto(base + "/ecosystem/employees");
+    await owner.getByRole("button", { name: "Добавить сотрудника", exact: true }).click();
+    await picker.getByRole("checkbox", { name: "Мастерская А", exact: true }).press("Space");
+    await picker.getByRole("checkbox", { name: "Мастерская Б", exact: true }).check();
+    await owner.screenshot({ path: test.info().outputPath("employee-enterprise-picker-mobile.png"), animations: "disabled" });
+    await picker.getByRole("link", { name: "Продолжить", exact: true }).click();
+    await expect(owner.getByRole("heading", { name: "Новый сотрудник" })).toBeVisible();
+    await expect(owner.getByRole("listitem").filter({ hasText: /^Мастерская Б$/ })).toBeVisible();
+    const multiple = person("Несколько предприятий");
+    await owner.locator("#lastName").fill(multiple.lastName);
+    await owner.locator("#firstName").fill(multiple.firstName);
+    await owner.locator("#phone").fill(multiple.phone);
+    await owner.locator("#email").fill(multiple.email);
+    const multiResponse = owner.waitForResponse(response => new URL(response.url()).pathname === aPath + "/employees" &&
+      response.request().method() === "POST");
+    await owner.getByRole("button", { name: "Создать сотрудника", exact: true }).click();
+    const multiSaved = await multiResponse;
+    expect(multiSaved.status()).toBe(201);
+    const multiCreated = await multiSaved.json();
+    const multiKey = (await multiSaved.request().allHeaders())["idempotency-key"];
+    const multiBody = multiSaved.request().postDataJSON();
+    expect(multiBody.additionalEnterpriseIds).toEqual([b.id]);
+    const multiRetry = await create(owner, aPath + "/employees", multiBody, multiKey);
+    expect(multiRetry.employee.id).toBe(multiCreated.employee.id);
+    expect((await request(owner, "POST", aPath + "/employees", { ...multiBody, additionalEnterpriseIds: [c.id] }, multiKey)).status()).toBe(409);
+    await owner.getByRole("link", { name: "Карточка сотрудника", exact: true }).click();
+    await expect(ownerAssignments.getByRole("link", { name: "Мастерская А", exact: true })).toBeVisible();
+    await expect(ownerAssignments.getByRole("link", { name: "Мастерская Б", exact: true })).toBeVisible();
+    await openAdd(c.id);
+    await add.press("Enter");
+    await expect(dialog.getByText("Назначение добавлено.", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("textbox", { name: "Ссылка-приглашение" })).toHaveCount(0);
+    await owner.keyboard.press("Escape");
+    await expect(owner.getByRole("dialog")).toBeHidden();
+    await expect(ownerAssignments.getByRole("link", { name: "Мастерская без отделов", exact: true })).toBeVisible();
+
+    await owner.setViewportSize({ width: 1280, height: 900 });
+    await owner.goto(base + `/ecosystem/businesses/${b.id}/employees`);
+    await owner.getByRole("link", { name: "Тест Несколько предприятий", exact: true }).click({ timeout: 10_000 });
+    await expect(owner.getByText("Сотрудник подключится по приглашению из исходной карточки.", { exact: true })).toBeVisible();
+    await expect(ownerAssignments.getByRole("link", { name: "Мастерская Б", exact: true })).toBeVisible();
+    const batchInvite = await pageFor();
+    const batchToken = new URLSearchParams(new URL(multiCreated.invitationUrl).hash.slice(1)).get("token");
+    expect((await request(batchInvite, "POST", aPath + "/invitations/register", { ...multiple, middleName: "", password, token: batchToken })).status()).toBe(204);
+    await batchInvite.goto(multiCreated.invitationUrl);
+    await batchInvite.getByRole("button", { name: "Войти и продолжить" }).click({ timeout: 10_000 });
+    await batchInvite.locator("#username").fill(multiple.email);
+    await batchInvite.locator("#password").fill(password);
+    await batchInvite.locator("#kc-login").click();
+    await namePersonalEcosystem(batchInvite, "Кабинет нескольких назначений");
+    await expect(batchInvite).toHaveURL(base + "/ecosystem/structure");
+    const batchParticipation = await (await request(batchInvite, "GET", personal)).json();
+    expect(batchParticipation.enterprises.map((item: { id: string }) => item.id)).toEqual(expect.arrayContaining([a.id, b.id, c.id]));
+    expect(batchParticipation.enterprises).toHaveLength(3);
   } finally {
     await Promise.all(contexts.map(context => context.close()));
   }

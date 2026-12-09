@@ -47,6 +47,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogFooter, AlertDialogTitle } 
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button, buttonVariants } from "@/shared/ui/button";
+import { Checkbox } from "@/shared/ui/checkbox";
 import {
   Card,
   CardAction,
@@ -324,7 +325,7 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   });
   const total = result.data?.total ?? 0;
   const canCreate = !!tenant && canManage(tenant.role) && !tenant.archived;
-  const directoryCreate = enterprises.filter(enterprise => canManage(enterprise.role));
+  const directoryCreate = directory?.enterprises.filter(enterprise => canManage(enterprise.role)) ?? [];
   const tableActions = <div className="hidden md:block"><TableColumnMenu columns={employeeToggleColumns} {...columnSettings} /></div>;
   const filters = directory && (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -388,7 +389,7 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
             Добавить сотрудника
           </Link>
         )}
-        {directoryCreate.length > 0 && <AddDirectoryEmployee enterprises={directoryCreate} />}
+        {directoryCreate.length > 0 && <AddDirectoryEmployee enterprises={directoryCreate} selectedId={selected?.id} />}
       </div>
       <Card size="sm" className="gap-0 overflow-visible pt-0">
         <div className="sticky top-0 z-20 rounded-t-xl bg-card pt-(--card-spacing)">
@@ -472,22 +473,39 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   );
 }
 
-function AddDirectoryEmployee({ enterprises }: { enterprises: EmployeeDirectory["enterprises"] }) {
+function AddDirectoryEmployee({ enterprises, selectedId }: {
+  enterprises: EmployeeDirectory["enterprises"];
+  selectedId?: string;
+}) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const selection = picked.flatMap(id => enterprises.filter(enterprise => enterprise.id === id));
   if (enterprises.length === 1) {
     return <Link className={buttonVariants()} to={`${enterpriseEmployeesPage(enterprises[0].id)}/new`}>
       <UserPlus /> Добавить сотрудника
     </Link>;
   }
-  return <Dialog>
+  return <Dialog onOpenChange={open => {
+    if (open) setPicked(selectedId && enterprises.some(enterprise => enterprise.id === selectedId) ? [selectedId] : []);
+  }}>
     <DialogTrigger render={<Button />}><UserPlus /> Добавить сотрудника</DialogTrigger>
     <DialogContent>
-      <DialogHeader><DialogTitle>Выберите предприятие</DialogTitle></DialogHeader>
+      <DialogHeader><DialogTitle>Выберите предприятия</DialogTitle></DialogHeader>
       <ul className="grid max-h-[50dvh] gap-2 overflow-auto">
         {enterprises.map(({ id, name }) => <li key={id}>
-          <Link className={buttonVariants({ variant: "outline", className: "w-full justify-start whitespace-normal" })}
-            to={`${enterpriseEmployeesPage(id)}/new`}>{name}</Link>
+          <label className="flex min-h-10 items-center gap-3 rounded-lg border p-3">
+            <Checkbox aria-label={name} checked={picked.includes(id)} onCheckedChange={checked => {
+              setPicked(previous => checked === true ? [...previous, id] : previous.filter(item => item !== id));
+            }} />
+            <span className="min-w-0 break-words">{name}</span>
+          </label>
         </li>)}
       </ul>
+      <div className="flex justify-end">
+        {selection.length ? (
+          <Link className={buttonVariants()} to={`${enterpriseEmployeesPage(selection[0].id)}/new`}
+            state={{ creationEnterprises: selection }}>Продолжить</Link>
+        ) : <Button disabled>Продолжить</Button>}
+      </div>
     </DialogContent>
   </Dialog>;
 }
@@ -710,6 +728,11 @@ export function CreateEmployee({
 }) {
   const page = employeePage(tenant);
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const selectedEnterprises = tenant.version === "v2" && state?.creationEnterprises?.[0]?.id === tenant.id
+    ? state.creationEnterprises as EmployeeDirectory["enterprises"]
+    : [];
+  const extraEnterprises = selectedEnterprises.slice(1);
   const client = useQueryClient();
   const key = useRef(crypto.randomUUID());
   const [showPassword, setShowPassword] = useState(false);
@@ -739,13 +762,14 @@ export function CreateEmployee({
         headers: { "Idempotency-Key": key.current },
         body: JSON.stringify({
           ...input,
+          additionalEnterpriseIds: extraEnterprises.length ? extraEnterprises.map(item => item.id) : undefined,
           password: input.mode === "password" ? input.password : undefined,
         }),
       }),
     onSuccess: async (data) => {
       form.reset();
       onDirty(false);
-      if (tenant.version === "v2") await refreshEmployeeAssignmentViews(client, tenant.id);
+      if (tenant.version === "v2") await refreshEmployeeAssignmentViews(client, tenant.id, ...extraEnterprises.map(item => item.id));
       else await Promise.all([
         client.invalidateQueries({ queryKey: ["employees", tenant.id] }),
         client.invalidateQueries({ queryKey: ["employees", "directory"] }),
@@ -786,6 +810,16 @@ export function CreateEmployee({
         onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
         noValidate
       >
+        {extraEnterprises.length > 0 && (
+          <Card className="gap-2">
+            <CardHeader><CardTitle>Предприятия</CardTitle></CardHeader>
+            <CardContent>
+              <ul className="space-y-1 break-words text-sm">
+                {selectedEnterprises.map(item => <li key={item.id}>{item.name}</li>)}
+              </ul>
+            </CardContent>
+          </Card>
+        )}
         <Card className="gap-2">
           <CardHeader className="flex min-h-6 items-center">
             <CardTitle>Личные данные</CardTitle>
@@ -889,7 +923,9 @@ export function CreateEmployee({
               name="role"
               render={({ field }) => (
                 <Field className="sm:col-start-2 sm:row-start-3">
-                  <FieldLabel htmlFor="new-employee-role">Роль в экосистеме</FieldLabel>
+                  <FieldLabel htmlFor="new-employee-role">
+                    {extraEnterprises.length ? `Роль в предприятии «${tenant.name}»` : "Роль в экосистеме"}
+                  </FieldLabel>
                   <EmployeeRolePicker
                     id="new-employee-role"
                     value={field.value}
@@ -897,6 +933,7 @@ export function CreateEmployee({
                     onBlur={field.onBlur}
                     inputRef={field.ref}
                   />
+                  {extraEnterprises.length > 0 && <FieldDescription>В остальных предприятиях сотрудник получит роль пользователя.</FieldDescription>}
                 </Field>
               )}
             />
@@ -1082,7 +1119,8 @@ export function EmployeeCard({
     queryFn: () =>
       api<Employee>(`${employeeAPI(tenant)}/${id}`),
     refetchInterval: ({ state }) =>
-      mayManage && tenant.version === "v2" && state.data?.accessState === "pending" && state.data.invitationState === "pending" ? 5_000 : false,
+      mayManage && tenant.version === "v2" && state.data?.accessState === "pending" &&
+        (state.data.invitationState === "pending" || state.data.invitationState === "awaiting_source") ? 5_000 : false,
   });
   const invitation = useQuery({
     queryKey: ["employee-invitation", tenant.id, id],
@@ -1229,7 +1267,7 @@ export function EmployeeCard({
                 </EmployeeCardButton>
               </CardAction>
             )}
-            {mayManage && employee.role !== "owner" && employee.accessState !== "active" && employee.invitationState !== "pending" && employee.invitationState !== "expired" && (
+            {mayManage && employee.role !== "owner" && employee.accessState !== "active" && employee.invitationState !== "pending" && employee.invitationState !== "expired" && employee.invitationState !== "awaiting_source" && (
               <CardAction className="row-span-1 flex h-0 items-center self-center">
                 <EmployeeCardButton variant="outline" className="h-6 gap-1 px-2 text-xs" disabled={invite.isPending} onClick={() => invite.mutate()}>
                   {invite.isPending ? "Готовим…" : "Пригласить"}
@@ -1269,7 +1307,9 @@ export function EmployeeCard({
                       ? "Срок приглашения истёк."
                       : employee.invitationState === "revoked"
                         ? "Приглашение отменено."
-                        : "Приглашение ещё не создано."}
+                        : employee.invitationState === "awaiting_source"
+                          ? "Сотрудник подключится по приглашению из исходной карточки."
+                          : "Приглашение ещё не создано."}
                   </p>
                 )}
                 <ErrorMessage error={invite.error} />

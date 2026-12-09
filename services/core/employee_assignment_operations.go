@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	"neiroot/internal/contracts"
@@ -383,5 +384,44 @@ func (h employeeWorkspaceHTTP) resumeAssignmentOperations(ctx context.Context, t
 		}
 		_, _ = h.advanceAssignmentOperation(ctx, source, op.Actor, op.Transfer)
 		source.workspace.DB.Pool.Close()
+	}
+}
+
+func (h employeeWorkspaceHTTP) linkAssignmentsAfterAcceptance(ctx context.Context, source employeeSession) {
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	var links []ecosystemPG.AssignmentOperation
+	if err := source.workspace.DB.Within(ctx, source.tenant, func(ctx context.Context) error {
+		_, employee, err := source.members.Membership(ctx, source.tenant, source.actor.Subject)
+		if err != nil || employee == "" {
+			return err
+		}
+		links, err = source.repo.AssignmentLinks(ctx, source.tenant, employee)
+		return err
+	}); err != nil {
+		return
+	}
+	for _, link := range links {
+		if ctx.Err() != nil {
+			return
+		}
+		if link.Employee != "" {
+			continue
+		}
+		target, err := h.session(ctx, link.Transfer.TargetEnterprise)
+		if err != nil {
+			continue
+		}
+		var waiting bool
+		_ = target.workspace.DB.Within(ctx, target.tenant, func(ctx context.Context) error {
+			op, found, err := target.repo.AssignmentOperation(ctx, target.tenant, link.Transfer.ID)
+			waiting = found && op.State == app.TransferAwaitingAccount
+			return err
+		})
+		target.workspace.DB.Pool.Close()
+		if waiting {
+			// A temporary failure leaves the target operation for the publisher.
+			_, _ = h.advanceAssignmentOperation(ctx, source, link.Actor, link.Transfer)
+		}
 	}
 }

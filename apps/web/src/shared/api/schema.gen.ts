@@ -1111,7 +1111,7 @@ export interface paths {
         put?: never;
         /**
          * Add or transfer an employee assignment between enterprises
-         * @description Adding an assignment requires a connected account in the source enterprise and uses that account directly in the target enterprise. A transfer can wait for an invitation when the account is not yet connected to the target.
+         * @description Adding an assignment saves it even while the employee is awaiting their initial connection. Once the source account connects, the target assignment uses the same account. A transfer can wait for an invitation when the account is not yet connected to the target.
          */
         post: operations["applyEnterpriseAssignmentOperation"];
         delete?: never;
@@ -1409,6 +1409,10 @@ export interface components {
             lastName: string;
             firstName: string;
             middleName: string;
+        };
+        CreateEnterpriseEmployeeInput: components["schemas"]["CreateEmployeeInput"] & {
+            /** @description Additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role. */
+            additionalEnterpriseIds?: string[];
         };
         CreateEmployeeInput: {
             phone: string;
@@ -7273,7 +7277,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateEmployeeInput"];
+                "application/json": components["schemas"]["CreateEnterpriseEmployeeInput"];
             };
         };
         responses: {

@@ -7231,7 +7231,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateEmployeeInput"
+                "$ref": "#/components/schemas/CreateEnterpriseEmployeeInput"
               }
             }
           }
@@ -8035,7 +8035,7 @@
       "post": {
         "operationId": "applyEnterpriseAssignmentOperation",
         "summary": "Add or transfer an employee assignment between enterprises",
-        "description": "Adding an assignment requires a connected account in the source enterprise and uses that account directly in the target enterprise. A transfer can wait for an invitation when the account is not yet connected to the target.",
+        "description": "Adding an assignment saves it even while the employee is awaiting their initial connection. Once the source account connects, the target assignment uses the same account. A transfer can wait for an invitation when the account is not yet connected to the target.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -9505,6 +9505,27 @@
             "x-go-type-skip-optional-pointer": true
           }
         }
+      },
+      "CreateEnterpriseEmployeeInput": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CreateEmployeeInput"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "additionalEnterpriseIds": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role."
+              }
+            }
+          }
+        ]
       },
       "CreateEmployeeInput": {
         "type": "object",

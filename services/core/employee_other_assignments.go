@@ -8,6 +8,8 @@ import (
 	"github.com/google/uuid"
 	"neiroot/internal/contracts"
 	"neiroot/internal/platform"
+	ecosystemPG "neiroot/services/core/internal/modules/ecosystem/adapters/outbound"
+	app "neiroot/services/core/internal/modules/ecosystem/application"
 	settingsDomain "neiroot/services/core/internal/modules/settings/domain"
 )
 
@@ -15,33 +17,56 @@ func (h employeeWorkspaceHTTP) otherEnterpriseAssignments(_ http.ResponseWriter,
 	ctx, actor := r.Context(), source.actor.Subject
 	result := contracts.OtherEnterpriseEmployeeAssignmentList{Items: []contracts.OtherEnterpriseEmployeeAssignments{}}
 	var subject string
+	var links []ecosystemPG.AssignmentOperation
 	if err := source.workspace.DB.Within(ctx, source.tenant, func(ctx context.Context) error {
 		if _, err := source.employees.Get(ctx, actor, source.tenant, source.employee); err != nil {
 			return err
 		}
 		grants, err := source.members.Grants(ctx, source.tenant, []string{source.employee})
+		if err != nil {
+			return err
+		}
 		subject = grants[source.employee].Subject
+		links, err = source.repo.AssignmentLinks(ctx, source.tenant, source.employee)
 		return err
 	}); err != nil {
 		return result, err
 	}
-	if subject == "" {
+	if subject == "" && len(links) == 0 {
 		return result, nil
 	}
-	participations, err := h.workspaces.ParticipationIDs(ctx, h.issuer, subject)
-	if err != nil || len(participations) == 0 {
-		return result, err
+	var participations map[string]bool
+	if subject != "" {
+		var err error
+		participations, err = h.workspaces.ParticipationIDs(ctx, h.issuer, subject)
+		if err != nil {
+			return result, err
+		}
 	}
 	accessible, err := h.personal.Get(ctx, h.issuer, actor)
 	if err != nil {
 		return result, err
 	}
 	for _, enterprise := range accessible.Enterprises {
-		if enterprise.ID == source.tenant || !participations[enterprise.ID] ||
+		if enterprise.ID == source.tenant ||
 			(actor != subject && !settingsDomain.Role(enterprise.Role).CanManage()) {
 			continue
 		}
-		assignments, err := h.readOtherAssignments(ctx, actor, subject, enterprise.ID)
+		var assignments contracts.OtherEnterpriseEmployeeAssignments
+		if participations[enterprise.ID] {
+			assignments, err = h.readOtherAssignments(ctx, actor, subject, enterprise.ID, "", nil)
+		}
+		for _, link := range links {
+			if err != nil || len(assignments.Assignments) != 0 {
+				break
+			}
+			switch {
+			case link.Employee == "" && link.Transfer.TargetEnterprise == enterprise.ID:
+				assignments, err = h.readOtherAssignments(ctx, actor, "", enterprise.ID, "", &link.Transfer)
+			case link.Employee != "" && link.Transfer.SourceEnterprise == enterprise.ID:
+				assignments, err = h.readOtherAssignments(ctx, actor, "", enterprise.ID, link.Transfer.SourceEmployee, nil)
+			}
+		}
 		if err != nil {
 			return result, err
 		}
@@ -52,7 +77,7 @@ func (h employeeWorkspaceHTTP) otherEnterpriseAssignments(_ http.ResponseWriter,
 	return result, nil
 }
 
-func (h employeeWorkspaceHTTP) readOtherAssignments(ctx context.Context, actor, subject, tenant string) (contracts.OtherEnterpriseEmployeeAssignments, error) {
+func (h employeeWorkspaceHTTP) readOtherAssignments(ctx context.Context, actor, subject, tenant, employee string, transfer *app.Transfer) (contracts.OtherEnterpriseEmployeeAssignments, error) {
 	var result contracts.OtherEnterpriseEmployeeAssignments
 	target, err := h.session(ctx, tenant)
 	if err != nil {
@@ -64,7 +89,16 @@ func (h employeeWorkspaceHTTP) readOtherAssignments(ctx context.Context, actor, 
 		if err != nil || (actor != subject && !role.CanManage()) {
 			return err
 		}
-		_, employee, err := target.members.Membership(ctx, tenant, subject)
+		switch {
+		case transfer != nil:
+			op, found, err := target.repo.AssignmentOperation(ctx, tenant, transfer.ID)
+			if err != nil || !found || op.Transfer != *transfer || op.State != app.TransferAwaitingAccount {
+				return err
+			}
+			employee = op.Employee
+		case subject != "":
+			_, employee, err = target.members.Membership(ctx, tenant, subject)
+		}
 		if err != nil || employee == "" {
 			return err
 		}

@@ -46,16 +46,34 @@ func (e AuthenticatedSessionAuthenticated) Valid() bool {
 
 // Defines values for CreateEmployeeInputMode.
 const (
-	Invite   CreateEmployeeInputMode = "invite"
-	Password CreateEmployeeInputMode = "password"
+	CreateEmployeeInputModeInvite   CreateEmployeeInputMode = "invite"
+	CreateEmployeeInputModePassword CreateEmployeeInputMode = "password"
 )
 
 // Valid indicates whether the value is a known member of the CreateEmployeeInputMode enum.
 func (e CreateEmployeeInputMode) Valid() bool {
 	switch e {
-	case Invite:
+	case CreateEmployeeInputModeInvite:
 		return true
-	case Password:
+	case CreateEmployeeInputModePassword:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateEnterpriseEmployeeInputMode.
+const (
+	CreateEnterpriseEmployeeInputModeInvite   CreateEnterpriseEmployeeInputMode = "invite"
+	CreateEnterpriseEmployeeInputModePassword CreateEnterpriseEmployeeInputMode = "password"
+)
+
+// Valid indicates whether the value is a known member of the CreateEnterpriseEmployeeInputMode enum.
+func (e CreateEnterpriseEmployeeInputMode) Valid() bool {
+	switch e {
+	case CreateEnterpriseEmployeeInputModeInvite:
+		return true
+	case CreateEnterpriseEmployeeInputModePassword:
 		return true
 	default:
 		return false
@@ -574,6 +592,23 @@ type CreateEmployeeResult struct {
 	Employee      Employee `json:"employee"`
 	InvitationURL string   `json:"invitationUrl,omitempty"`
 }
+
+// CreateEnterpriseEmployeeInput defines model for CreateEnterpriseEmployeeInput.
+type CreateEnterpriseEmployeeInput struct {
+	// AdditionalEnterpriseIds Additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role.
+	AdditionalEnterpriseIds *[]openapi_types.UUID             `json:"additionalEnterpriseIds,omitempty"`
+	Email                   string                            `json:"email"`
+	FirstName               string                            `json:"firstName"`
+	LastName                string                            `json:"lastName"`
+	MiddleName              string                            `json:"middleName,omitempty"`
+	Mode                    CreateEnterpriseEmployeeInputMode `json:"mode"`
+	Password                string                            `json:"password,omitempty"`
+	Phone                   string                            `json:"phone"`
+	Role                    AssignableRole                    `json:"role"`
+}
+
+// CreateEnterpriseEmployeeInputMode defines model for CreateEnterpriseEmployeeInput.Mode.
+type CreateEnterpriseEmployeeInputMode string
 
 // CreatedEnterprise defines model for CreatedEnterprise.
 type CreatedEnterprise struct {
@@ -1205,7 +1240,7 @@ type MoveDepartmentV2JSONRequestBody = MoveDepartmentInput
 type RestoreDepartmentV2JSONRequestBody = RestoreCatalogInput
 
 // CreateEnterpriseEmployeeV2JSONRequestBody defines body for CreateEnterpriseEmployeeV2 for application/json ContentType.
-type CreateEnterpriseEmployeeV2JSONRequestBody = CreateEmployeeInput
+type CreateEnterpriseEmployeeV2JSONRequestBody = CreateEnterpriseEmployeeInput
 
 // AssignEnterpriseOwnerV2JSONRequestBody defines body for AssignEnterpriseOwnerV2 for application/json ContentType.
 type AssignEnterpriseOwnerV2JSONRequestBody = EnterpriseEmployeeAssignmentReference
