@@ -312,7 +312,7 @@ test("employees join an isolated enterprise using both identity flows", async ({
 
     await owner.goto(base + "/ecosystem/employees");
     const directory = owner.getByRole("table");
-    await expect(directory.getByRole("columnheader", { name: "Предприятие" })).toBeAttached();
+    await expect(directory.getByRole("columnheader", { name: "Предприятия", exact: true })).toBeAttached();
     await expect(directory.getByRole("row", { name: /Тест Пароль/ })).toContainText("Мастерская А");
     await expect(directory.getByRole("row", { name: /Тест Существующий/ })).toContainText("Мастерская Б");
     await expect(owner.getByText("Всего сотрудников: 4")).toBeVisible();
@@ -341,7 +341,7 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await expect(directory.getByRole("row", { name: /Тест Существующий/ })).toHaveCount(0);
 
     await invited.getByRole("link", { name: "Список сотрудников", exact: true }).click();
-    await expect(invited.getByText("Предприятие · Мастерская А", { exact: true })).toBeVisible();
+    await expect(invited.getByText("Мастерская А", { exact: true }).filter({ visible: true }).last()).toBeVisible();
     await expect(invited.getByText("Всего сотрудников: 1")).toBeVisible();
     await expect(invited.getByText("Тест Пароль", { exact: true })).toHaveCount(0);
     await expect(invited.getByRole("link", { name: "Добавить сотрудника", exact: true })).toHaveCount(0);
@@ -455,6 +455,22 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская без отделов", exact: true })).toBeVisible();
 
     await owner.setViewportSize({ width: 1280, height: 900 });
+    const batchDirectory = async (viewer: Page, filter = "") => {
+      const query = new URLSearchParams({ search: multiple.email, limit: "1" });
+      if (filter) query.set("enterpriseId", filter);
+      const response = await request(viewer, "GET", `/api/v2/me/employees?${query}`);
+      expect(response.status(), await response.text()).toBe(200);
+      return response.json();
+    };
+    const pendingDirectory = await batchDirectory(owner);
+    expect(pendingDirectory.total).toBe(1);
+    expect(pendingDirectory.items[0].employee.id).toBe(multiCreated.employee.id);
+    expect(pendingDirectory.items[0].enterprises).toEqual(expect.arrayContaining([
+      { id: a.id, name: a.name }, { id: b.id, name: b.name }, { id: c.id, name: c.name },
+    ]));
+    expect((await batchDirectory(owner, b.id)).items[0].enterprises).toEqual([{ id: b.id, name: b.name }]);
+    expect(await batchDirectory(invited, b.id)).toEqual({ items: [], total: 0 });
+
     await owner.goto(base + `/ecosystem/businesses/${b.id}/employees`);
     await owner.getByRole("link", { name: "Тест Несколько предприятий", exact: true }).click({ timeout: 10_000 });
     await expect(owner.getByText("Сотрудник подключится по приглашению из исходной карточки.", { exact: true })).toBeVisible();
@@ -472,6 +488,9 @@ test("employees join an isolated enterprise using both identity flows", async ({
     const batchParticipation = await (await request(batchInvite, "GET", personal)).json();
     expect(batchParticipation.enterprises.map((item: { id: string }) => item.id)).toEqual(expect.arrayContaining([a.id, b.id, c.id]));
     expect(batchParticipation.enterprises).toHaveLength(3);
+    const connectedDirectory = await batchDirectory(batchInvite);
+    expect(connectedDirectory.total).toBe(1);
+    expect(connectedDirectory.items[0].enterprises).toHaveLength(3);
   } finally {
     await Promise.all(contexts.map(context => context.close()));
   }

@@ -81,6 +81,26 @@ func (r WorkspaceEmployees) AssignmentLinks(ctx context.Context, tenant, employe
 	return links, rows.Err()
 }
 
+func (r WorkspaceEmployees) DirectoryOrigins(ctx context.Context, tenant string) (map[string]app.EmployeeDirectoryCardRef, error) {
+	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT target_employee_id::text,request->>'SourceEnterprise',request->>'SourceEmployee'
+		FROM ecosystem.assignment_operations WHERE tenant_id=$1 AND state='awaiting_account'
+		AND target_employee_id IS NOT NULL AND request->>'KeepSource'='true'`, tenant)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	origins := make(map[string]app.EmployeeDirectoryCardRef)
+	for rows.Next() {
+		var employee string
+		var origin app.EmployeeDirectoryCardRef
+		if err := rows.Scan(&employee, &origin.EnterpriseID, &origin.EmployeeID); err != nil {
+			return nil, err
+		}
+		origins[employee] = origin
+	}
+	return origins, rows.Err()
+}
+
 func (r WorkspaceEmployees) AwaitsSourceAccount(ctx context.Context, tenant, employee string) (bool, error) {
 	var pending bool
 	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ecosystem.assignment_operations

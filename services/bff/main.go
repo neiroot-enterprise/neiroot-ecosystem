@@ -452,6 +452,7 @@ func main() {
 		r.Post("/api/auth/logout", s.logout)
 		r.Post("/api/v1/session/tenant", s.selectTenant)
 		r.Get("/api/v2/me/ecosystem", s.Proxy.ServeHTTP)
+		r.Get("/api/v2/me/employees", s.Proxy.ServeHTTP)
 		r.Get("/api/v2/me/ecosystem/name", s.Proxy.ServeHTTP)
 		r.Put("/api/v2/me/ecosystem/name", s.Proxy.ServeHTTP)
 		r.Handle("/api/v2/enterprises", s.Proxy)

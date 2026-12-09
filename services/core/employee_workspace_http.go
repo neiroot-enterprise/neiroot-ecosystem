@@ -196,6 +196,7 @@ func (h employeeWorkspaceHTTP) public(r chi.Router) {
 }
 
 func (h employeeWorkspaceHTTP) protected(r chi.Router) {
+	r.Get("/api/v2/me/employees", h.listEmployeeDirectory)
 	r.Route(employeeWorkspacePath, func(r chi.Router) {
 		r.Get("/employees/access", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var role settingsDomain.Role

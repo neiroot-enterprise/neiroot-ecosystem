@@ -4,7 +4,7 @@ import { initials, PersonCardHeader } from "@/shared/ui/person-card";
 import { TableColumnMenu, useTableColumns } from '@/shared/ui/table-column-menu';
 import { ListHeader } from '@/shared/ui/list-header';
 import { ListPagination } from '@/shared/ui/list-pagination';
-import { useEffect, useMemo, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCreateAtom, useSelector } from "@tanstack/react-store";
 import {
@@ -166,30 +166,58 @@ function RoleBadge({ role }: { role: Employee["role"] }) {
 }
 
 function employeeCardPath(employee: EmployeeRow, page: string) {
-  return `${employee.enterprise ? enterpriseEmployeesPage(employee.enterprise.id) : page}/${employee.id}`;
+  return `${employee.cardEnterpriseId ? enterpriseEmployeesPage(employee.cardEnterpriseId) : page}/${employee.id}`;
 }
 
 const employeeDirectoryPage = "/ecosystem/employees";
-type EmployeeCardLinkState = { directorySearch: string };
+const EmployeeDirectoryQuery = createContext("");
 
-const employeeColumns = (page: string, showEnterprise: boolean, cardLinkState?: EmployeeCardLinkState) => column.columns([
+function EmployeeListCardLink({ employee, page, ...props }: Omit<ComponentProps<typeof Link>, "to" | "state"> & {
+  employee: EmployeeRow;
+  page: string;
+}) {
+  const { search: directorySearch } = useLocation();
+  const directoryQuery = useContext(EmployeeDirectoryQuery);
+  return <Link {...props} to={employeeCardPath(employee, page)}
+    state={employee.cardEnterpriseId ? { directorySearch, directoryQuery } : undefined} />;
+}
+
+function EmployeeEnterprises({ enterprises = [] }: { enterprises: EmployeeRow["enterprises"] }) {
+  const firstNames = enterprises.slice(0, 2).map(enterprise => enterprise.name).join(", ");
+  const remaining = enterprises.slice(2);
+  return (
+    <div className="whitespace-normal [overflow-wrap:anywhere]">
+      {firstNames}
+      {remaining.length > 0 && (
+        <details>
+          <summary className="cursor-pointer rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
+            Ещё {remaining.length}
+          </summary>
+          <ul>{remaining.map(enterprise => <li key={enterprise.id}>{enterprise.name}</li>)}</ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+const employeeColumns = (page: string, showEnterprise: boolean) => column.columns([
   column.accessor("fullName", {
     header: "Сотрудник",
     cell: ({ row }) => (
-      <Link
+      <EmployeeListCardLink
         className="flex min-w-0 items-center gap-3 font-medium hover:text-primary"
-        to={employeeCardPath(row.original, page)}
-        state={cardLinkState}
+        employee={row.original}
+        page={page}
       >
         <EmployeeAvatar employee={row.original} />
         <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{row.original.fullName}</span>
-      </Link>
+      </EmployeeListCardLink>
     ),
   }),
   ...(showEnterprise ? [column.display({
     id: "enterprise",
-    header: "Предприятие",
-    cell: ({ row }) => <span className="block [overflow-wrap:anywhere]">{row.original.enterprise?.name}</span>,
+    header: "Предприятия",
+    cell: ({ row }) => <EmployeeEnterprises enterprises={row.original.enterprises} />,
   })] : []),
   column.accessor("phone", {
     header: "Телефон",
@@ -201,7 +229,7 @@ const employeeColumns = (page: string, showEnterprise: boolean, cardLinkState?: 
   }),
   column.accessor("role", {
     header: "Роль",
-    cell: (info) => <RoleBadge role={info.getValue() as Employee["role"]} />,
+    cell: ({ row }) => (row.original.enterprises?.length ?? 0) > 1 ? "—" : <RoleBadge role={row.original.role} />,
   }),
   column.display({
     id: "access",
@@ -213,14 +241,14 @@ const employeeColumns = (page: string, showEnterprise: boolean, cardLinkState?: 
     header: "",
     cell: ({ row }) => (
       <EmployeeTooltip label="Открыть карточку">
-      <Link
+      <EmployeeListCardLink
         className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
         aria-label={`Открыть карточку ${row.original.fullName}`}
-        to={employeeCardPath(row.original, page)}
-        state={cardLinkState}
+        employee={row.original}
+        page={page}
       >
         <ArrowRight />
-      </Link>
+      </EmployeeListCardLink>
       </EmployeeTooltip>
     ),
   }),
@@ -240,11 +268,10 @@ type EmployeesProps = (
 export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   const page = tenant ? employeePage(tenant) : employeeDirectoryPage;
   const showEnterprise = !!directory;
-  const { search: listSearch } = useLocation();
-  const cardLinkState = useMemo(
-    () => showEnterprise ? { directorySearch: listSearch } : undefined,
-    [showEnterprise, listSearch],
-  );
+  const { state } = useLocation();
+  const savedQuery = showEnterprise && typeof state?.directoryQuery === "string" ? state.directoryQuery : "";
+  const [search, setSearch] = useState(savedQuery);
+  const [query, setQuery] = useState(savedQuery.trim());
   const [params, setParams] = useSearchParams();
   const selected = directory?.enterprises.find(enterprise => enterprise.id === params.get("enterprise"));
   const enterprises = selected ? [selected] : directory?.enterprises ?? [];
@@ -253,24 +280,22 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
     : ["employees", tenant.id];
   const subject = directory?.subject ?? tenant?.id;
   const employeeTableColumns = useMemo(
-    () => employeeColumns(page, showEnterprise, cardLinkState),
-    [page, showEnterprise, cardLinkState],
+    () => employeeColumns(page, showEnterprise),
+    [page, showEnterprise],
   );
   const columnSettings = useTableColumns("employees");
   const isColumnVisible = (id: string) =>
     !employeeToggleColumns.some(column => column.id === id && columnSettings.hidden.includes(id));
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
   const paginationAtom = useCreateAtom<PaginationState>({
     pageIndex: 0,
     pageSize: 25,
   });
   const pagination = useSelector(paginationAtom);
   useEffect(() => {
-    setSearch("");
-    setQuery("");
+    setSearch(savedQuery);
+    setQuery(savedQuery.trim());
     paginationAtom.set({ pageIndex: 0, pageSize: 25 });
-  }, [subject, paginationAtom]);
+  }, [subject, savedQuery, paginationAtom]);
   useEffect(() => {
     const timer = setTimeout(() => {
       const nextQuery = search.trim();
@@ -296,7 +321,7 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
       previousQuery && scope.every((key, index) => previousQuery.queryKey[index] === key) &&
       previousQuery.queryKey.at(-1) === pagination.pageSize ? previous : undefined,
     queryFn: ({ signal }) => directory
-      ? listEmployeeDirectory(enterprises, query, pagination.pageSize, offset, signal)
+      ? listEmployeeDirectory(selected?.id, query, pagination.pageSize, offset, signal)
       : employeesQuery(employeeAPI(tenant), query, pagination.pageSize, offset, signal),
   });
   const changeEnterprise = (id: string | null) => {
@@ -365,6 +390,7 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
     </TableRow>
   ));
   return (
+    <EmployeeDirectoryQuery.Provider value={search}>
     <ScrollArea
       className="h-[calc(100dvh-3.5rem)] min-h-0"
       contentClassName="mx-auto w-full max-w-[1440px] p-4"
@@ -446,10 +472,9 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
               <div className="grid gap-3 p-(--card-spacing) md:hidden">
                 {items.map((employee) => (
                   <MobileEmployee
-                    key={`${employee.enterprise?.id ?? ""}:${employee.id}`}
+                    key={`${employee.cardEnterpriseId ?? ""}:${employee.id}`}
                     employee={employee}
                     page={page}
-                    cardLinkState={cardLinkState}
                   />
                 ))}
               </div>
@@ -470,6 +495,7 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
       </Card>
     </section>
     </ScrollArea>
+    </EmployeeDirectoryQuery.Provider>
   );
 }
 
@@ -565,10 +591,9 @@ function EmptyEmployees({
   );
 }
 
-function MobileEmployee({ employee, page, cardLinkState }: {
+function MobileEmployee({ employee, page }: {
   employee: EmployeeRow;
   page: string;
-  cardLinkState?: EmployeeCardLinkState;
 }) {
   return (
     <Card size="sm">
@@ -578,14 +603,14 @@ function MobileEmployee({ employee, page, cardLinkState }: {
           <div className="min-w-0">
             <CardTitle className="truncate">{employee.fullName}</CardTitle>
             <div className="mt-1 flex flex-wrap gap-1.5">
-              <RoleBadge role={employee.role} />
+              {(employee.enterprises?.length ?? 0) <= 1 && <RoleBadge role={employee.role} />}
               <AccessState employee={employee} />
             </div>
           </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
-        {employee.enterprise && <p className="text-muted-foreground [overflow-wrap:anywhere]">Предприятие · {employee.enterprise.name}</p>}
+        {employee.enterprises && <EmployeeEnterprises enterprises={employee.enterprises} />}
         <a
           href={`tel:${employee.phone}`}
           className="flex items-center gap-2 text-muted-foreground hover:text-foreground"
@@ -602,17 +627,17 @@ function MobileEmployee({ employee, page, cardLinkState }: {
         </a>
       </CardContent>
       <CardFooter>
-        <Link
+        <EmployeeListCardLink
           className={buttonVariants({
             variant: "outline",
             className: "w-full",
           })}
-          to={employeeCardPath(employee, page)}
-          state={cardLinkState}
+          employee={employee}
+          page={page}
         >
           Открыть карточку
           <ArrowRight />
-        </Link>
+        </EmployeeListCardLink>
       </CardFooter>
     </Card>
   );
@@ -1202,6 +1227,7 @@ export function EmployeeCard({
       <Link
         className={cn(buttonVariants({ variant: "ghost", size: "default" }), employeeCardButtonSize)}
         to={listLocation}
+        state={typeof listLocation === "object" ? { directoryQuery: state?.directoryQuery } : undefined}
       >
         <ArrowLeft data-icon="inline-start" />
         Список сотрудников

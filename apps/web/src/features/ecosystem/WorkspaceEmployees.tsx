@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useBlocker } from "react-router-dom";
 import { APIError, api } from "@/shared/api/client";
@@ -19,12 +19,20 @@ export function WorkspaceEmployees({ enterpriseId, employeeId, subject }: { ente
     queryKey: ["employee-access", subject, enterpriseId],
     queryFn: ({ signal }) => api<Access>(`${employeeAPI(scope)}/access`, { signal }),
   });
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirtyState] = useState(false);
+  const dirtyRef = useRef(false);
+  const setDirty = useCallback((value: boolean) => {
+    // Saving can navigate before React renders the updated dirty state.
+    dirtyRef.current = value;
+    setDirtyState(value);
+  }, []);
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    dirty && currentLocation.pathname !== nextLocation.pathname);
+    dirtyRef.current && currentLocation.pathname !== nextLocation.pathname);
   useEffect(() => {
     if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (dirtyRef.current) event.preventDefault();
+    };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);

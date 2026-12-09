@@ -53,7 +53,7 @@ func (r WorkspaceRepository) Grants(ctx context.Context, tenant string, ids []st
 	if len(ids) == 0 {
 		return result, nil
 	}
-	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT m.employee_id::text,coalesce(m.subject,''),m.role,
+	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT m.employee_id::text,coalesce(m.subject,''),m.role,m.access_revoked,
 		coalesce((SELECT CASE WHEN i.accepted_by IS NOT NULL THEN 'accepted'
 			WHEN i.revoked_at IS NOT NULL THEN 'revoked' WHEN i.expires_at<=now() THEN 'expired' ELSE 'pending' END
 		FROM settings.invitations i WHERE i.tenant_id=m.tenant_id AND i.employee_id=m.employee_id
@@ -65,7 +65,7 @@ func (r WorkspaceRepository) Grants(ctx context.Context, tenant string, ids []st
 	defer rows.Close()
 	for rows.Next() {
 		var g domain.Grant
-		if err := rows.Scan(&g.EmployeeID, &g.Subject, &g.Role, &g.InvitationState); err != nil {
+		if err := rows.Scan(&g.EmployeeID, &g.Subject, &g.Role, &g.AccessRevoked, &g.InvitationState); err != nil {
 			return nil, err
 		}
 		result[g.EmployeeID] = g

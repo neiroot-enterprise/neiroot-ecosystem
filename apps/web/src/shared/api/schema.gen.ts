@@ -757,6 +757,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/me/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Общий список сотрудников доступных предприятий */
+        get: operations["listEmployeeDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/me/ecosystem": {
         parameters: {
             query?: never;
@@ -1429,6 +1446,21 @@ export interface components {
         CreateEmployeeResult: {
             employee: components["schemas"]["Employee"];
             invitationUrl?: string;
+        };
+        EmployeeDirectoryEnterprise: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        EmployeeDirectoryEntry: {
+            employee: components["schemas"]["Employee"];
+            /** Format: uuid */
+            cardEnterpriseId: string;
+            enterprises: components["schemas"]["EmployeeDirectoryEnterprise"][];
+        };
+        EmployeeDirectoryPage: {
+            items: components["schemas"]["EmployeeDirectoryEntry"][];
+            total: number;
         };
         EmployeeList: {
             items: components["schemas"]["Employee"][];
@@ -6895,6 +6927,67 @@ export interface operations {
                 };
             };
             /** @description Session or identity service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listEmployeeDirectory: {
+        parameters: {
+            query?: {
+                enterpriseId?: string;
+                search?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Одна строка на человека, только доступные предприятия */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeDirectoryPage"];
+                };
+            };
+            /** @description Invalid filter or pagination */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Onboarding required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Registry or workspace unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

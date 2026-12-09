@@ -631,6 +631,25 @@ type Employee struct {
 	Role            Role      `json:"role"`
 }
 
+// EmployeeDirectoryEnterprise defines model for EmployeeDirectoryEnterprise.
+type EmployeeDirectoryEnterprise struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
+// EmployeeDirectoryEntry defines model for EmployeeDirectoryEntry.
+type EmployeeDirectoryEntry struct {
+	CardEnterpriseId openapi_types.UUID            `json:"cardEnterpriseId"`
+	Employee         Employee                      `json:"employee"`
+	Enterprises      []EmployeeDirectoryEnterprise `json:"enterprises"`
+}
+
+// EmployeeDirectoryPage defines model for EmployeeDirectoryPage.
+type EmployeeDirectoryPage struct {
+	Items []EmployeeDirectoryEntry `json:"items"`
+	Total int                      `json:"total"`
+}
+
 // EmployeeList defines model for EmployeeList.
 type EmployeeList struct {
 	Items  []Employee `json:"items"`
@@ -1111,6 +1130,14 @@ type ListEnterpriseOrganizationsV2ParamsStatus string
 // SetPersonalEcosystemNameParams defines parameters for SetPersonalEcosystemName.
 type SetPersonalEcosystemNameParams struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
+// ListEmployeeDirectoryParams defines parameters for ListEmployeeDirectory.
+type ListEmployeeDirectoryParams struct {
+	EnterpriseId *openapi_types.UUID `form:"enterpriseId,omitempty" json:"enterpriseId,omitempty"`
+	Search       *string             `form:"search,omitempty" json:"search,omitempty"`
+	Limit        *int                `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset       *int                `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
 // SetAccountNavigationModulesParams defines parameters for SetAccountNavigationModules.
