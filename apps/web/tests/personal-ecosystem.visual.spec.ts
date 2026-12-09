@@ -98,6 +98,95 @@ test("the default site uses the v2 session and opens the personal structure", as
   expect(legacyRequests).toEqual([]);
 });
 
+test("the employee card returns to the list it was opened from", async ({ page }, testInfo) => {
+  const directoryPath = "/ecosystem/employees";
+  const enterprises = [
+    { id: "a0000000-0000-0000-0000-000000000001", name: "Мастерская А", role: "owner" },
+    { id: "b0000000-0000-0000-0000-000000000001", name: "Мастерская Б", role: "owner" },
+  ];
+  const employees = [
+    { id: "a0000000-0000-0000-0000-000000000002", firstName: "Анна", lastName: "Тестова" },
+    { id: "b0000000-0000-0000-0000-000000000002", firstName: "Иван", lastName: "Проверочный" },
+  ].map((employee, index) => ({
+    ...employee,
+    fullName: `${employee.lastName} ${employee.firstName}`,
+    email: `employee-${index}@example.test`,
+    phone: `+7999000000${index}`,
+    role: "user",
+    accessState: "active",
+    createdAt: "2026-12-01T10:00:00Z",
+    middleName: "",
+  }));
+  await mockSession(page, () => "Тестовая экосистема");
+  await page.route("**/api/v2/me/ecosystem", route => route.fulfill({
+    json: { id: "synthetic-ecosystem", name: "Тестовая экосистема", enterprises },
+  }));
+  await page.route("**/api/v2/me/ecosystem/name", route => route.fulfill({
+    json: { name: "Тестовая экосистема" },
+  }));
+  for (const [index, enterprise] of enterprises.entries()) {
+    const employee = employees[index];
+    const apiPath = `**/api/v2/enterprises/${enterprise.id}/employees`;
+    await page.route(`${apiPath}?*`, route => route.fulfill({
+      json: { items: [employee], total: 1, limit: 25, offset: 0 },
+    }));
+    await page.route(`${apiPath}/access`, route => route.fulfill({
+      json: { role: enterprise.role, name: enterprise.name, employeeId: "", archived: false },
+    }));
+    await page.route(`${apiPath}/${employee.id}`, route => route.fulfill({ json: employee }));
+    await page.route(`${apiPath}/${employee.id}/assignments?*`, route => route.fulfill({ json: { items: [] } }));
+  }
+
+  await page.emulateMedia({ colorScheme: "light" });
+  const [anna, ivan] = employees;
+  const workspacePath = `/ecosystem/businesses/${enterprises[1].id}/employees`;
+  const cardPath = `${workspacePath}/${ivan.id}`;
+  const returnLink = page.getByRole("link", { name: "Список сотрудников", exact: true });
+
+  await page.goto(directoryPath);
+  await page.getByRole("link", { name: ivan.fullName, exact: true }).press("Enter");
+  await expect(page).toHaveURL(url => url.pathname === cardPath);
+  await expect(page.getByRole("heading", { name: ivan.fullName })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("employee-desktop-light.png") });
+  await returnLink.press("Enter");
+  await expect(page).toHaveURL(url => url.pathname === directoryPath && !url.search);
+  await expect(page.getByRole("link", { name: anna.fullName, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: ivan.fullName, exact: true })).toBeVisible();
+
+  const filter = page.getByRole("combobox", { name: "Предприятие", exact: true });
+  await filter.click();
+  await page.getByRole("option", { name: enterprises[1].name, exact: true }).click();
+  await page.getByRole("link", { name: `Открыть карточку ${ivan.fullName}` }).click();
+  await returnLink.click();
+  await expect(page).toHaveURL(url =>
+    url.pathname === directoryPath && url.searchParams.get("enterprise") === enterprises[1].id);
+  await expect(filter).toContainText(enterprises[1].name);
+  await expect(page.getByRole("link", { name: ivan.fullName, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: anna.fullName, exact: true })).toHaveCount(0);
+
+  await page.goto(workspacePath);
+  await page.getByRole("link", { name: ivan.fullName, exact: true }).click();
+  await returnLink.click();
+  await expect(page).toHaveURL(url => url.pathname === workspacePath);
+  await expect(page.getByRole("link", { name: ivan.fullName, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: anna.fullName, exact: true })).toHaveCount(0);
+
+  await page.goto(cardPath);
+  await expect(returnLink).toHaveAttribute("href", workspacePath);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(directoryPath);
+  await page.getByRole("button", { name: "Включить тёмную тему" }).click();
+  await page.getByRole("link", { name: "Открыть карточку", exact: true })
+    .and(page.locator(`[href="${cardPath}"]`)).click();
+  await expect(page).toHaveURL(url => url.pathname === cardPath);
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.screenshot({ path: testInfo.outputPath("employee-mobile-dark.png") });
+  await returnLink.click();
+  await expect(page).toHaveURL(url => url.pathname === directoryPath && !url.search);
+  await expect(page.getByRole("link", { name: "Открыть карточку", exact: true })).toHaveCount(2);
+});
+
 test("the enterprise header shows the saved ecosystem name without loading its enterprise list", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   let name = "Neirut";

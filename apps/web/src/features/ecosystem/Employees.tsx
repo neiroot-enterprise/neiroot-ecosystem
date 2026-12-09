@@ -30,7 +30,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   api,
   canManage,
@@ -167,13 +167,17 @@ function employeeCardPath(employee: EmployeeRow, page: string) {
   return `${employee.enterprise ? enterpriseEmployeesPage(employee.enterprise.id) : page}/${employee.id}`;
 }
 
-const employeeColumns = (page: string, showEnterprise: boolean) => column.columns([
+const employeeDirectoryPage = "/ecosystem/employees";
+type EmployeeCardLinkState = { directorySearch: string };
+
+const employeeColumns = (page: string, showEnterprise: boolean, cardLinkState?: EmployeeCardLinkState) => column.columns([
   column.accessor("fullName", {
     header: "Сотрудник",
     cell: ({ row }) => (
       <Link
         className="flex min-w-0 items-center gap-3 font-medium hover:text-primary"
         to={employeeCardPath(row.original, page)}
+        state={cardLinkState}
       >
         <EmployeeAvatar employee={row.original} />
         <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{row.original.fullName}</span>
@@ -211,6 +215,7 @@ const employeeColumns = (page: string, showEnterprise: boolean) => column.column
         className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
         aria-label={`Открыть карточку ${row.original.fullName}`}
         to={employeeCardPath(row.original, page)}
+        state={cardLinkState}
       >
         <ArrowRight />
       </Link>
@@ -231,8 +236,13 @@ type EmployeesProps = (
 ) & { toolbar?: import("react").ReactNode };
 
 export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
-  const page = tenant ? employeePage(tenant) : "/ecosystem/employees";
+  const page = tenant ? employeePage(tenant) : employeeDirectoryPage;
   const showEnterprise = !!directory;
+  const { search: listSearch } = useLocation();
+  const cardLinkState = useMemo(
+    () => showEnterprise ? { directorySearch: listSearch } : undefined,
+    [showEnterprise, listSearch],
+  );
   const [params, setParams] = useSearchParams();
   const selected = directory?.enterprises.find(enterprise => enterprise.id === params.get("enterprise"));
   const enterprises = selected ? [selected] : directory?.enterprises ?? [];
@@ -240,7 +250,10 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
     ? ["employees", "directory", directory.subject, selected?.id ?? "", JSON.stringify(enterprises)]
     : ["employees", tenant.id];
   const subject = directory?.subject ?? tenant?.id;
-  const employeeTableColumns = useMemo(() => employeeColumns(page, showEnterprise), [page, showEnterprise]);
+  const employeeTableColumns = useMemo(
+    () => employeeColumns(page, showEnterprise, cardLinkState),
+    [page, showEnterprise, cardLinkState],
+  );
   const columnSettings = useTableColumns("employees");
   const isColumnVisible = (id: string) =>
     !employeeToggleColumns.some(column => column.id === id && columnSettings.hidden.includes(id));
@@ -430,7 +443,12 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
               </div>
               <div className="grid gap-3 p-(--card-spacing) md:hidden">
                 {items.map((employee) => (
-                  <MobileEmployee key={`${employee.enterprise?.id ?? ""}:${employee.id}`} employee={employee} page={page} />
+                  <MobileEmployee
+                    key={`${employee.enterprise?.id ?? ""}:${employee.id}`}
+                    employee={employee}
+                    page={page}
+                    cardLinkState={cardLinkState}
+                  />
                 ))}
               </div>
             </>
@@ -528,7 +546,11 @@ function EmptyEmployees({
   );
 }
 
-function MobileEmployee({ employee, page }: { employee: EmployeeRow; page: string }) {
+function MobileEmployee({ employee, page, cardLinkState }: {
+  employee: EmployeeRow;
+  page: string;
+  cardLinkState?: EmployeeCardLinkState;
+}) {
   return (
     <Card size="sm">
       <CardHeader>
@@ -567,6 +589,7 @@ function MobileEmployee({ employee, page }: { employee: EmployeeRow; page: strin
             className: "w-full",
           })}
           to={employeeCardPath(employee, page)}
+          state={cardLinkState}
         >
           Открыть карточку
           <ArrowRight />
@@ -1042,7 +1065,12 @@ export function EmployeeCard({
   id: string;
   onDirty: (value: boolean) => void;
 }) {
-  const page = employeePage(tenant);
+  const { state } = useLocation();
+  const directorySearch = state?.directorySearch;
+  const defaultList = tenant.role === "user" && tenant.version === "v2" ? employeeDirectoryPage : employeePage(tenant);
+  const listLocation = tenant.version === "v2" && typeof directorySearch === "string"
+    ? { pathname: employeeDirectoryPage, search: directorySearch }
+    : defaultList;
   const mayManage = canManage(tenant.role) && !tenant.archived;
   const client = useQueryClient();
   const [role, setRole] = useState<"user" | "admin">("user");
@@ -1133,7 +1161,7 @@ export function EmployeeCard({
     <section className="mx-auto max-w-3xl space-y-4">
       <Link
         className={cn(buttonVariants({ variant: "ghost", size: "default" }), employeeCardButtonSize)}
-        to={tenant.role === "user" && tenant.version === "v2" ? "/ecosystem/employees" : page}
+        to={listLocation}
       >
         <ArrowLeft data-icon="inline-start" />
         Список сотрудников
