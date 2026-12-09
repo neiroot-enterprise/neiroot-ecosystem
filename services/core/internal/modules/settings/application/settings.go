@@ -97,7 +97,7 @@ func (s *Service) Activate(ctx context.Context, tenant, employee, subject string
 
 // LinkAssignmentAccount completes a card already prepared by an assignment
 // operation. The caller has verified the account and card against that operation.
-func (s *Service) LinkAssignmentAccount(ctx context.Context, tenant, employee, subject string) error {
+func (s *Service) LinkAssignmentAccount(ctx context.Context, tenant, employee, subject string, awaitingAccount bool) error {
 	if err := s.Repo.LockGrant(ctx, tenant, employee); err != nil {
 		return err
 	}
@@ -109,15 +109,18 @@ func (s *Service) LinkAssignmentAccount(ctx context.Context, tenant, employee, s
 	if grant.Subject == subject {
 		return nil
 	}
-	if grant.Subject != "" || grant.Role != domain.User {
+	if grant.Subject != "" || !grant.Role.Assignable() || (!awaitingAccount && grant.Role != domain.User) {
 		return platform.Fail(409, "target_account_changed", "Карточка назначения или её роль изменилась.")
 	}
-	invitation, err := s.Repo.CurrentInvitation(ctx, tenant, employee)
-	if err != nil {
-		return err
-	}
-	if invitation.Revoked {
-		return platform.Fail(409, "invitation_inactive", "Приглашение для этого назначения отменено.")
+	invitation := Invitation{TenantID: tenant, EmployeeID: employee}
+	if !awaitingAccount {
+		invitation, err = s.Repo.CurrentInvitation(ctx, tenant, employee)
+		if err != nil {
+			return err
+		}
+		if invitation.Revoked {
+			return platform.Fail(409, "invitation_inactive", "Приглашение для этого назначения отменено.")
+		}
 	}
 	registration, err := s.Registrations.Registration(ctx, invitation)
 	if err != nil {

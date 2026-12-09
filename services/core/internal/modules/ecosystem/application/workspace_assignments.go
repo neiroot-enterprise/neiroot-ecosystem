@@ -25,8 +25,8 @@ type WorkspaceAssignments struct {
 
 // CreateEmployee assigns a card created directly in this enterprise. Cards
 // prepared for an inter-enterprise operation are assigned after acceptance.
-func (s WorkspaceAssignments) CreateEmployee(ctx context.Context, actor, tenant, key string, input Input) (Result, error) {
-	return s.Employees.create(ctx, actor, tenant, key, input, func(ctx context.Context, employee domain.Employee) error {
+func (s WorkspaceAssignments) CreateEmployee(ctx context.Context, actor, tenant, key string, input Input, assignmentScope string) (Result, error) {
+	return s.Employees.create(ctx, actor, tenant, key, input, assignmentScope, func(ctx context.Context, employee domain.Employee) error {
 		return s.Repo.Assign(ctx, employee.TenantID, employee.ID, "", true)
 	})
 }

@@ -65,6 +65,10 @@ func (h employeeWorkspaceHTTP) advanceAssignmentOperation(ctx context.Context, s
 				"Назначение сохранено. Повторите запрос для обновления личной экосистемы.")
 		}
 	}
+	if state == app.TransferAwaitingAccount {
+		// The assignment is already saved. Only linking the account is deferred.
+		state = app.TransferCompleted
+	}
 	result := contracts.EnterpriseAssignmentOperationResult{State: contracts.EnterpriseAssignmentOperationResultState(state)}
 	if workspaces.invitation != "" {
 		result.InvitationUrl = &workspaces.invitation
@@ -92,10 +96,10 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 			return err
 		}
 		subject = grants[transfer.SourceEmployee].Subject
-		if subject == "" {
+		if subject == "" && !transfer.KeepSource {
 			return platform.Fail(409, "source_not_connected", "Сотрудник ещё не подключён к исходному предприятию.")
 		}
-		if transfer.KeepSource {
+		if transfer.KeepSource && subject != "" {
 			_, employee, err := src.members.Membership(ctx, src.tenant, subject)
 			if err != nil {
 				return err
@@ -147,11 +151,16 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 		if found && (op.Transfer != transfer || op.Actor != actor) {
 			return platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другой операции.")
 		}
-		if found && op.State != app.TransferAwaitingInvitation {
+		if found && (op.State == app.TransferCompleted || op.State == app.TransferTargetAssigned ||
+			(op.State == app.TransferAwaitingAccount && subject == "")) {
 			state = op.State
 			return nil
 		}
-		if err := dst.repo.Lock(ctx, dst.tenant, "assignment-account:"+subject); err != nil {
+		accountKey := subject
+		if accountKey == "" {
+			accountKey = transfer.SourceEnterprise + ":" + transfer.SourceEmployee
+		}
+		if err := dst.repo.Lock(ctx, dst.tenant, "assignment-account:"+accountKey); err != nil {
 			return err
 		}
 		if !found {
@@ -163,6 +172,21 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 		}
 		if err := dst.repo.Lock(ctx, dst.tenant, "assign:"+op.Employee); err != nil {
 			return err
+		}
+		if op.State == app.TransferAwaitingAccount {
+			items, err := dst.repo.Assignments(ctx, dst.tenant, op.Employee, "all")
+			if err != nil {
+				return err
+			}
+			// A manager may have withdrawn the entire assignment while the
+			// employee was waiting for their first sign-in.
+			if hasTargetAssignment(items, "") {
+				if err := dst.settings.LinkAssignmentAccount(ctx, dst.tenant, op.Employee, subject, true); err != nil {
+					return err
+				}
+			}
+			state, op.State = app.TransferCompleted, app.TransferCompleted
+			return dst.repo.SaveAssignmentOperation(ctx, dst.tenant, op)
 		}
 		grants, err := dst.members.Grants(ctx, dst.tenant, []string{op.Employee})
 		if err != nil {
@@ -177,6 +201,16 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 				return platform.Fail(409, "department_archived", "Нельзя выбрать архивный отдел.")
 			}
 		}
+		if transfer.KeepSource && subject == "" {
+			if found {
+				return platform.Fail(409, "source_not_connected", "Подключение исходной карточки стало недоступно.")
+			}
+			if err := dst.repo.Assign(ctx, dst.tenant, op.Employee, transfer.TargetDepartment, true); err != nil {
+				return err
+			}
+			state, op.State = app.TransferAwaitingAccount, app.TransferAwaitingAccount
+			return dst.repo.SaveAssignmentOperation(ctx, dst.tenant, op)
+		}
 		if transfer.KeepSource && grants[op.Employee].Subject == "" {
 			card, err := dst.repo.Get(ctx, dst.tenant, op.Employee)
 			if err != nil {
@@ -185,7 +219,7 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 			if card.IdempotencyKey != transfer.ID {
 				return platform.Fail(409, "target_card_conflict", "В выбранном предприятии есть отдельная карточка, ожидающая подключения.")
 			}
-			if err := dst.settings.LinkAssignmentAccount(ctx, dst.tenant, op.Employee, subject); err != nil {
+			if err := dst.settings.LinkAssignmentAccount(ctx, dst.tenant, op.Employee, subject, false); err != nil {
 				return err
 			}
 		}
@@ -233,6 +267,9 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 }
 
 func (s employeeSession) assignmentEmployee(ctx context.Context, actor, subject string, person contracts.Employee, transfer app.Transfer) (string, error) {
+	if transfer.KeepSource && subject == "" {
+		return s.employees.CreateForAssignment(ctx, s.tenant, "", person)
+	}
 	_, employee, err := s.members.Membership(ctx, s.tenant, subject)
 	if err == nil {
 		if employee == "" {
@@ -245,7 +282,7 @@ func (s employeeSession) assignmentEmployee(ctx context.Context, actor, subject 
 		return "", err
 	}
 	if transfer.KeepSource {
-		return s.employees.CreateForAccount(ctx, s.tenant, subject, person)
+		return s.employees.CreateForAssignment(ctx, s.tenant, subject, person)
 	}
 	employee, err = s.repo.PendingEmployeeByEmail(ctx, s.tenant, person.Email)
 	if err != nil || employee != "" {
