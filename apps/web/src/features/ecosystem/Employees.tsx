@@ -4,7 +4,7 @@ import { initials, PersonCardHeader } from "@/shared/ui/person-card";
 import { TableColumnMenu, useTableColumns } from '@/shared/ui/table-column-menu';
 import { ListHeader } from '@/shared/ui/list-header';
 import { ListPagination } from '@/shared/ui/list-pagination';
-import { useEffect, useMemo, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCreateAtom, useSelector } from "@tanstack/react-store";
 import {
@@ -30,7 +30,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   api,
   canManage,
@@ -47,6 +47,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogFooter, AlertDialogTitle } 
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button, buttonVariants } from "@/shared/ui/button";
+import { Checkbox } from "@/shared/ui/checkbox";
 import {
   Card,
   CardAction,
@@ -87,6 +88,7 @@ import { EmployeeTooltip } from "./employee-tooltip";
 import { EmployeePersonalData } from "./employee-personal-data";
 import { EmployeeRolePicker } from "./employee-role-picker";
 import { EmployeeAssignments } from "./EmployeeAssignments";
+import { refreshEmployeeAssignmentViews } from "./employee-assignment-queries";
 import { EmployeeConfirmationSheet } from "./employee-confirmation-sheet";
 import { EmployeeCardButton, employeeCardButtonSize } from "./employee-card-ui";
 
@@ -164,26 +166,58 @@ function RoleBadge({ role }: { role: Employee["role"] }) {
 }
 
 function employeeCardPath(employee: EmployeeRow, page: string) {
-  return `${employee.enterprise ? enterpriseEmployeesPage(employee.enterprise.id) : page}/${employee.id}`;
+  return `${employee.cardEnterpriseId ? enterpriseEmployeesPage(employee.cardEnterpriseId) : page}/${employee.id}`;
+}
+
+const employeeDirectoryPage = "/ecosystem/employees";
+const EmployeeDirectoryQuery = createContext("");
+
+function EmployeeListCardLink({ employee, page, ...props }: Omit<ComponentProps<typeof Link>, "to" | "state"> & {
+  employee: EmployeeRow;
+  page: string;
+}) {
+  const { search: directorySearch } = useLocation();
+  const directoryQuery = useContext(EmployeeDirectoryQuery);
+  return <Link {...props} to={employeeCardPath(employee, page)}
+    state={employee.cardEnterpriseId ? { directorySearch, directoryQuery } : undefined} />;
+}
+
+function EmployeeEnterprises({ enterprises = [] }: { enterprises: EmployeeRow["enterprises"] }) {
+  const firstNames = enterprises.slice(0, 2).map(enterprise => enterprise.name).join(", ");
+  const remaining = enterprises.slice(2);
+  return (
+    <div className="whitespace-normal [overflow-wrap:anywhere]">
+      {firstNames}
+      {remaining.length > 0 && (
+        <details>
+          <summary className="cursor-pointer rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
+            Ещё {remaining.length}
+          </summary>
+          <ul>{remaining.map(enterprise => <li key={enterprise.id}>{enterprise.name}</li>)}</ul>
+        </details>
+      )}
+    </div>
+  );
 }
 
 const employeeColumns = (page: string, showEnterprise: boolean) => column.columns([
   column.accessor("fullName", {
     header: "Сотрудник",
     cell: ({ row }) => (
-      <Link
+      <EmployeeListCardLink
         className="flex min-w-0 items-center gap-3 font-medium hover:text-primary"
-        to={employeeCardPath(row.original, page)}
+        employee={row.original}
+        page={page}
       >
         <EmployeeAvatar employee={row.original} />
         <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{row.original.fullName}</span>
-      </Link>
+      </EmployeeListCardLink>
     ),
   }),
   ...(showEnterprise ? [column.display({
     id: "enterprise",
-    header: "Предприятие",
-    cell: ({ row }) => <span className="block [overflow-wrap:anywhere]">{row.original.enterprise?.name}</span>,
+    header: "Предприятия",
+    cell: ({ row }) => <EmployeeEnterprises enterprises={row.original.enterprises} />,
   })] : []),
   column.accessor("phone", {
     header: "Телефон",
@@ -195,7 +229,7 @@ const employeeColumns = (page: string, showEnterprise: boolean) => column.column
   }),
   column.accessor("role", {
     header: "Роль",
-    cell: (info) => <RoleBadge role={info.getValue() as Employee["role"]} />,
+    cell: ({ row }) => (row.original.enterprises?.length ?? 0) > 1 ? "—" : <RoleBadge role={row.original.role} />,
   }),
   column.display({
     id: "access",
@@ -207,13 +241,14 @@ const employeeColumns = (page: string, showEnterprise: boolean) => column.column
     header: "",
     cell: ({ row }) => (
       <EmployeeTooltip label="Открыть карточку">
-      <Link
+      <EmployeeListCardLink
         className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
         aria-label={`Открыть карточку ${row.original.fullName}`}
-        to={employeeCardPath(row.original, page)}
+        employee={row.original}
+        page={page}
       >
         <ArrowRight />
-      </Link>
+      </EmployeeListCardLink>
       </EmployeeTooltip>
     ),
   }),
@@ -231,8 +266,12 @@ type EmployeesProps = (
 ) & { toolbar?: import("react").ReactNode };
 
 export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
-  const page = tenant ? employeePage(tenant) : "/ecosystem/employees";
+  const page = tenant ? employeePage(tenant) : employeeDirectoryPage;
   const showEnterprise = !!directory;
+  const { state } = useLocation();
+  const savedQuery = showEnterprise && typeof state?.directoryQuery === "string" ? state.directoryQuery : "";
+  const [search, setSearch] = useState(savedQuery);
+  const [query, setQuery] = useState(savedQuery.trim());
   const [params, setParams] = useSearchParams();
   const selected = directory?.enterprises.find(enterprise => enterprise.id === params.get("enterprise"));
   const enterprises = selected ? [selected] : directory?.enterprises ?? [];
@@ -240,22 +279,23 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
     ? ["employees", "directory", directory.subject, selected?.id ?? "", JSON.stringify(enterprises)]
     : ["employees", tenant.id];
   const subject = directory?.subject ?? tenant?.id;
-  const employeeTableColumns = useMemo(() => employeeColumns(page, showEnterprise), [page, showEnterprise]);
+  const employeeTableColumns = useMemo(
+    () => employeeColumns(page, showEnterprise),
+    [page, showEnterprise],
+  );
   const columnSettings = useTableColumns("employees");
   const isColumnVisible = (id: string) =>
     !employeeToggleColumns.some(column => column.id === id && columnSettings.hidden.includes(id));
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
   const paginationAtom = useCreateAtom<PaginationState>({
     pageIndex: 0,
     pageSize: 25,
   });
   const pagination = useSelector(paginationAtom);
   useEffect(() => {
-    setSearch("");
-    setQuery("");
+    setSearch(savedQuery);
+    setQuery(savedQuery.trim());
     paginationAtom.set({ pageIndex: 0, pageSize: 25 });
-  }, [subject, paginationAtom]);
+  }, [subject, savedQuery, paginationAtom]);
   useEffect(() => {
     const timer = setTimeout(() => {
       const nextQuery = search.trim();
@@ -281,7 +321,7 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
       previousQuery && scope.every((key, index) => previousQuery.queryKey[index] === key) &&
       previousQuery.queryKey.at(-1) === pagination.pageSize ? previous : undefined,
     queryFn: ({ signal }) => directory
-      ? listEmployeeDirectory(enterprises, query, pagination.pageSize, offset, signal)
+      ? listEmployeeDirectory(selected?.id, query, pagination.pageSize, offset, signal)
       : employeesQuery(employeeAPI(tenant), query, pagination.pageSize, offset, signal),
   });
   const changeEnterprise = (id: string | null) => {
@@ -310,7 +350,7 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   });
   const total = result.data?.total ?? 0;
   const canCreate = !!tenant && canManage(tenant.role) && !tenant.archived;
-  const directoryCreate = enterprises.filter(enterprise => canManage(enterprise.role));
+  const directoryCreate = directory?.enterprises.filter(enterprise => canManage(enterprise.role)) ?? [];
   const tableActions = <div className="hidden md:block"><TableColumnMenu columns={employeeToggleColumns} {...columnSettings} /></div>;
   const filters = directory && (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -350,6 +390,7 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
     </TableRow>
   ));
   return (
+    <EmployeeDirectoryQuery.Provider value={search}>
     <ScrollArea
       className="h-[calc(100dvh-3.5rem)] min-h-0"
       contentClassName="mx-auto w-full max-w-[1440px] p-4"
@@ -374,7 +415,7 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
             Добавить сотрудника
           </Link>
         )}
-        {directoryCreate.length > 0 && <AddDirectoryEmployee enterprises={directoryCreate} />}
+        {directoryCreate.length > 0 && <AddDirectoryEmployee enterprises={directoryCreate} selectedId={selected?.id} />}
       </div>
       <Card size="sm" className="gap-0 overflow-visible pt-0">
         <div className="sticky top-0 z-20 rounded-t-xl bg-card pt-(--card-spacing)">
@@ -430,7 +471,11 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
               </div>
               <div className="grid gap-3 p-(--card-spacing) md:hidden">
                 {items.map((employee) => (
-                  <MobileEmployee key={`${employee.enterprise?.id ?? ""}:${employee.id}`} employee={employee} page={page} />
+                  <MobileEmployee
+                    key={`${employee.cardEnterpriseId ?? ""}:${employee.id}`}
+                    employee={employee}
+                    page={page}
+                  />
                 ))}
               </div>
             </>
@@ -450,25 +495,43 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
       </Card>
     </section>
     </ScrollArea>
+    </EmployeeDirectoryQuery.Provider>
   );
 }
 
-function AddDirectoryEmployee({ enterprises }: { enterprises: EmployeeDirectory["enterprises"] }) {
+function AddDirectoryEmployee({ enterprises, selectedId }: {
+  enterprises: EmployeeDirectory["enterprises"];
+  selectedId?: string;
+}) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const selection = picked.flatMap(id => enterprises.filter(enterprise => enterprise.id === id));
   if (enterprises.length === 1) {
     return <Link className={buttonVariants()} to={`${enterpriseEmployeesPage(enterprises[0].id)}/new`}>
       <UserPlus /> Добавить сотрудника
     </Link>;
   }
-  return <Dialog>
+  return <Dialog onOpenChange={open => {
+    if (open) setPicked(selectedId && enterprises.some(enterprise => enterprise.id === selectedId) ? [selectedId] : []);
+  }}>
     <DialogTrigger render={<Button />}><UserPlus /> Добавить сотрудника</DialogTrigger>
     <DialogContent>
-      <DialogHeader><DialogTitle>Выберите предприятие</DialogTitle></DialogHeader>
+      <DialogHeader><DialogTitle>Выберите предприятия</DialogTitle></DialogHeader>
       <ul className="grid max-h-[50dvh] gap-2 overflow-auto">
         {enterprises.map(({ id, name }) => <li key={id}>
-          <Link className={buttonVariants({ variant: "outline", className: "w-full justify-start whitespace-normal" })}
-            to={`${enterpriseEmployeesPage(id)}/new`}>{name}</Link>
+          <label className="flex min-h-10 items-center gap-3 rounded-lg border p-3">
+            <Checkbox aria-label={name} checked={picked.includes(id)} onCheckedChange={checked => {
+              setPicked(previous => checked === true ? [...previous, id] : previous.filter(item => item !== id));
+            }} />
+            <span className="min-w-0 break-words">{name}</span>
+          </label>
         </li>)}
       </ul>
+      <div className="flex justify-end">
+        {selection.length ? (
+          <Link className={buttonVariants()} to={`${enterpriseEmployeesPage(selection[0].id)}/new`}
+            state={{ creationEnterprises: selection }}>Продолжить</Link>
+        ) : <Button disabled>Продолжить</Button>}
+      </div>
     </DialogContent>
   </Dialog>;
 }
@@ -528,7 +591,10 @@ function EmptyEmployees({
   );
 }
 
-function MobileEmployee({ employee, page }: { employee: EmployeeRow; page: string }) {
+function MobileEmployee({ employee, page }: {
+  employee: EmployeeRow;
+  page: string;
+}) {
   return (
     <Card size="sm">
       <CardHeader>
@@ -537,14 +603,14 @@ function MobileEmployee({ employee, page }: { employee: EmployeeRow; page: strin
           <div className="min-w-0">
             <CardTitle className="truncate">{employee.fullName}</CardTitle>
             <div className="mt-1 flex flex-wrap gap-1.5">
-              <RoleBadge role={employee.role} />
+              {(employee.enterprises?.length ?? 0) <= 1 && <RoleBadge role={employee.role} />}
               <AccessState employee={employee} />
             </div>
           </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
-        {employee.enterprise && <p className="text-muted-foreground [overflow-wrap:anywhere]">Предприятие · {employee.enterprise.name}</p>}
+        {employee.enterprises && <EmployeeEnterprises enterprises={employee.enterprises} />}
         <a
           href={`tel:${employee.phone}`}
           className="flex items-center gap-2 text-muted-foreground hover:text-foreground"
@@ -561,16 +627,17 @@ function MobileEmployee({ employee, page }: { employee: EmployeeRow; page: strin
         </a>
       </CardContent>
       <CardFooter>
-        <Link
+        <EmployeeListCardLink
           className={buttonVariants({
             variant: "outline",
             className: "w-full",
           })}
-          to={employeeCardPath(employee, page)}
+          employee={employee}
+          page={page}
         >
           Открыть карточку
           <ArrowRight />
-        </Link>
+        </EmployeeListCardLink>
       </CardFooter>
     </Card>
   );
@@ -686,6 +753,11 @@ export function CreateEmployee({
 }) {
   const page = employeePage(tenant);
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const selectedEnterprises = tenant.version === "v2" && state?.creationEnterprises?.[0]?.id === tenant.id
+    ? state.creationEnterprises as EmployeeDirectory["enterprises"]
+    : [];
+  const extraEnterprises = selectedEnterprises.slice(1);
   const client = useQueryClient();
   const key = useRef(crypto.randomUUID());
   const [showPassword, setShowPassword] = useState(false);
@@ -715,13 +787,15 @@ export function CreateEmployee({
         headers: { "Idempotency-Key": key.current },
         body: JSON.stringify({
           ...input,
+          additionalEnterpriseIds: extraEnterprises.length ? extraEnterprises.map(item => item.id) : undefined,
           password: input.mode === "password" ? input.password : undefined,
         }),
       }),
     onSuccess: async (data) => {
       form.reset();
       onDirty(false);
-      await Promise.all([
+      if (tenant.version === "v2") await refreshEmployeeAssignmentViews(client, tenant.id, ...extraEnterprises.map(item => item.id));
+      else await Promise.all([
         client.invalidateQueries({ queryKey: ["employees", tenant.id] }),
         client.invalidateQueries({ queryKey: ["employees", "directory"] }),
       ]);
@@ -761,6 +835,16 @@ export function CreateEmployee({
         onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
         noValidate
       >
+        {extraEnterprises.length > 0 && (
+          <Card className="gap-2">
+            <CardHeader><CardTitle>Предприятия</CardTitle></CardHeader>
+            <CardContent>
+              <ul className="space-y-1 break-words text-sm">
+                {selectedEnterprises.map(item => <li key={item.id}>{item.name}</li>)}
+              </ul>
+            </CardContent>
+          </Card>
+        )}
         <Card className="gap-2">
           <CardHeader className="flex min-h-6 items-center">
             <CardTitle>Личные данные</CardTitle>
@@ -864,7 +948,9 @@ export function CreateEmployee({
               name="role"
               render={({ field }) => (
                 <Field className="sm:col-start-2 sm:row-start-3">
-                  <FieldLabel htmlFor="new-employee-role">Роль в экосистеме</FieldLabel>
+                  <FieldLabel htmlFor="new-employee-role">
+                    {extraEnterprises.length ? `Роль в предприятии «${tenant.name}»` : "Роль в экосистеме"}
+                  </FieldLabel>
                   <EmployeeRolePicker
                     id="new-employee-role"
                     value={field.value}
@@ -872,6 +958,7 @@ export function CreateEmployee({
                     onBlur={field.onBlur}
                     inputRef={field.ref}
                   />
+                  {extraEnterprises.length > 0 && <FieldDescription>В остальных предприятиях сотрудник получит роль пользователя.</FieldDescription>}
                 </Field>
               )}
             />
@@ -1042,7 +1129,12 @@ export function EmployeeCard({
   id: string;
   onDirty: (value: boolean) => void;
 }) {
-  const page = employeePage(tenant);
+  const { state } = useLocation();
+  const directorySearch = state?.directorySearch;
+  const defaultList = tenant.role === "user" && tenant.version === "v2" ? employeeDirectoryPage : employeePage(tenant);
+  const listLocation = tenant.version === "v2" && typeof directorySearch === "string"
+    ? { pathname: employeeDirectoryPage, search: directorySearch }
+    : defaultList;
   const mayManage = canManage(tenant.role) && !tenant.archived;
   const client = useQueryClient();
   const [role, setRole] = useState<"user" | "admin">("user");
@@ -1052,7 +1144,8 @@ export function EmployeeCard({
     queryFn: () =>
       api<Employee>(`${employeeAPI(tenant)}/${id}`),
     refetchInterval: ({ state }) =>
-      mayManage && tenant.version === "v2" && state.data?.accessState === "pending" && state.data.invitationState === "pending" ? 5_000 : false,
+      mayManage && tenant.version === "v2" && state.data?.accessState === "pending" &&
+        (state.data.invitationState === "pending" || state.data.invitationState === "awaiting_source") ? 5_000 : false,
   });
   const invitation = useQuery({
     queryKey: ["employee-invitation", tenant.id, id],
@@ -1133,7 +1226,8 @@ export function EmployeeCard({
     <section className="mx-auto max-w-3xl space-y-4">
       <Link
         className={cn(buttonVariants({ variant: "ghost", size: "default" }), employeeCardButtonSize)}
-        to={tenant.role === "user" && tenant.version === "v2" ? "/ecosystem/employees" : page}
+        to={listLocation}
+        state={typeof listLocation === "object" ? { directoryQuery: state?.directoryQuery } : undefined}
       >
         <ArrowLeft data-icon="inline-start" />
         Список сотрудников
@@ -1199,7 +1293,7 @@ export function EmployeeCard({
                 </EmployeeCardButton>
               </CardAction>
             )}
-            {mayManage && employee.role !== "owner" && employee.accessState !== "active" && employee.invitationState !== "pending" && employee.invitationState !== "expired" && (
+            {mayManage && employee.role !== "owner" && employee.accessState !== "active" && employee.invitationState !== "pending" && employee.invitationState !== "expired" && employee.invitationState !== "awaiting_source" && (
               <CardAction className="row-span-1 flex h-0 items-center self-center">
                 <EmployeeCardButton variant="outline" className="h-6 gap-1 px-2 text-xs" disabled={invite.isPending} onClick={() => invite.mutate()}>
                   {invite.isPending ? "Готовим…" : "Пригласить"}
@@ -1239,7 +1333,9 @@ export function EmployeeCard({
                       ? "Срок приглашения истёк."
                       : employee.invitationState === "revoked"
                         ? "Приглашение отменено."
-                        : "Приглашение ещё не создано."}
+                        : employee.invitationState === "awaiting_source"
+                          ? "Сотрудник подключится по приглашению из исходной карточки."
+                          : "Приглашение ещё не создано."}
                   </p>
                 )}
                 <ErrorMessage error={invite.error} />

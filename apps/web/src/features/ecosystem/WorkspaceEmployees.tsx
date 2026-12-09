@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useBlocker } from "react-router-dom";
 import { APIError, api } from "@/shared/api/client";
@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/shared/ui/button";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { CreateEmployee, EmployeeCard, Employees } from "./Employees";
+import { refreshEmployeeAssignmentViews } from "./employee-assignment-queries";
 import { EmployeeConfirmationSheet } from "./employee-confirmation-sheet";
 import { employeeAPI, enterpriseEmployeesPage, type EmployeeScope } from "./employee-scope";
 
@@ -18,12 +19,20 @@ export function WorkspaceEmployees({ enterpriseId, employeeId, subject }: { ente
     queryKey: ["employee-access", subject, enterpriseId],
     queryFn: ({ signal }) => api<Access>(`${employeeAPI(scope)}/access`, { signal }),
   });
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirtyState] = useState(false);
+  const dirtyRef = useRef(false);
+  const setDirty = useCallback((value: boolean) => {
+    // Saving can navigate before React renders the updated dirty state.
+    dirtyRef.current = value;
+    setDirtyState(value);
+  }, []);
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    dirty && currentLocation.pathname !== nextLocation.pathname);
+    dirtyRef.current && currentLocation.pathname !== nextLocation.pathname);
   useEffect(() => {
     if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (dirtyRef.current) event.preventDefault();
+    };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
@@ -35,7 +44,7 @@ export function WorkspaceEmployees({ enterpriseId, employeeId, subject }: { ente
     return <div className={!employeeId ? "space-y-3 p-4" : "space-y-3"}><ErrorMessage error={access.error} /><Button variant="outline" onClick={() => void access.refetch()}>Повторить</Button></div>;
   }
   const { name, role, archived, employeeId: own } = access.data;
-  const tenant: EmployeeScope = { ...scope, name, role, archived };
+  const tenant: EmployeeScope = { ...scope, name, role, archived, subject };
   if (role === "user" && !employeeId && own) return <Navigate to={`${page}/${own}`} replace />;
   return (
     <>
@@ -77,8 +86,7 @@ function AssignOwner({ tenant }: { tenant: EmployeeScope }) {
     }),
     onSuccess: async () => {
       await Promise.all([
-        client.invalidateQueries({ queryKey: ["employees", tenant.id] }),
-        client.invalidateQueries({ queryKey: ["employees", "directory"] }),
+        refreshEmployeeAssignmentViews(client, tenant.id),
         client.invalidateQueries({ queryKey: ["employee-access"] }),
       ]);
       setOpen(false);

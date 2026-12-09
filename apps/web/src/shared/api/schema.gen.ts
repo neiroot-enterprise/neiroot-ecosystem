@@ -757,6 +757,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/me/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Общий список сотрудников доступных предприятий */
+        get: operations["listEmployeeDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/me/ecosystem": {
         parameters: {
             query?: never;
@@ -899,7 +916,7 @@ export interface paths {
         put?: never;
         /**
          * Create an enterprise employee
-         * @description Enterprise owner or administrator. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.
+         * @description Enterprise owner or administrator. Creates the card with a direct enterprise assignment. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.
          */
         post: operations["createEnterpriseEmployeeV2"];
         delete?: never;
@@ -1080,6 +1097,26 @@ export interface paths {
         patch: operations["updateEnterpriseEmployeeAssignmentsV2"];
         trace?: never;
     };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/assignments/other-enterprises": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read authorized assignments in other enterprises
+         * @description Reads assignments for the same linked account in other enterprises. The caller must be allowed to read the employee card in each enterprise.
+         */
+        get: operations["listOtherEnterpriseEmployeeAssignmentsV2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/assignment-operations": {
         parameters: {
             query?: never;
@@ -1089,7 +1126,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add or transfer an employee assignment between enterprises */
+        /**
+         * Add or transfer an employee assignment between enterprises
+         * @description Adding an assignment saves it even while the employee is awaiting their initial connection. Once the source account connects, the target assignment uses the same account. A transfer can wait for an invitation when the account is not yet connected to the target.
+         */
         post: operations["applyEnterpriseAssignmentOperation"];
         delete?: never;
         options?: never;
@@ -1351,8 +1391,11 @@ export interface components {
         EnterpriseAssignmentOperationInput: {
             /** Format: uuid */
             targetEnterpriseId: string;
-            /** Format: uuid */
-            targetDepartmentId: string;
+            /**
+             * Format: uuid
+             * @description Null adds a direct enterprise assignment when keepSource is true. Transfers require a department.
+             */
+            targetDepartmentId: string | null;
             /** @description Department ID, or empty for an enterprise-level source assignment. */
             sourceDepartmentId: string;
             keepSource: boolean;
@@ -1384,6 +1427,10 @@ export interface components {
             firstName: string;
             middleName: string;
         };
+        CreateEnterpriseEmployeeInput: components["schemas"]["CreateEmployeeInput"] & {
+            /** @description Additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role. */
+            additionalEnterpriseIds?: string[];
+        };
         CreateEmployeeInput: {
             phone: string;
             /** Format: email */
@@ -1399,6 +1446,21 @@ export interface components {
         CreateEmployeeResult: {
             employee: components["schemas"]["Employee"];
             invitationUrl?: string;
+        };
+        EmployeeDirectoryEnterprise: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        EmployeeDirectoryEntry: {
+            employee: components["schemas"]["Employee"];
+            /** Format: uuid */
+            cardEnterpriseId: string;
+            enterprises: components["schemas"]["EmployeeDirectoryEnterprise"][];
+        };
+        EmployeeDirectoryPage: {
+            items: components["schemas"]["EmployeeDirectoryEntry"][];
+            total: number;
         };
         EmployeeList: {
             items: components["schemas"]["Employee"][];
@@ -1622,6 +1684,16 @@ export interface components {
         };
         EnterpriseEmployeeAssignmentList: {
             items: components["schemas"]["EnterpriseEmployeeAssignment"][];
+        };
+        OtherEnterpriseEmployeeAssignments: {
+            /** Format: uuid */
+            enterpriseId: string;
+            enterpriseName: string;
+            archived: boolean;
+            assignments: components["schemas"]["EnterpriseEmployeeAssignment"][];
+        };
+        OtherEnterpriseEmployeeAssignmentList: {
+            items: components["schemas"]["OtherEnterpriseEmployeeAssignments"][];
         };
         /** @description Apply both sets atomically. Adding a department ensures the enterprise assignment exists. Removing the enterprise removes its department assignments. */
         UpdateEnterpriseEmployeeAssignmentsInput: {
@@ -6865,6 +6937,67 @@ export interface operations {
             };
         };
     };
+    listEmployeeDirectory: {
+        parameters: {
+            query?: {
+                enterpriseId?: string;
+                search?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Одна строка на человека, только доступные предприятия */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeDirectoryPage"];
+                };
+            };
+            /** @description Invalid filter or pagination */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Onboarding required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Registry or workspace unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     getPersonalEcosystem: {
         parameters: {
             query?: never;
@@ -7237,7 +7370,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateEmployeeInput"];
+                "application/json": components["schemas"]["CreateEnterpriseEmployeeInput"];
             };
         };
         responses: {
@@ -7611,6 +7744,34 @@ export interface operations {
             404: components["responses"]["EnterpriseEmployeeOperationError"];
             409: components["responses"]["EnterpriseEmployeeOperationError"];
             422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    listOtherEnterpriseEmployeeAssignmentsV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OtherEnterpriseEmployeeAssignmentList"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
             503: components["responses"]["EnterpriseEmployeeOperationError"];
         };
     };

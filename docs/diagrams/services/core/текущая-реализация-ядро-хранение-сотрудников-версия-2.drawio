@@ -6,7 +6,7 @@
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="canvas" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#182331;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="0" y="0" width="1100" height="1100" />
+          <mxGeometry as="geometry" x="0" y="0" width="1100" height="1180" />
         </mxCell>
         <mxCell id="title" value="Текущая реализация — Ядро (Core) · хранение сотрудников v2" style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=27;fontStyle=1;fontColor=#F1F5F9;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="38" y="24" width="1024" height="44" />
@@ -23,7 +23,7 @@
         <mxCell id="registry" value="&lt;b&gt;Общая база Core&lt;/b&gt;&lt;br&gt;Схема ecosystem · миграция 10&lt;br&gt;&lt;br&gt;Реестр размещения и версий баз&lt;br&gt;Проекция участия сотрудников" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#171B1E;fillColor=#B5C6D8;strokeColor=#48627C;strokeWidth=1.5;shape=cylinder3;size=18;boundedLbl=1;backgroundOutline=1;fontSize=17;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="54" y="325" width="420" height="145" />
         </mxCell>
-        <mxCell id="workspace" value="&lt;b&gt;Рабочая база предприятия&lt;/b&gt;&lt;br&gt;ecosystem и settings · миграции 1–6&lt;br&gt;Карточки, назначения и рабочие права&lt;br&gt;Приглашения, черновик регистрации&lt;br&gt;и Outbox · FORCE RLS" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#171B1E;fillColor=#B5C6D8;strokeColor=#48627C;strokeWidth=1.5;shape=cylinder3;size=18;boundedLbl=1;backgroundOutline=1;fontSize=17;" vertex="1" parent="1">
+        <mxCell id="workspace" value="&lt;b&gt;Рабочая база предприятия&lt;/b&gt;&lt;br&gt;ecosystem и settings · миграции 1–10&lt;br&gt;Карточки, назначения и рабочие права&lt;br&gt;Приглашения, черновик регистрации&lt;br&gt;и Outbox · FORCE RLS" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#171B1E;fillColor=#B5C6D8;strokeColor=#48627C;strokeWidth=1.5;shape=cylinder3;size=18;boundedLbl=1;backgroundOutline=1;fontSize=17;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="626" y="325" width="420" height="145" />
         </mxCell>
         <mxCell id="reg" value="&lt;span style=&quot;white-space:nowrap&quot;&gt;1. Миграция реестра&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;white-space:nowrap&quot;&gt;3. Запись версии базы&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeColor=#6D89A5;strokeWidth=2;fontSize=14;fontColor=#C9D7E5;labelBackgroundColor=#182331;whiteSpace=nowrap;exitX=0.16;exitY=1;exitPerimeter=1;entryX=0.50;entryY=0;entryPerimeter=1;labelPlacement=auto;" parent="1" source="migrate" target="registry" edge="1">
@@ -32,7 +32,7 @@
         <mxCell id="db" value="&lt;span style=&quot;white-space:nowrap&quot;&gt;2. Миграция рабочей базы&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeColor=#6D89A5;strokeWidth=2;fontSize=14;fontColor=#C9D7E5;labelBackgroundColor=#182331;whiteSpace=nowrap;exitX=0.84;exitY=1;exitPerimeter=1;entryX=0.50;entryY=0;entryPerimeter=1;labelPlacement=auto;" parent="1" source="migrate" target="workspace" edge="1">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="footer" value="В новых предприятиях миграции входят в подготовку базы. При обновлении существующих баз сохраняются их идентификаторы и отделы." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=16;" vertex="1" parent="1">
+        <mxCell id="footer" value="Миграция 10 добавляет состояние назначения в ожидании подключения аккаунта. Миграция 9 восстанавливает подтверждённые назначения." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=16;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="38" y="492" width="1024" height="40" />
         </mxCell>
         <mxCell id="sequence-title" value="&lt;b&gt;Подключение сотрудника и запись участия в кабинете&lt;/b&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=19;fontColor=#F1F5F9;text;strokeColor=none;fillColor=none;align=left;" vertex="1" parent="1">
@@ -107,7 +107,7 @@
             <mxPoint as="targetPoint" x="750" y="781" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="store" value="Карточка, роль и Outbox" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=14;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;labelPlacement=auto;" edge="1" parent="1">
+        <mxCell id="store" value="Карточка, назначение и Outbox" style="html=1;whiteSpace=nowrap;fontFamily=Arial;fontSize=14;fontColor=#C9D7E5;labelBackgroundColor=#182331;endArrow=open;strokeColor=#6D89A5;strokeWidth=1.5;labelPlacement=auto;" edge="1" parent="1">
           <mxGeometry as="geometry" relative="1">
             <mxPoint as="sourcePoint" x="515" y="822" />
             <mxPoint as="targetPoint" x="750" y="822" />
@@ -143,7 +143,7 @@
             <mxPoint as="targetPoint" x="120" y="1010" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="sequence-note" value="При создании паролем Core создаёт аккаунт в Keycloak. По приглашению черновик хранится до принятия; затем карточка, членство и Outbox сохраняются одной транзакцией. Подробности — на схеме регистрации по приглашению v2." style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=19;fontColor=#F1F5F9;text;strokeColor=none;fillColor=none;align=left;fontSize=15;fontColor=#C9D7E5;" vertex="1" parent="1">
+        <mxCell id="sequence-note" value="При множественном выборе Core сохраняет исходную карточку и назначение вместе, затем сохраняет назначения в других рабочих базах. Подключение аккаунта и публикация участия в кабинете происходят при активации паролем или принятии приглашения." style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=19;fontColor=#F1F5F9;text;strokeColor=none;fillColor=none;align=left;fontSize=15;fontColor=#C9D7E5;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="38" y="1048" width="1024" height="72" />
         </mxCell>
       </root>

@@ -6,6 +6,7 @@ import { Button } from "@/shared/ui/button";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/shared/ui/sheet";
 import { employeeAPI, type EmployeeScope } from "./employee-scope";
+import { refreshEmployeeAssignmentViews } from "./employee-assignment-queries";
 
 type Assignment = components["schemas"]["AssignmentView"];
 type Action = "add" | "transfer";
@@ -26,13 +27,13 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
   const [result, setResult] = useState<Result>();
   const queryClient = useQueryClient();
   const personal = useQuery({
-    queryKey: ["assignment-operation-enterprises"],
+    queryKey: ["assignment-operation-enterprises", tenant.subject],
     queryFn: () => api<components["schemas"]["PersonalEcosystem"]>("/api/v2/me/ecosystem"),
     enabled: open,
   });
   const targets = personal.data?.enterprises.filter(item => item.id !== tenant.id && canManage(item.role)) ?? [];
   const departments = useQuery({
-    queryKey: ["assignment-operation-departments", target],
+    queryKey: ["assignment-operation-departments", tenant.subject, target],
     queryFn: () => api<components["schemas"]["CatalogList"]>(`/api/v2/enterprises/${target}/employees/departments`),
     enabled: open && !!target,
   });
@@ -43,7 +44,7 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
       const input: components["schemas"]["EnterpriseAssignmentOperationInput"] = {
         sourceDepartmentId: action === "transfer" ? source : "",
         targetEnterpriseId: target,
-        targetDepartmentId: department,
+        targetDepartmentId: department || null,
         keepSource: action === "add",
       };
       const path = `${employeeAPI(tenant)}/${employee}/assignment-operations`;
@@ -54,9 +55,11 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
       if (result.state === "completed") sessionStorage.removeItem(storageKey);
       return result;
     },
-    onSuccess: next => {
+    onSuccess: async next => {
+      if (next.state === "completed") {
+        await refreshEmployeeAssignmentViews(queryClient, tenant.id, target);
+      }
       setResult(next);
-      if (next.state === "completed") void queryClient.invalidateQueries({ queryKey: ["catalog", tenant.id] });
     },
   });
   const invitationUrl = result?.state === "awaiting_invitation" ? result.invitationUrl : undefined;
@@ -82,7 +85,7 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
         <SheetHeader>
           <SheetTitle>{action === "add" ? "Добавить назначение" : action === "transfer" ? "Перевести сотрудника" : "Назначение сотрудника"}</SheetTitle>
           <SheetDescription>
-            {action === "add" ? "Выберите предприятие и отдел для нового назначения." :
+            {action === "add" ? "Выберите предприятие. Отдел можно указать при необходимости." :
               action === "transfer" ? "Выберите исходное назначение и новый отдел." :
                 "Добавьте ещё одно назначение или оформите перевод."}
           </SheetDescription>
@@ -114,7 +117,7 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
             <label className="grid gap-1">
               Отдел
               <select aria-label="Отдел" className={selectClass} value={department} disabled={!target || mutation.isPending || !!result} onChange={event => setDepartment(event.target.value)}>
-                <option value="">Выберите отдел</option>
+                <option value="">{action === "add" ? "Без привязки к отделу" : "Выберите отдел"}</option>
                 {departments.data?.items.filter(item => !item.archived && !item.effectiveArchived).map(item =>
                   <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
@@ -129,7 +132,7 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
             {result?.state === "completed" ? <p role="status" className="font-medium text-green-700 dark:text-green-300">{action === "add" ? "Назначение добавлено." : "Перевод оформлен."}</p> : (
               <div className="flex items-stretch gap-2">
                 <Button className={invitationUrl ? "h-auto min-h-9 min-w-0 flex-1 whitespace-normal" : undefined}
-                  disabled={!target || !department || mutation.isPending} onClick={() => mutation.mutate()}>
+                  disabled={!target || (action === "transfer" && !department) || mutation.isPending} onClick={() => mutation.mutate()}>
                   {result ? "Проверить состояние" : mutation.isPending ? "Сохраняем…" : action === "add" ? "Добавить назначение" : "Перевести"}
                 </Button>
                 {invitationUrl && (

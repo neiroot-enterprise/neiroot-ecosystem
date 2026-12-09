@@ -34,7 +34,7 @@ async function namePersonalEcosystem(page: Page, name: string) {
 
 test("employees join an isolated enterprise using both identity flows", async ({ browser, baseURL }) => {
   test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
-  test.setTimeout(150_000);
+  test.setTimeout(230_000);
   const base = new URL(baseURL!).origin;
   const contexts: BrowserContext[] = [];
   const pageFor = async (mobile = false) => {
@@ -79,11 +79,16 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await expect(owner).toHaveURL(base + employeesPath);
     await expect(owner.getByText("Всего сотрудников: 0")).toBeVisible();
     await owner.getByRole("button", { name: "Назначить себя" }).click();
-    await owner.getByRole("combobox", { name: "Отдел для назначения" }).click();
-    await owner.getByRole("option", { name: "Первый отдел" }).click();
     await owner.getByRole("button", { name: "Назначить", exact: true }).click();
     await expect(owner.getByText("Всего сотрудников: 1")).toBeVisible();
     const own = (await (await request(owner, "GET", aPath + "/employees/access")).json()).employeeId;
+    await owner.getByRole("link", { name: "Тест Владелец", exact: true }).click();
+    const ownerAssignments = owner.getByRole("region", { name: "Предприятия и отделы" });
+    await expect(ownerAssignments.getByRole("link", { name: "Мастерская А", exact: true })).toBeVisible();
+    await expect(ownerAssignments.getByText("Без привязки к отделу", { exact: true })).toBeVisible();
+    await owner.getByRole("link", { name: "Список сотрудников", exact: true }).click();
+    const firstAssignment = await request(owner, "PUT", aPath + "/employees/owner/assignments", { departmentId: first.id });
+    expect(firstAssignment.status(), await firstAssignment.text()).toBe(200);
     const secondAssignment = await request(owner, "PUT", aPath + "/employees/owner/assignments", { departmentId: second.id });
     expect(secondAssignment.status(), await secondAssignment.text()).toBe(200);
     expect((await secondAssignment.json()).id).toBe(own);
@@ -119,6 +124,8 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await expect(owner.getByRole("heading", { name: "Сотрудник создан" })).toBeVisible();
     await owner.getByRole("link", { name: "Карточка сотрудника", exact: true }).click();
     await expect(owner.getByRole("heading", { name: "Тест Приглашение", exact: true })).toBeVisible();
+    await expect(ownerAssignments.getByRole("link", { name: "Мастерская А", exact: true })).toBeVisible();
+    await expect(ownerAssignments.getByText("Без привязки к отделу", { exact: true })).toBeVisible();
     const invitationPath = aPath + `/employees/${invitation.employee.id}/invitation`;
     const refresh = await request(owner, "POST", invitationPath + "/refresh");
     expect(refresh.status()).toBe(200);
@@ -155,7 +162,9 @@ test("employees join an isolated enterprise using both identity flows", async ({
 
     const assignmentsPath = aPath + `/employees/${created.employee.id}/assignments`;
     expect((await request(owner, "PATCH", assignmentsPath, { add: [{ departmentId: first.id }, { departmentId: foreign.id }], remove: [] })).status()).toBe(404);
-    expect((await (await request(employee, "GET", assignmentsPath)).json()).items).toEqual([]);
+    expect((await (await request(employee, "GET", assignmentsPath)).json()).items).toEqual([
+      { departmentId: null, departmentName: "", archived: false },
+    ]);
     expect((await request(owner, "PATCH", assignmentsPath, { add: [{}], remove: [] })).status()).toBe(422);
     await owner.goto(base + employeesPath + "/" + created.employee.id);
     await owner.getByRole("region", { name: "Предприятия и отделы" }).getByRole("button", { name: "Изменить" }).click();
@@ -303,14 +312,16 @@ test("employees join an isolated enterprise using both identity flows", async ({
 
     await owner.goto(base + "/ecosystem/employees");
     const directory = owner.getByRole("table");
-    await expect(directory.getByRole("columnheader", { name: "Предприятие" })).toBeAttached();
+    await expect(directory.getByRole("columnheader", { name: "Предприятия", exact: true })).toBeAttached();
     await expect(directory.getByRole("row", { name: /Тест Пароль/ })).toContainText("Мастерская А");
     await expect(directory.getByRole("row", { name: /Тест Существующий/ })).toContainText("Мастерская Б");
     await expect(owner.getByText("Всего сотрудников: 4")).toBeVisible();
 
     await owner.getByRole("button", { name: "Добавить сотрудника", exact: true }).click();
-    const picker = owner.getByRole("dialog", { name: "Выберите предприятие" });
-    await expect(picker.getByRole("link", { name: "Мастерская А", exact: true })).toHaveAttribute("href", employeesPath + "/new");
+    const picker = owner.getByRole("dialog", { name: "Выберите предприятия" });
+    await picker.getByRole("checkbox", { name: "Мастерская А", exact: true }).check();
+    await expect(picker.getByRole("link", { name: "Продолжить", exact: true })).toHaveAttribute("href", employeesPath + "/new");
+    await owner.screenshot({ path: test.info().outputPath("employee-enterprise-picker-desktop.png"), animations: "disabled" });
     await owner.keyboard.press("Escape");
     await expect(picker).toBeHidden();
 
@@ -330,10 +341,156 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await expect(directory.getByRole("row", { name: /Тест Существующий/ })).toHaveCount(0);
 
     await invited.getByRole("link", { name: "Список сотрудников", exact: true }).click();
-    await expect(invited.getByText("Предприятие · Мастерская А", { exact: true })).toBeVisible();
+    await expect(invited.getByText("Мастерская А", { exact: true }).filter({ visible: true }).last()).toBeVisible();
     await expect(invited.getByText("Всего сотрудников: 1")).toBeVisible();
     await expect(invited.getByText("Тест Пароль", { exact: true })).toHaveCount(0);
     await expect(invited.getByRole("link", { name: "Добавить сотрудника", exact: true })).toHaveCount(0);
+
+    const c = await create(owner, "/api/v2/enterprises", { name: "Мастерская без отделов" });
+    const worker = await pageFor();
+    await worker.goto(base + "/");
+    await worker.locator("#username").fill(regular.email);
+    await worker.locator("#password").fill(password);
+    await worker.locator("#kc-login").click();
+    await expect(worker.getByRole("link", { name: "Мастерская А", exact: true })).toBeVisible();
+
+    await owner.goto(base + employeesPath + "/" + created.employee.id);
+    const dialog = owner.getByRole("dialog", { name: "Добавить назначение" });
+    const openAdd = async (target: string) => {
+      await ownerAssignments.getByRole("button", { name: "Действия", exact: true }).click();
+      await owner.getByRole("button", { name: "Добавить назначение", exact: true }).click();
+      await dialog.getByRole("combobox", { name: "Предприятие", exact: true }).selectOption(target);
+    };
+    const add = dialog.getByRole("button", { name: "Добавить назначение", exact: true });
+    const addWithoutDepartment = async (targetId: string, name: string) => {
+      await openAdd(targetId);
+      await expect(add).toBeEnabled();
+      await expect(dialog.getByRole("combobox", { name: "Отдел", exact: true })).toHaveValue("");
+      const saved = owner.waitForResponse(response => new URL(response.url()).pathname ===
+        assignmentsPath.replace(/\/assignments$/, "/assignment-operations"));
+      await add.press("Enter");
+      const operation = await saved;
+      expect(operation.status()).toBe(200);
+      expect(await operation.json()).toEqual({ state: "completed" });
+      const operationKey = (await operation.request().allHeaders())["idempotency-key"];
+      const replay = await request(owner, "POST", new URL(operation.url()).pathname, operation.request().postDataJSON(), operationKey);
+      expect(replay.status()).toBe(200);
+      expect(await replay.json()).toEqual({ state: "completed" });
+      await expect(dialog.getByRole("textbox", { name: "Ссылка-приглашение" })).toHaveCount(0);
+      await expect(dialog.getByText("Назначение добавлено.", { exact: true })).toBeVisible();
+      await owner.keyboard.press("Escape");
+      await expect(owner.getByRole("dialog")).toBeHidden();
+      await expect(ownerAssignments.getByRole("listitem").filter({ has: owner.getByRole("link", { name, exact: true }) }))
+        .toContainText("Без привязки к отделу");
+      const access = await request(worker, "GET", `/api/v2/enterprises/${targetId}/employees/access`);
+      expect(access.status()).toBe(200);
+      const targetEmployee = (await access.json()).employeeId;
+      const targetAssignments = await request(worker, "GET", `/api/v2/enterprises/${targetId}/employees/${targetEmployee}/assignments`);
+      expect(await targetAssignments.json()).toEqual({
+        items: [{ departmentId: null, departmentName: "", archived: false }],
+      });
+    };
+    await addWithoutDepartment(b.id, "Мастерская Б");
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await owner.evaluate(() => localStorage.setItem("neiroot-theme", "dark"));
+    await owner.reload();
+    await expect(owner.locator("html")).toHaveClass(/dark/);
+    await addWithoutDepartment(c.id, "Мастерская без отделов");
+    expect(await owner.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await owner.screenshot({ path: test.info().outputPath("assignments-mobile-dark.png"), fullPage: true, animations: "disabled" });
+
+    await openAdd(b.id);
+    await dialog.getByRole("combobox", { name: "Отдел", exact: true }).selectOption(foreign.id);
+    await add.click();
+    await expect(dialog.getByText("Назначение добавлено.", { exact: true })).toBeVisible();
+    await owner.keyboard.press("Escape");
+    await owner.reload();
+    await expect(ownerAssignments.getByText("Чужой отдел", { exact: true })).toBeVisible();
+    await expect(ownerAssignments.getByText("Первый отдел", { exact: true })).toBeVisible();
+    await expect(ownerAssignments.getByRole("link", { name: "Мастерская без отделов", exact: true })).toBeVisible();
+
+    expect((await request(owner, "PATCH", employeePath + "/role", { role: "admin" })).status()).toBe(204);
+    const restrictedAssignments = await request(invited, "GET", assignmentsPath + "/other-enterprises");
+    expect(restrictedAssignments.status()).toBe(200);
+    expect(await restrictedAssignments.json()).toEqual({ items: [] });
+    const forbiddenAssignment = await request(invited, "POST", assignmentsPath.replace(/\/assignments$/, "/assignment-operations"), {
+      sourceDepartmentId: "", targetEnterpriseId: b.id, targetDepartmentId: foreign.id, keepSource: true,
+    }, randomUUID());
+    expect(forbiddenAssignment.status()).toBe(403);
+
+    await owner.goto(base + "/ecosystem/employees");
+    await owner.getByRole("button", { name: "Добавить сотрудника", exact: true }).click();
+    await picker.getByRole("checkbox", { name: "Мастерская А", exact: true }).press("Space");
+    await picker.getByRole("checkbox", { name: "Мастерская Б", exact: true }).check();
+    await owner.screenshot({ path: test.info().outputPath("employee-enterprise-picker-mobile.png"), animations: "disabled" });
+    await picker.getByRole("link", { name: "Продолжить", exact: true }).click();
+    await expect(owner.getByRole("heading", { name: "Новый сотрудник" })).toBeVisible();
+    await expect(owner.getByRole("listitem").filter({ hasText: /^Мастерская Б$/ })).toBeVisible();
+    const multiple = person("Несколько предприятий");
+    await owner.locator("#lastName").fill(multiple.lastName);
+    await owner.locator("#firstName").fill(multiple.firstName);
+    await owner.locator("#phone").fill(multiple.phone);
+    await owner.locator("#email").fill(multiple.email);
+    const multiResponse = owner.waitForResponse(response => new URL(response.url()).pathname === aPath + "/employees" &&
+      response.request().method() === "POST");
+    await owner.getByRole("button", { name: "Создать сотрудника", exact: true }).click();
+    const multiSaved = await multiResponse;
+    expect(multiSaved.status()).toBe(201);
+    const multiCreated = await multiSaved.json();
+    const multiKey = (await multiSaved.request().allHeaders())["idempotency-key"];
+    const multiBody = multiSaved.request().postDataJSON();
+    expect(multiBody.additionalEnterpriseIds).toEqual([b.id]);
+    const multiRetry = await create(owner, aPath + "/employees", multiBody, multiKey);
+    expect(multiRetry.employee.id).toBe(multiCreated.employee.id);
+    expect((await request(owner, "POST", aPath + "/employees", { ...multiBody, additionalEnterpriseIds: [c.id] }, multiKey)).status()).toBe(409);
+    await owner.getByRole("link", { name: "Карточка сотрудника", exact: true }).click();
+    await expect(ownerAssignments.getByRole("link", { name: "Мастерская А", exact: true })).toBeVisible();
+    await expect(ownerAssignments.getByRole("link", { name: "Мастерская Б", exact: true })).toBeVisible();
+    await openAdd(c.id);
+    await add.press("Enter");
+    await expect(dialog.getByText("Назначение добавлено.", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("textbox", { name: "Ссылка-приглашение" })).toHaveCount(0);
+    await owner.keyboard.press("Escape");
+    await expect(owner.getByRole("dialog")).toBeHidden();
+    await expect(ownerAssignments.getByRole("link", { name: "Мастерская без отделов", exact: true })).toBeVisible();
+
+    await owner.setViewportSize({ width: 1280, height: 900 });
+    const batchDirectory = async (viewer: Page, filter = "") => {
+      const query = new URLSearchParams({ search: multiple.email, limit: "1" });
+      if (filter) query.set("enterpriseId", filter);
+      const response = await request(viewer, "GET", `/api/v2/me/employees?${query}`);
+      expect(response.status(), await response.text()).toBe(200);
+      return response.json();
+    };
+    const pendingDirectory = await batchDirectory(owner);
+    expect(pendingDirectory.total).toBe(1);
+    expect(pendingDirectory.items[0].employee.id).toBe(multiCreated.employee.id);
+    expect(pendingDirectory.items[0].enterprises).toEqual(expect.arrayContaining([
+      { id: a.id, name: a.name }, { id: b.id, name: b.name }, { id: c.id, name: c.name },
+    ]));
+    expect((await batchDirectory(owner, b.id)).items[0].enterprises).toEqual([{ id: b.id, name: b.name }]);
+    expect(await batchDirectory(invited, b.id)).toEqual({ items: [], total: 0 });
+
+    await owner.goto(base + `/ecosystem/businesses/${b.id}/employees`);
+    await owner.getByRole("link", { name: "Тест Несколько предприятий", exact: true }).click({ timeout: 10_000 });
+    await expect(owner.getByText("Сотрудник подключится по приглашению из исходной карточки.", { exact: true })).toBeVisible();
+    await expect(ownerAssignments.getByRole("link", { name: "Мастерская Б", exact: true })).toBeVisible();
+    const batchInvite = await pageFor();
+    const batchToken = new URLSearchParams(new URL(multiCreated.invitationUrl).hash.slice(1)).get("token");
+    expect((await request(batchInvite, "POST", aPath + "/invitations/register", { ...multiple, middleName: "", password, token: batchToken })).status()).toBe(204);
+    await batchInvite.goto(multiCreated.invitationUrl);
+    await batchInvite.getByRole("button", { name: "Войти и продолжить" }).click({ timeout: 10_000 });
+    await batchInvite.locator("#username").fill(multiple.email);
+    await batchInvite.locator("#password").fill(password);
+    await batchInvite.locator("#kc-login").click();
+    await namePersonalEcosystem(batchInvite, "Кабинет нескольких назначений");
+    await expect(batchInvite).toHaveURL(base + "/ecosystem/structure");
+    const batchParticipation = await (await request(batchInvite, "GET", personal)).json();
+    expect(batchParticipation.enterprises.map((item: { id: string }) => item.id)).toEqual(expect.arrayContaining([a.id, b.id, c.id]));
+    expect(batchParticipation.enterprises).toHaveLength(3);
+    const connectedDirectory = await batchDirectory(batchInvite);
+    expect(connectedDirectory.total).toBe(1);
+    expect(connectedDirectory.items[0].enterprises).toHaveLength(3);
   } finally {
     await Promise.all(contexts.map(context => context.close()));
   }

@@ -84,12 +84,12 @@ function CatalogList({tenant,kind,onDirty}:{tenant:CatalogScope;kind:Kind;onDirt
  <QueryError error={query.error} retry={()=>void query.refetch()}/>{query.isPending?<Busy/>:query.data&&<><Table className={kind==='organizations'?"hidden table-fixed sm:table":"table-fixed"}><TableHeader><TableRow><TableHead>Наименование</TableHead>{showInn&&<TableHead className="w-28 sm:w-36">ИНН</TableHead>}{showStatus&&<TableHead className="w-24 sm:w-28">Состояние</TableHead>}<TableHead className="w-10 sm:w-12"><span className="sr-only">Карточка</span></TableHead></TableRow></TableHeader><TableBody>{query.data.items.map(item=><TableRow key={item.id}><TableCell className="whitespace-normal"><Link className="flex items-center gap-3 font-medium hover:text-primary" to={`/ecosystem/${kind}/${item.id}`}><Building2 className="hidden size-8 shrink-0 rounded-lg bg-muted p-1.5 text-muted-foreground sm:block"/><span className="min-w-0 break-words [overflow-wrap:anywhere]">{item.name}</span></Link></TableCell>{showInn&&<TableCell className="tabular-nums whitespace-normal break-all">{item.inn}</TableCell>}{showStatus&&<TableCell><CatalogStatusBadge archived={item.archived}/></TableCell>}<TableCell><Button variant="ghost" size="icon-sm" render={<Link to={`/ecosystem/${kind}/${item.id}`} aria-label={`Открыть ${singular} ${item.name}`}/>}><ArrowRight/></Button></TableCell></TableRow>)}</TableBody></Table>{kind==='organizations'&&<div className="sm:hidden">{query.data.items.map(item=><div key={item.id} className="flex items-center gap-3 border-b px-4 py-3"><div className="min-w-0 flex-1"><Link className="font-medium break-words [overflow-wrap:anywhere] hover:text-primary" to={`/ecosystem/organizations/${item.id}`}>{item.name}</Link><p className="mt-1 text-xs text-muted-foreground tabular-nums">ИНН {item.inn}</p><CatalogStatusBadge archived={item.archived} className="mt-2"/></div><Button variant="ghost" size="icon-sm" render={<Link to={`/ecosystem/organizations/${item.id}`} aria-label={`Открыть организацию ${item.name}`}/>}><ArrowRight/></Button></div>)}</div>}{!query.data.items.length&&<p className="empty">{search?'Ничего не найдено':status==='archived'?'Архив пуст':'Список пока пуст'}</p>}{query.data.items.length>0&&<ListPagination keepFooterVisible pageIndex={Math.floor(offset/pageSize)} pageSize={pageSize} pageCount={Math.ceil(query.data.total/pageSize)} fetching={query.isFetching} pageSizeLabel={`Количество ${plural} на странице`} onPageChange={page=>setOffset(page*pageSize)} onPageSizeChange={size=>{setPageSize(size);setOffset(0)}}/>}</>}
  </CatalogPanel>{creating&&<NameDialog title={`Добавить ${singular}`} organization={organization} onDirty={onDirty} onClose={()=>setCreating(false)} onSave={async(data,key)=>{const item=await action.mutateAsync({path:`/${kind}`,data,key});onDirty(false);setCreating(false);navigate(`/ecosystem/${kind}/${item.id}`)}}/>}</section>;
 }
-function CatalogStatusBadge({ archived, className = "" }: { archived: boolean; className?: string }) {
+function CatalogStatusBadge({ archived, className = "", label }: { archived: boolean; className?: string; label?: string }) {
  const colors = archived
   ? "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300"
   : "bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300";
 
- return <Badge variant="secondary" className={`${colors} ${className}`}>{archived ? "В архиве" : "Действует"}</Badge>;
+ return <Badge variant="secondary" className={`${colors} ${className}`}>{label ?? (archived ? "В архиве" : "Действует")}</Badge>;
 }
 
 function Pages({total,offset,onChange}:{total:number;offset:number;onChange:(n:number)=>void}){return <div className="pagination"><span>Всего: {total}</span><div><CatalogButton className="button" disabled={!offset} onClick={()=>onChange(Math.max(0,offset-25))}>Назад</CatalogButton><span>{Math.floor(offset/25)+1}</span><CatalogButton className="button" disabled={offset+25>=total} onClick={()=>onChange(offset+25)}>Далее</CatalogButton></div></div>}
@@ -151,7 +151,7 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
           <div className="min-w-0 flex-1">
             <h1>{item.name}</h1>
             {organization && <p>ИНН {item.inn}</p>}
-            {item.archived && <p className="status pending">В архиве · Только просмотр</p>}
+            {item.archived && <CatalogStatusBadge archived label="В архиве · Только просмотр" />}
           </div>
           {canManage(tenant.role) && (
             <div className="catalog-actions">
@@ -390,7 +390,7 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
   aria-expanded={!displayedCollapsed.has(d.id)} onClick={()=>toggleBranch(d.id)}>
   {displayedCollapsed.has(d.id)?<ChevronRight size={16}/>:<ChevronDown size={16}/>}
  </CatalogButton>:<span className="size-8 shrink-0" aria-hidden="true"/>}
- <strong>{d.name}</strong>{d.effectiveArchived&&<span className="status pending">Архив</span>}
+ <strong>{d.name}</strong>{d.effectiveArchived&&<CatalogStatusBadge archived label="Архив" />}
  {active&&<Button type="button" variant="ghost" size="icon-sm" data-department-grip=""
   className="touch-none cursor-grab text-muted-foreground hover:text-foreground active:cursor-grabbing"
   disabled={action.isPending} aria-label={`Переместить отдел «${d.name}»`} title="Потяните, чтобы переместить отдел"
@@ -441,7 +441,15 @@ function RelationPanel({tenant,item,kind}:{tenant:CatalogScope;item:Item;kind:Ki
  const other:Kind=kind==='businesses'?'organizations':'businesses',path=`/${kind}/${item.id}/${other}`;
  const[adding,setAdding]=useState(false),[status,setStatus]=useState(item.archived?'all':'active'),[offset,setOffset]=useState(0),[remove,setRemove]=useState<Item>();
  const query=useData<ItemList>(tenant,path+`?status=${status}&limit=25&offset=${offset}`),action=useAction(tenant),manage=canManage(tenant.role)&&!item.archived;
- return <CatalogPanel className="catalog-panel catalog-relations"><div className="catalog-toolbar"><h2>{title(other)}</h2><ArchiveFilter variant="default" value={status} onChange={s=>{setStatus(s);setOffset(0)}}/>{manage&&<CatalogButton className="button primary" onClick={()=>setAdding(true)}>Связать {kind==='businesses'?'организацию':'предприятие'}</CatalogButton>}</div><QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={action.error}/>{query.isPending?<Busy/>:query.data&&<><ul className="catalog-link-list">{query.data.items.map(link=><li key={link.id}><Link to={`/ecosystem/${other}/${link.id}`}>{link.name}{link.effectiveArchived?' (архив)':''}</Link>{manage&&!link.effectiveArchived&&<CatalogButton className="button" onClick={()=>setRemove(link)}>Снять связь</CatalogButton>}</li>)}</ul>{!query.data.items.length&&<p className="empty">Связей пока нет</p>}<Pages total={query.data.total} offset={offset} onChange={setOffset}/></>}
+ return <CatalogPanel className="catalog-panel catalog-relations"><div className="catalog-toolbar"><h2>{title(other)}</h2><ArchiveFilter variant="default" value={status} onChange={s=>{setStatus(s);setOffset(0)}}/>{manage&&<CatalogButton className="button primary" onClick={()=>setAdding(true)}>Связать {kind==='businesses'?'организацию':'предприятие'}</CatalogButton>}</div><QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={action.error}/>{query.isPending?<Busy/>:query.data&&<><ul className="catalog-link-list">{query.data.items.map(link=>(
+   <li key={link.id}>
+     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+       <Link to={`/ecosystem/${other}/${link.id}`}>{link.name}</Link>
+       {link.effectiveArchived && <CatalogStatusBadge archived />}
+     </div>
+     {manage && !link.effectiveArchived && <CatalogButton className="button" onClick={()=>setRemove(link)}>Снять связь</CatalogButton>}
+   </li>
+ ))}</ul>{!query.data.items.length&&<p className="empty">Связей пока нет</p>}<Pages total={query.data.total} offset={offset} onChange={setOffset}/></>}
  {adding&&<ItemPicker tenant={tenant} kind={other} onClose={()=>setAdding(false)} onSelect={async id=>{await action.mutateAsync({path:`${path}/${id}`,method:'PUT'});setAdding(false)}}/>}
  {remove&&<ConfirmAction title="Снять связь?" text={`Связь с «${remove.name}» будет снята. Оба объекта сохранятся.`} onClose={()=>setRemove(undefined)} onSave={async()=>{await action.mutateAsync({path:`${path}/${remove.id}`,method:'DELETE'});setRemove(undefined)}}/>}</CatalogPanel>;
 }

@@ -196,6 +196,7 @@ func (h employeeWorkspaceHTTP) public(r chi.Router) {
 }
 
 func (h employeeWorkspaceHTTP) protected(r chi.Router) {
+	r.Get("/api/v2/me/employees", h.listEmployeeDirectory)
 	r.Route(employeeWorkspacePath, func(r chi.Router) {
 		r.Get("/employees/access", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var role settingsDomain.Role
@@ -230,15 +231,9 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			}
 			return s.employees.List(r.Context(), s.actor.Subject, s.tenant, r.URL.Query().Get("search"), limit, offset)
 		}))
-		r.Post("/employees", h.action(201, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			var input contracts.CreateEmployeeInput
-			if err := platform.Decode(w, r, &input); err != nil {
-				return nil, err
-			}
-			return s.employees.Create(r.Context(), s.actor.Subject, s.tenant, r.Header.Get("Idempotency-Key"), input)
-		}))
+		r.Post("/employees", h.action(201, false, true, h.createWorkspaceEmployee))
 		r.Get(employeePath, h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			return s.employees.Get(r.Context(), s.actor.Subject, s.tenant, s.employee)
+			return s.readEmployee(r.Context())
 		}))
 		r.Patch(employeePath+"/role", h.action(204, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var input contracts.RoleInput
@@ -254,7 +249,7 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			return s.invitation(r.Context(), true)
 		}))
 		r.Post(employeePath+"/invitation", h.action(201, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			if _, err := s.settings.Reissue(r.Context(), s.actor, s.tenant, s.employee); err != nil {
+			if err := s.reissueEmployeeInvitation(r.Context()); err != nil {
 				return nil, err
 			}
 			return s.invitation(r.Context(), false)
@@ -271,12 +266,16 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 				return nil, err
 			}
 			item, err := s.settings.Accept(r.Context(), s.actor, input.Token)
+			if err == nil {
+				h.linkAssignmentsAfterAcceptance(r.Context(), s)
+			}
 			return contracts.PersonalEnterprise{Id: item.ID, Name: item.Name, Role: contracts.Role(item.Role)}, err
 		}))
 		r.Post(employeePath+"/assignment-operations", h.action(200, false, false, h.assignmentOperation))
 		r.Get(employeePath+"/assignments", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.assignments.Read(r.Context(), s.tenant, s.actor.Subject, s.employee, r.URL.Query().Get("status"))
 		}))
+		r.Get(employeePath+"/assignments/other-enterprises", h.action(200, false, false, h.otherEnterpriseAssignments))
 		r.Patch(employeePath+"/assignments", h.action(204, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var input struct {
 				Add    []departmentTarget `json:"add"`

@@ -56,6 +56,39 @@ func (s EmployeeWorkspaces) ReadyIDs(ctx context.Context) ([]string, error) {
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
+// ParticipationIDs provides candidates only. The caller must authorize the
+// actual assignment read inside each workspace.
+func (s EmployeeWorkspaces) ParticipationIDs(ctx context.Context, issuer, subject string) (map[string]bool, error) {
+	var ecosystem string
+	err := s.Registry.Pool.QueryRow(ctx, `SELECT id::text FROM ecosystem.personal_ecosystems
+		WHERE issuer=$1 AND subject=$2`, issuer, subject).Scan(&ecosystem)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	ids := make(map[string]bool)
+	err = s.Registry.Within(ctx, ecosystem, func(ctx context.Context) error {
+		rows, err := s.Registry.Q(ctx).Query(ctx, `SELECT enterprise_id::text FROM ecosystem.enterprise_participations
+			WHERE ecosystem_id=$1
+			UNION SELECT enterprise_id::text FROM ecosystem.owned_enterprises WHERE ecosystem_id=$1`, ecosystem)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return err
+			}
+			ids[id] = true
+		}
+		return rows.Err()
+	})
+	return ids, err
+}
+
 func (r WorkspaceEmployees) Owns(ctx context.Context, tenant, issuer, subject string) (bool, error) {
 	var owner bool
 	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ecosystem.ownership

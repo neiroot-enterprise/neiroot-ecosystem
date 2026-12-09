@@ -97,6 +97,35 @@ func (s *Service) Get(ctx context.Context, subject, tenant, id string) (Employee
 	return result, err
 }
 func (s *Service) Create(ctx context.Context, subject, tenant, key string, input Input) (Result, error) {
+	return s.create(ctx, subject, tenant, key, input, "", nil)
+}
+
+// CreateForAssignment runs inside the target workspace's assignment transaction.
+// The card uses the source account once its subject is available.
+func (s *Service) CreateForAssignment(ctx context.Context, tenant, subject string, person Employee) (string, error) {
+	employee, err := EmployeeProfile(security.PersonName{
+		LastName: person.LastName, FirstName: person.FirstName, MiddleName: person.MiddleName,
+	}, person.Phone, person.Email)
+	if err != nil {
+		return "", err
+	}
+	employee.ID, employee.TenantID, employee.AccessState = platform.UUID(), tenant, "pending"
+	if subject != "" {
+		employee.AccessState = "active"
+	}
+	if err := s.Repo.Create(ctx, employee); err != nil {
+		return "", err
+	}
+	if err := s.Access.EnsureGrant(ctx, tenant, employee.ID, employee.Email, "user"); err != nil {
+		return "", err
+	}
+	if subject == "" {
+		return employee.ID, nil
+	}
+	return employee.ID, s.Access.Activate(ctx, tenant, employee.ID, subject)
+}
+
+func (s *Service) create(ctx context.Context, subject, tenant, key string, input Input, assignmentScope string, onCreate func(context.Context, domain.Employee) error) (Result, error) {
 	var result Result
 	if len(key) < 16 || len(key) > 100 {
 		return result, platform.Fail(400, "idempotency_required", "Необходим ключ повторной отправки.")
@@ -120,7 +149,7 @@ func (s *Service) Create(ctx context.Context, subject, tenant, key string, input
 	var legacyFingerprint string
 	if s.Workspace {
 		legacyFingerprint = string(input.Mode) + ":" + string(input.Role)
-		e.RequestFingerprint = e.CreationFingerprint(legacyFingerprint)
+		e.RequestFingerprint = e.CreationFingerprint(legacyFingerprint + assignmentScope)
 	}
 	err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
 		if err := s.Access.Authorize(ctx, tenant, subject, true); err != nil {
@@ -140,7 +169,8 @@ func (s *Service) Create(ctx context.Context, subject, tenant, key string, input
 		}
 		if found {
 			matches := s.Workspace && prior.RequestFingerprint == e.RequestFingerprint
-			if !matches && !(prior.RequestFingerprint == legacyFingerprint && prior.SameProfile(e)) {
+			legacyMatches := assignmentScope == "" && prior.RequestFingerprint == legacyFingerprint && prior.SameProfile(e)
+			if !matches && !legacyMatches {
 				return platform.Fail(409, "idempotency_conflict", "Этот ключ уже использован для другой карточки.")
 			}
 			e = prior
@@ -158,6 +188,11 @@ func (s *Service) Create(ctx context.Context, subject, tenant, key string, input
 		}
 		if err = s.Access.EnsureGrant(ctx, tenant, e.ID, e.Email, string(input.Role)); err != nil {
 			return err
+		}
+		if onCreate != nil {
+			if err := onCreate(ctx, e); err != nil {
+				return err
+			}
 		}
 		if input.Mode == "invite" {
 			token, err := s.Access.Issue(ctx, tenant, e.ID)

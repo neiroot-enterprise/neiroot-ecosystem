@@ -21,7 +21,6 @@
 .enterprise-ui .pagination > div { display: flex; align-items: center; gap: .75rem; }
 .enterprise-ui .empty { text-align: center; color: var(--muted-foreground); padding: 2rem 1rem; }
 .enterprise-ui .field-help, .enterprise-ui .muted { color: var(--muted-foreground); font-size: .75rem; line-height: 1.125rem; }
-.enterprise-ui .status { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-md); padding: .125rem .5rem; font-size: .75rem; color: var(--muted-foreground); }
 .enterprise-ui .success-note { color: var(--primary); }
 .enterprise-ui .catalog-link-list { display: grid; gap: .5rem; }
 .enterprise-ui .catalog-link-list li {

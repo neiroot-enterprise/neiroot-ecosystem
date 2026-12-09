@@ -46,16 +46,34 @@ func (e AuthenticatedSessionAuthenticated) Valid() bool {
 
 // Defines values for CreateEmployeeInputMode.
 const (
-	Invite   CreateEmployeeInputMode = "invite"
-	Password CreateEmployeeInputMode = "password"
+	CreateEmployeeInputModeInvite   CreateEmployeeInputMode = "invite"
+	CreateEmployeeInputModePassword CreateEmployeeInputMode = "password"
 )
 
 // Valid indicates whether the value is a known member of the CreateEmployeeInputMode enum.
 func (e CreateEmployeeInputMode) Valid() bool {
 	switch e {
-	case Invite:
+	case CreateEmployeeInputModeInvite:
 		return true
-	case Password:
+	case CreateEmployeeInputModePassword:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateEnterpriseEmployeeInputMode.
+const (
+	CreateEnterpriseEmployeeInputModeInvite   CreateEnterpriseEmployeeInputMode = "invite"
+	CreateEnterpriseEmployeeInputModePassword CreateEnterpriseEmployeeInputMode = "password"
+)
+
+// Valid indicates whether the value is a known member of the CreateEnterpriseEmployeeInputMode enum.
+func (e CreateEnterpriseEmployeeInputMode) Valid() bool {
+	switch e {
+	case CreateEnterpriseEmployeeInputModeInvite:
+		return true
+	case CreateEnterpriseEmployeeInputModePassword:
 		return true
 	default:
 		return false
@@ -575,6 +593,23 @@ type CreateEmployeeResult struct {
 	InvitationURL string   `json:"invitationUrl,omitempty"`
 }
 
+// CreateEnterpriseEmployeeInput defines model for CreateEnterpriseEmployeeInput.
+type CreateEnterpriseEmployeeInput struct {
+	// AdditionalEnterpriseIds Additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role.
+	AdditionalEnterpriseIds *[]openapi_types.UUID             `json:"additionalEnterpriseIds,omitempty"`
+	Email                   string                            `json:"email"`
+	FirstName               string                            `json:"firstName"`
+	LastName                string                            `json:"lastName"`
+	MiddleName              string                            `json:"middleName,omitempty"`
+	Mode                    CreateEnterpriseEmployeeInputMode `json:"mode"`
+	Password                string                            `json:"password,omitempty"`
+	Phone                   string                            `json:"phone"`
+	Role                    AssignableRole                    `json:"role"`
+}
+
+// CreateEnterpriseEmployeeInputMode defines model for CreateEnterpriseEmployeeInput.Mode.
+type CreateEnterpriseEmployeeInputMode string
+
 // CreatedEnterprise defines model for CreatedEnterprise.
 type CreatedEnterprise struct {
 	Id   string `json:"id"`
@@ -596,6 +631,25 @@ type Employee struct {
 	Role            Role      `json:"role"`
 }
 
+// EmployeeDirectoryEnterprise defines model for EmployeeDirectoryEnterprise.
+type EmployeeDirectoryEnterprise struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
+// EmployeeDirectoryEntry defines model for EmployeeDirectoryEntry.
+type EmployeeDirectoryEntry struct {
+	CardEnterpriseId openapi_types.UUID            `json:"cardEnterpriseId"`
+	Employee         Employee                      `json:"employee"`
+	Enterprises      []EmployeeDirectoryEnterprise `json:"enterprises"`
+}
+
+// EmployeeDirectoryPage defines model for EmployeeDirectoryPage.
+type EmployeeDirectoryPage struct {
+	Items []EmployeeDirectoryEntry `json:"items"`
+	Total int                      `json:"total"`
+}
+
 // EmployeeList defines model for EmployeeList.
 type EmployeeList struct {
 	Items  []Employee `json:"items"`
@@ -609,9 +663,11 @@ type EnterpriseAssignmentOperationInput struct {
 	KeepSource bool `json:"keepSource"`
 
 	// SourceDepartmentId Department ID, or empty for an enterprise-level source assignment.
-	SourceDepartmentId string             `json:"sourceDepartmentId"`
-	TargetDepartmentId openapi_types.UUID `json:"targetDepartmentId"`
-	TargetEnterpriseId openapi_types.UUID `json:"targetEnterpriseId"`
+	SourceDepartmentId string `json:"sourceDepartmentId"`
+
+	// TargetDepartmentId Null adds a direct enterprise assignment when keepSource is true. Transfers require a department.
+	TargetDepartmentId *openapi_types.UUID `json:"targetDepartmentId"`
+	TargetEnterpriseId openapi_types.UUID  `json:"targetEnterpriseId"`
 }
 
 // EnterpriseAssignmentOperationResult defines model for EnterpriseAssignmentOperationResult.
@@ -748,6 +804,19 @@ type OrganizationInput struct {
 type OrganizationUpdate struct {
 	INN  *string `json:"inn,omitempty"`
 	Name *string `json:"name,omitempty"`
+}
+
+// OtherEnterpriseEmployeeAssignmentList defines model for OtherEnterpriseEmployeeAssignmentList.
+type OtherEnterpriseEmployeeAssignmentList struct {
+	Items []OtherEnterpriseEmployeeAssignments `json:"items"`
+}
+
+// OtherEnterpriseEmployeeAssignments defines model for OtherEnterpriseEmployeeAssignments.
+type OtherEnterpriseEmployeeAssignments struct {
+	Archived       bool                           `json:"archived"`
+	Assignments    []EnterpriseEmployeeAssignment `json:"assignments"`
+	EnterpriseId   openapi_types.UUID             `json:"enterpriseId"`
+	EnterpriseName string                         `json:"enterpriseName"`
 }
 
 // PersonalEcosystem defines model for PersonalEcosystem.
@@ -1063,6 +1132,14 @@ type SetPersonalEcosystemNameParams struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
 }
 
+// ListEmployeeDirectoryParams defines parameters for ListEmployeeDirectory.
+type ListEmployeeDirectoryParams struct {
+	EnterpriseId *openapi_types.UUID `form:"enterpriseId,omitempty" json:"enterpriseId,omitempty"`
+	Search       *string             `form:"search,omitempty" json:"search,omitempty"`
+	Limit        *int                `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset       *int                `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // SetAccountNavigationModulesParams defines parameters for SetAccountNavigationModules.
 type SetAccountNavigationModulesParams struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
@@ -1190,7 +1267,7 @@ type MoveDepartmentV2JSONRequestBody = MoveDepartmentInput
 type RestoreDepartmentV2JSONRequestBody = RestoreCatalogInput
 
 // CreateEnterpriseEmployeeV2JSONRequestBody defines body for CreateEnterpriseEmployeeV2 for application/json ContentType.
-type CreateEnterpriseEmployeeV2JSONRequestBody = CreateEmployeeInput
+type CreateEnterpriseEmployeeV2JSONRequestBody = CreateEnterpriseEmployeeInput
 
 // AssignEnterpriseOwnerV2JSONRequestBody defines body for AssignEnterpriseOwnerV2 for application/json ContentType.
 type AssignEnterpriseOwnerV2JSONRequestBody = EnterpriseEmployeeAssignmentReference

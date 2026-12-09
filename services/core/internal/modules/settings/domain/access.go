@@ -22,4 +22,5 @@ type Grant struct {
 	Email           string `json:"-"`
 	Role            Role   `json:"role"`
 	InvitationState string `json:"invitationState,omitempty"`
+	AccessRevoked   bool   `json:"-"`
 }

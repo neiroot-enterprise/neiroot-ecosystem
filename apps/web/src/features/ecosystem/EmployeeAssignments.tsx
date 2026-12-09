@@ -1,5 +1,6 @@
 import { EmployeeAssignmentOperation } from "./EmployeeAssignmentOperation";
-import { employeeAPI, type EmployeeScope } from "./employee-scope";
+import { employeeAPI, enterpriseEmployeesPage, type EmployeeScope } from "./employee-scope";
+import { refreshEmployeeAssignmentViews, workspaceAssignmentKey } from "./employee-assignment-queries";
 import "./employee-assignments.css";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import "@fontsource-variable/geist";
@@ -65,7 +66,7 @@ const targetKey = (assignment: {
 const root = (tenant: EmployeeScope) => `/api/v1/tenants/${tenant.id}`;
 function departmentPath(tenant: EmployeeScope, business: string) {
   return tenant.version === "v2"
-    ? `${employeeAPI(tenant)}/departments`
+    ? `${employeeAPI({ ...tenant, id: business })}/departments`
     : `${root(tenant)}/businesses/${business}/departments?status=all`;
 }
 function useCatalog<T>(tenant: EmployeeScope, path: string) {
@@ -110,12 +111,15 @@ export function EmployeeAssignments({
   id: string;
   onDirty: Dirty;
 }) {
+  const workspace = tenant.version === "v2";
+  const key = [...workspaceAssignmentKey, tenant.subject, tenant.id, id];
   const query = useQuery({
-    queryKey: ["catalog", tenant.id, employeeAPI(tenant), "assignments", id],
-    queryFn: async () => {
+    queryKey: workspace ? key : ["catalog", tenant.id, employeeAPI(tenant), "assignments", id],
+    staleTime: workspace ? 0 : undefined,
+    queryFn: async ({ signal }) => {
       const path = `${employeeAPI(tenant)}/${id}/assignments?status=all`;
-      if (tenant.version !== "v2") return api<components["schemas"]["AssignmentList"]>(path);
-      const data = await api<components["schemas"]["EnterpriseEmployeeAssignmentList"]>(path);
+      if (!workspace) return api<components["schemas"]["AssignmentList"]>(path, { signal });
+      const data = await api<components["schemas"]["EnterpriseEmployeeAssignmentList"]>(path, { signal });
       return {
         items: data.items.map(item => ({
           ...item,
@@ -128,13 +132,32 @@ export function EmployeeAssignments({
       };
     },
   });
+  const otherAssignments = useQuery({
+    queryKey: [...key, "other-enterprises"],
+    staleTime: 0,
+    queryFn: ({ signal }) => api<components["schemas"]["OtherEnterpriseEmployeeAssignmentList"]>(
+      `${employeeAPI(tenant)}/${id}/assignments/other-enterprises`, { signal },
+    ),
+    enabled: workspace && query.isSuccess,
+  });
   const [editing, setEditing] = useState<Assignment[]>();
   const editButton = useRef<HTMLButtonElement>(null);
   const groups = new Map<
     string,
     { membership?: Assignment; departments: Assignment[] }
   >();
-  for (const assignment of query.data?.items || []) {
+  const otherItems: Assignment[] = query.isSuccess && otherAssignments.isSuccess
+    ? otherAssignments.data.items.flatMap(enterprise => enterprise.assignments.map(item => ({
+      ...item,
+      departmentId: item.departmentId ?? undefined,
+      employeeName: "",
+      employeeId: id,
+      businessId: enterprise.enterpriseId,
+      businessName: enterprise.enterpriseName,
+      archived: enterprise.archived || item.archived,
+    })))
+    : [];
+  for (const assignment of [...(query.data?.items ?? []), ...otherItems]) {
     const group = groups.get(assignment.businessId) || { departments: [] };
     if (assignment.departmentId) group.departments.push(assignment);
     else group.membership = assignment;
@@ -147,7 +170,8 @@ export function EmployeeAssignments({
         api<ItemList>(
           departmentPath(tenant, businessId),
         ),
-      enabled: !!query.data && group.departments.length > 0 && (tenant.version !== "v2" || canManage(tenant.role)),
+      enabled: !!query.data && group.departments.length > 0 &&
+        (!workspace || (businessId === tenant.id && canManage(tenant.role))),
     })),
   });
   return (
@@ -181,9 +205,10 @@ export function EmployeeAssignments({
       </CardHeader>
       <CardContent className="space-y-2">
         <RetryError error={query.error} retry={() => void query.refetch()} />
-        {query.isPending ? (
+        {workspace && <RetryError error={otherAssignments.error} retry={() => void otherAssignments.refetch()} />}
+        {query.isPending || (workspace && query.isSuccess && otherAssignments.isPending && !groups.size) ? (
           <Busy />
-        ) : query.data && !query.data.items.length ? (
+        ) : query.isSuccess && (!workspace || otherAssignments.isSuccess) && !groups.size ? (
           <p className="text-sm text-muted-foreground">
             Сотрудник не назначен ни в одно предприятие.
           </p>
@@ -191,7 +216,9 @@ export function EmployeeAssignments({
           <ul role="list" className="space-y-2">
             {[...groups].map(([businessId, group], groupIndex) => {
               const membership = group.membership || group.departments[0];
-              const catalog = departmentQueries[groupIndex]?.data?.items || [];
+              const catalog = workspace && businessId !== tenant.id
+                ? []
+                : departmentQueries[groupIndex]?.data?.items ?? [];
               const catalogById = new Map(catalog.map((item) => [item.id, item]));
               const assignedById = new Map(
                 group.departments.map((item) => [
@@ -232,7 +259,8 @@ export function EmployeeAssignments({
                       <ItemTitle className="line-clamp-none w-auto min-w-0 leading-5">
                         <Link
                           className="-mx-1 min-w-0 rounded-sm px-1 text-primary no-underline [overflow-wrap:anywhere] hover:bg-accent hover:text-accent-foreground hover:no-underline focus-visible:bg-accent focus-visible:outline-ring"
-                          to={tenant.version === "v2" && tenant.role !== "owner" ? "/ecosystem/employees" : `/ecosystem/businesses/${businessId}`}
+                          to={workspace && businessId !== tenant.id ? enterpriseEmployeesPage(businessId) :
+                            workspace && tenant.role !== "owner" ? "/ecosystem/employees" : `/ecosystem/businesses/${businessId}`}
                         >
                           {membership.businessName}
                         </Link>
@@ -243,9 +271,7 @@ export function EmployeeAssignments({
                       {group.departments.length ? (
                         <AssignmentTree items={roots} />
                       ) : (
-                        <p className="employee-assignment-empty">
-                          <span className="sr-only">Без привязки к отделу</span>
-                        </p>
+                        <p className="employee-assignment-empty text-sm text-muted-foreground">Без привязки к отделу</p>
                       )}
                     </ItemContent>
                   </ItemRow>
@@ -377,7 +403,8 @@ function AssignmentEditor({
       }),
     onSuccess: async () => {
       onDirty(false);
-      await client.invalidateQueries({ queryKey: ["catalog", tenant.id] });
+      if (tenant.version === "v2") await refreshEmployeeAssignmentViews(client, tenant.id);
+      else await client.invalidateQueries({ queryKey: ["catalog", tenant.id] });
       saved.current = true;
       setOpen(false);
     },

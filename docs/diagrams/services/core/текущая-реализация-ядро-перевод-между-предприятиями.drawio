@@ -1,14 +1,14 @@
-<mxfile host="app.diagrams.net"><diagram name="Перевод между предприятиями" id="assignment-transfer"><mxGraphModel background="#182331" page="1" pageScale="1" pageWidth="1430" pageHeight="780" adaptiveColors="none">
+<mxfile host="app.diagrams.net"><diagram name="Перевод между предприятиями" id="assignment-transfer"><mxGraphModel background="#182331" page="1" pageScale="1" pageWidth="1430" pageHeight="1004" adaptiveColors="none">
   <root>
     <mxCell id="0" />
     <mxCell id="1" parent="0" />
     <mxCell id="canvas" parent="1" vertex="1" value="" style="fillColor=#182331;strokeColor=none;">
-      <mxGeometry as="geometry" x="0" y="0" width="1430" height="780" />
+      <mxGeometry as="geometry" x="0" y="0" width="1430" height="1004" />
     </mxCell>
     <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Ядро (Core) · перевод между предприятиями" style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;fontSize=28;fontStyle=1;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="24" y="16" width="1382" height="45" />
     </mxCell>
-    <mxCell id="purpose" parent="1" vertex="1" value="Функциональное назначение — добавить назначение в Б или перевести сотрудника с завершением выбранного назначения в А." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+    <mxCell id="purpose" parent="1" vertex="1" value="Функциональное назначение — назначить сотрудника в Б, в том числе до подключения, либо перевести его в отдел Б." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
       <mxGeometry as="geometry" x="24" y="64" width="1382" height="35" />
     </mxCell>
     <mxCell id="tech" parent="1" vertex="1" value="Техническая реализация — Web через BFF, Core координирует отдельные транзакции А и Б. Ключ операции сохраняется в рабочих базах." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
@@ -20,7 +20,7 @@
     <mxCell id="lane-web" parent="1" edge="1" value="" style="strokeColor=#6D89A5;endArrow=none;dashed=1;">
       <mxGeometry as="geometry" relative="1">
         <mxPoint as="sourcePoint" x="160" y="206" />
-        <mxPoint as="targetPoint" x="160" y="733" />
+        <mxPoint as="targetPoint" x="160" y="841" />
       </mxGeometry>
     </mxCell>
     <mxCell id="core" parent="1" vertex="1" value="Core · Моя экосистема" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
@@ -29,7 +29,7 @@
     <mxCell id="lane-core" parent="1" edge="1" value="" style="strokeColor=#6D89A5;endArrow=none;dashed=1;">
       <mxGeometry as="geometry" relative="1">
         <mxPoint as="sourcePoint" x="515" y="206" />
-        <mxPoint as="targetPoint" x="515" y="733" />
+        <mxPoint as="targetPoint" x="515" y="841" />
       </mxGeometry>
     </mxCell>
     <mxCell id="a" parent="1" vertex="1" value="PostgreSQL · рабочая база А" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
@@ -38,7 +38,7 @@
     <mxCell id="lane-a" parent="1" edge="1" value="" style="strokeColor=#6D89A5;endArrow=none;dashed=1;">
       <mxGeometry as="geometry" relative="1">
         <mxPoint as="sourcePoint" x="875" y="206" />
-        <mxPoint as="targetPoint" x="875" y="733" />
+        <mxPoint as="targetPoint" x="875" y="841" />
       </mxGeometry>
     </mxCell>
     <mxCell id="b" parent="1" vertex="1" value="PostgreSQL · рабочая база Б" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
@@ -47,7 +47,7 @@
     <mxCell id="lane-b" parent="1" edge="1" value="" style="strokeColor=#6D89A5;endArrow=none;dashed=1;">
       <mxGeometry as="geometry" relative="1">
         <mxPoint as="sourcePoint" x="1240" y="206" />
-        <mxPoint as="targetPoint" x="1240" y="733" />
+        <mxPoint as="targetPoint" x="1240" y="841" />
       </mxGeometry>
     </mxCell>
     <mxCell id="request" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
@@ -68,44 +68,56 @@
         <mxPoint as="targetPoint" x="1240" y="349" />
       </mxGeometry>
     </mxCell>
+    <mxCell id="add-direct" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="515" y="401" />
+        <mxPoint as="targetPoint" x="1240" y="401" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="add-confirmed" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=open;dashed=1;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="515" y="452" />
+        <mxPoint as="targetPoint" x="160" y="452" />
+      </mxGeometry>
+    </mxCell>
     <mxCell id="invite" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
       <mxGeometry as="geometry" relative="1">
-        <mxPoint as="sourcePoint" x="515" y="403" />
-        <mxPoint as="targetPoint" x="1240" y="403" />
+        <mxPoint as="sourcePoint" x="515" y="511" />
+        <mxPoint as="targetPoint" x="1240" y="511" />
       </mxGeometry>
     </mxCell>
     <mxCell id="wait" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
       <mxGeometry as="geometry" relative="1">
-        <mxPoint as="sourcePoint" x="515" y="455" />
-        <mxPoint as="targetPoint" x="160" y="455" />
+        <mxPoint as="sourcePoint" x="515" y="563" />
+        <mxPoint as="targetPoint" x="160" y="563" />
       </mxGeometry>
     </mxCell>
     <mxCell id="accept" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
       <mxGeometry as="geometry" relative="1">
-        <mxPoint as="sourcePoint" x="160" y="507" />
-        <mxPoint as="targetPoint" x="515" y="507" />
+        <mxPoint as="sourcePoint" x="160" y="615" />
+        <mxPoint as="targetPoint" x="515" y="615" />
       </mxGeometry>
     </mxCell>
     <mxCell id="resume" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
       <mxGeometry as="geometry" relative="1">
-        <mxPoint as="sourcePoint" x="515" y="559" />
-        <mxPoint as="targetPoint" x="1240" y="559" />
+        <mxPoint as="sourcePoint" x="515" y="667" />
+        <mxPoint as="targetPoint" x="1240" y="667" />
       </mxGeometry>
     </mxCell>
     <mxCell id="finish" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
       <mxGeometry as="geometry" relative="1">
-        <mxPoint as="sourcePoint" x="515" y="614" />
-        <mxPoint as="targetPoint" x="875" y="614" />
+        <mxPoint as="sourcePoint" x="515" y="722" />
+        <mxPoint as="targetPoint" x="875" y="722" />
       </mxGeometry>
     </mxCell>
     <mxCell id="complete" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
       <mxGeometry as="geometry" relative="1">
-        <mxPoint as="sourcePoint" x="515" y="666" />
-        <mxPoint as="targetPoint" x="1240" y="666" />
+        <mxPoint as="sourcePoint" x="515" y="774" />
+        <mxPoint as="targetPoint" x="1240" y="774" />
       </mxGeometry>
     </mxCell>
-    <mxCell id="notes" parent="1" vertex="1" value="Повтор с тем же ключом использует сохранённое состояние. Занятый отдел в Б отклоняет новый перевод. Для добавления назначение в А сохраняется." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
-      <mxGeometry as="geometry" x="24" y="735" width="1382" height="35" />
+    <mxCell id="notes" parent="1" vertex="1" value="Принятие исходного приглашения связывает аккаунт с сохранёнными карточками. Core публикует участие через Outbox." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+      <mxGeometry as="geometry" x="24" y="843" width="1382" height="35" />
     </mxCell>
     <mxCell id="request-label" parent="1" vertex="1" value="Меню «Действия» · подтвердить операцию" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="166" y="210" width="343" height="39" />
@@ -113,26 +125,35 @@
     <mxCell id="source-label" parent="1" vertex="1" value="Проверить карточку и права · сохранить ключ" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="257" width="348" height="39" />
     </mxCell>
-    <mxCell id="target-label" parent="1" vertex="1" value="Проверить права и отдел · найти карточку по аккаунту" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+    <mxCell id="target-label" parent="1" vertex="1" value="Проверить права и отдел, если указан · найти карточку по аккаунту" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="305" width="713" height="39" />
     </mxCell>
-    <mxCell id="invite-label" parent="1" vertex="1" value="Если аккаунт ещё не подключён · создать приглашение и сохранить ожидание" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
-      <mxGeometry as="geometry" x="521" y="359" width="713" height="39" />
+    <mxCell id="add-direct-label" parent="1" vertex="1" value="Добавление · сохранить назначение и подождать подключение, если аккаунта ещё нет" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="521" y="357" width="713" height="39" />
+    </mxCell>
+    <mxCell id="add-confirmed-label" parent="1" vertex="1" value="Назначение добавлено · обновить карточку" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="166" y="408" width="343" height="39" />
+    </mxCell>
+    <mxCell id="invite-label" parent="1" vertex="1" value="Перевод · если аккаунт ещё не подключён к Б, создать приглашение" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="521" y="467" width="713" height="39" />
     </mxCell>
     <mxCell id="wait-label" parent="1" vertex="1" value="Ожидаем принятия · назначение в А действует" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
-      <mxGeometry as="geometry" x="166" y="411" width="343" height="39" />
+      <mxGeometry as="geometry" x="166" y="519" width="343" height="39" />
     </mxCell>
     <mxCell id="accept-label" parent="1" vertex="1" value="Сотрудник принимает приглашение" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
-      <mxGeometry as="geometry" x="166" y="463" width="343" height="39" />
+      <mxGeometry as="geometry" x="166" y="571" width="343" height="39" />
     </mxCell>
     <mxCell id="resume-label" parent="1" vertex="1" value="Фоновый повтор · записать назначение и состояние в одной транзакции" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
-      <mxGeometry as="geometry" x="521" y="515" width="713" height="39" />
+      <mxGeometry as="geometry" x="521" y="623" width="713" height="39" />
     </mxCell>
     <mxCell id="finish-label" parent="1" vertex="1" value="Для перевода · завершить назначение и сохранить историю" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
-      <mxGeometry as="geometry" x="521" y="570" width="348" height="39" />
+      <mxGeometry as="geometry" x="521" y="678" width="348" height="39" />
     </mxCell>
     <mxCell id="complete-label" parent="1" vertex="1" value="Отметить операцию завершённой" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
-      <mxGeometry as="geometry" x="521" y="622" width="713" height="39" />
+      <mxGeometry as="geometry" x="521" y="730" width="713" height="39" />
+    </mxCell>
+    <mxCell id="assignment-read" parent="1" vertex="1" value="&lt;b&gt;Чтение назначений в карточке&lt;/b&gt;&lt;br&gt;Web → BFF → Core. Core сверяет доступ. До подключения находит назначения по операции, после подключения использует реестр участия.&lt;br&gt;В рабочих базах А и Б проверяется право просмотра. Карточка обновляет сохранённые назначения после операции." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+      <mxGeometry as="geometry" x="24" y="898" width="1382" height="82" />
     </mxCell>
   </root>
 </mxGraphModel></diagram></mxfile>

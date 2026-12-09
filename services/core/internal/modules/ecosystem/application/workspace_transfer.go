@@ -18,6 +18,7 @@ type TransferState string
 
 const (
 	TransferAwaitingInvitation TransferState = "awaiting_invitation"
+	TransferAwaitingAccount    TransferState = "awaiting_account"
 	TransferTargetAssigned     TransferState = "target_assigned"
 	TransferCompleted          TransferState = "completed"
 )

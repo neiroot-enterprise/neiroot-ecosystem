@@ -76,6 +76,18 @@ func (r WorkspaceEmployees) List(ctx context.Context, tenant, search string, lim
 	return items, total, rows.Err()
 }
 
+func (r WorkspaceEmployees) DirectoryCards(ctx context.Context, tenant, employee string) ([]domain.Employee, error) {
+	rows, err := r.DB.Q(ctx).Query(ctx, "SELECT "+workspaceEmployeeColumns+`
+		FROM ecosystem.employees WHERE tenant_id=$1 AND access_state IS NOT NULL
+		AND id=coalesce(nullif($2,'')::uuid,id)`, tenant, employee)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Employee, error) {
+		return scanWorkspaceEmployee(row)
+	})
+}
+
 func (r WorkspaceEmployees) Link(ctx context.Context, tenant, id, _, state string) error {
 	_, err := r.DB.Q(ctx).Exec(ctx, `UPDATE ecosystem.employees SET access_state=$3
 		WHERE tenant_id=$1 AND id=$2 AND ($3<>'error' OR access_state<>'active')`, tenant, id, state)
