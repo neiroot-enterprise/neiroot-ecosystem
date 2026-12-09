@@ -87,6 +87,7 @@ import { EmployeeTooltip } from "./employee-tooltip";
 import { EmployeePersonalData } from "./employee-personal-data";
 import { EmployeeRolePicker } from "./employee-role-picker";
 import { EmployeeAssignments } from "./EmployeeAssignments";
+import { refreshEmployeeAssignmentViews } from "./employee-assignment-queries";
 import { EmployeeConfirmationSheet } from "./employee-confirmation-sheet";
 import { EmployeeCardButton, employeeCardButtonSize } from "./employee-card-ui";
 
@@ -744,7 +745,8 @@ export function CreateEmployee({
     onSuccess: async (data) => {
       form.reset();
       onDirty(false);
-      await Promise.all([
+      if (tenant.version === "v2") await refreshEmployeeAssignmentViews(client, tenant.id);
+      else await Promise.all([
         client.invalidateQueries({ queryKey: ["employees", tenant.id] }),
         client.invalidateQueries({ queryKey: ["employees", "directory"] }),
       ]);

@@ -16,9 +16,10 @@
 
   .employee-assignment-empty {
     position: relative;
-    height: 1.5rem;
+    min-height: 1.5rem;
     margin-top: 0.25rem;
     margin-inline-start: 0.625rem;
+    padding-inline-start: calc(0.75rem + 1px);
   }
 
   .employee-assignment-node::before,

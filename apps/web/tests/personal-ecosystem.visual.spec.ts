@@ -135,6 +135,7 @@ test("the employee card returns to the list it was opened from", async ({ page }
     }));
     await page.route(`${apiPath}/${employee.id}`, route => route.fulfill({ json: employee }));
     await page.route(`${apiPath}/${employee.id}/assignments?*`, route => route.fulfill({ json: { items: [] } }));
+    await page.route(`${apiPath}/${employee.id}/assignments/other-enterprises`, route => route.fulfill({ json: { items: [] } }));
   }
 
   await page.emulateMedia({ colorScheme: "light" });

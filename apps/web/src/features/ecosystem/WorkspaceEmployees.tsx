@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/shared/ui/button";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { CreateEmployee, EmployeeCard, Employees } from "./Employees";
+import { refreshEmployeeAssignmentViews } from "./employee-assignment-queries";
 import { EmployeeConfirmationSheet } from "./employee-confirmation-sheet";
 import { employeeAPI, enterpriseEmployeesPage, type EmployeeScope } from "./employee-scope";
 
@@ -35,7 +36,7 @@ export function WorkspaceEmployees({ enterpriseId, employeeId, subject }: { ente
     return <div className={!employeeId ? "space-y-3 p-4" : "space-y-3"}><ErrorMessage error={access.error} /><Button variant="outline" onClick={() => void access.refetch()}>Повторить</Button></div>;
   }
   const { name, role, archived, employeeId: own } = access.data;
-  const tenant: EmployeeScope = { ...scope, name, role, archived };
+  const tenant: EmployeeScope = { ...scope, name, role, archived, subject };
   if (role === "user" && !employeeId && own) return <Navigate to={`${page}/${own}`} replace />;
   return (
     <>
@@ -77,8 +78,7 @@ function AssignOwner({ tenant }: { tenant: EmployeeScope }) {
     }),
     onSuccess: async () => {
       await Promise.all([
-        client.invalidateQueries({ queryKey: ["employees", tenant.id] }),
-        client.invalidateQueries({ queryKey: ["employees", "directory"] }),
+        refreshEmployeeAssignmentViews(client, tenant.id),
         client.invalidateQueries({ queryKey: ["employee-access"] }),
       ]);
       setOpen(false);

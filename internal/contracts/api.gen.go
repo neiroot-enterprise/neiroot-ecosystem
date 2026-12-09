@@ -609,9 +609,11 @@ type EnterpriseAssignmentOperationInput struct {
 	KeepSource bool `json:"keepSource"`
 
 	// SourceDepartmentId Department ID, or empty for an enterprise-level source assignment.
-	SourceDepartmentId string             `json:"sourceDepartmentId"`
-	TargetDepartmentId openapi_types.UUID `json:"targetDepartmentId"`
-	TargetEnterpriseId openapi_types.UUID `json:"targetEnterpriseId"`
+	SourceDepartmentId string `json:"sourceDepartmentId"`
+
+	// TargetDepartmentId Null adds a direct enterprise assignment when keepSource is true. Transfers require a department.
+	TargetDepartmentId *openapi_types.UUID `json:"targetDepartmentId"`
+	TargetEnterpriseId openapi_types.UUID  `json:"targetEnterpriseId"`
 }
 
 // EnterpriseAssignmentOperationResult defines model for EnterpriseAssignmentOperationResult.
@@ -748,6 +750,19 @@ type OrganizationInput struct {
 type OrganizationUpdate struct {
 	INN  *string `json:"inn,omitempty"`
 	Name *string `json:"name,omitempty"`
+}
+
+// OtherEnterpriseEmployeeAssignmentList defines model for OtherEnterpriseEmployeeAssignmentList.
+type OtherEnterpriseEmployeeAssignmentList struct {
+	Items []OtherEnterpriseEmployeeAssignments `json:"items"`
+}
+
+// OtherEnterpriseEmployeeAssignments defines model for OtherEnterpriseEmployeeAssignments.
+type OtherEnterpriseEmployeeAssignments struct {
+	Archived       bool                           `json:"archived"`
+	Assignments    []EnterpriseEmployeeAssignment `json:"assignments"`
+	EnterpriseId   openapi_types.UUID             `json:"enterpriseId"`
+	EnterpriseName string                         `json:"enterpriseName"`
 }
 
 // PersonalEcosystem defines model for PersonalEcosystem.

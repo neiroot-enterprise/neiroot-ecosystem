@@ -23,10 +23,20 @@ func (h employeeWorkspaceHTTP) assignmentOperation(w http.ResponseWriter, r *htt
 		return nil, err
 	}
 	id := r.Header.Get("Idempotency-Key")
-	for _, value := range []string{id, input.TargetEnterpriseId.String(), input.TargetDepartmentId.String()} {
+	for _, value := range []string{id, input.TargetEnterpriseId.String()} {
 		if id, err := uuid.Parse(value); err != nil || id == uuid.Nil {
-			return nil, platform.Fail(422, "invalid_assignment_operation", "Укажите предприятие, отдел и ключ операции.")
+			return nil, platform.Fail(422, "invalid_assignment_operation", "Укажите предприятие и ключ операции.")
 		}
+	}
+	department := ""
+	if input.TargetDepartmentId != nil {
+		if *input.TargetDepartmentId == uuid.Nil {
+			return nil, platform.Fail(422, "invalid_assignment_operation", "Выберите действующий отдел.")
+		}
+		department = input.TargetDepartmentId.String()
+	}
+	if department == "" && !input.KeepSource {
+		return nil, platform.Fail(422, "invalid_assignment_operation", "Выберите отдел для перевода.")
 	}
 	if input.SourceDepartmentId != "" {
 		if _, err := uuid.Parse(input.SourceDepartmentId); err != nil {
@@ -37,7 +47,7 @@ func (h employeeWorkspaceHTTP) assignmentOperation(w http.ResponseWriter, r *htt
 		return nil, platform.Fail(422, "same_enterprise", "Выберите другое предприятие.")
 	}
 	transfer := app.Transfer{ID: id, KeepSource: input.KeepSource, SourceEnterprise: source.tenant, SourceEmployee: source.employee,
-		SourceDepartment: input.SourceDepartmentId, TargetEnterprise: input.TargetEnterpriseId.String(), TargetDepartment: input.TargetDepartmentId.String()}
+		SourceDepartment: input.SourceDepartmentId, TargetEnterprise: input.TargetEnterpriseId.String(), TargetDepartment: department}
 	return h.advanceAssignmentOperation(r.Context(), source, source.actor.Subject, transfer)
 }
 
@@ -163,16 +173,14 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 		if err != nil {
 			return err
 		}
-		department, err := uuid.Parse(transfer.TargetDepartment)
-		if err != nil {
-			return err
-		}
-		archived, err := dst.repo.DepartmentArchived(ctx, dst.tenant, department.String())
-		if err != nil {
-			return err
-		}
-		if archived {
-			return platform.Fail(409, "department_archived", "Нельзя выбрать архивный отдел.")
+		if transfer.TargetDepartment != "" {
+			archived, err := dst.repo.DepartmentArchived(ctx, dst.tenant, transfer.TargetDepartment)
+			if err != nil {
+				return err
+			}
+			if archived {
+				return platform.Fail(409, "department_archived", "Нельзя выбрать архивный отдел.")
+			}
 		}
 		switch grants[op.Employee].Subject {
 		case "":
@@ -189,10 +197,10 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 			if err != nil {
 				return err
 			}
-			if hasTransferSource(items, department.String()) {
-				return platform.Fail(409, "assignment_exists", "У сотрудника уже есть назначение в выбранном отделе.")
+			if hasTargetAssignment(items, transfer.TargetDepartment) {
+				return platform.Fail(409, "assignment_exists", "У сотрудника уже есть выбранное назначение.")
 			}
-			if err := dst.repo.Assign(ctx, dst.tenant, op.Employee, department.String(), true); err != nil {
+			if err := dst.repo.Assign(ctx, dst.tenant, op.Employee, transfer.TargetDepartment, true); err != nil {
 				return err
 			}
 			state = app.TransferTargetAssigned
@@ -206,6 +214,15 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 		return dst.repo.SaveAssignmentOperation(ctx, dst.tenant, op)
 	})
 	return state, err
+}
+
+func hasTargetAssignment(items contracts.EnterpriseEmployeeAssignmentList, department string) bool {
+	for _, item := range items.Items {
+		if item.DepartmentID == nil && department == "" || item.DepartmentID != nil && item.DepartmentID.String() == department {
+			return true
+		}
+	}
+	return false
 }
 
 func hasTransferSource(items contracts.EnterpriseEmployeeAssignmentList, department string) bool {

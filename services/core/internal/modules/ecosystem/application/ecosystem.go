@@ -97,6 +97,10 @@ func (s *Service) Get(ctx context.Context, subject, tenant, id string) (Employee
 	return result, err
 }
 func (s *Service) Create(ctx context.Context, subject, tenant, key string, input Input) (Result, error) {
+	return s.create(ctx, subject, tenant, key, input, nil)
+}
+
+func (s *Service) create(ctx context.Context, subject, tenant, key string, input Input, onCreate func(context.Context, domain.Employee) error) (Result, error) {
 	var result Result
 	if len(key) < 16 || len(key) > 100 {
 		return result, platform.Fail(400, "idempotency_required", "Необходим ключ повторной отправки.")
@@ -158,6 +162,11 @@ func (s *Service) Create(ctx context.Context, subject, tenant, key string, input
 		}
 		if err = s.Access.EnsureGrant(ctx, tenant, e.ID, e.Email, string(input.Role)); err != nil {
 			return err
+		}
+		if onCreate != nil {
+			if err := onCreate(ctx, e); err != nil {
+				return err
+			}
 		}
 		if input.Mode == "invite" {
 			token, err := s.Access.Issue(ctx, tenant, e.ID)

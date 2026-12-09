@@ -899,7 +899,7 @@ export interface paths {
         put?: never;
         /**
          * Create an enterprise employee
-         * @description Enterprise owner or administrator. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.
+         * @description Enterprise owner or administrator. Creates the card with a direct enterprise assignment. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.
          */
         post: operations["createEnterpriseEmployeeV2"];
         delete?: never;
@@ -1078,6 +1078,26 @@ export interface paths {
          * @description Enterprise owner or administrator. Only assignments in the enterprise from the path may change. The change is atomic and does not change the employee role.
          */
         patch: operations["updateEnterpriseEmployeeAssignmentsV2"];
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/assignments/other-enterprises": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read authorized assignments in other enterprises
+         * @description Reads assignments for the same linked account in other enterprises. The caller must be allowed to read the employee card in each enterprise.
+         */
+        get: operations["listOtherEnterpriseEmployeeAssignmentsV2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/assignment-operations": {
@@ -1351,8 +1371,11 @@ export interface components {
         EnterpriseAssignmentOperationInput: {
             /** Format: uuid */
             targetEnterpriseId: string;
-            /** Format: uuid */
-            targetDepartmentId: string;
+            /**
+             * Format: uuid
+             * @description Null adds a direct enterprise assignment when keepSource is true. Transfers require a department.
+             */
+            targetDepartmentId: string | null;
             /** @description Department ID, or empty for an enterprise-level source assignment. */
             sourceDepartmentId: string;
             keepSource: boolean;
@@ -1622,6 +1645,16 @@ export interface components {
         };
         EnterpriseEmployeeAssignmentList: {
             items: components["schemas"]["EnterpriseEmployeeAssignment"][];
+        };
+        OtherEnterpriseEmployeeAssignments: {
+            /** Format: uuid */
+            enterpriseId: string;
+            enterpriseName: string;
+            archived: boolean;
+            assignments: components["schemas"]["EnterpriseEmployeeAssignment"][];
+        };
+        OtherEnterpriseEmployeeAssignmentList: {
+            items: components["schemas"]["OtherEnterpriseEmployeeAssignments"][];
         };
         /** @description Apply both sets atomically. Adding a department ensures the enterprise assignment exists. Removing the enterprise removes its department assignments. */
         UpdateEnterpriseEmployeeAssignmentsInput: {
@@ -7611,6 +7644,34 @@ export interface operations {
             404: components["responses"]["EnterpriseEmployeeOperationError"];
             409: components["responses"]["EnterpriseEmployeeOperationError"];
             422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    listOtherEnterpriseEmployeeAssignmentsV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OtherEnterpriseEmployeeAssignmentList"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
             503: components["responses"]["EnterpriseEmployeeOperationError"];
         };
     };

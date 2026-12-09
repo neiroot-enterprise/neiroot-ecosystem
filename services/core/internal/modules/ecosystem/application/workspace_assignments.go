@@ -6,6 +6,7 @@ import (
 	"neiroot/internal/contracts"
 	"neiroot/internal/platform"
 	"neiroot/internal/security"
+	"neiroot/services/core/internal/modules/ecosystem/domain"
 )
 
 type WorkspaceAssignmentRepository interface {
@@ -20,6 +21,14 @@ type WorkspaceAssignments struct {
 	Tx           Transactions
 	Employees    *Service
 	RevokeAccess func(context.Context, string, string) error
+}
+
+// CreateEmployee assigns a card created directly in this enterprise. Cards
+// prepared for an inter-enterprise operation are assigned after acceptance.
+func (s WorkspaceAssignments) CreateEmployee(ctx context.Context, actor, tenant, key string, input Input) (Result, error) {
+	return s.Employees.create(ctx, actor, tenant, key, input, func(ctx context.Context, employee domain.Employee) error {
+		return s.Repo.Assign(ctx, employee.TenantID, employee.ID, "", true)
+	})
 }
 
 func (s WorkspaceAssignments) Read(ctx context.Context, tenant, actor, employee, status string) (contracts.EnterpriseEmployeeAssignmentList, error) {

@@ -235,7 +235,7 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			if err := platform.Decode(w, r, &input); err != nil {
 				return nil, err
 			}
-			return s.employees.Create(r.Context(), s.actor.Subject, s.tenant, r.Header.Get("Idempotency-Key"), input)
+			return s.assignments.CreateEmployee(r.Context(), s.actor.Subject, s.tenant, r.Header.Get("Idempotency-Key"), input)
 		}))
 		r.Get(employeePath, h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.employees.Get(r.Context(), s.actor.Subject, s.tenant, s.employee)
@@ -277,6 +277,7 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 		r.Get(employeePath+"/assignments", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.assignments.Read(r.Context(), s.tenant, s.actor.Subject, s.employee, r.URL.Query().Get("status"))
 		}))
+		r.Get(employeePath+"/assignments/other-enterprises", h.action(200, false, false, h.otherEnterpriseAssignments))
 		r.Patch(employeePath+"/assignments", h.action(204, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var input struct {
 				Add    []departmentTarget `json:"add"`

@@ -1,14 +1,14 @@
-<mxfile host="app.diagrams.net"><diagram name="Перевод между предприятиями" id="assignment-transfer"><mxGraphModel background="#182331" page="1" pageScale="1" pageWidth="1430" pageHeight="780" adaptiveColors="none">
+<mxfile host="app.diagrams.net"><diagram name="Перевод между предприятиями" id="assignment-transfer"><mxGraphModel background="#182331" page="1" pageScale="1" pageWidth="1430" pageHeight="896" adaptiveColors="none">
   <root>
     <mxCell id="0" />
     <mxCell id="1" parent="0" />
     <mxCell id="canvas" parent="1" vertex="1" value="" style="fillColor=#182331;strokeColor=none;">
-      <mxGeometry as="geometry" x="0" y="0" width="1430" height="780" />
+      <mxGeometry as="geometry" x="0" y="0" width="1430" height="896" />
     </mxCell>
     <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Ядро (Core) · перевод между предприятиями" style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;fontSize=28;fontStyle=1;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="24" y="16" width="1382" height="45" />
     </mxCell>
-    <mxCell id="purpose" parent="1" vertex="1" value="Функциональное назначение — добавить назначение в Б или перевести сотрудника с завершением выбранного назначения в А." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+    <mxCell id="purpose" parent="1" vertex="1" value="Функциональное назначение — добавить назначение в предприятие Б с отделом или без него либо перевести сотрудника в отдел Б." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
       <mxGeometry as="geometry" x="24" y="64" width="1382" height="35" />
     </mxCell>
     <mxCell id="tech" parent="1" vertex="1" value="Техническая реализация — Web через BFF, Core координирует отдельные транзакции А и Б. Ключ операции сохраняется в рабочих базах." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
@@ -104,7 +104,7 @@
         <mxPoint as="targetPoint" x="1240" y="666" />
       </mxGeometry>
     </mxCell>
-    <mxCell id="notes" parent="1" vertex="1" value="Повтор с тем же ключом использует сохранённое состояние. Занятый отдел в Б отклоняет новый перевод. Для добавления назначение в А сохраняется." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+    <mxCell id="notes" parent="1" vertex="1" value="Повтор с тем же ключом использует сохранённое состояние. Повторное целевое назначение конфликтует. При добавлении назначение в А сохраняется." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
       <mxGeometry as="geometry" x="24" y="735" width="1382" height="35" />
     </mxCell>
     <mxCell id="request-label" parent="1" vertex="1" value="Меню «Действия» · подтвердить операцию" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
@@ -113,7 +113,7 @@
     <mxCell id="source-label" parent="1" vertex="1" value="Проверить карточку и права · сохранить ключ" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="257" width="348" height="39" />
     </mxCell>
-    <mxCell id="target-label" parent="1" vertex="1" value="Проверить права и отдел · найти карточку по аккаунту" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+    <mxCell id="target-label" parent="1" vertex="1" value="Проверить права и отдел, если указан · найти карточку по аккаунту" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="305" width="713" height="39" />
     </mxCell>
     <mxCell id="invite-label" parent="1" vertex="1" value="Если аккаунт ещё не подключён · создать приглашение и сохранить ожидание" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
@@ -133,6 +133,9 @@
     </mxCell>
     <mxCell id="complete-label" parent="1" vertex="1" value="Отметить операцию завершённой" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="622" width="713" height="39" />
+    </mxCell>
+    <mxCell id="assignment-read" parent="1" vertex="1" value="&lt;b&gt;Чтение назначений в карточке&lt;/b&gt;&lt;br&gt;Web → BFF → Core. Core сверяет доступ к исходной карточке и находит предприятия связанного аккаунта в реестре.&lt;br&gt;В рабочих базах А и Б проверяется право просмотра. Карточка обновляет сохранённые назначения после операции." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+      <mxGeometry as="geometry" x="24" y="790" width="1382" height="82" />
     </mxCell>
   </root>
 </mxGraphModel></diagram></mxfile>

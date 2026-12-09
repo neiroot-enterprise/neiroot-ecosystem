@@ -1,6 +1,6 @@
 import type { Tenant } from "@/shared/api/client";
 
-export type EmployeeScope = Tenant & { version?: "v2"; archived?: boolean };
+export type EmployeeScope = Tenant & { version?: "v2"; archived?: boolean; subject?: string };
 
 export function employeeAPI(scope: Pick<EmployeeScope, "id" | "version">) {
   return scope.version === "v2"

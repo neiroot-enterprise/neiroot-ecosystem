@@ -7195,7 +7195,7 @@
       "post": {
         "operationId": "createEnterpriseEmployeeV2",
         "summary": "Create an enterprise employee",
-        "description": "Enterprise owner or administrator. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.",
+        "description": "Enterprise owner or administrator. Creates the card with a direct enterprise assignment. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -7969,6 +7969,60 @@
             "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
           },
           "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/assignments/other-enterprises": {
+      "get": {
+        "operationId": "listOtherEnterpriseEmployeeAssignmentsV2",
+        "summary": "Read authorized assignments in other enterprises",
+        "description": "Reads assignments for the same linked account in other enterprises. The caller must be allowed to read the employee card in each enterprise.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtherEnterpriseEmployeeAssignmentList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
             "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
           },
           "503": {
@@ -9330,7 +9384,9 @@
           },
           "targetDepartmentId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null adds a direct enterprise assignment when keepSource is true. Transfers require a department."
           },
           "sourceDepartmentId": {
             "type": "string",
@@ -10423,6 +10479,49 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/EnterpriseEmployeeAssignment"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "OtherEnterpriseEmployeeAssignments": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enterpriseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enterpriseName": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnterpriseEmployeeAssignment"
+            }
+          }
+        },
+        "required": [
+          "enterpriseId",
+          "enterpriseName",
+          "archived",
+          "assignments"
+        ]
+      },
+      "OtherEnterpriseEmployeeAssignmentList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtherEnterpriseEmployeeAssignments"
             }
           }
         },
