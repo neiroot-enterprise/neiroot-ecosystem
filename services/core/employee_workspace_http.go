@@ -83,7 +83,7 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 	}
 	settings.Employees = employees
 	return employeeSession{workspace: workspace, settings: settings, members: members, repo: repo, employees: employees,
-		assignments: ecosystemApp.WorkspaceAssignments{Repo: &repo, Tx: workspace.DB, Employees: employees},
+		assignments: ecosystemApp.WorkspaceAssignments{Repo: &repo, Tx: workspace.DB, Employees: employees, RevokeAccess: members.RevokeAssignmentAccess},
 		actor:       identity.Current(ctx), tenant: tenant}, nil
 }
 
@@ -273,10 +273,11 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			item, err := s.settings.Accept(r.Context(), s.actor, input.Token)
 			return contracts.PersonalEnterprise{Id: item.ID, Name: item.Name, Role: contracts.Role(item.Role)}, err
 		}))
+		r.Post(employeePath+"/assignment-operations", h.action(200, false, false, h.assignmentOperation))
 		r.Get(employeePath+"/assignments", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.assignments.Read(r.Context(), s.tenant, s.actor.Subject, s.employee, r.URL.Query().Get("status"))
 		}))
-		r.Patch(employeePath+"/assignments", h.action(204, false, false, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+		r.Patch(employeePath+"/assignments", h.action(204, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var input struct {
 				Add    []departmentTarget `json:"add"`
 				Remove []departmentTarget `json:"remove"`
@@ -371,6 +372,7 @@ func (h employeeWorkspaceHTTP) publishParticipations(ctx context.Context) {
 		}
 		repo := settingsPG.WorkspaceRepository{Repository: settingsPG.Repository{DB: workspace.DB}}
 		err = repo.PublishPending(ctx, id, h.workspaces.PublishParticipation)
+		h.resumeAssignmentOperations(ctx, id, ecosystemPG.WorkspaceEmployees{Repository: ecosystemPG.Repository{DB: workspace.DB}})
 		workspace.DB.Pool.Close()
 		if err != nil && ctx.Err() == nil {
 			slog.Warn("participation outbox postponed", "enterpriseId", id)

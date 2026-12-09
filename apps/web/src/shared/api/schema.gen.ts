@@ -1080,6 +1080,23 @@ export interface paths {
         patch: operations["updateEnterpriseEmployeeAssignmentsV2"];
         trace?: never;
     };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/assignment-operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add or transfer an employee assignment between enterprises */
+        post: operations["applyEnterpriseAssignmentOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/enterprises/{enterpriseId}/employees/owner/assignments": {
         parameters: {
             query?: never;
@@ -1331,6 +1348,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        EnterpriseAssignmentOperationInput: {
+            /** Format: uuid */
+            targetEnterpriseId: string;
+            /** Format: uuid */
+            targetDepartmentId: string;
+            /** @description Department ID, or empty for an enterprise-level source assignment. */
+            sourceDepartmentId: string;
+            keepSource: boolean;
+        };
+        EnterpriseAssignmentOperationResult: {
+            /** @enum {string} */
+            state: "awaiting_invitation" | "target_assigned" | "completed";
+            invitationUrl?: string;
+        };
         /** @enum {string} */
         Role: "owner" | "admin" | "user";
         Tenant: {
@@ -7581,6 +7612,70 @@ export interface operations {
             409: components["responses"]["EnterpriseEmployeeOperationError"];
             422: components["responses"]["EnterpriseEmployeeOperationError"];
             503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    applyEnterpriseAssignmentOperation: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                enterpriseId: string;
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterpriseAssignmentOperationInput"];
+            };
+        };
+        responses: {
+            /** @description Operation state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseAssignmentOperationResult"];
+                };
+            };
+            /** @description Insufficient permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Existing assignment or conflicting operation */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid operation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Workspace temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     assignEnterpriseOwnerV2: {

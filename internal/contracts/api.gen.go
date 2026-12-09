@@ -62,6 +62,27 @@ func (e CreateEmployeeInputMode) Valid() bool {
 	}
 }
 
+// Defines values for EnterpriseAssignmentOperationResultState.
+const (
+	AwaitingInvitation EnterpriseAssignmentOperationResultState = "awaiting_invitation"
+	Completed          EnterpriseAssignmentOperationResultState = "completed"
+	TargetAssigned     EnterpriseAssignmentOperationResultState = "target_assigned"
+)
+
+// Valid indicates whether the value is a known member of the EnterpriseAssignmentOperationResultState enum.
+func (e EnterpriseAssignmentOperationResultState) Valid() bool {
+	switch e {
+	case AwaitingInvitation:
+		return true
+	case Completed:
+		return true
+	case TargetAssigned:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GuestSessionAuthenticated.
 const (
 	False GuestSessionAuthenticated = false
@@ -583,6 +604,25 @@ type EmployeeList struct {
 	Total  int        `json:"total"`
 }
 
+// EnterpriseAssignmentOperationInput defines model for EnterpriseAssignmentOperationInput.
+type EnterpriseAssignmentOperationInput struct {
+	KeepSource bool `json:"keepSource"`
+
+	// SourceDepartmentId Department ID, or empty for an enterprise-level source assignment.
+	SourceDepartmentId string             `json:"sourceDepartmentId"`
+	TargetDepartmentId openapi_types.UUID `json:"targetDepartmentId"`
+	TargetEnterpriseId openapi_types.UUID `json:"targetEnterpriseId"`
+}
+
+// EnterpriseAssignmentOperationResult defines model for EnterpriseAssignmentOperationResult.
+type EnterpriseAssignmentOperationResult struct {
+	InvitationUrl *string                                  `json:"invitationUrl,omitempty"`
+	State         EnterpriseAssignmentOperationResultState `json:"state"`
+}
+
+// EnterpriseAssignmentOperationResultState defines model for EnterpriseAssignmentOperationResult.State.
+type EnterpriseAssignmentOperationResultState string
+
 // EnterpriseEmployeeAccess defines model for EnterpriseEmployeeAccess.
 type EnterpriseEmployeeAccess struct {
 	Archived bool `json:"archived"`
@@ -958,6 +998,11 @@ type AssignEnterpriseOwnerV2Params struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
 }
 
+// ApplyEnterpriseAssignmentOperationParams defines parameters for ApplyEnterpriseAssignmentOperation.
+type ApplyEnterpriseAssignmentOperationParams struct {
+	IdempotencyKey openapi_types.UUID `json:"Idempotency-Key"`
+}
+
 // GetEnterpriseEmployeeAssignmentsV2Params defines parameters for GetEnterpriseEmployeeAssignmentsV2.
 type GetEnterpriseEmployeeAssignmentsV2Params struct {
 	Status *GetEnterpriseEmployeeAssignmentsV2ParamsStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -1149,6 +1194,9 @@ type CreateEnterpriseEmployeeV2JSONRequestBody = CreateEmployeeInput
 
 // AssignEnterpriseOwnerV2JSONRequestBody defines body for AssignEnterpriseOwnerV2 for application/json ContentType.
 type AssignEnterpriseOwnerV2JSONRequestBody = EnterpriseEmployeeAssignmentReference
+
+// ApplyEnterpriseAssignmentOperationJSONRequestBody defines body for ApplyEnterpriseAssignmentOperation for application/json ContentType.
+type ApplyEnterpriseAssignmentOperationJSONRequestBody = EnterpriseAssignmentOperationInput
 
 // UpdateEnterpriseEmployeeAssignmentsV2JSONRequestBody defines body for UpdateEnterpriseEmployeeAssignmentsV2 for application/json ContentType.
 type UpdateEnterpriseEmployeeAssignmentsV2JSONRequestBody = UpdateEnterpriseEmployeeAssignmentsInput
