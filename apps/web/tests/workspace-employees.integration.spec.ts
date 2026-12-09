@@ -364,19 +364,29 @@ test("employees join an isolated enterprise using both identity flows", async ({
       await openAdd(targetId);
       await expect(add).toBeEnabled();
       await expect(dialog.getByRole("combobox", { name: "Отдел", exact: true })).toHaveValue("");
+      const saved = owner.waitForResponse(response => new URL(response.url()).pathname ===
+        assignmentsPath.replace(/\/assignments$/, "/assignment-operations"));
       await add.press("Enter");
-      const link = dialog.getByRole("textbox", { name: "Ссылка-приглашение" });
-      await expect(link).toBeVisible();
-      await expect(ownerAssignments.getByRole("link", { name, exact: true })).toHaveCount(0);
-      await worker.goto(await link.inputValue());
-      await worker.getByRole("button", { name: "Принять приглашение" }).click();
-      await expect(worker).toHaveURL(base + "/ecosystem/structure");
-      await dialog.getByRole("button", { name: "Проверить состояние" }).click();
+      const operation = await saved;
+      expect(operation.status()).toBe(200);
+      expect(await operation.json()).toEqual({ state: "completed" });
+      const operationKey = (await operation.request().allHeaders())["idempotency-key"];
+      const replay = await request(owner, "POST", new URL(operation.url()).pathname, operation.request().postDataJSON(), operationKey);
+      expect(replay.status()).toBe(200);
+      expect(await replay.json()).toEqual({ state: "completed" });
+      await expect(dialog.getByRole("textbox", { name: "Ссылка-приглашение" })).toHaveCount(0);
       await expect(dialog.getByText("Назначение добавлено.", { exact: true })).toBeVisible();
       await owner.keyboard.press("Escape");
       await expect(owner.getByRole("dialog")).toBeHidden();
       await expect(ownerAssignments.getByRole("listitem").filter({ has: owner.getByRole("link", { name, exact: true }) }))
         .toContainText("Без привязки к отделу");
+      const access = await request(worker, "GET", `/api/v2/enterprises/${targetId}/employees/access`);
+      expect(access.status()).toBe(200);
+      const targetEmployee = (await access.json()).employeeId;
+      const targetAssignments = await request(worker, "GET", `/api/v2/enterprises/${targetId}/employees/${targetEmployee}/assignments`);
+      expect(await targetAssignments.json()).toEqual({
+        items: [{ departmentId: null, departmentName: "", archived: false }],
+      });
     };
     await addWithoutDepartment(b.id, "Мастерская Б");
     await owner.setViewportSize({ width: 390, height: 844 });
@@ -401,6 +411,10 @@ test("employees join an isolated enterprise using both identity flows", async ({
     const restrictedAssignments = await request(invited, "GET", assignmentsPath + "/other-enterprises");
     expect(restrictedAssignments.status()).toBe(200);
     expect(await restrictedAssignments.json()).toEqual({ items: [] });
+    const forbiddenAssignment = await request(invited, "POST", assignmentsPath.replace(/\/assignments$/, "/assignment-operations"), {
+      sourceDepartmentId: "", targetEnterpriseId: b.id, targetDepartmentId: foreign.id, keepSource: true,
+    }, randomUUID());
+    expect(forbiddenAssignment.status()).toBe(403);
   } finally {
     await Promise.all(contexts.map(context => context.close()));
   }

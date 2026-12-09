@@ -1109,7 +1109,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add or transfer an employee assignment between enterprises */
+        /**
+         * Add or transfer an employee assignment between enterprises
+         * @description Adding an assignment requires a connected account in the source enterprise and uses that account directly in the target enterprise. A transfer can wait for an invitation when the account is not yet connected to the target.
+         */
         post: operations["applyEnterpriseAssignmentOperation"];
         delete?: never;
         options?: never;

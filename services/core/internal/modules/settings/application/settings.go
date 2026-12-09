@@ -94,6 +94,46 @@ func (s *Service) Grants(ctx context.Context, tenant string, ids []string) (map[
 func (s *Service) Activate(ctx context.Context, tenant, employee, subject string) error {
 	return s.Repo.Activate(ctx, tenant, employee, subject)
 }
+
+// LinkAssignmentAccount completes a card already prepared by an assignment
+// operation. The caller has verified the account and card against that operation.
+func (s *Service) LinkAssignmentAccount(ctx context.Context, tenant, employee, subject string) error {
+	if err := s.Repo.LockGrant(ctx, tenant, employee); err != nil {
+		return err
+	}
+	grants, err := s.Repo.Grants(ctx, tenant, []string{employee})
+	if err != nil {
+		return err
+	}
+	grant := grants[employee]
+	if grant.Subject == subject {
+		return nil
+	}
+	if grant.Subject != "" || grant.Role != domain.User {
+		return platform.Fail(409, "target_account_changed", "Карточка назначения или её роль изменилась.")
+	}
+	invitation, err := s.Repo.CurrentInvitation(ctx, tenant, employee)
+	if err != nil {
+		return err
+	}
+	if invitation.Revoked {
+		return platform.Fail(409, "invitation_inactive", "Приглашение для этого назначения отменено.")
+	}
+	registration, err := s.Registrations.Registration(ctx, invitation)
+	if err != nil {
+		return err
+	}
+	if registration.OperationID != "" {
+		return platform.Fail(409, "invitation_registration_started", "Для этой карточки уже начата регистрация по приглашению.")
+	}
+	if err := s.Repo.Activate(ctx, tenant, employee, subject); err != nil {
+		return err
+	}
+	if err := s.Employees.Link(ctx, tenant, employee, subject); err != nil {
+		return err
+	}
+	return s.Repo.Revoke(ctx, tenant, employee)
+}
 func (s *Service) ListTenants(ctx context.Context, p security.Principal) ([]domain.Tenant, error) {
 	var items []domain.Tenant
 	err := s.Tx.Within(s.Tx.ForSubject(ctx, p.Subject), "", func(ctx context.Context) error {
