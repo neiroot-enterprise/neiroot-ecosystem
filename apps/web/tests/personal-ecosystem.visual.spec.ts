@@ -231,6 +231,7 @@ for (const mode of ["password", "invite"] as const) {
     await page.route(apiPath, route => {
       expect(route.request().method()).toBe("POST");
       expect(route.request().postDataJSON().mode).toBe(mode);
+      expect(route.request().postDataJSON().phone).toBe(employee.phone);
       if (++attempts === 1) {
         return route.fulfill({ status: 503, json: { message: "Не удалось создать сотрудника." } });
       }
@@ -248,13 +249,39 @@ for (const mode of ["password", "invite"] as const) {
     const surname = page.getByLabel("Фамилия *", { exact: true });
     await surname.fill(employee.lastName);
     await page.getByLabel("Имя *", { exact: true }).fill(employee.firstName);
-    await page.getByLabel("Телефон *", { exact: true }).fill(employee.phone);
+    const phone = page.getByLabel("Телефон *", { exact: true });
+    await phone.fill(employee.phone.slice(0, -1));
+    await phone.press("Tab");
+    await expect(phone).toHaveAttribute("aria-invalid", "true");
+    await phone.press("1");
+    await expect(phone).toHaveAttribute("aria-invalid", "false");
+    await phone.press("Backspace");
+    await expect(phone).toHaveAttribute("aria-invalid", "true");
     await page.getByLabel("Email *", { exact: true }).fill(employee.email);
     if (mode === "password") {
       await page.getByText("Задать пароль", { exact: true }).click();
       await page.getByLabel("Пароль *", { exact: true }).fill("SyntheticPassword-42");
     }
     const submit = page.getByRole("button", { name: "Создать сотрудника" });
+    const hint = page.getByText("Формат номера: +7 (999) 000-00-00", { exact: true });
+    await submit.press("Enter");
+    await expect(phone).toHaveAttribute("aria-invalid", "true");
+    await expect(hint).toBeVisible();
+    await phone.fill("");
+    await phone.pressSequentially("99900000");
+    await expect(phone).toHaveAttribute("aria-invalid", "true");
+    await phone.press("0");
+    await expect(hint).toBeVisible();
+    await phone.press("1");
+    await expect(phone).toHaveAttribute("aria-invalid", "false");
+    await expect(hint).toHaveCount(0);
+    await phone.press("Backspace");
+    await expect(phone).toHaveAttribute("aria-invalid", "true");
+    await expect(hint).toBeVisible();
+    expect(attempts).toBe(0);
+    await phone.fill(employee.phone);
+    await expect(phone).toHaveAttribute("aria-invalid", "false");
+
     const warning = page.getByRole("alertdialog", { name: "Есть несохранённые данные" });
     await submit.press("Enter");
     await expect(page.getByText("Не удалось создать сотрудника.")).toBeVisible();

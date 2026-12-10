@@ -659,7 +659,7 @@ const employeeSchema = z
     phone: z
       .string()
       .transform(normalizePhone)
-      .pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, "Например +79990000000")),
+      .pipe(z.string().regex(/^\+7\d{10}$/, "Формат номера: +7 (999) 000-00-00")),
     email: z.string().trim().email("Укажите корректный email").max(254),
     role: z.enum(["user", "admin"]),
     mode: z.enum(["invite", "password"]),
@@ -909,20 +909,20 @@ export function CreateEmployee({
                   aria-invalid={!!errors.phone}
                   {...form.register("phone", {
                     onChange: (event) => {
-                      if (
-                        !(
-                          event.nativeEvent as InputEvent
-                        ).inputType?.startsWith("delete")
-                      )
-                        form.setValue(
-                          "phone",
-                          formatEmployeePhoneInput(event.target.value),
-                          { shouldDirty: true },
-                        );
+                      const deleting = (event.nativeEvent as InputEvent).inputType?.startsWith("delete");
+                      if (!deleting) {
+                        form.setValue("phone", formatEmployeePhoneInput(event.target.value), {
+                          shouldDirty: true,
+                        });
+                      }
+                      if (form.getFieldState("phone").isTouched || form.formState.isSubmitted) {
+                        void form.trigger("phone");
+                      }
                     },
                     onBlur: (event) =>
                       form.setValue("phone", formatEmployeePhoneInput(event.target.value), {
-                        shouldValidate: true,
+                        // При отправке проверяем всю форму сразу, чтобы подсказка не сдвинула кнопку во время клика.
+                        shouldValidate: !(event.relatedTarget instanceof HTMLButtonElement && event.relatedTarget.type === "submit"),
                         shouldDirty: true,
                       }),
                   })}
