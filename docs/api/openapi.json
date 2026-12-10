@@ -3,6 +3,7 @@
   "info": {
     "title": "Neiroot Ecosystem stage one",
     "version": "1.1.0",
+    "x-employment-design": "Stage 2 draft overrides in x-employment-paths are not live. See employee-access-design.md.",
     "description": "Browser requests use a server session and X-CSRF-Token for mutations. Core receives a verified Bearer token independently and checks tenant membership. Public invitation tokens are capability secrets; never log them. Email confirmation and mail delivery are deferred. Identity creation password is required only in password mode. Owner is never assignable by employee creation."
   },
   "servers": [
@@ -1405,17 +1406,96 @@
         "operationId": "refreshInvitationLink",
         "description": "Owner/admin, Origin and CSRF required. Return the same pending link until expiry; rotate an expired pending link atomically for seven days. Never recreate revoked, accepted or missing invitations. Concurrent calls return one current link.",
         "parameters": [
-          {"name": "tenantId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
-          {"name": "employeeId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
         ],
         "responses": {
-          "200": {"description": "Current invitation", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/InvitationLink"}}}},
-          "401": {"description": "Request failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}}}},
-          "403": {"description": "Request failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}}}},
-          "404": {"description": "Request failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}}}},
-          "409": {"description": "Request failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}}}},
-          "410": {"description": "Request failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}}}},
-          "503": {"description": "Request failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/APIError"}}}}
+          "200": {
+            "description": "Current invitation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationLink"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -6547,7 +6627,10 @@
             "headers": {
               "X-Neiroot-Session-Remaining-Ms": {
                 "description": "Remaining server session lifetime in milliseconds. Zero requests a new sign-in. Absent for a new guest or after explicit logout.",
-                "schema": { "type": "integer", "minimum": 0 }
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             },
             "content": {
@@ -6655,20 +6738,93 @@
         "operationId": "listEmployeeDirectory",
         "summary": "Общий список сотрудников доступных предприятий",
         "parameters": [
-          { "name": "enterpriseId", "in": "query", "schema": { "type": "string", "format": "uuid" } },
-          { "name": "search", "in": "query", "schema": { "type": "string" } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 25 } },
-          { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "maximum": 1000000, "default": 0 } }
+          {
+            "name": "enterpriseId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000,
+              "default": 0
+            }
+          }
         ],
         "responses": {
           "200": {
             "description": "Одна строка на человека, только доступные предприятия",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EmployeeDirectoryPage" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeDirectoryPage"
+                }
+              }
+            }
           },
-          "400": { "description": "Invalid filter or pagination", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIError" } } } },
-          "401": { "description": "Authentication required", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIError" } } } },
-          "403": { "description": "Onboarding required", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIError" } } } },
-          "503": { "description": "Registry or workspace unavailable", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIError" } } } }
+          "400": {
+            "description": "Invalid filter or pagination",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Onboarding required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registry or workspace unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -9390,6 +9546,2774 @@
       }
     }
   },
+  "x-employment-paths": {
+    "/api/v2/me/employees": {
+      "get": {
+        "operationId": "workGetMeEmployees",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkQueryenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerylimit"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQueryoffset"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerysearch"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerydepartmentId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerypositionId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerystatus"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkDirectoryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "description": "Match department and position on one visible assignment. For dismissed employees include accessible history. Count distinct people before pagination."
+      }
+    },
+    "/api/v2/me/employees/filter-options": {
+      "get": {
+        "operationId": "workGetMeEmployeesFilterOptions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkQueryenterpriseId"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/WorkFilter"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkFilterOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees": {
+      "get": {
+        "operationId": "workGetEnterprisesEnterpriseidEmployees",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerylimit"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQueryoffset"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerysearch"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerydepartmentId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerypositionId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerystatus"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkDirectoryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "description": "Match department and position on one visible assignment. For dismissed employees include accessible history. Count distinct people before pagination."
+      },
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidEmployees",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCreated"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Persisted operation, read its state before reporting completion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOperation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/filter-options": {
+      "get": {
+        "operationId": "workGetEnterprisesEnterpriseidEmployeesFilterOptions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/WorkFilter"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkFilterOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/me/employment-history": {
+      "get": {
+        "operationId": "workGetMeEmploymentHistory",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkQuerylimit"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQueryoffset"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQueryenterpriseId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkHistoryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/me/profile": {
+      "get": {
+        "operationId": "workGetMeProfile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "workPatchMeProfile",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkProfileChange"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/access": {
+      "get": {
+        "operationId": "workGetEnterprisesEnterpriseidEmployeesAccess",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkContext"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/departments": {
+      "get": {
+        "operationId": "listEnterpriseEmployeeDepartmentsV2",
+        "summary": "List departments for employee assignments",
+        "description": "Enterprise owners and administrators can read the local department tree.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCatalogPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/contact-matches": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidEmployeesContactMatches",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkMatch"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkMatchQuery"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}": {
+      "get": {
+        "operationId": "workGetEnterprisesEnterpriseidEmployeesEmployeeid",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerylocalOnly"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCard"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "workPatchEnterprisesEnterpriseidEmployeesEmployeeid",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCorrected"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkCorrection"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/history": {
+      "get": {
+        "operationId": "workGetEnterprisesEnterpriseidEmployeesEmployeeidHistory",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerylimit"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQueryoffset"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkHistoryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/permissions": {
+      "get": {
+        "operationId": "workGetEnterprisesEnterpriseidEmployeesEmployeeidPermissions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkRight"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/role": {
+      "patch": {
+        "operationId": "workPatchEnterprisesEnterpriseidEmployeesEmployeeidRole",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Confirmed result"
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkRoleChange"
+              }
+            }
+          }
+        },
+        "description": "Only the enterprise owner may change the current period role."
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/rehire": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidEmployeesEmployeeidRehire",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkRehire"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/assignments": {
+      "get": {
+        "operationId": "workGetEnterprisesEnterpriseidEmployeesEmployeeidAssignments",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPlace"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "workPatchEnterprisesEnterpriseidEmployeesEmployeeidAssignments",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Confirmed result"
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkAssignmentChange"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/assignments/other-enterprises": {
+      "get": {
+        "operationId": "workGetEnterprisesEnterpriseidEmployeesEmployeeidAssignmentsOtherEnterprises",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkPlace"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/owner/assignments": {
+      "put": {
+        "operationId": "workPutEnterprisesEnterpriseidEmployeesOwnerAssignments",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPlace"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOwnerAssignments"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/assignment-operations": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidEmployeesEmployeeidAssignmentOperations",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOperation"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Persisted operation, read its state before reporting completion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOperation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkTransfer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/dismissals": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidEmployeesEmployeeidDismissals",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOperation"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Persisted operation, read its state before reporting completion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOperation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkDismiss"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employee-operations": {
+      "get": {
+        "operationId": "workGetEnterprisesEnterpriseidEmployeeOperations",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerylimit"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQueryoffset"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOperationPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employee-operations/{operationId}": {
+      "get": {
+        "operationId": "workGetEnterprisesEnterpriseidEmployeeOperationsOperationid",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathoperationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOperation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employee-operations/{operationId}/continue": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidEmployeeOperationsOperationidContinue",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathoperationId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOperation"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Persisted operation, read its state before reporting completion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOperation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkDecision"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employee-operations/{operationId}/confirm": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidEmployeeOperationsOperationidConfirm",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathoperationId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOperation"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Persisted operation, read its state before reporting completion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOperation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkDecision"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employee-operations/{operationId}/cancel": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidEmployeeOperationsOperationidCancel",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathoperationId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOperation"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Persisted operation, read its state before reporting completion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOperation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkDecision"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/positions": {
+      "get": {
+        "operationId": "workGetEnterprisesEnterpriseidPositions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerylimit"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQueryoffset"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerysearch"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "archived",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPositionPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      },
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidPositions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPosition"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkName"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/positions/{positionId}": {
+      "get": {
+        "operationId": "workGetEnterprisesEnterpriseidPositionsPositionid",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathpositionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPosition"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "workPatchEnterprisesEnterpriseidPositionsPositionid",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathpositionId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPosition"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkName"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/positions/{positionId}/archive": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidPositionsPositionidArchive",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathpositionId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPosition"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/positions/{positionId}/restore": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidPositionsPositionidRestore",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathpositionId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPosition"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/departments/{departmentId}/permissions": {
+      "get": {
+        "operationId": "workGetEnterprisesEnterpriseidDepartmentsDepartmentidPermissions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathdepartmentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPolicy"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      },
+      "put": {
+        "operationId": "workPutEnterprisesEnterpriseidDepartmentsDepartmentidPermissions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathdepartmentId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPolicy"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkPermissionChange"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/positions/{positionId}/permissions": {
+      "get": {
+        "operationId": "workGetEnterprisesEnterpriseidPositionsPositionidPermissions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathpositionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPolicy"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      },
+      "put": {
+        "operationId": "workPutEnterprisesEnterpriseidPositionsPositionidPermissions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathpositionId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPolicy"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkPermissionChange"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/permission-preview": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidPermissionPreview",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkPreviewInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/restore-preview": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidRestorePreview",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/restore": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidRestore",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Confirmed result"
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkEnterpriseRestore"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/departments/{departmentId}/restore-preview": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidDepartmentsDepartmentidRestorePreview",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathdepartmentId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/departments/{departmentId}/restore": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidDepartmentsDepartmentidRestore",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathdepartmentId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Confirmed result"
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkDepartmentRestore"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises": {
+      "get": {
+        "operationId": "listEnterprisesV2",
+        "description": "Enterprise v2 catalog operation. Requires completed personal onboarding.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "archived",
+                "all"
+              ],
+              "default": "active"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCatalogPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/me/organizations": {
+      "get": {
+        "operationId": "listOrganizationsV2",
+        "description": "Enterprise v2 catalog operation. Requires completed personal onboarding.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "archived",
+                "all"
+              ],
+              "default": "active"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCatalogPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/departments": {
+      "get": {
+        "operationId": "getDepartmentTreeV2",
+        "description": "Enterprise v2 catalog operation. Requires completed personal onboarding.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "archived",
+                "all"
+              ],
+              "default": "active"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCatalogPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/organizations": {
+      "get": {
+        "operationId": "listEnterpriseOrganizationsV2",
+        "description": "Enterprise v2 catalog operation. Requires completed personal onboarding.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "archived",
+                "all"
+              ],
+              "default": "active"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCatalogPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/me/organizations/{organizationId}/enterprises": {
+      "get": {
+        "operationId": "listOrganizationEnterpriseesV2",
+        "description": "Enterprise v2 catalog operation. Requires completed personal onboarding.",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "archived",
+                "all"
+              ],
+              "default": "active"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCatalogPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/CatalogOperationError"
+          }
+        }
+      }
+    }
+  },
   "components": {
     "schemas": {
       "EnterpriseAssignmentOperationInput": {
@@ -9622,30 +12546,60 @@
       },
       "EmployeeDirectoryEnterprise": {
         "type": "object",
-        "required": ["id", "name"],
+        "required": [
+          "id",
+          "name"
+        ],
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "name": { "type": "string" }
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
         }
       },
       "EmployeeDirectoryEntry": {
         "type": "object",
-        "required": ["employee", "cardEnterpriseId", "enterprises"],
+        "required": [
+          "employee",
+          "cardEnterpriseId",
+          "enterprises"
+        ],
         "properties": {
-          "employee": { "$ref": "#/components/schemas/Employee" },
-          "cardEnterpriseId": { "type": "string", "format": "uuid" },
+          "employee": {
+            "$ref": "#/components/schemas/Employee"
+          },
+          "cardEnterpriseId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "enterprises": {
             "type": "array",
-            "items": { "$ref": "#/components/schemas/EmployeeDirectoryEnterprise" }
+            "items": {
+              "$ref": "#/components/schemas/EmployeeDirectoryEnterprise"
+            }
           }
         }
       },
       "EmployeeDirectoryPage": {
         "type": "object",
-        "required": ["items", "total"],
+        "required": [
+          "items",
+          "total"
+        ],
         "properties": {
-          "items": { "type": "array", "items": { "$ref": "#/components/schemas/EmployeeDirectoryEntry" } },
-          "total": { "type": "integer", "minimum": 0 }
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeDirectoryEntry"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
         }
       },
       "EmployeeList": {
@@ -10645,6 +13599,1670 @@
           }
         }
       },
+      "WorkDisplayStatus": {
+        "type": "string",
+        "enum": [
+          "connected",
+          "pending",
+          "expired",
+          "revoked",
+          "error",
+          "suspended",
+          "dismissed"
+        ],
+        "x-enum-varnames": [
+          "WorkDisplayStatusConnected",
+          "WorkDisplayStatusPending",
+          "WorkDisplayStatusExpired",
+          "WorkDisplayStatusRevoked",
+          "WorkDisplayStatusError",
+          "WorkDisplayStatusSuspended",
+          "WorkDisplayStatusDismissed"
+        ]
+      },
+      "WorkFilter": {
+        "type": "string",
+        "enum": [
+          "working",
+          "connected",
+          "pending",
+          "expired",
+          "revoked",
+          "error",
+          "suspended",
+          "dismissed",
+          "all"
+        ],
+        "x-enum-varnames": [
+          "WorkFilterWorking",
+          "WorkFilterConnected",
+          "WorkFilterPending",
+          "WorkFilterExpired",
+          "WorkFilterRevoked",
+          "WorkFilterError",
+          "WorkFilterSuspended",
+          "WorkFilterDismissed",
+          "WorkFilterAll"
+        ]
+      },
+      "WorkPermission": {
+        "type": "string",
+        "enum": [
+          "hire",
+          "assign_enterprise",
+          "assign_branch",
+          "dismiss",
+          "edit_departments",
+          "move_departments"
+        ],
+        "x-enum-varnames": [
+          "WorkPermissionHire",
+          "WorkPermissionAssignEnterprise",
+          "WorkPermissionAssignBranch",
+          "WorkPermissionDismiss",
+          "WorkPermissionEditDepartments",
+          "WorkPermissionMoveDepartments"
+        ]
+      },
+      "WorkOption": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enterpriseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enterpriseId",
+          "id",
+          "name"
+        ]
+      },
+      "WorkContact": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "phone",
+              "email"
+            ],
+            "x-enum-varnames": [
+              "WorkContactKindPhone",
+              "WorkContactKindEmail"
+            ]
+          },
+          "value": {
+            "type": "string"
+          },
+          "forLogin": {
+            "type": "boolean"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "all",
+              "except",
+              "self"
+            ],
+            "x-enum-varnames": [
+              "WorkContactVisibilityAll",
+              "WorkContactVisibilityExcept",
+              "WorkContactVisibilitySelf"
+            ]
+          },
+          "excludedEnterpriseIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "value"
+        ]
+      },
+      "WorkProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "middleName": {
+            "type": "string"
+          },
+          "photoUrl": {
+            "type": "string"
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkContact"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "fullName"
+        ]
+      },
+      "WorkProfileChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "middleName": {
+            "type": "string"
+          },
+          "photoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "additionalContacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "phone",
+                    "email"
+                  ],
+                  "x-enum-varnames": [
+                    "WorkProfileChangeAdditionalcontactsKindPhone",
+                    "WorkProfileChangeAdditionalcontactsKindEmail"
+                  ]
+                },
+                "value": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            }
+          },
+          "visibility": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "contactId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "all",
+                    "except",
+                    "self"
+                  ],
+                  "x-enum-varnames": [
+                    "WorkProfileChangeVisibilityModeAll",
+                    "WorkProfileChangeVisibilityModeExcept",
+                    "WorkProfileChangeVisibilityModeSelf"
+                  ]
+                },
+                "excludedEnterpriseIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              },
+              "required": [
+                "contactId",
+                "mode"
+              ]
+            }
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "WorkPeriod": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "x-enum-varnames": [
+              "WorkPeriodStateOpen",
+              "WorkPeriodStateClosed"
+            ]
+          },
+          "dates": {
+            "$ref": "#/components/schemas/WorkDates"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ]
+      },
+      "WorkPlacement": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "departmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "positionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "minProperties": 1,
+        "description": "Department, position or both. An empty set of placements represents working without assignments."
+      },
+      "WorkAssignment": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "suspended",
+              "ended"
+            ],
+            "x-enum-varnames": [
+              "WorkAssignmentStateActive",
+              "WorkAssignmentStateSuspended",
+              "WorkAssignmentStateEnded"
+            ]
+          },
+          "department": {
+            "$ref": "#/components/schemas/WorkOption"
+          },
+          "position": {
+            "$ref": "#/components/schemas/WorkOption"
+          },
+          "successorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "dates": {
+            "$ref": "#/components/schemas/WorkDates"
+          }
+        },
+        "required": [
+          "id",
+          "periodId",
+          "state"
+        ]
+      },
+      "WorkScope": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enterpriseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "departmentId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "enterpriseId"
+        ]
+      },
+      "WorkSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "base",
+              "ownership",
+              "role",
+              "department",
+              "position",
+              "partner"
+            ],
+            "x-enum-varnames": [
+              "WorkSourceKindBase",
+              "WorkSourceKindOwnership",
+              "WorkSourceKindRole",
+              "WorkSourceKindDepartment",
+              "WorkSourceKindPosition",
+              "WorkSourceKindPartner"
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/WorkScope"
+          },
+          "objectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assignmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contractRevisionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "kind",
+          "scope"
+        ]
+      },
+      "WorkRight": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/WorkScope"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkSource"
+            }
+          }
+        },
+        "required": [
+          "action",
+          "scope",
+          "sources"
+        ]
+      },
+      "WorkPolicy": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPermission"
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "version",
+          "permissions"
+        ]
+      },
+      "WorkPreview": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "allowedActions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "consequences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkRight"
+            }
+          },
+          "blockedReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "version",
+          "allowedActions"
+        ]
+      },
+      "WorkContext": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enterpriseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "allowedActions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "enterpriseId",
+          "name",
+          "archived",
+          "allowedActions"
+        ]
+      },
+      "WorkPlace": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enterpriseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/WorkPeriod"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "invitationState": {
+            "type": "string"
+          },
+          "displayStatus": {
+            "$ref": "#/components/schemas/WorkDisplayStatus"
+          },
+          "workAccessSuspended": {
+            "type": "boolean"
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkAssignment"
+            }
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkContact"
+            }
+          },
+          "previouslyEmployed": {
+            "type": "boolean"
+          },
+          "allowedActions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "enterpriseId",
+          "employeeId",
+          "name",
+          "allowedActions"
+        ],
+        "description": "Fields are omitted when not visible in this enterprise. Never infer permissions from the role alone."
+      },
+      "WorkCard": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/WorkProfile"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPlace"
+            },
+            "minItems": 1
+          },
+          "cardEnterpriseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cardEmployeeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "profile",
+          "places"
+        ]
+      },
+      "WorkNameInterval": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assignmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "departmentName": {
+            "type": "string"
+          },
+          "positionName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "assignmentId",
+          "startedAt",
+          "endedAt"
+        ]
+      },
+      "WorkHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enterpriseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "period": {
+            "$ref": "#/components/schemas/WorkPeriod"
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkAssignment"
+            }
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkNameInterval"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true
+                },
+                "initiator": {
+                  "type": "string"
+                },
+                "completedBy": {
+                  "type": "string"
+                },
+                "operationId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            }
+          }
+        },
+        "required": [
+          "enterpriseId",
+          "period",
+          "assignments",
+          "names"
+        ]
+      },
+      "WorkDirectoryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkCard"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "categoryTotal": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "categoryTotal",
+          "limit",
+          "offset"
+        ],
+        "description": "Count unique visible people before pagination. total includes all filters; categoryTotal is before refinements."
+      },
+      "WorkHistoryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkHistory"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "categoryTotal": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "categoryTotal",
+          "limit",
+          "offset"
+        ]
+      },
+      "WorkFilterOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "statuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkFilter"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkOption"
+            }
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkOption"
+            }
+          },
+          "enterprises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkOption"
+            }
+          }
+        },
+        "required": [
+          "statuses",
+          "departments",
+          "positions"
+        ]
+      },
+      "WorkOperation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "add",
+              "transfer",
+              "dismissal",
+              "create"
+            ],
+            "x-enum-varnames": [
+              "WorkOperationKindAdd",
+              "WorkOperationKindTransfer",
+              "WorkOperationKindDismissal",
+              "WorkOperationKindCreate"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "target_assigned",
+              "awaiting_reconciliation",
+              "awaiting_decision",
+              "completed",
+              "stopped",
+              "cancelled"
+            ],
+            "x-enum-varnames": [
+              "WorkOperationStatePending",
+              "WorkOperationStateTargetAssigned",
+              "WorkOperationStateAwaitingReconciliation",
+              "WorkOperationStateAwaitingDecision",
+              "WorkOperationStateCompleted",
+              "WorkOperationStateStopped",
+              "WorkOperationStateCancelled"
+            ]
+          },
+          "allowedActions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "workAccessSuspended": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enterpriseId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "employeeId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "periodId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "state": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "enterpriseId"
+              ]
+            }
+          }
+        },
+        "required": [
+          "operationId",
+          "kind",
+          "version",
+          "state",
+          "allowedActions"
+        ],
+        "description": "Read the state even after a successful HTTP response. Pending operations are not completed."
+      },
+      "WorkError": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "x-go-name": "RequestID"
+          },
+          "field": {
+            "type": "string"
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "requestId"
+        ]
+      },
+      "WorkDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "WorkDismiss": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "periodId"
+        ]
+      },
+      "WorkCreated": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/WorkCard"
+          },
+          "invitationUrl": {
+            "type": "string"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/WorkOperation"
+          }
+        },
+        "required": [
+          "card"
+        ]
+      },
+      "WorkRehire": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "previousPeriodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "placements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPlacement"
+            }
+          }
+        },
+        "required": [
+          "previousPeriodId"
+        ]
+      },
+      "WorkAssignmentChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "add": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPlacement"
+            },
+            "minItems": 1
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "replace": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "assignmentId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "target": {
+                  "$ref": "#/components/schemas/WorkPlacement"
+                }
+              },
+              "required": [
+                "assignmentId",
+                "target"
+              ]
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "periodId"
+        ],
+        "minProperties": 2,
+        "description": "Changes are atomic and scoped to periodId. Removing the last assignment does not dismiss the employee."
+      },
+      "WorkTransfer": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "add",
+              "transfer"
+            ],
+            "x-enum-varnames": [
+              "WorkTransferKindAdd",
+              "WorkTransferKindTransfer"
+            ]
+          },
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetEnterpriseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetPeriodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "placements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPlacement"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "periodId",
+          "targetEnterpriseId"
+        ],
+        "description": "A transfer closes the entire source period after confirming the target period. A retry addresses the same operation."
+      },
+      "WorkOwnerAssignments": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "placements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPlacement"
+            }
+          }
+        },
+        "required": [
+          "placements"
+        ]
+      },
+      "WorkPosition": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "allowedActions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "archived"
+        ]
+      },
+      "WorkPositionPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPosition"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "categoryTotal": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "categoryTotal",
+          "limit",
+          "offset"
+        ]
+      },
+      "WorkName": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "WorkMatchQuery": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "minProperties": 1
+      },
+      "WorkMatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "single",
+              "ambiguous"
+            ],
+            "x-enum-varnames": [
+              "WorkMatchStateNone",
+              "WorkMatchStateSingle",
+              "WorkMatchStateAmbiguous"
+            ]
+          },
+          "basis": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "card": {
+            "$ref": "#/components/schemas/WorkCard"
+          },
+          "allowedActions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "WorkCorrection": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "lastName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "middleName": {
+            "type": "string",
+            "maxLength": 200,
+            "x-go-type-skip-optional-pointer": true
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+[1-9][0-9]{7,14}$"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "x-go-type": "string"
+          }
+        },
+        "minProperties": 1
+      },
+      "WorkCorrected": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/WorkCard"
+          },
+          "invitationReplaced": {
+            "type": "boolean"
+          },
+          "invitationUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "card",
+          "invitationReplaced"
+        ]
+      },
+      "WorkOperationPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkOperation"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "categoryTotal": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "categoryTotal",
+          "limit",
+          "offset"
+        ]
+      },
+      "WorkRoleChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "$ref": "#/components/schemas/AssignableRole"
+          }
+        },
+        "required": [
+          "periodId",
+          "role"
+        ]
+      },
+      "WorkPreviewInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "departmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "positionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPermission"
+            }
+          },
+          "placement": {
+            "$ref": "#/components/schemas/WorkPlacement"
+          }
+        },
+        "minProperties": 1,
+        "description": "Supply placement for an assignment preview or permissions and the department/position to edit. Core checks the combination and visibility."
+      },
+      "WorkEnterpriseRestore": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "resume",
+              "basic"
+            ],
+            "x-enum-varnames": [
+              "WorkEnterpriseRestoreModeResume",
+              "WorkEnterpriseRestoreModeBasic"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "mode",
+          "version"
+        ]
+      },
+      "WorkDepartmentRestore": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "resume",
+              "clear"
+            ],
+            "x-enum-varnames": [
+              "WorkDepartmentRestoreModeResume",
+              "WorkDepartmentRestoreModeClear"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "mode",
+          "version"
+        ]
+      },
+      "WorkDates": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "startedAt",
+          "endedAt"
+        ],
+        "description": "Omit the dates object when history is hidden. Null means unknown or still open according to the explicit state."
+      },
+      "WorkCatalogPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogItem"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "categoryTotal": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "categoryTotal"
+        ]
+      },
+      "WorkPermissionChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPermission"
+            },
+            "uniqueItems": true
+          },
+          "previewVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "permissions",
+          "previewVersion"
+        ]
+      },
+      "WorkCreate": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/WorkInviteCreate"
+          },
+          {
+            "$ref": "#/components/schemas/WorkPasswordCreate"
+          }
+        ]
+      },
+      "WorkInviteCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+[1-9][0-9]{7,14}$"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "x-go-type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/AssignableRole"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "invite"
+            ],
+            "x-enum-varnames": [
+              "WorkInviteCreateModeValue"
+            ]
+          },
+          "lastName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "firstName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "middleName": {
+            "type": "string",
+            "maxLength": 200,
+            "x-go-type-skip-optional-pointer": true
+          },
+          "additionalEnterpriseIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "uniqueItems": true,
+            "maxItems": 0
+          },
+          "placements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPlacement"
+            }
+          }
+        },
+        "required": [
+          "phone",
+          "email",
+          "role",
+          "mode",
+          "lastName",
+          "firstName"
+        ]
+      },
+      "WorkPasswordCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+[1-9][0-9]{7,14}$"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "x-go-type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/AssignableRole"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "password"
+            ],
+            "x-enum-varnames": [
+              "WorkPasswordCreateModeValue"
+            ]
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 256,
+            "x-go-type-skip-optional-pointer": true
+          },
+          "lastName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "firstName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "middleName": {
+            "type": "string",
+            "maxLength": 200,
+            "x-go-type-skip-optional-pointer": true
+          },
+          "additionalEnterpriseIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "uniqueItems": true
+          },
+          "placements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPlacement"
+            }
+          }
+        },
+        "required": [
+          "phone",
+          "email",
+          "role",
+          "mode",
+          "lastName",
+          "firstName",
+          "password"
+        ]
+      }
+    },
+    "securitySchemes": {
       "sessionCookie": {
         "type": "apiKey",
         "in": "cookie",
@@ -10655,7 +15273,206 @@
         "scheme": "bearer"
       }
     },
+    "parameters": {
+      "WorkQueryenterpriseId": {
+        "name": "enterpriseId",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "WorkQuerylimit": {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "WorkQueryoffset": {
+        "name": "offset",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "WorkQuerysearch": {
+        "name": "search",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "WorkQuerydepartmentId": {
+        "name": "departmentId",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "WorkQuerypositionId": {
+        "name": "positionId",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "WorkQuerystatus": {
+        "name": "status",
+        "in": "query",
+        "schema": {
+          "$ref": "#/components/schemas/WorkFilter"
+        },
+        "description": "One status, defaults to working. Check each enterprise before merging people."
+      },
+      "WorkPathenterpriseId": {
+        "name": "enterpriseId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "WorkHeaderIdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 100
+        }
+      },
+      "WorkHeaderXCSRFToken": {
+        "name": "X-CSRF-Token",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "The server session CSRF token. The BFF checks the request Origin."
+      },
+      "WorkPathemployeeId": {
+        "name": "employeeId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "WorkQuerylocalOnly": {
+        "name": "localOnly",
+        "in": "query",
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      "WorkPathoperationId": {
+        "name": "operationId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "WorkPathpositionId": {
+        "name": "positionId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "WorkPathdepartmentId": {
+        "name": "departmentId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
     "responses": {
+      "Work400": {
+        "description": "Malformed request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WorkError"
+            }
+          }
+        }
+      },
+      "Work401": {
+        "description": "Session required",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WorkError"
+            }
+          }
+        }
+      },
+      "Work403": {
+        "description": "Action forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WorkError"
+            }
+          }
+        }
+      },
+      "Work404": {
+        "description": "Absent or hidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WorkError"
+            }
+          }
+        }
+      },
+      "Work409": {
+        "description": "Conflict or stale version",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WorkError"
+            }
+          }
+        }
+      },
+      "Work422": {
+        "description": "Invalid fields",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WorkError"
+            }
+          }
+        }
+      },
+      "Work503": {
+        "description": "Dependency unavailable",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WorkError"
+            }
+          }
+        }
+      },
       "EnterpriseEmployeeOperationError": {
         "description": "Employee operation failed. APIError.code distinguishes malformed input, missing permissions, onboarding, unavailable records, conflicts and dependency failures.",
         "content": {

@@ -1705,10 +1705,467 @@ export interface components {
             name: string;
             role: components["schemas"]["Role"];
         };
-        sessionCookie: Record<string, never>;
-        coreBearer: Record<string, never>;
+        /** @enum {string} */
+        WorkDisplayStatus: "connected" | "pending" | "expired" | "revoked" | "error" | "suspended" | "dismissed";
+        /** @enum {string} */
+        WorkFilter: "working" | "connected" | "pending" | "expired" | "revoked" | "error" | "suspended" | "dismissed" | "all";
+        /** @enum {string} */
+        WorkPermission: "hire" | "assign_enterprise" | "assign_branch" | "dismiss" | "edit_departments" | "move_departments";
+        WorkOption: {
+            /** Format: uuid */
+            enterpriseId: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            archived?: boolean;
+        };
+        WorkContact: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "phone" | "email";
+            value: string;
+            forLogin?: boolean;
+            /** @enum {string} */
+            visibility?: "all" | "except" | "self";
+            excludedEnterpriseIds?: string[];
+        };
+        WorkProfile: {
+            fullName: string;
+            firstName?: string;
+            lastName?: string;
+            middleName?: string;
+            photoUrl?: string;
+            contacts?: components["schemas"]["WorkContact"][];
+            version?: number;
+        };
+        WorkProfileChange: {
+            version: number;
+            firstName?: string;
+            lastName?: string;
+            middleName?: string;
+            /** Format: uuid */
+            photoId?: string;
+            additionalContacts?: {
+                /** @enum {string} */
+                kind: "phone" | "email";
+                value: string;
+                /** Format: uuid */
+                id?: string;
+            }[];
+            visibility?: {
+                /** Format: uuid */
+                contactId: string;
+                /** @enum {string} */
+                mode: "all" | "except" | "self";
+                excludedEnterpriseIds?: string[];
+            }[];
+        };
+        WorkPeriod: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            state: "open" | "closed";
+            dates?: components["schemas"]["WorkDates"];
+        };
+        /** @description Department, position or both. An empty set of placements represents working without assignments. */
+        WorkPlacement: {
+            /** Format: uuid */
+            departmentId?: string;
+            /** Format: uuid */
+            positionId?: string;
+        };
+        WorkAssignment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            periodId: string;
+            /** @enum {string} */
+            state: "active" | "suspended" | "ended";
+            department?: components["schemas"]["WorkOption"];
+            position?: components["schemas"]["WorkOption"];
+            /** Format: uuid */
+            successorId?: string;
+            dates?: components["schemas"]["WorkDates"];
+        };
+        WorkScope: {
+            /** Format: uuid */
+            enterpriseId: string;
+            /** Format: uuid */
+            departmentId?: string;
+        };
+        WorkSource: {
+            /** @enum {string} */
+            kind: "base" | "ownership" | "role" | "department" | "position" | "partner";
+            scope: components["schemas"]["WorkScope"];
+            /** Format: uuid */
+            objectId?: string;
+            /** Format: uuid */
+            assignmentId?: string;
+            /** Format: uuid */
+            contractRevisionId?: string;
+        };
+        WorkRight: {
+            action: string;
+            scope: components["schemas"]["WorkScope"];
+            sources: components["schemas"]["WorkSource"][];
+        };
+        WorkPolicy: {
+            version: number;
+            permissions: components["schemas"]["WorkPermission"][];
+        };
+        WorkPreview: {
+            version: number;
+            allowedActions: string[];
+            consequences?: string[];
+            warnings?: string[];
+            rights?: components["schemas"]["WorkRight"][];
+            blockedReasons?: string[];
+        };
+        WorkContext: {
+            /** Format: uuid */
+            enterpriseId: string;
+            name: string;
+            archived: boolean;
+            /** Format: uuid */
+            employeeId?: string;
+            role?: components["schemas"]["Role"];
+            allowedActions: string[];
+        };
+        /** @description Fields are omitted when not visible in this enterprise. Never infer permissions from the role alone. */
+        WorkPlace: {
+            /** Format: uuid */
+            enterpriseId: string;
+            /** Format: uuid */
+            employeeId: string;
+            name: string;
+            period?: components["schemas"]["WorkPeriod"];
+            role?: components["schemas"]["Role"];
+            connected?: boolean;
+            invitationState?: string;
+            displayStatus?: components["schemas"]["WorkDisplayStatus"];
+            workAccessSuspended?: boolean;
+            assignments?: components["schemas"]["WorkAssignment"][];
+            contacts?: components["schemas"]["WorkContact"][];
+            previouslyEmployed?: boolean;
+            allowedActions: string[];
+        };
+        WorkCard: {
+            profile: components["schemas"]["WorkProfile"];
+            places: components["schemas"]["WorkPlace"][];
+            /** Format: uuid */
+            cardEnterpriseId?: string;
+            /** Format: uuid */
+            cardEmployeeId?: string;
+        };
+        WorkNameInterval: {
+            /** Format: uuid */
+            assignmentId: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            endedAt: string | null;
+            departmentName?: string;
+            positionName?: string;
+        };
+        WorkHistory: {
+            /** Format: uuid */
+            enterpriseId: string;
+            period: components["schemas"]["WorkPeriod"];
+            assignments: components["schemas"]["WorkAssignment"][];
+            names: components["schemas"]["WorkNameInterval"][];
+            events?: {
+                kind: string;
+                /** Format: date-time */
+                occurredAt?: string | null;
+                initiator?: string;
+                completedBy?: string;
+                /** Format: uuid */
+                operationId?: string;
+            }[];
+        };
+        /** @description Count unique visible people before pagination. total includes all filters; categoryTotal is before refinements. */
+        WorkDirectoryPage: {
+            items: components["schemas"]["WorkCard"][];
+            total: number;
+            categoryTotal: number;
+            limit: number;
+            offset: number;
+        };
+        WorkHistoryPage: {
+            items: components["schemas"]["WorkHistory"][];
+            total: number;
+            categoryTotal: number;
+            limit: number;
+            offset: number;
+        };
+        WorkFilterOptions: {
+            statuses: components["schemas"]["WorkFilter"][];
+            departments: components["schemas"]["WorkOption"][];
+            positions: components["schemas"]["WorkOption"][];
+            enterprises?: components["schemas"]["WorkOption"][];
+        };
+        /** @description Read the state even after a successful HTTP response. Pending operations are not completed. */
+        WorkOperation: {
+            /** Format: uuid */
+            operationId: string;
+            /** @enum {string} */
+            kind: "add" | "transfer" | "dismissal" | "create";
+            version: number;
+            /** @enum {string} */
+            state: "pending" | "target_assigned" | "awaiting_reconciliation" | "awaiting_decision" | "completed" | "stopped" | "cancelled";
+            allowedActions: string[];
+            workAccessSuspended?: boolean;
+            reason?: string;
+            places?: {
+                /** Format: uuid */
+                enterpriseId: string;
+                /** Format: uuid */
+                employeeId?: string;
+                /** Format: uuid */
+                periodId?: string;
+                state?: string;
+            }[];
+        };
+        WorkError: {
+            code: string;
+            message: string;
+            requestId: string;
+            field?: string;
+            /** Format: uuid */
+            operationId?: string;
+        };
+        WorkDecision: {
+            version: number;
+        };
+        WorkDismiss: {
+            /** Format: uuid */
+            periodId: string;
+        };
+        WorkCreated: {
+            card: components["schemas"]["WorkCard"];
+            invitationUrl?: string;
+            operation?: components["schemas"]["WorkOperation"];
+        };
+        WorkRehire: {
+            /** Format: uuid */
+            previousPeriodId: string;
+            placements?: components["schemas"]["WorkPlacement"][];
+        };
+        /** @description Changes are atomic and scoped to periodId. Removing the last assignment does not dismiss the employee. */
+        WorkAssignmentChange: {
+            /** Format: uuid */
+            periodId: string;
+            add?: components["schemas"]["WorkPlacement"][];
+            remove?: string[];
+            replace?: {
+                /** Format: uuid */
+                assignmentId: string;
+                target: components["schemas"]["WorkPlacement"];
+            }[];
+        };
+        /** @description A transfer closes the entire source period after confirming the target period. A retry addresses the same operation. */
+        WorkTransfer: {
+            /** @enum {string} */
+            kind: "add" | "transfer";
+            /** Format: uuid */
+            periodId: string;
+            /** Format: uuid */
+            targetEnterpriseId: string;
+            /** Format: uuid */
+            targetPeriodId?: string;
+            placements?: components["schemas"]["WorkPlacement"][];
+        };
+        WorkOwnerAssignments: {
+            /** Format: uuid */
+            periodId?: string;
+            placements: components["schemas"]["WorkPlacement"][];
+        };
+        WorkPosition: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            archived: boolean;
+            allowedActions?: string[];
+        };
+        WorkPositionPage: {
+            items: components["schemas"]["WorkPosition"][];
+            total: number;
+            categoryTotal: number;
+            limit: number;
+            offset: number;
+        };
+        WorkName: {
+            name: string;
+        };
+        WorkMatchQuery: {
+            phone?: string;
+            email?: string;
+        };
+        WorkMatch: {
+            /** @enum {string} */
+            state: "none" | "single" | "ambiguous";
+            basis?: string[];
+            card?: components["schemas"]["WorkCard"];
+            allowedActions?: string[];
+        };
+        WorkCorrection: {
+            firstName?: string;
+            lastName?: string;
+            middleName?: string;
+            phone?: string;
+            /** Format: email */
+            email?: string;
+        };
+        WorkCorrected: {
+            card: components["schemas"]["WorkCard"];
+            invitationReplaced: boolean;
+            invitationUrl?: string;
+        };
+        WorkOperationPage: {
+            items: components["schemas"]["WorkOperation"][];
+            total: number;
+            categoryTotal: number;
+            limit: number;
+            offset: number;
+        };
+        WorkRoleChange: {
+            /** Format: uuid */
+            periodId: string;
+            role: components["schemas"]["AssignableRole"];
+        };
+        /** @description Supply placement for an assignment preview or permissions and the department/position to edit. Core checks the combination and visibility. */
+        WorkPreviewInput: {
+            /** Format: uuid */
+            employeeId?: string;
+            /** Format: uuid */
+            departmentId?: string;
+            /** Format: uuid */
+            positionId?: string;
+            permissions?: components["schemas"]["WorkPermission"][];
+            placement?: components["schemas"]["WorkPlacement"];
+        };
+        WorkEnterpriseRestore: {
+            /** @enum {string} */
+            mode: "resume" | "basic";
+            version: number;
+        };
+        WorkDepartmentRestore: {
+            /** @enum {string} */
+            mode: "resume" | "clear";
+            version: number;
+        };
+        /** @description Omit the dates object when history is hidden. Null means unknown or still open according to the explicit state. */
+        WorkDates: {
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            endedAt: string | null;
+        };
+        WorkCatalogPage: {
+            items: components["schemas"]["CatalogItem"][];
+            total: number;
+            limit: number;
+            offset: number;
+            categoryTotal: number;
+        };
+        WorkPermissionChange: {
+            permissions: components["schemas"]["WorkPermission"][];
+            previewVersion: number;
+        };
+        WorkCreate: components["schemas"]["WorkInviteCreate"] | components["schemas"]["WorkPasswordCreate"];
+        WorkInviteCreate: {
+            phone: string;
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["AssignableRole"];
+            /** @enum {string} */
+            mode: "invite";
+            lastName: string;
+            firstName: string;
+            middleName?: string;
+            additionalEnterpriseIds?: string[];
+            placements?: components["schemas"]["WorkPlacement"][];
+        };
+        WorkPasswordCreate: {
+            phone: string;
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["AssignableRole"];
+            /** @enum {string} */
+            mode: "password";
+            password: string;
+            lastName: string;
+            firstName: string;
+            middleName?: string;
+            additionalEnterpriseIds?: string[];
+            placements?: components["schemas"]["WorkPlacement"][];
+        };
     };
     responses: {
+        /** @description Malformed request */
+        Work400: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WorkError"];
+            };
+        };
+        /** @description Session required */
+        Work401: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WorkError"];
+            };
+        };
+        /** @description Action forbidden */
+        Work403: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WorkError"];
+            };
+        };
+        /** @description Absent or hidden */
+        Work404: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WorkError"];
+            };
+        };
+        /** @description Conflict or stale version */
+        Work409: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WorkError"];
+            };
+        };
+        /** @description Invalid fields */
+        Work422: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WorkError"];
+            };
+        };
+        /** @description Dependency unavailable */
+        Work503: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WorkError"];
+            };
+        };
         /** @description Employee operation failed. APIError.code distinguishes malformed input, missing permissions, onboarding, unavailable records, conflicts and dependency failures. */
         EnterpriseEmployeeOperationError: {
             headers: {
@@ -1728,7 +2185,25 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        WorkQueryenterpriseId: string;
+        WorkQuerylimit: number;
+        WorkQueryoffset: number;
+        WorkQuerysearch: string;
+        WorkQuerydepartmentId: string;
+        WorkQuerypositionId: string;
+        /** @description One status, defaults to working. Check each enterprise before merging people. */
+        WorkQuerystatus: components["schemas"]["WorkFilter"];
+        WorkPathenterpriseId: string;
+        WorkHeaderIdempotencyKey: string;
+        /** @description The server session CSRF token. The BFF checks the request Origin. */
+        WorkHeaderXCSRFToken: string;
+        WorkPathemployeeId: string;
+        WorkQuerylocalOnly: boolean;
+        WorkPathoperationId: string;
+        WorkPathpositionId: string;
+        WorkPathdepartmentId: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;

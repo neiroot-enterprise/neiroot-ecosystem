@@ -137,6 +137,417 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for WorkAssignmentState.
+const (
+	WorkAssignmentStateActive    WorkAssignmentState = "active"
+	WorkAssignmentStateEnded     WorkAssignmentState = "ended"
+	WorkAssignmentStateSuspended WorkAssignmentState = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the WorkAssignmentState enum.
+func (e WorkAssignmentState) Valid() bool {
+	switch e {
+	case WorkAssignmentStateActive:
+		return true
+	case WorkAssignmentStateEnded:
+		return true
+	case WorkAssignmentStateSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkContactKind.
+const (
+	WorkContactKindEmail WorkContactKind = "email"
+	WorkContactKindPhone WorkContactKind = "phone"
+)
+
+// Valid indicates whether the value is a known member of the WorkContactKind enum.
+func (e WorkContactKind) Valid() bool {
+	switch e {
+	case WorkContactKindEmail:
+		return true
+	case WorkContactKindPhone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkContactVisibility.
+const (
+	WorkContactVisibilityAll    WorkContactVisibility = "all"
+	WorkContactVisibilityExcept WorkContactVisibility = "except"
+	WorkContactVisibilitySelf   WorkContactVisibility = "self"
+)
+
+// Valid indicates whether the value is a known member of the WorkContactVisibility enum.
+func (e WorkContactVisibility) Valid() bool {
+	switch e {
+	case WorkContactVisibilityAll:
+		return true
+	case WorkContactVisibilityExcept:
+		return true
+	case WorkContactVisibilitySelf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkDepartmentRestoreMode.
+const (
+	WorkDepartmentRestoreModeClear  WorkDepartmentRestoreMode = "clear"
+	WorkDepartmentRestoreModeResume WorkDepartmentRestoreMode = "resume"
+)
+
+// Valid indicates whether the value is a known member of the WorkDepartmentRestoreMode enum.
+func (e WorkDepartmentRestoreMode) Valid() bool {
+	switch e {
+	case WorkDepartmentRestoreModeClear:
+		return true
+	case WorkDepartmentRestoreModeResume:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkDisplayStatus.
+const (
+	WorkDisplayStatusConnected WorkDisplayStatus = "connected"
+	WorkDisplayStatusDismissed WorkDisplayStatus = "dismissed"
+	WorkDisplayStatusError     WorkDisplayStatus = "error"
+	WorkDisplayStatusExpired   WorkDisplayStatus = "expired"
+	WorkDisplayStatusPending   WorkDisplayStatus = "pending"
+	WorkDisplayStatusRevoked   WorkDisplayStatus = "revoked"
+	WorkDisplayStatusSuspended WorkDisplayStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the WorkDisplayStatus enum.
+func (e WorkDisplayStatus) Valid() bool {
+	switch e {
+	case WorkDisplayStatusConnected:
+		return true
+	case WorkDisplayStatusDismissed:
+		return true
+	case WorkDisplayStatusError:
+		return true
+	case WorkDisplayStatusExpired:
+		return true
+	case WorkDisplayStatusPending:
+		return true
+	case WorkDisplayStatusRevoked:
+		return true
+	case WorkDisplayStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkEnterpriseRestoreMode.
+const (
+	WorkEnterpriseRestoreModeBasic  WorkEnterpriseRestoreMode = "basic"
+	WorkEnterpriseRestoreModeResume WorkEnterpriseRestoreMode = "resume"
+)
+
+// Valid indicates whether the value is a known member of the WorkEnterpriseRestoreMode enum.
+func (e WorkEnterpriseRestoreMode) Valid() bool {
+	switch e {
+	case WorkEnterpriseRestoreModeBasic:
+		return true
+	case WorkEnterpriseRestoreModeResume:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkFilter.
+const (
+	WorkFilterAll       WorkFilter = "all"
+	WorkFilterConnected WorkFilter = "connected"
+	WorkFilterDismissed WorkFilter = "dismissed"
+	WorkFilterError     WorkFilter = "error"
+	WorkFilterExpired   WorkFilter = "expired"
+	WorkFilterPending   WorkFilter = "pending"
+	WorkFilterRevoked   WorkFilter = "revoked"
+	WorkFilterSuspended WorkFilter = "suspended"
+	WorkFilterWorking   WorkFilter = "working"
+)
+
+// Valid indicates whether the value is a known member of the WorkFilter enum.
+func (e WorkFilter) Valid() bool {
+	switch e {
+	case WorkFilterAll:
+		return true
+	case WorkFilterConnected:
+		return true
+	case WorkFilterDismissed:
+		return true
+	case WorkFilterError:
+		return true
+	case WorkFilterExpired:
+		return true
+	case WorkFilterPending:
+		return true
+	case WorkFilterRevoked:
+		return true
+	case WorkFilterSuspended:
+		return true
+	case WorkFilterWorking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkInviteCreateMode.
+const (
+	WorkInviteCreateModeValue WorkInviteCreateMode = "invite"
+)
+
+// Valid indicates whether the value is a known member of the WorkInviteCreateMode enum.
+func (e WorkInviteCreateMode) Valid() bool {
+	switch e {
+	case WorkInviteCreateModeValue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkMatchState.
+const (
+	WorkMatchStateAmbiguous WorkMatchState = "ambiguous"
+	WorkMatchStateNone      WorkMatchState = "none"
+	WorkMatchStateSingle    WorkMatchState = "single"
+)
+
+// Valid indicates whether the value is a known member of the WorkMatchState enum.
+func (e WorkMatchState) Valid() bool {
+	switch e {
+	case WorkMatchStateAmbiguous:
+		return true
+	case WorkMatchStateNone:
+		return true
+	case WorkMatchStateSingle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkOperationKind.
+const (
+	WorkOperationKindAdd       WorkOperationKind = "add"
+	WorkOperationKindCreate    WorkOperationKind = "create"
+	WorkOperationKindDismissal WorkOperationKind = "dismissal"
+	WorkOperationKindTransfer  WorkOperationKind = "transfer"
+)
+
+// Valid indicates whether the value is a known member of the WorkOperationKind enum.
+func (e WorkOperationKind) Valid() bool {
+	switch e {
+	case WorkOperationKindAdd:
+		return true
+	case WorkOperationKindCreate:
+		return true
+	case WorkOperationKindDismissal:
+		return true
+	case WorkOperationKindTransfer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkOperationState.
+const (
+	WorkOperationStateAwaitingDecision       WorkOperationState = "awaiting_decision"
+	WorkOperationStateAwaitingReconciliation WorkOperationState = "awaiting_reconciliation"
+	WorkOperationStateCancelled              WorkOperationState = "cancelled"
+	WorkOperationStateCompleted              WorkOperationState = "completed"
+	WorkOperationStatePending                WorkOperationState = "pending"
+	WorkOperationStateStopped                WorkOperationState = "stopped"
+	WorkOperationStateTargetAssigned         WorkOperationState = "target_assigned"
+)
+
+// Valid indicates whether the value is a known member of the WorkOperationState enum.
+func (e WorkOperationState) Valid() bool {
+	switch e {
+	case WorkOperationStateAwaitingDecision:
+		return true
+	case WorkOperationStateAwaitingReconciliation:
+		return true
+	case WorkOperationStateCancelled:
+		return true
+	case WorkOperationStateCompleted:
+		return true
+	case WorkOperationStatePending:
+		return true
+	case WorkOperationStateStopped:
+		return true
+	case WorkOperationStateTargetAssigned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkPasswordCreateMode.
+const (
+	WorkPasswordCreateModeValue WorkPasswordCreateMode = "password"
+)
+
+// Valid indicates whether the value is a known member of the WorkPasswordCreateMode enum.
+func (e WorkPasswordCreateMode) Valid() bool {
+	switch e {
+	case WorkPasswordCreateModeValue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkPeriodState.
+const (
+	WorkPeriodStateClosed WorkPeriodState = "closed"
+	WorkPeriodStateOpen   WorkPeriodState = "open"
+)
+
+// Valid indicates whether the value is a known member of the WorkPeriodState enum.
+func (e WorkPeriodState) Valid() bool {
+	switch e {
+	case WorkPeriodStateClosed:
+		return true
+	case WorkPeriodStateOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkPermission.
+const (
+	WorkPermissionAssignBranch     WorkPermission = "assign_branch"
+	WorkPermissionAssignEnterprise WorkPermission = "assign_enterprise"
+	WorkPermissionDismiss          WorkPermission = "dismiss"
+	WorkPermissionEditDepartments  WorkPermission = "edit_departments"
+	WorkPermissionHire             WorkPermission = "hire"
+	WorkPermissionMoveDepartments  WorkPermission = "move_departments"
+)
+
+// Valid indicates whether the value is a known member of the WorkPermission enum.
+func (e WorkPermission) Valid() bool {
+	switch e {
+	case WorkPermissionAssignBranch:
+		return true
+	case WorkPermissionAssignEnterprise:
+		return true
+	case WorkPermissionDismiss:
+		return true
+	case WorkPermissionEditDepartments:
+		return true
+	case WorkPermissionHire:
+		return true
+	case WorkPermissionMoveDepartments:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkProfileChangeAdditionalContactsKind.
+const (
+	WorkProfileChangeAdditionalcontactsKindEmail WorkProfileChangeAdditionalContactsKind = "email"
+	WorkProfileChangeAdditionalcontactsKindPhone WorkProfileChangeAdditionalContactsKind = "phone"
+)
+
+// Valid indicates whether the value is a known member of the WorkProfileChangeAdditionalContactsKind enum.
+func (e WorkProfileChangeAdditionalContactsKind) Valid() bool {
+	switch e {
+	case WorkProfileChangeAdditionalcontactsKindEmail:
+		return true
+	case WorkProfileChangeAdditionalcontactsKindPhone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkProfileChangeVisibilityMode.
+const (
+	WorkProfileChangeVisibilityModeAll    WorkProfileChangeVisibilityMode = "all"
+	WorkProfileChangeVisibilityModeExcept WorkProfileChangeVisibilityMode = "except"
+	WorkProfileChangeVisibilityModeSelf   WorkProfileChangeVisibilityMode = "self"
+)
+
+// Valid indicates whether the value is a known member of the WorkProfileChangeVisibilityMode enum.
+func (e WorkProfileChangeVisibilityMode) Valid() bool {
+	switch e {
+	case WorkProfileChangeVisibilityModeAll:
+		return true
+	case WorkProfileChangeVisibilityModeExcept:
+		return true
+	case WorkProfileChangeVisibilityModeSelf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkSourceKind.
+const (
+	WorkSourceKindBase       WorkSourceKind = "base"
+	WorkSourceKindDepartment WorkSourceKind = "department"
+	WorkSourceKindOwnership  WorkSourceKind = "ownership"
+	WorkSourceKindPartner    WorkSourceKind = "partner"
+	WorkSourceKindPosition   WorkSourceKind = "position"
+	WorkSourceKindRole       WorkSourceKind = "role"
+)
+
+// Valid indicates whether the value is a known member of the WorkSourceKind enum.
+func (e WorkSourceKind) Valid() bool {
+	switch e {
+	case WorkSourceKindBase:
+		return true
+	case WorkSourceKindDepartment:
+		return true
+	case WorkSourceKindOwnership:
+		return true
+	case WorkSourceKindPartner:
+		return true
+	case WorkSourceKindPosition:
+		return true
+	case WorkSourceKindRole:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkTransferKind.
+const (
+	WorkTransferKindAdd      WorkTransferKind = "add"
+	WorkTransferKindTransfer WorkTransferKind = "transfer"
+)
+
+// Valid indicates whether the value is a known member of the WorkTransferKind enum.
+func (e WorkTransferKind) Valid() bool {
+	switch e {
+	case WorkTransferKindAdd:
+		return true
+	case WorkTransferKindTransfer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListbusinessesParamsStatus.
 const (
 	ListbusinessesParamsStatusActive   ListbusinessesParamsStatus = "active"
@@ -895,11 +1306,550 @@ type UpdateEnterpriseEmployeeAssignmentsInput struct {
 	Remove []EnterpriseEmployeeAssignmentReference `json:"remove"`
 }
 
+// WorkAssignment defines model for WorkAssignment.
+type WorkAssignment struct {
+	// Dates Omit the dates object when history is hidden. Null means unknown or still open according to the explicit state.
+	Dates       *WorkDates          `json:"dates,omitempty"`
+	Department  *WorkOption         `json:"department,omitempty"`
+	Id          openapi_types.UUID  `json:"id"`
+	PeriodId    openapi_types.UUID  `json:"periodId"`
+	Position    *WorkOption         `json:"position,omitempty"`
+	State       WorkAssignmentState `json:"state"`
+	SuccessorId *openapi_types.UUID `json:"successorId,omitempty"`
+}
+
+// WorkAssignmentState defines model for WorkAssignment.State.
+type WorkAssignmentState string
+
+// WorkAssignmentChange Changes are atomic and scoped to periodId. Removing the last assignment does not dismiss the employee.
+type WorkAssignmentChange struct {
+	Add      *[]WorkPlacement      `json:"add,omitempty"`
+	PeriodId openapi_types.UUID    `json:"periodId"`
+	Remove   *[]openapi_types.UUID `json:"remove,omitempty"`
+	Replace  *[]struct {
+		AssignmentId openapi_types.UUID `json:"assignmentId"`
+
+		// Target Department, position or both. An empty set of placements represents working without assignments.
+		Target WorkPlacement `json:"target"`
+	} `json:"replace,omitempty"`
+}
+
+// WorkCard defines model for WorkCard.
+type WorkCard struct {
+	CardEmployeeId   *openapi_types.UUID `json:"cardEmployeeId,omitempty"`
+	CardEnterpriseId *openapi_types.UUID `json:"cardEnterpriseId,omitempty"`
+	Places           []WorkPlace         `json:"places"`
+	Profile          WorkProfile         `json:"profile"`
+}
+
+// WorkCatalogPage defines model for WorkCatalogPage.
+type WorkCatalogPage struct {
+	CategoryTotal int           `json:"categoryTotal"`
+	Items         []CatalogItem `json:"items"`
+	Limit         int           `json:"limit"`
+	Offset        int           `json:"offset"`
+	Total         int           `json:"total"`
+}
+
+// WorkContact defines model for WorkContact.
+type WorkContact struct {
+	ExcludedEnterpriseIds *[]openapi_types.UUID  `json:"excludedEnterpriseIds,omitempty"`
+	ForLogin              *bool                  `json:"forLogin,omitempty"`
+	Id                    openapi_types.UUID     `json:"id"`
+	Kind                  WorkContactKind        `json:"kind"`
+	Value                 string                 `json:"value"`
+	Visibility            *WorkContactVisibility `json:"visibility,omitempty"`
+}
+
+// WorkContactKind defines model for WorkContact.Kind.
+type WorkContactKind string
+
+// WorkContactVisibility defines model for WorkContact.Visibility.
+type WorkContactVisibility string
+
+// WorkContext defines model for WorkContext.
+type WorkContext struct {
+	AllowedActions []string            `json:"allowedActions"`
+	Archived       bool                `json:"archived"`
+	EmployeeId     *openapi_types.UUID `json:"employeeId,omitempty"`
+	EnterpriseId   openapi_types.UUID  `json:"enterpriseId"`
+	Name           string              `json:"name"`
+	Role           *Role               `json:"role,omitempty"`
+}
+
+// WorkCorrected defines model for WorkCorrected.
+type WorkCorrected struct {
+	Card               WorkCard `json:"card"`
+	InvitationReplaced bool     `json:"invitationReplaced"`
+	InvitationUrl      *string  `json:"invitationUrl,omitempty"`
+}
+
+// WorkCorrection defines model for WorkCorrection.
+type WorkCorrection struct {
+	Email      *string `json:"email,omitempty"`
+	FirstName  *string `json:"firstName,omitempty"`
+	LastName   *string `json:"lastName,omitempty"`
+	MiddleName string  `json:"middleName,omitempty"`
+	Phone      *string `json:"phone,omitempty"`
+}
+
+// WorkCreate defines model for WorkCreate.
+type WorkCreate struct {
+	union json.RawMessage
+}
+
+// WorkCreated defines model for WorkCreated.
+type WorkCreated struct {
+	Card          WorkCard `json:"card"`
+	InvitationUrl *string  `json:"invitationUrl,omitempty"`
+
+	// Operation Read the state even after a successful HTTP response. Pending operations are not completed.
+	Operation *WorkOperation `json:"operation,omitempty"`
+}
+
+// WorkDates Omit the dates object when history is hidden. Null means unknown or still open according to the explicit state.
+type WorkDates struct {
+	EndedAt   *time.Time `json:"endedAt"`
+	StartedAt *time.Time `json:"startedAt"`
+}
+
+// WorkDecision defines model for WorkDecision.
+type WorkDecision struct {
+	Version int `json:"version"`
+}
+
+// WorkDepartmentRestore defines model for WorkDepartmentRestore.
+type WorkDepartmentRestore struct {
+	Mode    WorkDepartmentRestoreMode `json:"mode"`
+	Version int                       `json:"version"`
+}
+
+// WorkDepartmentRestoreMode defines model for WorkDepartmentRestore.Mode.
+type WorkDepartmentRestoreMode string
+
+// WorkDirectoryPage Count unique visible people before pagination. total includes all filters; categoryTotal is before refinements.
+type WorkDirectoryPage struct {
+	CategoryTotal int        `json:"categoryTotal"`
+	Items         []WorkCard `json:"items"`
+	Limit         int        `json:"limit"`
+	Offset        int        `json:"offset"`
+	Total         int        `json:"total"`
+}
+
+// WorkDismiss defines model for WorkDismiss.
+type WorkDismiss struct {
+	PeriodId openapi_types.UUID `json:"periodId"`
+}
+
+// WorkDisplayStatus defines model for WorkDisplayStatus.
+type WorkDisplayStatus string
+
+// WorkEnterpriseRestore defines model for WorkEnterpriseRestore.
+type WorkEnterpriseRestore struct {
+	Mode    WorkEnterpriseRestoreMode `json:"mode"`
+	Version int                       `json:"version"`
+}
+
+// WorkEnterpriseRestoreMode defines model for WorkEnterpriseRestore.Mode.
+type WorkEnterpriseRestoreMode string
+
+// WorkError defines model for WorkError.
+type WorkError struct {
+	Code        string              `json:"code"`
+	Field       *string             `json:"field,omitempty"`
+	Message     string              `json:"message"`
+	OperationId *openapi_types.UUID `json:"operationId,omitempty"`
+	RequestID   string              `json:"requestId"`
+}
+
+// WorkFilter defines model for WorkFilter.
+type WorkFilter string
+
+// WorkFilterOptions defines model for WorkFilterOptions.
+type WorkFilterOptions struct {
+	Departments []WorkOption  `json:"departments"`
+	Enterprises *[]WorkOption `json:"enterprises,omitempty"`
+	Positions   []WorkOption  `json:"positions"`
+	Statuses    []WorkFilter  `json:"statuses"`
+}
+
+// WorkHistory defines model for WorkHistory.
+type WorkHistory struct {
+	Assignments  []WorkAssignment   `json:"assignments"`
+	EnterpriseId openapi_types.UUID `json:"enterpriseId"`
+	Events       *[]struct {
+		CompletedBy *string             `json:"completedBy,omitempty"`
+		Initiator   *string             `json:"initiator,omitempty"`
+		Kind        string              `json:"kind"`
+		OccurredAt  *time.Time          `json:"occurredAt,omitempty"`
+		OperationId *openapi_types.UUID `json:"operationId,omitempty"`
+	} `json:"events,omitempty"`
+	Names  []WorkNameInterval `json:"names"`
+	Period WorkPeriod         `json:"period"`
+}
+
+// WorkHistoryPage defines model for WorkHistoryPage.
+type WorkHistoryPage struct {
+	CategoryTotal int           `json:"categoryTotal"`
+	Items         []WorkHistory `json:"items"`
+	Limit         int           `json:"limit"`
+	Offset        int           `json:"offset"`
+	Total         int           `json:"total"`
+}
+
+// WorkInviteCreate defines model for WorkInviteCreate.
+type WorkInviteCreate struct {
+	AdditionalEnterpriseIds *[]openapi_types.UUID `json:"additionalEnterpriseIds,omitempty"`
+	Email                   string                `json:"email"`
+	FirstName               string                `json:"firstName"`
+	LastName                string                `json:"lastName"`
+	MiddleName              string                `json:"middleName,omitempty"`
+	Mode                    WorkInviteCreateMode  `json:"mode"`
+	Phone                   string                `json:"phone"`
+	Placements              *[]WorkPlacement      `json:"placements,omitempty"`
+	Role                    AssignableRole        `json:"role"`
+}
+
+// WorkInviteCreateMode defines model for WorkInviteCreate.Mode.
+type WorkInviteCreateMode string
+
+// WorkMatch defines model for WorkMatch.
+type WorkMatch struct {
+	AllowedActions *[]string      `json:"allowedActions,omitempty"`
+	Basis          *[]string      `json:"basis,omitempty"`
+	Card           *WorkCard      `json:"card,omitempty"`
+	State          WorkMatchState `json:"state"`
+}
+
+// WorkMatchState defines model for WorkMatch.State.
+type WorkMatchState string
+
+// WorkMatchQuery defines model for WorkMatchQuery.
+type WorkMatchQuery struct {
+	Email *string `json:"email,omitempty"`
+	Phone *string `json:"phone,omitempty"`
+}
+
+// WorkName defines model for WorkName.
+type WorkName struct {
+	Name string `json:"name"`
+}
+
+// WorkNameInterval defines model for WorkNameInterval.
+type WorkNameInterval struct {
+	AssignmentId   openapi_types.UUID `json:"assignmentId"`
+	DepartmentName *string            `json:"departmentName,omitempty"`
+	EndedAt        *time.Time         `json:"endedAt"`
+	PositionName   *string            `json:"positionName,omitempty"`
+	StartedAt      *time.Time         `json:"startedAt"`
+}
+
+// WorkOperation Read the state even after a successful HTTP response. Pending operations are not completed.
+type WorkOperation struct {
+	AllowedActions []string           `json:"allowedActions"`
+	Kind           WorkOperationKind  `json:"kind"`
+	OperationId    openapi_types.UUID `json:"operationId"`
+	Places         *[]struct {
+		EmployeeId   *openapi_types.UUID `json:"employeeId,omitempty"`
+		EnterpriseId openapi_types.UUID  `json:"enterpriseId"`
+		PeriodId     *openapi_types.UUID `json:"periodId,omitempty"`
+		State        *string             `json:"state,omitempty"`
+	} `json:"places,omitempty"`
+	Reason              *string            `json:"reason,omitempty"`
+	State               WorkOperationState `json:"state"`
+	Version             int                `json:"version"`
+	WorkAccessSuspended *bool              `json:"workAccessSuspended,omitempty"`
+}
+
+// WorkOperationKind defines model for WorkOperation.Kind.
+type WorkOperationKind string
+
+// WorkOperationState defines model for WorkOperation.State.
+type WorkOperationState string
+
+// WorkOperationPage defines model for WorkOperationPage.
+type WorkOperationPage struct {
+	CategoryTotal int             `json:"categoryTotal"`
+	Items         []WorkOperation `json:"items"`
+	Limit         int             `json:"limit"`
+	Offset        int             `json:"offset"`
+	Total         int             `json:"total"`
+}
+
+// WorkOption defines model for WorkOption.
+type WorkOption struct {
+	Archived     *bool              `json:"archived,omitempty"`
+	EnterpriseId openapi_types.UUID `json:"enterpriseId"`
+	Id           openapi_types.UUID `json:"id"`
+	Name         string             `json:"name"`
+}
+
+// WorkOwnerAssignments defines model for WorkOwnerAssignments.
+type WorkOwnerAssignments struct {
+	PeriodId   *openapi_types.UUID `json:"periodId,omitempty"`
+	Placements []WorkPlacement     `json:"placements"`
+}
+
+// WorkPasswordCreate defines model for WorkPasswordCreate.
+type WorkPasswordCreate struct {
+	AdditionalEnterpriseIds *[]openapi_types.UUID  `json:"additionalEnterpriseIds,omitempty"`
+	Email                   string                 `json:"email"`
+	FirstName               string                 `json:"firstName"`
+	LastName                string                 `json:"lastName"`
+	MiddleName              string                 `json:"middleName,omitempty"`
+	Mode                    WorkPasswordCreateMode `json:"mode"`
+	Password                string                 `json:"password"`
+	Phone                   string                 `json:"phone"`
+	Placements              *[]WorkPlacement       `json:"placements,omitempty"`
+	Role                    AssignableRole         `json:"role"`
+}
+
+// WorkPasswordCreateMode defines model for WorkPasswordCreate.Mode.
+type WorkPasswordCreateMode string
+
+// WorkPeriod defines model for WorkPeriod.
+type WorkPeriod struct {
+	// Dates Omit the dates object when history is hidden. Null means unknown or still open according to the explicit state.
+	Dates *WorkDates         `json:"dates,omitempty"`
+	Id    openapi_types.UUID `json:"id"`
+	State WorkPeriodState    `json:"state"`
+}
+
+// WorkPeriodState defines model for WorkPeriod.State.
+type WorkPeriodState string
+
+// WorkPermission defines model for WorkPermission.
+type WorkPermission string
+
+// WorkPermissionChange defines model for WorkPermissionChange.
+type WorkPermissionChange struct {
+	Permissions    []WorkPermission `json:"permissions"`
+	PreviewVersion int              `json:"previewVersion"`
+}
+
+// WorkPlace Fields are omitted when not visible in this enterprise. Never infer permissions from the role alone.
+type WorkPlace struct {
+	AllowedActions      []string           `json:"allowedActions"`
+	Assignments         *[]WorkAssignment  `json:"assignments,omitempty"`
+	Connected           *bool              `json:"connected,omitempty"`
+	Contacts            *[]WorkContact     `json:"contacts,omitempty"`
+	DisplayStatus       *WorkDisplayStatus `json:"displayStatus,omitempty"`
+	EmployeeId          openapi_types.UUID `json:"employeeId"`
+	EnterpriseId        openapi_types.UUID `json:"enterpriseId"`
+	InvitationState     *string            `json:"invitationState,omitempty"`
+	Name                string             `json:"name"`
+	Period              *WorkPeriod        `json:"period,omitempty"`
+	PreviouslyEmployed  *bool              `json:"previouslyEmployed,omitempty"`
+	Role                *Role              `json:"role,omitempty"`
+	WorkAccessSuspended *bool              `json:"workAccessSuspended,omitempty"`
+}
+
+// WorkPlacement Department, position or both. An empty set of placements represents working without assignments.
+type WorkPlacement struct {
+	DepartmentId *openapi_types.UUID `json:"departmentId,omitempty"`
+	PositionId   *openapi_types.UUID `json:"positionId,omitempty"`
+}
+
+// WorkPolicy defines model for WorkPolicy.
+type WorkPolicy struct {
+	Permissions []WorkPermission `json:"permissions"`
+	Version     int              `json:"version"`
+}
+
+// WorkPosition defines model for WorkPosition.
+type WorkPosition struct {
+	AllowedActions *[]string          `json:"allowedActions,omitempty"`
+	Archived       bool               `json:"archived"`
+	Id             openapi_types.UUID `json:"id"`
+	Name           string             `json:"name"`
+}
+
+// WorkPositionPage defines model for WorkPositionPage.
+type WorkPositionPage struct {
+	CategoryTotal int            `json:"categoryTotal"`
+	Items         []WorkPosition `json:"items"`
+	Limit         int            `json:"limit"`
+	Offset        int            `json:"offset"`
+	Total         int            `json:"total"`
+}
+
+// WorkPreview defines model for WorkPreview.
+type WorkPreview struct {
+	AllowedActions []string     `json:"allowedActions"`
+	BlockedReasons *[]string    `json:"blockedReasons,omitempty"`
+	Consequences   *[]string    `json:"consequences,omitempty"`
+	Rights         *[]WorkRight `json:"rights,omitempty"`
+	Version        int          `json:"version"`
+	Warnings       *[]string    `json:"warnings,omitempty"`
+}
+
+// WorkPreviewInput Supply placement for an assignment preview or permissions and the department/position to edit. Core checks the combination and visibility.
+type WorkPreviewInput struct {
+	DepartmentId *openapi_types.UUID `json:"departmentId,omitempty"`
+	EmployeeId   *openapi_types.UUID `json:"employeeId,omitempty"`
+	Permissions  *[]WorkPermission   `json:"permissions,omitempty"`
+
+	// Placement Department, position or both. An empty set of placements represents working without assignments.
+	Placement  *WorkPlacement      `json:"placement,omitempty"`
+	PositionId *openapi_types.UUID `json:"positionId,omitempty"`
+}
+
+// WorkProfile defines model for WorkProfile.
+type WorkProfile struct {
+	Contacts   *[]WorkContact `json:"contacts,omitempty"`
+	FirstName  *string        `json:"firstName,omitempty"`
+	FullName   string         `json:"fullName"`
+	LastName   *string        `json:"lastName,omitempty"`
+	MiddleName *string        `json:"middleName,omitempty"`
+	PhotoUrl   *string        `json:"photoUrl,omitempty"`
+	Version    *int           `json:"version,omitempty"`
+}
+
+// WorkProfileChange defines model for WorkProfileChange.
+type WorkProfileChange struct {
+	AdditionalContacts *[]struct {
+		Id    *openapi_types.UUID                     `json:"id,omitempty"`
+		Kind  WorkProfileChangeAdditionalContactsKind `json:"kind"`
+		Value string                                  `json:"value"`
+	} `json:"additionalContacts,omitempty"`
+	FirstName  *string             `json:"firstName,omitempty"`
+	LastName   *string             `json:"lastName,omitempty"`
+	MiddleName *string             `json:"middleName,omitempty"`
+	PhotoId    *openapi_types.UUID `json:"photoId,omitempty"`
+	Version    int                 `json:"version"`
+	Visibility *[]struct {
+		ContactId             openapi_types.UUID              `json:"contactId"`
+		ExcludedEnterpriseIds *[]openapi_types.UUID           `json:"excludedEnterpriseIds,omitempty"`
+		Mode                  WorkProfileChangeVisibilityMode `json:"mode"`
+	} `json:"visibility,omitempty"`
+}
+
+// WorkProfileChangeAdditionalContactsKind defines model for WorkProfileChange.AdditionalContacts.Kind.
+type WorkProfileChangeAdditionalContactsKind string
+
+// WorkProfileChangeVisibilityMode defines model for WorkProfileChange.Visibility.Mode.
+type WorkProfileChangeVisibilityMode string
+
+// WorkRehire defines model for WorkRehire.
+type WorkRehire struct {
+	Placements       *[]WorkPlacement   `json:"placements,omitempty"`
+	PreviousPeriodId openapi_types.UUID `json:"previousPeriodId"`
+}
+
+// WorkRight defines model for WorkRight.
+type WorkRight struct {
+	Action  string       `json:"action"`
+	Scope   WorkScope    `json:"scope"`
+	Sources []WorkSource `json:"sources"`
+}
+
+// WorkRoleChange defines model for WorkRoleChange.
+type WorkRoleChange struct {
+	PeriodId openapi_types.UUID `json:"periodId"`
+	Role     AssignableRole     `json:"role"`
+}
+
+// WorkScope defines model for WorkScope.
+type WorkScope struct {
+	DepartmentId *openapi_types.UUID `json:"departmentId,omitempty"`
+	EnterpriseId openapi_types.UUID  `json:"enterpriseId"`
+}
+
+// WorkSource defines model for WorkSource.
+type WorkSource struct {
+	AssignmentId       *openapi_types.UUID `json:"assignmentId,omitempty"`
+	ContractRevisionId *openapi_types.UUID `json:"contractRevisionId,omitempty"`
+	Kind               WorkSourceKind      `json:"kind"`
+	ObjectId           *openapi_types.UUID `json:"objectId,omitempty"`
+	Scope              WorkScope           `json:"scope"`
+}
+
+// WorkSourceKind defines model for WorkSource.Kind.
+type WorkSourceKind string
+
+// WorkTransfer A transfer closes the entire source period after confirming the target period. A retry addresses the same operation.
+type WorkTransfer struct {
+	Kind               WorkTransferKind    `json:"kind"`
+	PeriodId           openapi_types.UUID  `json:"periodId"`
+	Placements         *[]WorkPlacement    `json:"placements,omitempty"`
+	TargetEnterpriseId openapi_types.UUID  `json:"targetEnterpriseId"`
+	TargetPeriodId     *openapi_types.UUID `json:"targetPeriodId,omitempty"`
+}
+
+// WorkTransferKind defines model for WorkTransfer.Kind.
+type WorkTransferKind string
+
+// WorkHeaderIdempotencyKey defines model for WorkHeaderIdempotencyKey.
+type WorkHeaderIdempotencyKey = string
+
+// WorkHeaderXCSRFToken defines model for WorkHeaderXCSRFToken.
+type WorkHeaderXCSRFToken = string
+
+// WorkPathdepartmentId defines model for WorkPathdepartmentId.
+type WorkPathdepartmentId = openapi_types.UUID
+
+// WorkPathemployeeId defines model for WorkPathemployeeId.
+type WorkPathemployeeId = openapi_types.UUID
+
+// WorkPathenterpriseId defines model for WorkPathenterpriseId.
+type WorkPathenterpriseId = openapi_types.UUID
+
+// WorkPathoperationId defines model for WorkPathoperationId.
+type WorkPathoperationId = openapi_types.UUID
+
+// WorkPathpositionId defines model for WorkPathpositionId.
+type WorkPathpositionId = openapi_types.UUID
+
+// WorkQuerydepartmentId defines model for WorkQuerydepartmentId.
+type WorkQuerydepartmentId = openapi_types.UUID
+
+// WorkQueryenterpriseId defines model for WorkQueryenterpriseId.
+type WorkQueryenterpriseId = openapi_types.UUID
+
+// WorkQuerylimit defines model for WorkQuerylimit.
+type WorkQuerylimit = int
+
+// WorkQuerylocalOnly defines model for WorkQuerylocalOnly.
+type WorkQuerylocalOnly = bool
+
+// WorkQueryoffset defines model for WorkQueryoffset.
+type WorkQueryoffset = int
+
+// WorkQuerypositionId defines model for WorkQuerypositionId.
+type WorkQuerypositionId = openapi_types.UUID
+
+// WorkQuerysearch defines model for WorkQuerysearch.
+type WorkQuerysearch = string
+
+// WorkQuerystatus defines model for WorkQuerystatus.
+type WorkQuerystatus = WorkFilter
+
 // CatalogOperationError defines model for CatalogOperationError.
 type CatalogOperationError = APIError
 
 // EnterpriseEmployeeOperationError defines model for EnterpriseEmployeeOperationError.
 type EnterpriseEmployeeOperationError = APIError
+
+// Work400 defines model for Work400.
+type Work400 = WorkError
+
+// Work401 defines model for Work401.
+type Work401 = WorkError
+
+// Work403 defines model for Work403.
+type Work403 = WorkError
+
+// Work404 defines model for Work404.
+type Work404 = WorkError
+
+// Work409 defines model for Work409.
+type Work409 = WorkError
+
+// Work422 defines model for Work422.
+type Work422 = WorkError
+
+// Work503 defines model for Work503.
+type Work503 = WorkError
 
 // ListbusinessesParams defines parameters for Listbusinesses.
 type ListbusinessesParams struct {
@@ -1431,6 +2381,68 @@ func (t SessionV2) MarshalJSON() ([]byte, error) {
 }
 
 func (t *SessionV2) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWorkInviteCreate returns the union data inside the WorkCreate as a WorkInviteCreate
+func (t WorkCreate) AsWorkInviteCreate() (WorkInviteCreate, error) {
+	var body WorkInviteCreate
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWorkInviteCreate overwrites any union data inside the WorkCreate as the provided WorkInviteCreate
+func (t *WorkCreate) FromWorkInviteCreate(v WorkInviteCreate) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWorkInviteCreate performs a merge with any union data inside the WorkCreate, using the provided WorkInviteCreate
+func (t *WorkCreate) MergeWorkInviteCreate(v WorkInviteCreate) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWorkPasswordCreate returns the union data inside the WorkCreate as a WorkPasswordCreate
+func (t WorkCreate) AsWorkPasswordCreate() (WorkPasswordCreate, error) {
+	var body WorkPasswordCreate
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWorkPasswordCreate overwrites any union data inside the WorkCreate as the provided WorkPasswordCreate
+func (t *WorkCreate) FromWorkPasswordCreate(v WorkPasswordCreate) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWorkPasswordCreate performs a merge with any union data inside the WorkCreate, using the provided WorkPasswordCreate
+func (t *WorkCreate) MergeWorkPasswordCreate(v WorkPasswordCreate) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t WorkCreate) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *WorkCreate) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
