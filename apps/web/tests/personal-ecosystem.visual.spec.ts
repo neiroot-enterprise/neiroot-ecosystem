@@ -267,6 +267,20 @@ for (const mode of ["password", "invite"] as const) {
     await submit.press("Enter");
     await expect(phone).toHaveAttribute("aria-invalid", "true");
     await expect(hint).toBeVisible();
+    for (const digit of ["7", "8"]) {
+      await phone.fill("");
+      await phone.press(digit);
+      await expect(phone).toHaveValue(`+7 (${digit}`);
+      await expect(phone).toHaveAttribute("aria-invalid", "true");
+      await phone.pressSequentially("001234567");
+      await expect(phone).toHaveValue(`+7 (${digit}00) 123-45-67`);
+      await expect(phone).toHaveAttribute("aria-invalid", "false");
+    }
+    await phone.fill("89990000001");
+    await expect(phone).toHaveValue("+7 (999) 000-00-01");
+    await phone.fill("");
+    await phone.pressSequentially("+79990000001");
+    await expect(phone).toHaveValue("+7 (999) 000-00-01");
     await phone.fill("");
     await phone.pressSequentially("99900000");
     await expect(phone).toHaveAttribute("aria-invalid", "true");

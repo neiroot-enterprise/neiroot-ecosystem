@@ -740,7 +740,8 @@ function InvitationCopyButton({ linkCopied, copyLink, tooltipSide }: ReturnType<
 
 function formatEmployeePhoneInput(value: string) {
   const digits = value.replace(/[^0-9]/g, "");
-  const nationalNumber = /^[78]/.test(digits) ? digits.slice(1) : digits;
+  const hasPrefix = value.trimStart().startsWith("+7") || (digits.length === 11 && /^[78]/.test(digits));
+  const nationalNumber = hasPrefix ? digits.slice(1) : digits;
   return formatPhone("+7" + nationalNumber.slice(0, 10));
 }
 
@@ -909,9 +910,11 @@ export function CreateEmployee({
                   aria-invalid={!!errors.phone}
                   {...form.register("phone", {
                     onChange: (event) => {
-                      const deleting = (event.nativeEvent as InputEvent).inputType?.startsWith("delete");
-                      if (!deleting) {
-                        form.setValue("phone", formatEmployeePhoneInput(event.target.value), {
+                      const input = event.nativeEvent as InputEvent;
+                      if (!input.inputType?.startsWith("delete") && event.target.value !== "+") {
+                        const inserted = input.data ?? "";
+                        const fullNumber = /^[78]\d{10}$/.test(inserted.replace(/\D/g, ""));
+                        form.setValue("phone", formatEmployeePhoneInput(fullNumber ? inserted : event.target.value), {
                           shouldDirty: true,
                         });
                       }
