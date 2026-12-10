@@ -126,8 +126,20 @@ func TestEmploymentMigration(t *testing.T) {
 	}
 	reject("23514", strings.Replace(assign, "d.id,j.id", "NULL,NULL", 1))
 	exec("UPDATE ecosystem.work_assignments SET state='suspended' WHERE department_id IS NOT NULL")
-	exec(assign)
 	reject("23503", "UPDATE ecosystem.employment_periods SET is_open=false")
+	// Within the suspended department, both former positions are archived.
+	// Restore its existing department-only assignment and link both histories.
+	exec("UPDATE ecosystem.work_assignments SET state='ended',ended_at=now() WHERE department_id IS NULL")
+	exec("UPDATE ecosystem.positions SET archived=true")
+	exec("UPDATE ecosystem.work_assignments SET state='active' WHERE state='suspended' AND position_id IS NULL")
+	exec(`UPDATE ecosystem.work_assignments old SET state='ended', ended_at=now(), successor_id=current_row.id
+ FROM ecosystem.work_assignments current_row
+ WHERE old.state='suspended' AND current_row.state='active' AND current_row.position_id IS NULL
+ AND (old.tenant_id,old.period_id,old.department_id)=
+     (current_row.tenant_id,current_row.period_id,current_row.department_id)`)
+	count(2, "SELECT count(*) FROM ecosystem.work_assignments WHERE successor_id IS NOT NULL")
+	count(1, "SELECT count(DISTINCT successor_id) FROM ecosystem.work_assignments")
+	count(1, "SELECT count(*) FROM ecosystem.work_assignments WHERE department_id IS NOT NULL AND state='active' AND position_id IS NULL")
 	exec("INSERT INTO settings.period_roles SELECT tenant_id,id,employee_id,'user' FROM ecosystem.employment_periods")
 	exec("UPDATE settings.invitations SET period_id=(SELECT id FROM ecosystem.employment_periods)")
 	reject("23503", "UPDATE settings.invitations SET period_id=gen_random_uuid()")
@@ -149,13 +161,19 @@ func TestEmploymentMigration(t *testing.T) {
 	count(1, "SELECT count(*) FROM settings.work_permissions WHERE hire AND NOT dismiss")
 	exec("INSERT INTO ecosystem.work_name_history(tenant_id,id,position_id,name) SELECT tenant_id,gen_random_uuid(),id,name FROM ecosystem.positions")
 	count(2, "SELECT count(*) FROM ecosystem.work_name_history")
-	exec("UPDATE ecosystem.work_assignments SET state='ended',ended_at=now()")
+	exec("UPDATE ecosystem.work_assignments SET state='ended',ended_at=now() WHERE state<>'ended'")
 	exec("UPDATE ecosystem.employment_periods SET is_open=false,ended_at=now()")
 	reject("23503", assign)
 	exec(period)
 	count(1, "SELECT count(*) FROM ecosystem.employment_periods WHERE NOT is_open AND started_at IS NULL")
 	count(1, "SELECT count(*) FROM ecosystem.employment_periods WHERE is_open")
-	count(7, "SELECT count(*) FROM ecosystem.work_assignments WHERE state='ended'")
+	count(5, "SELECT count(*) FROM ecosystem.work_assignments WHERE state='ended'")
+	// A new period cannot revive an old assignment, inherit an invitation via
+	// employee ID alone or become the successor of an old assignment.
+	reject("23503", "UPDATE ecosystem.work_assignments SET state='active', ended_at=NULL WHERE position_id IS NULL")
+	count(0, "SELECT count(*) FROM settings.invitations i JOIN ecosystem.employment_periods p ON (p.tenant_id,p.id)=(i.tenant_id,i.period_id) WHERE p.is_open")
+	exec(strings.Replace(assign, "d.id,j.id", "d.id,NULL", 1) + " WHERE p.is_open LIMIT 1")
+	reject("23503", "UPDATE ecosystem.work_assignments SET successor_id=(SELECT id FROM ecosystem.work_assignments WHERE state='active') WHERE state='ended'")
 	db = owner
 	exec("SET app.tenant_id='" + tenant + "'")
 	if _, err = g.DownTo(ctx, 10); err == nil || !strings.Contains(err.Error(), "Cannot remove populated") {

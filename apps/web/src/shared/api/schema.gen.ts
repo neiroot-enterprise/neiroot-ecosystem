@@ -1707,7 +1707,10 @@ export interface components {
         };
         /** @enum {string} */
         WorkDisplayStatus: "connected" | "pending" | "expired" | "revoked" | "error" | "suspended" | "dismissed";
-        /** @enum {string} */
+        /**
+         * @default working
+         * @enum {string}
+         */
         WorkFilter: "working" | "connected" | "pending" | "expired" | "revoked" | "error" | "suspended" | "dismissed" | "all";
         /** @enum {string} */
         WorkPermission: "hire" | "assign_enterprise" | "assign_branch" | "dismiss" | "edit_departments" | "move_departments";
@@ -1794,6 +1797,7 @@ export interface components {
             /** Format: uuid */
             departmentId?: string;
         };
+        /** @description Core must verify the effective revision for a partner grant. Return its reference only when visible. A hidden reference never removes the server-side check. */
         WorkSource: {
             /** @enum {string} */
             kind: "base" | "ownership" | "role" | "department" | "position" | "partner";
@@ -1805,6 +1809,7 @@ export interface components {
             /** Format: uuid */
             contractRevisionId?: string;
         };
+        /** @description Explain the effective action in its enterprise and scope. Include all visible sources with their own scopes. Core checks every current basis and restriction independently of this response. */
         WorkRight: {
             action: string;
             scope: components["schemas"]["WorkScope"];
@@ -2009,6 +2014,7 @@ export interface components {
             card?: components["schemas"]["WorkCard"];
             allowedActions?: string[];
         };
+        /** @description Only before connection. Require the period seen by the caller and at least one change. Omit unchanged fields. An empty middleName clears it. */
         WorkCorrection: {
             firstName?: string;
             lastName?: string;
@@ -2016,6 +2022,8 @@ export interface components {
             phone?: string;
             /** Format: email */
             email?: string;
+            /** Format: uuid */
+            periodId: string;
         };
         WorkCorrected: {
             card: components["schemas"]["WorkCard"];
@@ -2184,6 +2192,15 @@ export interface components {
                 "application/json": components["schemas"]["APIError"];
             };
         };
+        /** @description Invitation no longer usable */
+        Work410: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WorkError"];
+            };
+        };
     };
     parameters: {
         WorkQueryenterpriseId: string;
@@ -2203,6 +2220,8 @@ export interface components {
         WorkPathoperationId: string;
         WorkPathpositionId: string;
         WorkPathdepartmentId: string;
+        /** @description Expected open period from the original card. Never substitute a later period after rehire. */
+        WorkQueryPeriodId: string;
     };
     requestBodies: never;
     headers: never;

@@ -12312,6 +12312,217 @@
           }
         }
       }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/invitation": {
+      "get": {
+        "operationId": "workGetEnterpriseInvitationLinkV2",
+        "summary": "Read the active invitation link",
+        "description": "Requires hiring permission. Check the expected open period before returning or changing a link. Reject a stale period without affecting a new invitation. Reading does not replace the link or extend its validity.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQueryPeriodId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Work410"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      },
+      "post": {
+        "operationId": "workReissueEnterpriseInvitationV2",
+        "summary": "Issue a replacement invitation link",
+        "description": "Requires hiring permission. Check the expected open period before returning or changing a link. Reject a stale period without affecting a new invitation. The previous link becomes invalid.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQueryPeriodId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Employee or invitation created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Work410"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "workRevokeEnterpriseInvitationV2",
+        "summary": "Cancel the employee invitation",
+        "description": "Requires hiring permission. Check the expected open period before returning or changing a link. Reject a stale period without affecting a new invitation. Cancellation also stops automatic link refresh.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQueryPeriodId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Change applied"
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Work410"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/invitation/refresh": {
+      "post": {
+        "operationId": "workRefreshEnterpriseInvitationV2",
+        "summary": "Refresh the invitation link",
+        "description": "Requires hiring permission. Check the expected open period before returning or changing a link. Reject a stale period without affecting a new invitation. A valid link is returned unchanged. An expired pending link is replaced once. Cancellation and acceptance prevent rotation.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQueryPeriodId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Work410"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -13643,7 +13854,8 @@
           "WorkFilterSuspended",
           "WorkFilterDismissed",
           "WorkFilterAll"
-        ]
+        ],
+        "default": "working"
       },
       "WorkPermission": {
         "type": "string",
@@ -14017,7 +14229,23 @@
         "required": [
           "kind",
           "scope"
-        ]
+        ],
+        "description": "Core must verify the effective revision for a partner grant. Return its reference only when visible. A hidden reference never removes the server-side check.",
+        "not": {
+          "required": [
+            "contractRevisionId"
+          ],
+          "properties": {
+            "kind": {
+              "not": {
+                "enum": [
+                  "partner"
+                ],
+                "type": "string"
+              }
+            }
+          }
+        }
       },
       "WorkRight": {
         "type": "object",
@@ -14040,7 +14268,8 @@
           "action",
           "scope",
           "sources"
-        ]
+        ],
+        "description": "Explain the effective action in its enterprise and scope. Include all visible sources with their own scopes. Core checks every current basis and restriction independently of this response."
       },
       "WorkPolicy": {
         "type": "object",
@@ -14873,8 +15102,7 @@
           },
           "middleName": {
             "type": "string",
-            "maxLength": 200,
-            "x-go-type-skip-optional-pointer": true
+            "maxLength": 200
           },
           "phone": {
             "type": "string",
@@ -14885,9 +15113,17 @@
             "format": "email",
             "maxLength": 254,
             "x-go-type": "string"
+          },
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
-        "minProperties": 1
+        "minProperties": 2,
+        "required": [
+          "periodId"
+        ],
+        "description": "Only before connection. Require the period seen by the caller and at least one change. Omit unchanged fields. An empty middleName clears it."
       },
       "WorkCorrected": {
         "type": "object",
@@ -15400,6 +15636,16 @@
           "type": "string",
           "format": "uuid"
         }
+      },
+      "WorkQueryPeriodId": {
+        "name": "periodId",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "Expected open period from the original card. Never substitute a later period after rehire."
       }
     },
     "responses": {
@@ -15489,6 +15735,16 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/APIError"
+            }
+          }
+        }
+      },
+      "Work410": {
+        "description": "Invitation no longer usable",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WorkError"
             }
           }
         }

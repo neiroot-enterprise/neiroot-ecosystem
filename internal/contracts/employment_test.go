@@ -15,6 +15,8 @@ func TestEmploymentVisibility(t *testing.T) {
 		{`{"id":"` + id + `","state":"closed"}`, &WorkPeriod{}},
 		{`{"id":"` + id + `","state":"closed","dates":{"startedAt":null,"endedAt":null}}`, &WorkPeriod{}},
 		{`{"positionId":"` + id + `"}`, &WorkPlacement{}},
+		{`{"periodId":"` + id + `","middleName":""}`, &WorkCorrection{}},
+		{`{"periodId":"` + id + `","firstName":"Test"}`, &WorkCorrection{}},
 	} {
 		var before, after any
 		if err := json.Unmarshal([]byte(tc.input), tc.dst); err != nil {

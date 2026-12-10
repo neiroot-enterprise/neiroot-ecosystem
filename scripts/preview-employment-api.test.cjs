@@ -55,3 +55,25 @@ test('both directories share the status filter and dismissal can remain pending'
   assert.deepEqual(components.schemas.WorkFilter.enum, ['working','connected','pending','expired','revoked','error','suspended','dismissed','all']);
   assert.ok(paths[enterprise + '/{employeeId}/dismissals'].post.responses[202]);
 });
+
+test('a stale employee card can be distinguished from a later hire', () => {
+  const { paths, components } = preview();
+  const card = '/api/v2/enterprises/{enterpriseId}/employees/{employeeId}';
+  const correction = paths[card].patch.requestBody.content['application/json'].schema;
+  assert.equal(correction.$ref, '#/components/schemas/WorkCorrection');
+  assert.ok(components.schemas.WorkCorrection.required.includes('periodId'));
+  assert.equal(components.schemas.WorkCorrection.minProperties, 2);
+  for (const [path, method] of [['', 'get'], ['', 'post'], ['', 'delete'], ['/refresh', 'post']]) {
+    const op = paths[card + '/invitation' + path][method];
+    const params = op.parameters.map(p => p.$ref ? components.parameters[p.$ref.split('/').pop()] : p);
+    const period = params.find(p => p.name === 'periodId' && p.in === 'query');
+    assert.ok(period?.required);
+    assert.equal(period.schema.format, 'uuid');
+    assert.ok(op.responses[409]);
+    if (method !== 'get') {
+      for (const name of ['X-CSRF-Token', 'Idempotency-Key']) {
+        assert.ok(params.some(p => p.in === 'header' && p.name === name && p.required));
+      }
+    }
+  }
+});

@@ -1384,13 +1384,14 @@ type WorkCorrected struct {
 	InvitationUrl      *string  `json:"invitationUrl,omitempty"`
 }
 
-// WorkCorrection defines model for WorkCorrection.
+// WorkCorrection Only before connection. Require the period seen by the caller and at least one change. Omit unchanged fields. An empty middleName clears it.
 type WorkCorrection struct {
-	Email      *string `json:"email,omitempty"`
-	FirstName  *string `json:"firstName,omitempty"`
-	LastName   *string `json:"lastName,omitempty"`
-	MiddleName string  `json:"middleName,omitempty"`
-	Phone      *string `json:"phone,omitempty"`
+	Email      *string            `json:"email,omitempty"`
+	FirstName  *string            `json:"firstName,omitempty"`
+	LastName   *string            `json:"lastName,omitempty"`
+	MiddleName *string            `json:"middleName,omitempty"`
+	PeriodId   openapi_types.UUID `json:"periodId"`
+	Phone      *string            `json:"phone,omitempty"`
 }
 
 // WorkCreate defines model for WorkCreate.
@@ -1736,7 +1737,7 @@ type WorkRehire struct {
 	PreviousPeriodId openapi_types.UUID `json:"previousPeriodId"`
 }
 
-// WorkRight defines model for WorkRight.
+// WorkRight Explain the effective action in its enterprise and scope. Include all visible sources with their own scopes. Core checks every current basis and restriction independently of this response.
 type WorkRight struct {
 	Action  string       `json:"action"`
 	Scope   WorkScope    `json:"scope"`
@@ -1755,7 +1756,7 @@ type WorkScope struct {
 	EnterpriseId openapi_types.UUID  `json:"enterpriseId"`
 }
 
-// WorkSource defines model for WorkSource.
+// WorkSource Core must verify the effective revision for a partner grant. Return its reference only when visible. A hidden reference never removes the server-side check.
 type WorkSource struct {
 	AssignmentId       *openapi_types.UUID `json:"assignmentId,omitempty"`
 	ContractRevisionId *openapi_types.UUID `json:"contractRevisionId,omitempty"`
@@ -1799,6 +1800,9 @@ type WorkPathoperationId = openapi_types.UUID
 
 // WorkPathpositionId defines model for WorkPathpositionId.
 type WorkPathpositionId = openapi_types.UUID
+
+// WorkQueryPeriodId defines model for WorkQueryPeriodId.
+type WorkQueryPeriodId = openapi_types.UUID
 
 // WorkQuerydepartmentId defines model for WorkQuerydepartmentId.
 type WorkQuerydepartmentId = openapi_types.UUID
@@ -1844,6 +1848,9 @@ type Work404 = WorkError
 
 // Work409 defines model for Work409.
 type Work409 = WorkError
+
+// Work410 defines model for Work410.
+type Work410 = WorkError
 
 // Work422 defines model for Work422.
 type Work422 = WorkError
