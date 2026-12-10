@@ -2,7 +2,7 @@ import { containsPoint, holdDrag, reorderAnimation } from "@/shared/ui/hold-drag
 import { enterpriseEmployeesPage } from "./employee-scope";
 import { TableColumnMenu, useTableColumns } from '@/shared/ui/table-column-menu';
 import { ListHeader } from '@/shared/ui/list-header';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/shared/ui/select';
+import { SelectField, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { ListPagination } from '@/shared/ui/list-pagination';
 import {useEffect,useRef,useState,type CSSProperties,type PointerEvent} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
@@ -421,7 +421,8 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
 function MoveDialog({item,all,onSave,onClose}:{item:Item;all:Item[];onSave:(parent:string|null)=>Promise<void>;onClose:()=>void}){
  const[parent,setParent]=useState(item.parentId||''),[error,setError]=useState<unknown>(),[saving,setSaving]=useState(false);const excluded=new Set([item.id]);let changed=true;while(changed){changed=false;for(const d of all){if(d.parentId&&excluded.has(d.parentId)&&!excluded.has(d.id)){excluded.add(d.id);changed=true}}}
  const path=(d:Item)=>{const names=[d.name],seen=new Set([d.id]);let p=d.parentId;while(p&&!seen.has(p)){seen.add(p);const parent=all.find(x=>x.id===p);if(!parent)break;names.unshift(parent.name);p=parent.parentId}return names.join(' / ')};
- return <Modal title={`Переместить «${item.name}»`} onClose={()=>{if(!saving)onClose()}}><form onSubmit={async e=>{e.preventDefault();setSaving(true);try{await onSave(parent||null)}catch(err){setError(err)}finally{setSaving(false)}}}><label className="field">Новый родитель<select value={parent} onChange={e=>setParent(e.target.value)}><option value="">Корень предприятия</option>{all.filter(d=>!d.effectiveArchived&&!excluded.has(d.id)).map(d=><option key={d.id} value={d.id}>{path(d)}</option>)}</select></label><p>Отдел вместе с подотделами будет добавлен в конец выбранного уровня.</p><ErrorMessage error={error}/><CatalogButton className="button primary" disabled={saving}>Переместить</CatalogButton></form></Modal>;
+ return <Modal title={`Переместить «${item.name}»`} onClose={()=>{if(!saving)onClose()}}><form onSubmit={async e=>{e.preventDefault();setSaving(true);try{await onSave(parent||null)}catch(err){setError(err)}finally{setSaving(false)}}}><SelectField className="field" label="Новый родитель" value={parent} onValueChange={setParent}
+ items={[{value:"",label:"Корень предприятия"},...all.filter(d=>!d.effectiveArchived&&!excluded.has(d.id)).map(d=>({value:d.id,label:path(d)}))]}/><p>Отдел вместе с подотделами будет добавлен в конец выбранного уровня.</p><ErrorMessage error={error}/><CatalogButton className="button primary" disabled={saving}>Переместить</CatalogButton></form></Modal>;
 }
 
 function AssignmentPanel({tenant,business,department}:{tenant:CatalogScope;business:Item;department?:Item}){

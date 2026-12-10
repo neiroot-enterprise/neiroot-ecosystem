@@ -659,7 +659,7 @@ const employeeSchema = z
     phone: z
       .string()
       .transform(normalizePhone)
-      .pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, "Например +79990000000")),
+      .pipe(z.string().regex(/^\+7\d{10}$/, "Формат номера: +7 (999) 000-00-00")),
     email: z.string().trim().email("Укажите корректный email").max(254),
     role: z.enum(["user", "admin"]),
     mode: z.enum(["invite", "password"]),
@@ -740,7 +740,8 @@ function InvitationCopyButton({ linkCopied, copyLink, tooltipSide }: ReturnType<
 
 function formatEmployeePhoneInput(value: string) {
   const digits = value.replace(/[^0-9]/g, "");
-  const nationalNumber = /^[78]/.test(digits) ? digits.slice(1) : digits;
+  const hasPrefix = value.trimStart().startsWith("+7") || (digits.length === 11 && /^[78]/.test(digits));
+  const nationalNumber = hasPrefix ? digits.slice(1) : digits;
   return formatPhone("+7" + nationalNumber.slice(0, 10));
 }
 
@@ -909,20 +910,22 @@ export function CreateEmployee({
                   aria-invalid={!!errors.phone}
                   {...form.register("phone", {
                     onChange: (event) => {
-                      if (
-                        !(
-                          event.nativeEvent as InputEvent
-                        ).inputType?.startsWith("delete")
-                      )
-                        form.setValue(
-                          "phone",
-                          formatEmployeePhoneInput(event.target.value),
-                          { shouldDirty: true },
-                        );
+                      const input = event.nativeEvent as InputEvent;
+                      if (!input.inputType?.startsWith("delete") && event.target.value !== "+") {
+                        const inserted = input.data ?? "";
+                        const fullNumber = /^[78]\d{10}$/.test(inserted.replace(/\D/g, ""));
+                        form.setValue("phone", formatEmployeePhoneInput(fullNumber ? inserted : event.target.value), {
+                          shouldDirty: true,
+                        });
+                      }
+                      if (form.getFieldState("phone").isTouched || form.formState.isSubmitted) {
+                        void form.trigger("phone");
+                      }
                     },
                     onBlur: (event) =>
                       form.setValue("phone", formatEmployeePhoneInput(event.target.value), {
-                        shouldValidate: true,
+                        // При отправке проверяем всю форму сразу, чтобы подсказка не сдвинула кнопку во время клика.
+                        shouldValidate: !(event.relatedTarget instanceof HTMLButtonElement && event.relatedTarget.type === "submit"),
                         shouldDirty: true,
                       }),
                   })}

@@ -1,0 +1,36 @@
+.sidebar-rail {
+  --rail-left: var(--rail-left-light);
+  --rail-right: var(--rail-right-light);
+  --rail-drag: var(--rail-drag-light);
+  right: -9px;
+  cursor: default;
+}
+.dark .sidebar-rail {
+  --rail-left: var(--rail-left-dark);
+  --rail-right: var(--rail-right-dark);
+  --rail-drag: var(--rail-drag-dark);
+}
+[data-side="right"] .sidebar-rail {
+  right: auto;
+  left: -9px;
+}
+.sidebar-rail[data-pointer-focus] { outline: none; }
+.sidebar-rail:focus-visible:not([data-pointer-focus]) {
+  outline: 1px solid var(--sidebar-primary);
+  outline-offset: -1px;
+}
+.sidebar-rail[data-ready="true"] { cursor: var(--rail-left); }
+.sidebar-rail[data-ready="true"][aria-expanded="false"],
+[data-side="right"] .sidebar-rail[data-ready="true"] { cursor: var(--rail-right); }
+[data-side="right"] .sidebar-rail[data-ready="true"][aria-expanded="false"] { cursor: var(--rail-left); }
+
+.sidebar-rail[data-dragging="true"] { cursor: var(--rail-drag) !important; }
+body:has(.sidebar-rail[data-dragging="true"]) { user-select: none; }
+
+/* Recolor the existing one-pixel divider, including the header. */
+[data-slot="sidebar-container"]:has(.sidebar-rail[data-dragging="true"]) {
+  border-color: var(--sidebar-primary);
+}
+[data-slot="sidebar"]:has(.sidebar-rail[data-dragging="true"]) :is([data-slot="sidebar-gap"], [data-slot="sidebar-container"]) {
+  transition: none;
+}

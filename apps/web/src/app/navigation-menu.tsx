@@ -1,3 +1,4 @@
+import "./navigation-menu.css";
 import { containsPoint, holdDrag, reorderAnimation } from "@/shared/ui/hold-drag";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Link } from "react-router-dom";
@@ -230,9 +231,10 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
   const handle = (list: string, id: string, name: string) => base && (
     <Button variant="ghost" size="icon-xs" type="button" disabled={!enabled || pending.has(list)} focusableWhenDisabled={pending.has(list)}
       aria-label={`Переместить ${list === "modules" ? "модуль" : "раздел"} «${name}»`}
+      data-moving={transfer?.list === list && transfer.id === id ? "" : undefined}
       title="Перетащите, чтобы изменить порядок" data-move-list={list} data-move-id={id} {...source(list, id, name)}
       onClick={event => { event.preventDefault(); event.stopPropagation(); if (event.detail === 0 && !transferRef.current) begin(list, id, name, true); }}
-      className={cn("absolute z-10 touch-none cursor-grab text-muted-foreground hover:text-sidebar-foreground disabled:cursor-default active:cursor-grabbing", list === "modules" ? "right-7 top-1" : "right-1 top-1/2 -translate-y-1/2")}>
+      className={cn("navigation-grip absolute z-10 touch-none cursor-grab text-muted-foreground hover:text-sidebar-foreground disabled:cursor-default active:cursor-grabbing", list === "modules" ? "right-7 top-1" : "right-1 top-1/2 -translate-y-1/2")}>
       <GripVertical className="size-4" />
     </Button>
   );
@@ -264,7 +266,7 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
       {error || "Не удалось загрузить личный порядок меню."}
       {query.isError && <Button variant="link" size="xs" onClick={() => void query.refetch()}>Повторить</Button>}
     </div>}
-    <SidebarMenu ref={menuRef} className="gap-px" aria-label="Модули">
+    <SidebarMenu ref={menuRef} data-reordering={transfer ? "" : undefined} className="gap-px" aria-label="Модули">
       {order("modules").map(id => {
         const module = modules.find(module => module.id === id)!;
         const Icon = module.icon;
@@ -273,7 +275,7 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
           <Collapsible open={open} onOpenChange={next => { if (!transferRef.current) setOpenModule(next ? id : ""); }}>
             <SidebarMenuButton tooltip={module.name} data-module-button={id} isActive={id === selectedId}
               {...source("modules", id, module.name)}
-              className="pr-14 group-data-[collapsible=icon]:pr-2 group-has-[[data-sidebar=menu-action]:hover]/menu-item:bg-sidebar-accent group-has-[[data-sidebar=menu-action]:hover]/menu-item:text-sidebar-accent-foreground"
+              className="navigation-entry pr-14 group-data-[collapsible=icon]:pr-2 group-has-[[data-sidebar=menu-action]:hover]/menu-item:bg-sidebar-accent group-has-[[data-sidebar=menu-action]:hover]/menu-item:text-sidebar-accent-foreground"
               onClick={() => { if (transferRef.current) return; if (compact) { setOpenModule(id); onFollow(`/${id}/${order(id)[0]}`); } else setOpenModule(open ? "" : id); }}>
               <Icon /><span>{module.name}</span>
             </SidebarMenuButton>
@@ -288,7 +290,7 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
                 const active = selectedId === id && sectionId === section;
                 return <SidebarMenuSubItem key={section} {...target(id, section)}>
                   <SidebarMenuSubButton {...source(id, section, name)} isActive={active} aria-current={active ? "page" : undefined}
-                    className={tenantId ? "pr-7" : cn("h-auto min-h-7 py-1 [&>span:last-child]:whitespace-normal!", personalNavigation && "pr-7")}
+                    className={cn("navigation-entry", !tenantId && "h-auto min-h-7 py-1 [&>span:last-child]:whitespace-normal!", (tenantId || personalNavigation) && "pr-7")}
                     render={<Link to={`/${id}/${section}`} draggable={false} onClick={() => { if (isMobile) setOpenMobile(false); }} />}>
                     <SectionIcon /><span>{name}</span>
                   </SidebarMenuSubButton>

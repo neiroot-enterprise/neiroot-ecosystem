@@ -30,9 +30,13 @@ node --test scripts/prepare-local.test.cjs
 Go DTO обновляются из контракта закреплённым генератором:
 
 ~~~sh
-go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.0 -generate types -package contracts -o internal/contracts/api.gen.go docs/api/openapi.json
+go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.0 -generate types,skip-prune -package contracts -o internal/contracts/api.gen.go docs/api/openapi.json
 go fmt ./internal/contracts
 ~~~
+
+`skip-prune` сохраняет типы проекта API сотрудников, пока их ещё нет в действующих маршрутах. Генераторы Go и Web читают исходный OpenAPI. Для просмотра будущих операций выполните `node scripts/preview-employment-api.cjs`. Команда выводит JSON без изменения файлов. Проверка объединения выполняется командой `node --test scripts/preview-employment-api.test.cjs`.
+
+`TestEmploymentMigration` запускайте в изолированном PostgreSQL с параметрами `ENTERPRISE_TEST_PROVISION_URL` и `ENTERPRISE_TEST_REGISTRY_URL` того же кластера. Первая роль создаёт временную рабочую базу и выполняет миграции, вторая даёт учётные данные ограниченной роли приложения. Тест удаляет только созданную им базу.
 
 Из `apps/web`: `npm run test:visual` проверяет вход в личную структуру, оболочку и работу формы v2 с API-фикстурами. `npm run test:e2e` включает сценарии темы входа, сохранения раннего ввода регистрации, гостевого входа, личной экосистемы и меню v2 в Compose с настоящими PostgreSQL, Keycloak, BFF и Core. Синтетические аккаунты удаляются через сервисный клиент Keycloak, записи реестра — через `psql` в тестовом Compose. Для изолированного проекта задайте `NEIROOT_TEST_BASE_URL`, `NEIROOT_TEST_ENV_FILE` (путь от `apps/web`) и `NEIROOT_TEST_COMPOSE_ARGS` (массив аргументов Docker с `compose` и параметрами проекта). Подготовку среды и её переменные агент фиксирует в персональных документах. Проверку TLS не отключать. SQL-тесты выполнять в отдельной синтетической базе, не в базе клиентов.
 

@@ -14,7 +14,6 @@
 .enterprise-ui form { display: grid; gap: 1rem; }
 .enterprise-ui .field { display: grid; gap: .5rem; min-width: 0; color: var(--muted-foreground); }
 .enterprise-ui .field input { color: var(--foreground); }
-.enterprise-ui select { width: 100%; min-width: 0; height: 2rem; padding: 0 .5rem; border: 1px solid var(--input); border-radius: var(--radius-lg); background: var(--card); color: var(--foreground); font: inherit; font-weight: 500; }
 .enterprise-ui :is(select, a, [tabindex]:not([data-slot="tabs-trigger"])):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .enterprise-ui .back { display: inline-flex; align-items: center; justify-self: start; min-height: 2rem; padding: .25rem .625rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); font-weight: 500; }
 .enterprise-ui .pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; color: var(--muted-foreground); }

@@ -7,6 +7,35 @@ import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
 const Select = SelectPrimitive.Root
 
+export function SelectField({ label, items, value, onValueChange, disabled, className }: {
+  label: string
+  items: { value: string; label: string }[]
+  value: string
+  onValueChange: (value: string) => void
+  disabled?: boolean
+  className?: string
+}) {
+  const id = React.useId()
+  return (
+    <div className={cn("grid min-w-0 gap-1", className)}>
+      <label htmlFor={id}>{label}</label>
+      <Select items={items} value={value} disabled={disabled}
+        onValueChange={next => { if (next !== null) onValueChange(next) }}>
+        <SelectTrigger id={id} size="sm" className="w-full min-w-0 text-foreground">
+          <SelectValue className="min-w-0 truncate" />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map(item => (
+            <SelectItem key={item.value} value={item.value}>
+              <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{item.label}</span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
     <SelectPrimitive.Group

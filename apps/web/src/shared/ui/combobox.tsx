@@ -37,7 +37,7 @@ function ComboboxInput({
       <ComboboxPrimitive.Trigger
         aria-label="Показать варианты"
         data-slot="combobox-trigger"
-        className="mr-1 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+        className="mr-1.5 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
       >
         <ChevronDown aria-hidden="true" className="size-4" />
       </ComboboxPrimitive.Trigger>

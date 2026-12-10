@@ -24,6 +24,7 @@ const defaultNavigation = {
 
 async function mockSession(page: Page, readName: () => string | null) {
   await page.route("**/api/v2/me/navigation", route => route.fulfill({ json: defaultNavigation }));
+  await page.route("**/api/v2/me/employees?*", route => route.fulfill({ json: { items: [], total: 0 } }));
   await page.route("**/api/v2/session", (route) => route.fulfill({ json: account }));
   await page.route("**/api/v2/me/ecosystem", (route) => route.fulfill({
     json: { id: "synthetic-ecosystem", name: readName(), enterprises: [] },
@@ -162,6 +163,32 @@ test("the employee card returns to the list it was opened from", async ({ page }
   await expect(page).toHaveURL(url => url.pathname === cardPath);
   await expect(page.getByRole("heading", { name: ivan.fullName })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("employee-desktop-light.png") });
+  await page.getByRole("button", { name: "Действия", exact: true }).click();
+  await page.getByRole("button", { name: "Добавить назначение", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Добавить назначение" });
+  const enterprise = panel.getByRole("combobox", { name: "Предприятие", exact: true });
+  const department = panel.getByRole("combobox", { name: "Отдел", exact: true });
+  await expect(department).toBeDisabled();
+  await enterprise.focus();
+  await page.keyboard.press("Enter");
+  const option = page.getByRole("option", { name: enterprises[0].name, exact: true });
+  await option.hover();
+  await expect(option).toBeFocused();
+  await expect.poll(() => option.evaluate(element => {
+    const probe = document.createElement("span");
+    probe.style.backgroundColor = "var(--accent)";
+    element.append(probe);
+    const matches = getComputedStyle(element).backgroundColor === getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return matches;
+  })).toBe(true);
+  await page.route(`**/api/v2/enterprises/${enterprises[0].id}/employees/departments`, route => route.fulfill({ json: { items: [] } }));
+  await page.keyboard.press("Enter");
+  await expect(enterprise).toContainText(enterprises[0].name);
+  await expect(department).toBeEnabled();
+  await expect(department).toContainText("Без привязки к отделу");
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
   await returnLink.press("Enter");
   await expect(page).toHaveURL(url => url.pathname === directoryPath && !url.search);
   await expect(page.getByRole("link", { name: anna.fullName, exact: true })).toBeVisible();
@@ -231,6 +258,7 @@ for (const mode of ["password", "invite"] as const) {
     await page.route(apiPath, route => {
       expect(route.request().method()).toBe("POST");
       expect(route.request().postDataJSON().mode).toBe(mode);
+      expect(route.request().postDataJSON().phone).toBe(employee.phone);
       if (++attempts === 1) {
         return route.fulfill({ status: 503, json: { message: "Не удалось создать сотрудника." } });
       }
@@ -248,13 +276,53 @@ for (const mode of ["password", "invite"] as const) {
     const surname = page.getByLabel("Фамилия *", { exact: true });
     await surname.fill(employee.lastName);
     await page.getByLabel("Имя *", { exact: true }).fill(employee.firstName);
-    await page.getByLabel("Телефон *", { exact: true }).fill(employee.phone);
+    const phone = page.getByLabel("Телефон *", { exact: true });
+    await phone.fill(employee.phone.slice(0, -1));
+    await phone.press("Tab");
+    await expect(phone).toHaveAttribute("aria-invalid", "true");
+    await phone.press("1");
+    await expect(phone).toHaveAttribute("aria-invalid", "false");
+    await phone.press("Backspace");
+    await expect(phone).toHaveAttribute("aria-invalid", "true");
     await page.getByLabel("Email *", { exact: true }).fill(employee.email);
     if (mode === "password") {
       await page.getByText("Задать пароль", { exact: true }).click();
       await page.getByLabel("Пароль *", { exact: true }).fill("SyntheticPassword-42");
     }
     const submit = page.getByRole("button", { name: "Создать сотрудника" });
+    const hint = page.getByText("Формат номера: +7 (999) 000-00-00", { exact: true });
+    await submit.press("Enter");
+    await expect(phone).toHaveAttribute("aria-invalid", "true");
+    await expect(hint).toBeVisible();
+    for (const digit of ["7", "8"]) {
+      await phone.fill("");
+      await phone.press(digit);
+      await expect(phone).toHaveValue(`+7 (${digit}`);
+      await expect(phone).toHaveAttribute("aria-invalid", "true");
+      await phone.pressSequentially("001234567");
+      await expect(phone).toHaveValue(`+7 (${digit}00) 123-45-67`);
+      await expect(phone).toHaveAttribute("aria-invalid", "false");
+    }
+    await phone.fill("89990000001");
+    await expect(phone).toHaveValue("+7 (999) 000-00-01");
+    await phone.fill("");
+    await phone.pressSequentially("+79990000001");
+    await expect(phone).toHaveValue("+7 (999) 000-00-01");
+    await phone.fill("");
+    await phone.pressSequentially("99900000");
+    await expect(phone).toHaveAttribute("aria-invalid", "true");
+    await phone.press("0");
+    await expect(hint).toBeVisible();
+    await phone.press("1");
+    await expect(phone).toHaveAttribute("aria-invalid", "false");
+    await expect(hint).toHaveCount(0);
+    await phone.press("Backspace");
+    await expect(phone).toHaveAttribute("aria-invalid", "true");
+    await expect(hint).toBeVisible();
+    expect(attempts).toBe(0);
+    await phone.fill(employee.phone);
+    await expect(phone).toHaveAttribute("aria-invalid", "false");
+
     const warning = page.getByRole("alertdialog", { name: "Есть несохранённые данные" });
     await submit.press("Enter");
     await expect(page.getByText("Не удалось создать сотрудника.")).toBeVisible();
@@ -557,6 +625,13 @@ for (const width of [1280, 390]) test(`moving an expanded navigation module at $
   if (mobile) {
     await page.getByRole("button", { name: "Включить тёмную тему" }).click();
     await page.getByRole("button", { name: "Открыть меню" }).click();
+    const menu = page.getByRole("dialog");
+    await expect(menu).toHaveCSS("border-top-right-radius", "12px");
+    await expect(menu).toHaveCSS("border-bottom-right-radius", "12px");
+    // Touch coordinates must be measured after the panel has finished sliding in.
+    await menu.evaluate(async panel => {
+      await Promise.all(panel.getAnimations().map(animation => animation.finished));
+    });
   }
 
   const touch = mobile ? await page.context().newCDPSession(page) : null;
@@ -621,6 +696,7 @@ test("keyboard navigation restores the previous expansion and keeps focus on the
   const moneyGrip = menu.getByRole("button", { name: "Переместить модуль «Деньги»" });
   await expect(ecosystemGrip).toBeEnabled();
   await ecosystemGrip.focus();
+  await expect(ecosystemGrip).toHaveCSS("opacity", "1");
   for (const key of ["Escape", "Enter"]) {
     await expect(structure).toBeVisible();
     await page.keyboard.press("Space");
@@ -634,10 +710,12 @@ test("keyboard navigation restores the previous expansion and keeps focus on the
     await expect.poll(() => writes.length).toBe(key === "Escape" ? 0 : 1);
   }
 
+  await expect(moneyGrip).toBeEnabled();
   await moneyGrip.focus();
   await page.keyboard.press("Space");
   await expect(structure).toBeVisible();
   await page.keyboard.press("ArrowDown");
+  await expect(moneyGrip).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator('[data-nav-list="modules"][data-nav-id="money"] [aria-expanded="false"]')).toBeVisible();
   await expect(structure).toBeVisible();
@@ -694,6 +772,15 @@ for (const width of [1280, 390]) test(`departments move by holding the row at ${
   await page.keyboard.press('Escape');
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
   await expect(row('child')).toBeVisible();
+  await row("child").getByRole("button", { name: /Переместить отдел/ }).press("Enter");
+  const parent = page.getByLabel("Новый родитель");
+  await expect(parent).toContainText("Отдел А");
+  await parent.press("Enter");
+  await page.getByRole("option", { name: "Корень предприятия", exact: true }).click();
+  await expect(parent).toContainText("Корень предприятия");
+  await page.screenshot({ path: testInfo.outputPath("department-parent.png"), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await expect(parent).toBeHidden();
   await page.screenshot({path:testInfo.outputPath('department-grips.png')});
   const drag = async (id:string,to:string,fraction:number,cancel=false,immediate=false) => {
     await row(id).scrollIntoViewIfNeeded();
@@ -851,7 +938,7 @@ test("linked enterprises and picker rows keep the same insets at both widths", a
   }
 });
 
-for (const width of [1280, 390]) test(`menu grips start immediately at ${width}px`, async ({page}, testInfo) => {
+for (const width of [1280, 390]) test(`menu reveals the grip for mouse hover or touch drag at ${width}px`, async ({page}, testInfo) => {
   await page.setViewportSize({width, height: 900});
   await mockSession(page, () => "Экосистема");
   const writes: string[][] = [];
@@ -868,7 +955,24 @@ for (const width of [1280, 390]) test(`menu grips start immediately at ${width}p
   }
   const grip = page.locator('[data-move-list="ecosystem"][data-move-id="businesses"]');
   await expect(grip).toBeEnabled();
-  await expect(grip).toHaveCSS("opacity", "1");
+  await expect(grip).toHaveCSS("opacity", "0");
+  await expect(grip).toHaveCSS("pointer-events", "none");
+  const row = page.getByRole("link", { name: "Предприятия", exact: true });
+  const moduleGrip = page.locator('[data-move-list="modules"][data-move-id="ecosystem"]');
+  if (!touch) {
+    const before = await row.boundingBox();
+    await row.hover();
+    await expect(grip).toHaveCSS("opacity", "1");
+    await expect(moduleGrip).toHaveCSS("opacity", "0");
+    const color = await row.evaluate(el => getComputedStyle(el).backgroundColor);
+    await grip.hover();
+    await expect(row).toHaveCSS("background-color", color);
+    expect(await row.boundingBox()).toEqual(before);
+  } else {
+    await page.getByRole("dialog").evaluate(async panel => {
+      await Promise.all(panel.getAnimations().map(animation => animation.finished));
+    });
+  }
   await page.screenshot({path:testInfo.outputPath("menu-grips.png"), animations:"disabled"});
   const box = (await grip.boundingBox())!;
   const start = {x:box.x+box.width/2,y:box.y+box.height/2};
@@ -876,7 +980,10 @@ for (const width of [1280, 390]) test(`menu grips start immediately at ${width}p
   const end = {x:start.x,y:next.y+next.height-2};
   if (touch) await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[start]});
   else { await page.mouse.move(start.x,start.y); await page.mouse.down(); }
-  expect(await page.locator(".navigation-drag-preview").count()).toBe(1);
+  const previewGrip = page.locator(".navigation-drag-preview .navigation-grip");
+  if (touch) await expect(previewGrip).toHaveCount(0);
+  else expect(await previewGrip.count()).toBe(1);
+  await expect(previewGrip).toHaveCSS("opacity", "1");
   if (touch) {
     await touch.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[end]});
     await touch.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
@@ -886,4 +993,72 @@ for (const width of [1280, 390]) test(`menu grips start immediately at ${width}p
   }
   await expect.poll(()=>writes[0]?.slice(0,3)).toEqual(["structure","employees","businesses"]);
   await expect(page).toHaveURL(/\/ecosystem\/structure$/);
+});
+
+test("sidebar rail distinguishes a click from resizing and remembers the width", async ({ page }, info) => {
+  await mockSession(page, () => "Команда");
+  await page.goto("/ecosystem/structure");
+  const rail = page.locator('[data-slot="sidebar-rail"]');
+  const panel = page.locator('[data-slot="sidebar-container"]');
+  const width = (px: number) => expect(panel).toHaveCSS("width", px + "px");
+  await page.emulateMedia({ colorScheme: "light" });
+  await width(256);
+  await page.mouse.move(256, 20);
+  const cursor = () => rail.evaluate(el => decodeURIComponent(getComputedStyle(el).cursor));
+  const tip = page.locator('[data-slot="tooltip-content"]');
+  await expect(rail).toHaveCSS("cursor", "default");
+  await expect.poll(cursor).toContain('#2f7d4a" d="M8');
+  await expect(tip).toBeHidden();
+  await expect(tip).toHaveText("Свернуть меню");
+  await page.screenshot({ path: info.outputPath("hover.png") });
+  await page.mouse.down();
+  await expect(rail).toHaveAttribute("data-dragging", "false");
+  await expect.poll(cursor).toContain("M3 12h18");
+  await expect(tip).toBeHidden();
+  await width(256);
+  await page.screenshot({ path: info.outputPath("held.png") });
+  await page.mouse.up();
+  await expect(rail).toHaveAttribute("aria-expanded", "true");
+  await width(256);
+  await page.mouse.down();
+  await page.mouse.move(259, 20);
+  await expect(rail).toHaveAttribute("data-dragging", "false");
+  await page.mouse.move(352, 350, { steps: 6 });
+  await expect.poll(cursor).toContain("M3 12h18");
+  await expect(tip).toBeHidden();
+  await expect(rail).toHaveCSS("outline-style", "none");
+  await expect(panel).toHaveCSS("border-right-width", "1px");
+  await expect(panel).toHaveCSS("border-right-color", "rgb(47, 125, 74)");
+  await width(352);
+  await page.screenshot({ path: info.outputPath("resize.png") });
+  await page.mouse.up();
+  await rail.click();
+  await width(48);
+  await page.getByRole("button", { name: "Включить тёмную тему" }).click();
+  await rail.hover();
+  await expect.poll(cursor).toContain('#65b77e" d="M16');
+  await expect(tip).toHaveText("Развернуть меню");
+  await page.screenshot({ path: info.outputPath("collapsed-dark.png") });
+  await rail.click();
+  await width(352);
+  await page.reload();
+  await width(352);
+  await rail.hover();
+  await page.mouse.down();
+  await expect.poll(cursor).toContain("M3 12h18");
+  await page.mouse.move(354, 360);
+  await width(354);
+  await page.mouse.move(450, 320);
+  await width(450);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await width(352);
+  await rail.press("ArrowRight");
+  await width(368);
+  await page.setViewportSize({ width: 800, height: 720 });
+  await width(320);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(rail).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await width(368);
 });

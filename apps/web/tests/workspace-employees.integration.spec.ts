@@ -359,13 +359,14 @@ test("employees join an isolated enterprise using both identity flows", async ({
     const openAdd = async (target: string) => {
       await ownerAssignments.getByRole("button", { name: "Действия", exact: true }).click();
       await owner.getByRole("button", { name: "Добавить назначение", exact: true }).click();
-      await dialog.getByRole("combobox", { name: "Предприятие", exact: true }).selectOption(target);
+      await dialog.getByRole("combobox", { name: "Предприятие", exact: true }).click();
+      await owner.getByRole("option", { name: target, exact: true }).click();
     };
     const add = dialog.getByRole("button", { name: "Добавить назначение", exact: true });
     const addWithoutDepartment = async (targetId: string, name: string) => {
-      await openAdd(targetId);
+      await openAdd(name);
       await expect(add).toBeEnabled();
-      await expect(dialog.getByRole("combobox", { name: "Отдел", exact: true })).toHaveValue("");
+      await expect(dialog.getByRole("combobox", { name: "Отдел", exact: true })).toContainText("Без привязки к отделу");
       const saved = owner.waitForResponse(response => new URL(response.url()).pathname ===
         assignmentsPath.replace(/\/assignments$/, "/assignment-operations"));
       await add.press("Enter");
@@ -399,8 +400,9 @@ test("employees join an isolated enterprise using both identity flows", async ({
     expect(await owner.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await owner.screenshot({ path: test.info().outputPath("assignments-mobile-dark.png"), fullPage: true, animations: "disabled" });
 
-    await openAdd(b.id);
-    await dialog.getByRole("combobox", { name: "Отдел", exact: true }).selectOption(foreign.id);
+    await openAdd("Мастерская Б");
+    await dialog.getByRole("combobox", { name: "Отдел", exact: true }).click();
+    await owner.getByRole("option", { name: "Чужой отдел", exact: true }).click();
     await add.click();
     await expect(dialog.getByText("Назначение добавлено.", { exact: true })).toBeVisible();
     await owner.keyboard.press("Escape");
@@ -446,7 +448,7 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await owner.getByRole("link", { name: "Карточка сотрудника", exact: true }).click();
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская А", exact: true })).toBeVisible();
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская Б", exact: true })).toBeVisible();
-    await openAdd(c.id);
+    await openAdd("Мастерская без отделов");
     await add.press("Enter");
     await expect(dialog.getByText("Назначение добавлено.", { exact: true })).toBeVisible();
     await expect(dialog.getByRole("textbox", { name: "Ссылка-приглашение" })).toHaveCount(0);

@@ -18,16 +18,39 @@ import {
   SheetTitle,
 } from "@/shared/ui/sheet";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip";
+import "./sidebar-rail.css";
 import { PanelLeftIcon } from "lucide-react";
 
 const SIDEBAR_STORAGE_KEY = "neiroot-sidebar-open";
-const SIDEBAR_WIDTH = "16rem";
+const WIDTH_KEY = "neiroot-sidebar-width";
+const MIN_WIDTH = 224;
+const MAX_WIDTH = 480;
+
+function savedWidth() {
+  try {
+    const width = Number(localStorage.getItem(WIDTH_KEY));
+    if (width >= MIN_WIDTH && width <= MAX_WIDTH) return width;
+  } catch {}
+  return null;
+}
+
+function fitWidth(width: number) {
+  return Math.round(Math.max(MIN_WIDTH, Math.min(width, MAX_WIDTH, window.innerWidth * 0.4)));
+}
+
+function saveWidth(width: number) {
+  try {
+    localStorage.setItem(WIDTH_KEY, String(width));
+  } catch {}
+}
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
 type SidebarContextProps = {
+  width: number | null;
+  setWidth: (width: number | null) => void;
   state: "expanded" | "collapsed";
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -62,6 +85,7 @@ function SidebarProvider({
   onOpenChange?: (open: boolean) => void;
 }) {
   const isMobile = useIsMobile();
+  const [width, setWidth] = React.useState(savedWidth);
   const [openMobile, setOpenMobile] = React.useState(false);
 
   // This is the internal state of the sidebar.
@@ -111,6 +135,7 @@ function SidebarProvider({
 
   const contextValue = React.useMemo<SidebarContextProps>(
     () => ({
+      width, setWidth,
       state,
       open,
       setOpen,
@@ -119,7 +144,7 @@ function SidebarProvider({
       setOpenMobile,
       toggleSidebar,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar],
+    [width, state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar],
   );
 
   return (
@@ -128,7 +153,7 @@ function SidebarProvider({
         data-slot="sidebar-wrapper"
         style={
           {
-            "--sidebar-width": SIDEBAR_WIDTH,
+            "--sidebar-width": `clamp(${MIN_WIDTH}px, ${width ? width + "px" : "16rem"}, min(40vw, ${MAX_WIDTH}px))`,
             "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
             ...style,
           } as React.CSSProperties
@@ -183,7 +208,7 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+          className="w-(--sidebar-width) overflow-hidden bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
@@ -229,7 +254,7 @@ function Sidebar({
         data-slot="sidebar-container"
         data-side={side}
         className={cn(
-          "fixed inset-y-0 z-30 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex",
+          "fixed inset-y-0 z-[41] hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex",
           // Adjust the padding for floating and inset variants.
           variant === "floating" || variant === "inset"
             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
@@ -283,28 +308,142 @@ function SidebarTrigger({
   );
 }
 
-function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
-  const { toggleSidebar } = useSidebar();
+// The hotspot sits between the two chevrons. SVG cursors do not inherit theme colors.
+function railCursor(left: string, right: string, joined = false) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="${left}" d="M8 7l-5 5 5 5"/>
+    <path stroke="${right}" d="M16 7l5 5-5 5"/>
+    ${joined ? `<path stroke="${left}" d="M3 12h18"/>` : ""}
+  </svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 12 12, ew-resize`;
+}
 
-  return (
+function railColors(green: string, gray: string, theme: string) {
+  return {
+    [`--rail-left-${theme}`]: railCursor(green, gray),
+    [`--rail-right-${theme}`]: railCursor(gray, green),
+    [`--rail-drag-${theme}`]: railCursor(green, green, true),
+  };
+}
+
+const railStyle = {
+  ...railColors("#2f7d4a", "#b6bdb9", "light"),
+  ...railColors("#65b77e", "#626c66", "dark"),
+} as React.CSSProperties;
+
+function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
+  const { open, toggleSidebar, width, setWidth } = useSidebar();
+  const [dragging, setDragging] = React.useState(false);
+  const gesture = React.useRef<{
+    id: number; x: number; start: number; previous: number | null; next?: number;
+    holdTimer?: number;
+  } | null>(null);
+  const suppressClick = React.useRef(false);
+  const action = open ? "Свернуть меню" : "Развернуть меню";
+  const hint = open ? action + ". Потяните для изменения ширины" : action;
+  const [hovering, setHovering] = React.useState(false);
+  const [ready, setReady] = React.useState(false);
+  React.useEffect(() => {
+    if (!hovering) return;
+    const timer = window.setTimeout(() => setReady(true), 200);
+    return () => window.clearTimeout(timer);
+  }, [hovering]);
+
+  React.useEffect(() => () => window.clearTimeout(gesture.current?.holdTimer), []);
+
+  function beginResize() {
+    const drag = gesture.current;
+    if (!drag || drag.holdTimer === undefined) return;
+    window.clearTimeout(drag.holdTimer);
+    drag.holdTimer = undefined;
+    suppressClick.current = true;
+    setDragging(true);
+  }
+
+  function cancel() {
+    const drag = gesture.current;
+    if (!drag) return;
+    window.clearTimeout(drag.holdTimer);
+    gesture.current = null;
+    suppressClick.current = true;
+    setWidth(drag.previous);
+    setDragging(false);
+  }
+
+  const button = (
     <button
+      type="button"
       data-sidebar="rail"
       data-slot="sidebar-rail"
-      aria-label="Свернуть или развернуть меню"
-      tabIndex={-1}
-      onClick={toggleSidebar}
-      title="Toggle Sidebar"
-      className={cn(
-        "absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
-        "in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",
-        "[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
-        "group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-sidebar",
-        "[[data-side=left][data-collapsible=offcanvas]_&]:-right-2",
-        "[[data-side=right][data-collapsible=offcanvas]_&]:-left-2",
-        className,
-      )}
+      data-dragging={dragging}
+      aria-label={hint + (open ? ". Стрелки влево и вправо меняют ширину" : " боковой панели")}
+      aria-expanded={open}
+      style={railStyle}
+      data-ready={ready}
+      onPointerEnter={() => setHovering(true)}
+      onPointerLeave={() => { setHovering(false); setReady(false); }}
+      className={cn("sidebar-rail absolute inset-y-0 z-20 hidden w-4 touch-none select-none sm:block", className)}
+      onPointerDown={event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        event.currentTarget.dataset.pointerFocus = "true";
+        suppressClick.current = false;
+        if (!open) return;
+        const rail = event.currentTarget;
+        rail.setPointerCapture(event.pointerId);
+        rail.focus({ preventScroll: true });
+        gesture.current = {
+          id: event.pointerId, x: event.clientX, previous: width,
+          holdTimer: window.setTimeout(beginResize, 500),
+          start: rail.closest('[data-slot="sidebar-container"]')!.getBoundingClientRect().width,
+        };
+      }}
+      onPointerMove={event => {
+        const rail = event.currentTarget;
+        const drag = gesture.current;
+        if (!drag || drag.id !== event.pointerId) return;
+        const delta = event.clientX - drag.x;
+        if (drag.holdTimer !== undefined && Math.abs(delta) < 5) return;
+        beginResize();
+        const right = rail.closest('[data-side]')?.getAttribute("data-side") === "right";
+        drag.next = fitWidth(drag.start + (right ? -delta : delta));
+        setWidth(drag.next);
+      }}
+      onPointerUp={event => {
+        const drag = gesture.current;
+        if (!drag || drag.id !== event.pointerId) return;
+        window.clearTimeout(drag.holdTimer);
+        if (drag.next !== undefined) saveWidth(drag.next);
+        gesture.current = null;
+        setDragging(false);
+      }}
+      onLostPointerCapture={cancel}
+      onPointerCancel={cancel}
+      onBlur={event => { delete event.currentTarget.dataset.pointerFocus; cancel(); }}
+      onKeyDown={event => {
+        delete event.currentTarget.dataset.pointerFocus;
+        if (event.key === "Escape") cancel();
+        if (!open || gesture.current || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+        event.preventDefault();
+        const panel = event.currentTarget.closest('[data-slot="sidebar-container"]')!;
+        const grow = (event.key === "ArrowRight") !== (panel.getAttribute("data-side") === "right");
+        const next = fitWidth(fitWidth(width ?? panel.getBoundingClientRect().width) + (grow ? 16 : -16));
+        setWidth(next);
+        saveWidth(next);
+      }}
+      onClick={event => {
+        if (!event.detail || !suppressClick.current) toggleSidebar();
+      }}
       {...props}
     />
+  );
+
+  return (
+    <TooltipProvider delay={800}>
+      <Tooltip trackCursorAxis="y" disableHoverablePopup disabled={dragging}>
+        <TooltipTrigger render={button} delay={800} />
+        <TooltipContent side="right" sideOffset={10}>{action}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 

@@ -1,0 +1,34 @@
+/* Keep the button in the tab order without intercepting taps on the row. */
+.navigation-grip {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.navigation-grip:focus-visible,
+.navigation-grip:has(~ [data-sidebar="menu-action"]:focus-visible),
+.navigation-grip[data-moving],
+.navigation-entry:focus-visible ~ .navigation-grip,
+.navigation-drag-preview .navigation-grip {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  /* Only siblings belong to the same row. Hovering a section must not light up its module. */
+  .navigation-entry:hover ~ .navigation-grip,
+  .navigation-grip:hover,
+  .navigation-grip:has(~ [data-sidebar="menu-action"]:hover) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .navigation-entry:has(~ .navigation-grip:hover) {
+    background-color: var(--sidebar-accent);
+    color: var(--sidebar-accent-foreground);
+  }
+}
+
+/* During a move only the grabbed row needs a handle. */
+[data-reordering] .navigation-grip:not([data-moving]) {
+  opacity: 0;
+  pointer-events: none;
+}
