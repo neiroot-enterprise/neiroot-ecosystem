@@ -696,6 +696,7 @@ test("keyboard navigation restores the previous expansion and keeps focus on the
   const moneyGrip = menu.getByRole("button", { name: "Переместить модуль «Деньги»" });
   await expect(ecosystemGrip).toBeEnabled();
   await ecosystemGrip.focus();
+  await expect(ecosystemGrip).toHaveCSS("opacity", "1");
   for (const key of ["Escape", "Enter"]) {
     await expect(structure).toBeVisible();
     await page.keyboard.press("Space");
@@ -709,10 +710,12 @@ test("keyboard navigation restores the previous expansion and keeps focus on the
     await expect.poll(() => writes.length).toBe(key === "Escape" ? 0 : 1);
   }
 
+  await expect(moneyGrip).toBeEnabled();
   await moneyGrip.focus();
   await page.keyboard.press("Space");
   await expect(structure).toBeVisible();
   await page.keyboard.press("ArrowDown");
+  await expect(moneyGrip).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator('[data-nav-list="modules"][data-nav-id="money"] [aria-expanded="false"]')).toBeVisible();
   await expect(structure).toBeVisible();
@@ -935,7 +938,7 @@ test("linked enterprises and picker rows keep the same insets at both widths", a
   }
 });
 
-for (const width of [1280, 390]) test(`menu grips start immediately at ${width}px`, async ({page}, testInfo) => {
+for (const width of [1280, 390]) test(`menu reveals the grip for mouse hover or touch drag at ${width}px`, async ({page}, testInfo) => {
   await page.setViewportSize({width, height: 900});
   await mockSession(page, () => "Экосистема");
   const writes: string[][] = [];
@@ -952,7 +955,24 @@ for (const width of [1280, 390]) test(`menu grips start immediately at ${width}p
   }
   const grip = page.locator('[data-move-list="ecosystem"][data-move-id="businesses"]');
   await expect(grip).toBeEnabled();
-  await expect(grip).toHaveCSS("opacity", "1");
+  await expect(grip).toHaveCSS("opacity", "0");
+  await expect(grip).toHaveCSS("pointer-events", "none");
+  const row = page.getByRole("link", { name: "Предприятия", exact: true });
+  const moduleGrip = page.locator('[data-move-list="modules"][data-move-id="ecosystem"]');
+  if (!touch) {
+    const before = await row.boundingBox();
+    await row.hover();
+    await expect(grip).toHaveCSS("opacity", "1");
+    await expect(moduleGrip).toHaveCSS("opacity", "0");
+    const color = await row.evaluate(el => getComputedStyle(el).backgroundColor);
+    await grip.hover();
+    await expect(row).toHaveCSS("background-color", color);
+    expect(await row.boundingBox()).toEqual(before);
+  } else {
+    await page.getByRole("dialog").evaluate(async panel => {
+      await Promise.all(panel.getAnimations().map(animation => animation.finished));
+    });
+  }
   await page.screenshot({path:testInfo.outputPath("menu-grips.png"), animations:"disabled"});
   const box = (await grip.boundingBox())!;
   const start = {x:box.x+box.width/2,y:box.y+box.height/2};
@@ -960,7 +980,10 @@ for (const width of [1280, 390]) test(`menu grips start immediately at ${width}p
   const end = {x:start.x,y:next.y+next.height-2};
   if (touch) await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[start]});
   else { await page.mouse.move(start.x,start.y); await page.mouse.down(); }
-  expect(await page.locator(".navigation-drag-preview").count()).toBe(1);
+  const previewGrip = page.locator(".navigation-drag-preview .navigation-grip");
+  if (touch) await expect(previewGrip).toHaveCount(0);
+  else expect(await previewGrip.count()).toBe(1);
+  await expect(previewGrip).toHaveCSS("opacity", "1");
   if (touch) {
     await touch.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[end]});
     await touch.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});

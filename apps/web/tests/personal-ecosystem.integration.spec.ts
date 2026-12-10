@@ -167,7 +167,7 @@ test("first login and navigation settings persist for the current account", asyn
       await device.getByRole("button", { name: "Открыть меню" }).click();
       await expect(device.getByRole("dialog", { name: "Главное меню" })).toBeVisible();
       await expect.poll(() => moduleOrder(device)).toEqual(moved);
-      await expect(device.locator('[data-move-list="modules"]').first()).toBeVisible();
+      await expect(device.locator('[data-move-list="modules"]').first()).toHaveCSS("opacity", "0");
     }
   } finally {
     for (const context of contexts) {
