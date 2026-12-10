@@ -24,6 +24,7 @@ const defaultNavigation = {
 
 async function mockSession(page: Page, readName: () => string | null) {
   await page.route("**/api/v2/me/navigation", route => route.fulfill({ json: defaultNavigation }));
+  await page.route("**/api/v2/me/employees?*", route => route.fulfill({ json: { items: [], total: 0 } }));
   await page.route("**/api/v2/session", (route) => route.fulfill({ json: account }));
   await page.route("**/api/v2/me/ecosystem", (route) => route.fulfill({
     json: { id: "synthetic-ecosystem", name: readName(), enterprises: [] },
@@ -162,6 +163,32 @@ test("the employee card returns to the list it was opened from", async ({ page }
   await expect(page).toHaveURL(url => url.pathname === cardPath);
   await expect(page.getByRole("heading", { name: ivan.fullName })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("employee-desktop-light.png") });
+  await page.getByRole("button", { name: "Действия", exact: true }).click();
+  await page.getByRole("button", { name: "Добавить назначение", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Добавить назначение" });
+  const enterprise = panel.getByRole("combobox", { name: "Предприятие", exact: true });
+  const department = panel.getByRole("combobox", { name: "Отдел", exact: true });
+  await expect(department).toBeDisabled();
+  await enterprise.focus();
+  await page.keyboard.press("Enter");
+  const option = page.getByRole("option", { name: enterprises[0].name, exact: true });
+  await option.hover();
+  await expect(option).toBeFocused();
+  await expect.poll(() => option.evaluate(element => {
+    const probe = document.createElement("span");
+    probe.style.backgroundColor = "var(--accent)";
+    element.append(probe);
+    const matches = getComputedStyle(element).backgroundColor === getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return matches;
+  })).toBe(true);
+  await page.route(`**/api/v2/enterprises/${enterprises[0].id}/employees/departments`, route => route.fulfill({ json: { items: [] } }));
+  await page.keyboard.press("Enter");
+  await expect(enterprise).toContainText(enterprises[0].name);
+  await expect(department).toBeEnabled();
+  await expect(department).toContainText("Без привязки к отделу");
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
   await returnLink.press("Enter");
   await expect(page).toHaveURL(url => url.pathname === directoryPath && !url.search);
   await expect(page.getByRole("link", { name: anna.fullName, exact: true })).toBeVisible();
@@ -598,6 +625,13 @@ for (const width of [1280, 390]) test(`moving an expanded navigation module at $
   if (mobile) {
     await page.getByRole("button", { name: "Включить тёмную тему" }).click();
     await page.getByRole("button", { name: "Открыть меню" }).click();
+    const menu = page.getByRole("dialog");
+    await expect(menu).toHaveCSS("border-top-right-radius", "12px");
+    await expect(menu).toHaveCSS("border-bottom-right-radius", "12px");
+    // Touch coordinates must be measured after the panel has finished sliding in.
+    await menu.evaluate(async panel => {
+      await Promise.all(panel.getAnimations().map(animation => animation.finished));
+    });
   }
 
   const touch = mobile ? await page.context().newCDPSession(page) : null;
@@ -735,6 +769,15 @@ for (const width of [1280, 390]) test(`departments move by holding the row at ${
   await page.keyboard.press('Escape');
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
   await expect(row('child')).toBeVisible();
+  await row("child").getByRole("button", { name: /Переместить отдел/ }).press("Enter");
+  const parent = page.getByLabel("Новый родитель");
+  await expect(parent).toContainText("Отдел А");
+  await parent.press("Enter");
+  await page.getByRole("option", { name: "Корень предприятия", exact: true }).click();
+  await expect(parent).toContainText("Корень предприятия");
+  await page.screenshot({ path: testInfo.outputPath("department-parent.png"), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await expect(parent).toBeHidden();
   await page.screenshot({path:testInfo.outputPath('department-grips.png')});
   const drag = async (id:string,to:string,fraction:number,cancel=false,immediate=false) => {
     await row(id).scrollIntoViewIfNeeded();

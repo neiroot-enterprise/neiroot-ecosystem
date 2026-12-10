@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, canManage } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
-import { NativeSelect } from "@/shared/ui/select";
+import { SelectField } from "@/shared/ui/select";
 import { Button } from "@/shared/ui/button";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/shared/ui/sheet";
@@ -12,7 +12,6 @@ import { refreshEmployeeAssignmentViews } from "./employee-assignment-queries";
 type Assignment = components["schemas"]["AssignmentView"];
 type Action = "add" | "transfer";
 type Result = components["schemas"]["EnterpriseAssignmentOperationResult"];
-
 
 export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
   tenant: EmployeeScope;
@@ -102,27 +101,25 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
           {personal.isPending && open && <Busy />}
           <ErrorMessage error={personal.error || departments.error || mutation.error} />
           {action && <>
-            {action === "transfer" && <label className="grid gap-1">
-              Откуда
-              <NativeSelect aria-label="Откуда" value={source} disabled={mutation.isPending || !!result} onChange={event => setSource(event.target.value)}>
-                {sources.map(item => <option key={item.departmentId ?? "enterprise"} value={item.departmentId ?? ""}>{item.departmentName || tenant.name}</option>)}
-              </NativeSelect>
-            </label>}
-            <label className="grid gap-1">
-              Предприятие
-              <NativeSelect aria-label="Предприятие" value={target} disabled={mutation.isPending || !!result} onChange={event => selectTarget(event.target.value)}>
-                <option value="">Выберите предприятие</option>
-                {targets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </NativeSelect>
-            </label>
-            <label className="grid gap-1">
-              Отдел
-              <NativeSelect aria-label="Отдел" value={department} disabled={!target || mutation.isPending || !!result} onChange={event => setDepartment(event.target.value)}>
-                <option value="">{action === "add" ? "Без привязки к отделу" : "Выберите отдел"}</option>
-                {departments.data?.items.filter(item => !item.archived && !item.effectiveArchived).map(item =>
-                  <option key={item.id} value={item.id}>{item.name}</option>)}
-              </NativeSelect>
-            </label>
+            {action === "transfer" && <SelectField
+              label="Откуда" value={source} onValueChange={setSource}
+              disabled={mutation.isPending || !!result}
+              items={sources.map(item => ({ value: item.departmentId ?? "", label: item.departmentName || tenant.name }))}
+            />}
+            <SelectField
+              label="Предприятие" value={target} onValueChange={selectTarget}
+              disabled={mutation.isPending || !!result}
+              items={[{ value: "", label: "Выберите предприятие" }, ...targets.map(item => ({ value: item.id, label: item.name }))]}
+            />
+            <SelectField
+              label="Отдел" value={department} onValueChange={setDepartment}
+              disabled={!target || mutation.isPending || !!result}
+              items={[
+                { value: "", label: action === "add" ? "Без привязки к отделу" : "Выберите отдел" },
+                ...(departments.data?.items ?? []).filter(item => !item.archived && !item.effectiveArchived)
+                  .map(item => ({ value: item.id, label: item.name })),
+              ]}
+            />
             <p className="text-sm text-muted-foreground">{action === "add" ? "Прежнее назначение сохранится." : "Исходное назначение завершится после успешного оформления в новом отделе."}</p>
             {result?.state === "awaiting_invitation" && <div className="space-y-2" role="status">
               <p>Ожидаем принятия приглашения сотрудником.</p>

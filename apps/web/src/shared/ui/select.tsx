@@ -7,19 +7,32 @@ import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
 const Select = SelectPrimitive.Root
 
-// Keep native keyboard and mobile pickers while matching the Select trigger.
-export function NativeSelect({ className, ...props }: Omit<React.ComponentProps<"select">, "multiple" | "size">) {
+export function SelectField({ label, items, value, onValueChange, disabled, className }: {
+  label: string
+  items: { value: string; label: string }[]
+  value: string
+  onValueChange: (value: string) => void
+  disabled?: boolean
+  className?: string
+}) {
+  const id = React.useId()
   return (
-    <span className="relative block min-w-0">
-      <select
-        className={cn(
-          "peer h-8 w-full min-w-0 appearance-none truncate rounded-lg border border-input bg-card pr-9 pl-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 forced-colors:appearance-auto",
-          className
-        )}
-        {...props}
-      />
-      <ChevronDownIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground peer-disabled:opacity-50 forced-colors:hidden" />
-    </span>
+    <div className={cn("grid min-w-0 gap-1", className)}>
+      <label htmlFor={id}>{label}</label>
+      <Select items={items} value={value} disabled={disabled}
+        onValueChange={next => { if (next !== null) onValueChange(next) }}>
+        <SelectTrigger id={id} size="sm" className="w-full min-w-0 text-foreground">
+          <SelectValue className="min-w-0 truncate" />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map(item => (
+            <SelectItem key={item.value} value={item.value}>
+              <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{item.label}</span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   )
 }
 

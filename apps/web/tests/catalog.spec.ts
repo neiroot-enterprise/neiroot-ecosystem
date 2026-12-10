@@ -834,7 +834,8 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
     await page
       .getByRole("dialog")
       .getByLabel("Новый родитель")
-      .selectOption("");
+      .press("Enter");
+    await page.getByRole("option", { name: "Корень предприятия", exact: true }).click();
     await page.getByRole("dialog").getByLabel("Новый родитель").focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
