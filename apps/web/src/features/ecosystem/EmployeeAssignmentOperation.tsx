@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, canManage } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
+import { NativeSelect } from "@/shared/ui/select";
 import { Button } from "@/shared/ui/button";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/shared/ui/sheet";
@@ -11,7 +12,7 @@ import { refreshEmployeeAssignmentViews } from "./employee-assignment-queries";
 type Assignment = components["schemas"]["AssignmentView"];
 type Action = "add" | "transfer";
 type Result = components["schemas"]["EnterpriseAssignmentOperationResult"];
-const selectClass = "w-full rounded-md border bg-background p-2 text-sm";
+
 
 export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
   tenant: EmployeeScope;
@@ -103,30 +104,30 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
           {action && <>
             {action === "transfer" && <label className="grid gap-1">
               Откуда
-              <select aria-label="Откуда" className={selectClass} value={source} disabled={mutation.isPending || !!result} onChange={event => setSource(event.target.value)}>
+              <NativeSelect aria-label="Откуда" value={source} disabled={mutation.isPending || !!result} onChange={event => setSource(event.target.value)}>
                 {sources.map(item => <option key={item.departmentId ?? "enterprise"} value={item.departmentId ?? ""}>{item.departmentName || tenant.name}</option>)}
-              </select>
+              </NativeSelect>
             </label>}
             <label className="grid gap-1">
               Предприятие
-              <select aria-label="Предприятие" className={selectClass} value={target} disabled={mutation.isPending || !!result} onChange={event => selectTarget(event.target.value)}>
+              <NativeSelect aria-label="Предприятие" value={target} disabled={mutation.isPending || !!result} onChange={event => selectTarget(event.target.value)}>
                 <option value="">Выберите предприятие</option>
                 {targets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
+              </NativeSelect>
             </label>
             <label className="grid gap-1">
               Отдел
-              <select aria-label="Отдел" className={selectClass} value={department} disabled={!target || mutation.isPending || !!result} onChange={event => setDepartment(event.target.value)}>
+              <NativeSelect aria-label="Отдел" value={department} disabled={!target || mutation.isPending || !!result} onChange={event => setDepartment(event.target.value)}>
                 <option value="">{action === "add" ? "Без привязки к отделу" : "Выберите отдел"}</option>
                 {departments.data?.items.filter(item => !item.archived && !item.effectiveArchived).map(item =>
                   <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
+              </NativeSelect>
             </label>
             <p className="text-sm text-muted-foreground">{action === "add" ? "Прежнее назначение сохранится." : "Исходное назначение завершится после успешного оформления в новом отделе."}</p>
             {result?.state === "awaiting_invitation" && <div className="space-y-2" role="status">
               <p>Ожидаем принятия приглашения сотрудником.</p>
               {invitationUrl && (
-                <input aria-label="Ссылка-приглашение" className={selectClass} value={invitationUrl} readOnly onFocus={event => event.currentTarget.select()} />
+                <input aria-label="Ссылка-приглашение" className="w-full rounded-md border bg-background p-2 text-sm" value={invitationUrl} readOnly onFocus={event => event.currentTarget.select()} />
               )}
             </div>}
             {result?.state === "completed" ? <p role="status" className="font-medium text-green-700 dark:text-green-300">{action === "add" ? "Назначение добавлено." : "Перевод оформлен."}</p> : (

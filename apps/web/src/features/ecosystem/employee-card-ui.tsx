@@ -9,7 +9,7 @@ export const employeeCardButtonSize =
   "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2";
 
 export const employeeSheetContentClassName =
-  "employee-sheet rounded-l-xl bg-card duration-(--sheet-motion-duration) ease-(--sheet-motion-easing) motion-reduce:duration-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[383px]";
+  "employee-sheet bg-card duration-(--sheet-motion-duration) ease-(--sheet-motion-easing) motion-reduce:duration-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[383px]";
 
 // Equal actions when they fit; long confirmation labels wrap as whole buttons.
 export const employeeSheetFooterClassName =

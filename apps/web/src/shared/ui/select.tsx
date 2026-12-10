@@ -7,6 +7,22 @@ import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
 const Select = SelectPrimitive.Root
 
+// Keep native keyboard and mobile pickers while matching the Select trigger.
+export function NativeSelect({ className, ...props }: Omit<React.ComponentProps<"select">, "multiple" | "size">) {
+  return (
+    <span className="relative block min-w-0">
+      <select
+        className={cn(
+          "peer h-8 w-full min-w-0 appearance-none truncate rounded-lg border border-input bg-card pr-9 pl-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 forced-colors:appearance-auto",
+          className
+        )}
+        {...props}
+      />
+      <ChevronDownIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground peer-disabled:opacity-50 forced-colors:hidden" />
+    </span>
+  )
+}
+
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
     <SelectPrimitive.Group
