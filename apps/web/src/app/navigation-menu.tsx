@@ -283,7 +283,7 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
             <CollapsibleTrigger render={<SidebarMenuAction className="hover:bg-transparent hover:text-sidebar-accent-foreground [&[aria-expanded=true]>svg]:rotate-180" aria-label={open ? "Свернуть раздел" : "Раскрыть раздел"} aria-expanded={open} />}>
               <ChevronDown className="transition-transform" />
             </CollapsibleTrigger>
-            <CollapsibleContent><SidebarMenuSub>
+            <CollapsibleContent><SidebarMenuSub className="mr-0 pl-2 pr-0">
               {order(id).map(section => {
                 const name = module.sections.find(([key]) => key === section)![1];
                 const SectionIcon = sectionIcons[section];

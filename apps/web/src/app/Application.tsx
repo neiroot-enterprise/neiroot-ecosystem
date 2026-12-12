@@ -543,90 +543,94 @@ export function AppSidebar({
   };
   return (
     <Sidebar collapsible="icon" aria-label="Главное меню">
-      <SidebarHeader className="h-14 justify-center border-b border-sidebar-border p-2">
-        <div className="flex w-full min-w-0 items-center gap-2">
-          <Brand className="min-w-0 px-1 group-data-[collapsible=icon]:hidden" />
-          <SidebarTrigger className="ml-auto shrink-0 group-data-[collapsible=icon]:mx-auto" />
-        </div>
-      </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Разделы</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <NavigationMenu key={me.subject + ":" + (tenantId ?? "")} subject={me.subject} tenantId={tenantId} personalNavigation={personalNavigation} selectedId={selected?.id} sectionId={sectionId} onFollow={follow} />
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
-      <SidebarFooter className="border-t border-sidebar-border">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <SidebarMenuButton
-                    size="lg"
-                    className="h-[34px] px-0 group-data-[collapsible=icon]:size-[34px]! group-data-[collapsible=icon]:justify-start group-data-[collapsible=icon]:rounded-full data-[popup-open]:bg-sidebar-accent data-[popup-open]:text-sidebar-accent-foreground"
-                    aria-label="Меню профиля"
-                  />
-                }
-              >
-                {profileAvatar}
-                {!compactProfile && (
-                  <>
-                    <span className="min-w-0 flex-1 truncate text-left text-[15px] font-medium">
-                      {profileName}
-                    </span>
-                    <ChevronsUpDown
-                      aria-hidden="true"
-                      className="ml-auto size-[18px]!"
-                    />
-                  </>
-                )}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                side={isMobile ? "top" : "right"}
-                align="end"
-                sideOffset={8}
-                className="w-62 max-w-(--available-width)"
-              >
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="flex items-center gap-2 px-1 py-1.5">
+      <div className="flex size-full overflow-hidden">
+        <div className="flex size-full shrink-0 flex-col md:group-data-[state=expanded]:w-[calc(var(--sidebar-width)-1px)]">
+          <SidebarHeader className="h-14 justify-center border-b border-sidebar-border p-2">
+            <div className="flex w-full min-w-0 items-center gap-2">
+              <Brand className="min-w-0 px-1 group-data-[collapsible=icon]:hidden" />
+              <SidebarTrigger className="ml-auto shrink-0 group-data-[collapsible=icon]:mx-auto" />
+            </div>
+          </SidebarHeader>
+          <SidebarContent>
+            <SidebarGroup>
+              <SidebarGroupLabel>Разделы</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <NavigationMenu key={me.subject + ":" + (tenantId ?? "")} subject={me.subject} tenantId={tenantId} personalNavigation={personalNavigation} selectedId={selected?.id} sectionId={sectionId} onFollow={follow} />
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </SidebarContent>
+          <SidebarFooter className="border-t border-sidebar-border">
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <SidebarMenuButton
+                        size="lg"
+                        className="h-[34px] px-0 group-data-[collapsible=icon]:size-[34px]! group-data-[collapsible=icon]:justify-start group-data-[collapsible=icon]:rounded-full data-[popup-open]:bg-sidebar-accent data-[popup-open]:text-sidebar-accent-foreground"
+                        aria-label="Меню профиля"
+                      />
+                    }
+                  >
                     {profileAvatar}
-                    <span className="grid min-w-0 flex-1">
-                      <span className="truncate text-sm text-foreground">
-                        {profileName}
-                      </span>
-                      <span className="wrap-anywhere font-normal text-muted-foreground">
-                        {me.email}
-                      </span>
-                    </span>
-                  </DropdownMenuLabel>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    onClick={() => follow(profilePath)}
+                    {!compactProfile && (
+                      <>
+                        <span className="min-w-0 flex-1 truncate text-left text-[15px] font-medium">
+                          {profileName}
+                        </span>
+                        <ChevronsUpDown
+                          aria-hidden="true"
+                          className="ml-auto size-[18px]!"
+                        />
+                      </>
+                    )}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    side={isMobile ? "top" : "right"}
+                    align="end"
+                    sideOffset={8}
+                    className="w-62 max-w-(--available-width)"
                   >
-                    <UserRound />
-                    Профиль
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => follow(notificationsPath)}
-                  >
-                    <Bell />
-                    Уведомления
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => void onLogout()}>
-                  <LogOut />
-                  Выход
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel className="flex items-center gap-2 px-1 py-1.5">
+                        {profileAvatar}
+                        <span className="grid min-w-0 flex-1">
+                          <span className="truncate text-sm text-foreground">
+                            {profileName}
+                          </span>
+                          <span className="wrap-anywhere font-normal text-muted-foreground">
+                            {me.email}
+                          </span>
+                        </span>
+                      </DropdownMenuLabel>
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup>
+                      <DropdownMenuItem
+                        onClick={() => follow(profilePath)}
+                      >
+                        <UserRound />
+                        Профиль
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => follow(notificationsPath)}
+                      >
+                        <Bell />
+                        Уведомления
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => void onLogout()}>
+                      <LogOut />
+                      Выход
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarFooter>
+        </div>
+      </div>
       <SidebarRail />
     </Sidebar>
   );

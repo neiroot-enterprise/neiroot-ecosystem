@@ -1002,8 +1002,15 @@ test("sidebar rail distinguishes a click from resizing and remembers the width",
   const panel = page.locator('[data-slot="sidebar-container"]');
   const width = (px: number) => expect(panel).toHaveCSS("width", px + "px");
   await page.emulateMedia({ colorScheme: "light" });
-  await width(256);
-  await page.mouse.move(256, 20);
+  await width(270);
+  const structureLabel = page.getByRole("link", { name: "Структура экосистемы", exact: true }).locator("span");
+  await page.evaluate(() => document.fonts.ready);
+  expect(await structureLabel.evaluate(element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getClientRects().length;
+  })).toBe(1);
+  await page.mouse.move(270, 20);
   const cursor = () => rail.evaluate(el => decodeURIComponent(getComputedStyle(el).cursor));
   const tip = page.locator('[data-slot="tooltip-content"]');
   await expect(rail).toHaveCSS("cursor", "default");
@@ -1015,13 +1022,13 @@ test("sidebar rail distinguishes a click from resizing and remembers the width",
   await expect(rail).toHaveAttribute("data-dragging", "false");
   await expect.poll(cursor).toContain("M3 12h18");
   await expect(tip).toBeHidden();
-  await width(256);
+  await width(270);
   await page.screenshot({ path: info.outputPath("held.png") });
   await page.mouse.up();
   await expect(rail).toHaveAttribute("aria-expanded", "true");
-  await width(256);
+  await width(270);
   await page.mouse.down();
-  await page.mouse.move(259, 20);
+  await page.mouse.move(273, 20);
   await expect(rail).toHaveAttribute("data-dragging", "false");
   await page.mouse.move(352, 350, { steps: 6 });
   await expect.poll(cursor).toContain("M3 12h18");
@@ -1061,4 +1068,81 @@ test("sidebar rail distinguishes a click from resizing and remembers the width",
   await expect(rail).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 720 });
   await width(368);
+});
+
+test("sidebar expansion animates the panel smoothly while keeping its content geometry stable", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await mockSession(page, () => "Команда");
+  await page.goto("/ecosystem/structure");
+  for (const theme of ["light", "dark"]) {
+    for (const width of [270, 224]) {
+      await page.evaluate(({ theme, width }) => {
+        localStorage.setItem("neiroot-theme", theme);
+        localStorage.setItem("neiroot-sidebar-width", String(width));
+      }, { theme, width });
+      await page.reload();
+      const structure = page.getByRole("link", { name: "Структура экосистемы", exact: true });
+      await expect(structure).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const expectedHeight = (await structure.boundingBox())!.height;
+      const moduleButton = page.locator('[data-module-button="ecosystem"]');
+      const expectedButtonWidth = (await moduleButton.boundingBox())!.width;
+      await page.getByRole("button", { name: "Свернуть меню", exact: true }).click();
+      const panel = page.locator('[data-slot="sidebar-container"]');
+      await expect(panel).toHaveCSS("width", "48px");
+      await page.getByRole("button", { name: "Развернуть меню", exact: true }).click();
+      const frames = await structure.evaluate(element => new Promise<{ height: number; panel: number; gap: number; button: number }[]>(resolve => {
+        const frames: { height: number; panel: number; gap: number; button: number }[] = [];
+        const started = performance.now();
+        const sample = () => {
+          frames.push({
+            height: element.getBoundingClientRect().height,
+            panel: document.querySelector('[data-slot="sidebar-container"]')!.getBoundingClientRect().width,
+            gap: document.querySelector('[data-slot="sidebar-gap"]')!.getBoundingClientRect().width,
+            button: document.querySelector('[data-module-button="ecosystem"]')!.getBoundingClientRect().width,
+          });
+          if (performance.now() - started < 250) requestAnimationFrame(sample);
+          else resolve(frames);
+        };
+        sample();
+      }));
+      expect(frames.every(frame =>
+        frame.height === expectedHeight && frame.button === expectedButtonWidth &&
+        Math.abs(frame.panel - frame.gap) < 1
+      )).toBe(true);
+      expect(frames.some(frame => frame.panel > 48 && frame.panel < width)).toBe(true);
+      for (let index = 1; index < frames.length; index++) {
+        expect(frames[index].panel).toBeGreaterThanOrEqual(frames[index - 1].panel);
+      }
+      await expect(panel).toHaveCSS("width", width + "px");
+    }
+  }
+});
+
+test("all navigation section labels fit on one line before the drag handle at the default width", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await mockSession(page, () => "Команда");
+  await page.goto("/ecosystem/structure");
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(theme => localStorage.setItem("neiroot-theme", theme), theme);
+    for (const path of ["/ecosystem/structure", "/money/cash", "/sales/catalog", "/settings/fields"]) {
+      await page.goto(path);
+      const links = page.locator('[data-sidebar="menu-sub-button"]:visible');
+      await expect(links.first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await expect(page.locator('[data-slot="sidebar-container"]')).toHaveCSS("width", "270px");
+      const labels = await links.evaluateAll(elements => elements.map(element => {
+        const range = document.createRange();
+        range.selectNodeContents(element.querySelector("span")!);
+        const handle = element.parentElement!.querySelector(".navigation-grip")!;
+        return {
+          text: element.textContent,
+          fits: range.getClientRects().length === 1 &&
+            range.getBoundingClientRect().right <= handle.getBoundingClientRect().left,
+        };
+      }));
+      expect(labels.filter(label => !label.fits)).toEqual([]);
+    }
+  }
 });
