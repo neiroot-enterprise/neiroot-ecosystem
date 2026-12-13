@@ -8,13 +8,13 @@
     <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Ядро (Core) · серверный отзыв доступа" style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;fontSize=28;fontStyle=1;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="24" y="16" width="1382" height="45" />
     </mxCell>
-    <mxCell id="purpose" parent="1" vertex="1" value="Функциональное назначение — закрыть сотруднику рабочий доступ в А при снятии назначения на уровне предприятия." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+    <mxCell id="purpose" parent="1" vertex="1" value="Функциональное назначение — закрыть рабочий доступ в А при увольнении или снятии назначения на уровне предприятия." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
       <mxGeometry as="geometry" x="24" y="64" width="1382" height="35" />
     </mxCell>
-    <mxCell id="tech" parent="1" vertex="1" value="Техническая реализация — Core сохраняет отзыв членства и Outbox в рабочей базе А. Проекция кабинета обновляется отдельно." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+    <mxCell id="tech" parent="1" vertex="1" value="Техническая реализация — Core проверяет полномочия и в одной транзакции сохраняет отзыв членства и Outbox." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
       <mxGeometry as="geometry" x="24" y="103" width="1382" height="40" />
     </mxCell>
-    <mxCell id="web" parent="1" vertex="1" value="Web через BFF" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
+    <mxCell id="web" parent="1" vertex="1" value="Клиент через BFF" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
       <mxGeometry as="geometry" x="23" y="160" width="274" height="46" />
     </mxCell>
     <mxCell id="lane-web" parent="1" edge="1" value="" style="strokeColor=#6D89A5;endArrow=none;dashed=1;">
@@ -104,13 +104,13 @@
         <mxPoint as="targetPoint" x="1240" y="666" />
       </mxGeometry>
     </mxCell>
-    <mxCell id="notes" parent="1" vertex="1" value="Если реестр недоступен, запись Outbox остаётся для повтора. Отзыв относится только к А. Уведомления открытой вкладки ещё не подключены." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+    <mxCell id="notes" parent="1" vertex="1" value="При увольнении Core завершает указанный период и назначения, отзывает открытые приглашения. Повтор команды возвращает сохранённый результат. При сбое реестра Outbox остаётся для повтора." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
       <mxGeometry as="geometry" x="24" y="735" width="1382" height="35" />
     </mxCell>
-    <mxCell id="request-label" parent="1" vertex="1" value="Владелец снимает назначение на уровне А" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+    <mxCell id="request-label" parent="1" vertex="1" value="Снять назначение в А или уволить сотрудника" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="166" y="210" width="343" height="39" />
     </mxCell>
-    <mxCell id="source-label" parent="1" vertex="1" value="Транзакция · снять назначения, отозвать членство, записать Outbox" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+    <mxCell id="source-label" parent="1" vertex="1" value="Проверить права · сохранить изменения, отзыв членства и Outbox" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="257" width="348" height="39" />
     </mxCell>
     <mxCell id="target-label" parent="1" vertex="1" value="Удалить участие в А из проекции кабинета" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
@@ -119,7 +119,7 @@
     <mxCell id="invite-label" parent="1" vertex="1" value="Удалить обработанную запись Outbox" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="359" width="348" height="39" />
     </mxCell>
-    <mxCell id="wait-label" parent="1" vertex="1" value="Подтвердить изменение владельцу" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+    <mxCell id="wait-label" parent="1" vertex="1" value="Подтвердить изменение исполнителю" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="166" y="411" width="343" height="39" />
     </mxCell>
     <mxCell id="accept-label" parent="1" vertex="1" value="Сотрудник запрашивает карточку в А" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">

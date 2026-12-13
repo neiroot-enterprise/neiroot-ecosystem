@@ -271,6 +271,7 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			}
 			return contracts.PersonalEnterprise{Id: item.ID, Name: item.Name, Role: contracts.Role(item.Role)}, err
 		}))
+		r.Post(employeePath+"/dismissals", h.action(200, false, true, h.dismissEmployee))
 		r.Post(employeePath+"/assignment-operations", h.action(200, false, false, h.assignmentOperation))
 		r.Get(employeePath+"/assignments", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.assignments.Read(r.Context(), s.tenant, s.actor.Subject, s.employee, r.URL.Query().Get("status"))
