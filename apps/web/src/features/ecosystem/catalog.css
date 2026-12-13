@@ -143,6 +143,7 @@
 }
 
 .enterprise-ui.department-drag-preview {
+  opacity: .8;
   outline: 2px solid var(--primary);
   background: var(--card);
   color: var(--foreground);
@@ -171,4 +172,26 @@
 @media (max-width: 639px) {
  .enterprise-ui .catalog-entity-heading { flex-direction: column; }
  .enterprise-ui .catalog-entity-heading > :first-child { width: 100%; }
+}
+
+.enterprise-ui .department-branch-drop {
+  margin-inline-start: calc(var(--depth) * var(--department-indent));
+  block-size: 1.5rem;
+}
+
+.enterprise-ui .department-insertion {
+  border: 1px dashed var(--primary);
+  background: var(--accent);
+}
+
+.enterprise-ui .department-insertion > * {
+  visibility: hidden;
+}
+
+.enterprise-ui .department-node-moving .department-branch::before {
+  border-inline-start: 1px dashed var(--primary);
+}
+
+.enterprise-ui .department-node-moving .department-branch::after {
+  border-block-start: 1px dashed var(--primary);
 }

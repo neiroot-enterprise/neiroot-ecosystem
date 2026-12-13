@@ -27,9 +27,10 @@ type CatalogAccess interface {
 }
 
 type CatalogService struct {
-	Repo   CatalogRepository
-	Tx     Transactions
-	Access CatalogAccess
+	Repo                 CatalogRepository
+	Tx                   Transactions
+	Access               CatalogAccess
+	DepartmentEditAccess CatalogAccess
 }
 type CatalogInput struct {
 	Name     *string `json:"name,omitempty"`
@@ -43,6 +44,11 @@ type CatalogCommand struct {
 	Input                                                                                          CatalogInput
 	Assignments                                                                                    AssignmentChanges
 }
+
+func (q CatalogCommand) EditsDepartment() bool {
+	return q.Kind == "departments" && (q.Action == "create" || q.Action == "update" || q.Action == "move" || q.Action == "archive" || q.Action == "restore")
+}
+
 type CatalogList struct {
 	Items  []domain.CatalogItem `json:"items"`
 	Total  int                  `json:"total"`
@@ -96,8 +102,11 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 	var result any
 	write := q.Action != "list" && q.Action != "get" && q.Action != "tree" && q.Action != "assignments" && q.Action != "employeeAssignments" && q.Action != "organizations" && q.Action != "businesses"
 	err := s.Tx.Within(ctx, q.Tenant, func(ctx context.Context) error {
-		if err := s.Access.Authorize(ctx, q.Tenant, q.Subject, write); err != nil {
-			return err
+		departmentEdit := q.EditsDepartment() && s.DepartmentEditAccess != nil
+		if !departmentEdit {
+			if err := s.Access.Authorize(ctx, q.Tenant, q.Subject, write); err != nil {
+				return err
+			}
 		}
 		if q.Status != "" && q.Status != "active" && q.Status != "archived" && q.Status != "all" {
 			return catalogError(422, "invalid_status", "Неизвестный режим списка.")
@@ -107,7 +116,11 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 		}
 		// A queued mutation must observe permission changes made while it waited.
 		if write {
-			if err := s.Access.Authorize(ctx, q.Tenant, q.Subject, true); err != nil {
+			access := s.Access
+			if departmentEdit {
+				access = s.DepartmentEditAccess
+			}
+			if err := access.Authorize(ctx, q.Tenant, q.Subject, true); err != nil {
 				return err
 			}
 		}
@@ -351,6 +364,11 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 			result = e
 			return nil
 		case "update", "archive", "restore", "move":
+			if q.Kind == "departments" && (q.Action == "update" || q.Action == "move") {
+				if _, err = requireBusiness(q.BusinessID, true); err != nil {
+					return err
+				}
+			}
 			if q.Action != "restore" && e.EffectiveArchived {
 				return catalogError(409, "archived", "Архивные объекты доступны только для просмотра.")
 			}

@@ -9,7 +9,7 @@ var ErrWorkspaceNotFound = errors.New("enterprise workspace not found")
 
 type EnterpriseCatalogs interface {
 	PersonalCatalog(ctx context.Context, issuer, subject string) (CatalogService, string, error)
-	WithinWorkspace(ctx context.Context, issuer, subject, enterpriseID string, allowRegistryFallback bool, use func(CatalogService) error) error
+	WithinWorkspace(ctx context.Context, issuer string, command CatalogCommand, allowRegistryFallback bool, use func(CatalogService) error) error
 }
 
 type EnterpriseCatalogService struct{ Catalogs EnterpriseCatalogs }
@@ -28,7 +28,7 @@ func (s EnterpriseCatalogService) Workspace(ctx context.Context, issuer string, 
 	allowRegistryFallback := command.Kind == "businesses" && command.Action == "get" ||
 		command.Kind == "departments" && (command.Action == "get" || command.Action == "tree")
 	var result any
-	err := s.Catalogs.WithinWorkspace(ctx, issuer, command.Subject, command.BusinessID, allowRegistryFallback, func(catalog CatalogService) error {
+	err := s.Catalogs.WithinWorkspace(ctx, issuer, command, allowRegistryFallback, func(catalog CatalogService) error {
 		var err error
 		result, err = catalog.Execute(ctx, command)
 		return err

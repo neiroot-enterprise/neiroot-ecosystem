@@ -2,6 +2,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 
 type HoldDrag = {
   immediate: boolean;
+  returnOutline: HTMLElement;
   start: () => HTMLElement | null;
   move: (event: PointerEvent) => void;
   finish: (release?: PointerEvent) => void;
@@ -27,6 +28,7 @@ export function holdDrag(event: ReactPointerEvent, row: HTMLElement, drag: HoldD
     bounds = row.getBoundingClientRect();
     preview = row.isConnected ? drag.start() : null;
     if (!preview) return cancel();
+    drag.returnOutline.getAnimations().find(animation => animation.id === "drag-return")?.cancel();
     window.getSelection()?.removeAllRanges();
     preview.inert = true;
     preview.setAttribute("aria-hidden", "true");
@@ -79,7 +81,17 @@ export function holdDrag(event: ReactPointerEvent, row: HTMLElement, drag: HoldD
   window.addEventListener("blur", cancel, { signal: listeners.signal });
   window.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
-    if (preview) { e.preventDefault(); e.stopPropagation(); }
+    if (preview) {
+      e.preventDefault();
+      e.stopPropagation();
+      const target = drag.returnOutline;
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && (focused === target || row.contains(focused))) focused.blur();
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.animate([{ outline: "2px solid var(--primary)" }, { outline: "2px solid transparent" }], {
+        id: "drag-return", duration: reduced ? 250 : 900, easing: reduced ? "steps(1, end)" : "ease-out",
+      });
+    }
     cancel();
   }, options);
   window.addEventListener("touchmove", e => { if (preview && e.cancelable) e.preventDefault(); }, { ...options, passive: false });

@@ -4,7 +4,7 @@ import { TableColumnMenu, useTableColumns } from '@/shared/ui/table-column-menu'
 import { ListHeader } from '@/shared/ui/list-header';
 import { SelectField, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { ListPagination } from '@/shared/ui/list-pagination';
-import {useEffect,useRef,useState,type CSSProperties,type PointerEvent} from 'react';
+import {Fragment,useEffect,useRef,useState,type CSSProperties,type PointerEvent} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {Link,Navigate,useLocation,useNavigate} from 'react-router-dom';
 import {api,APIError,canManage,type Tenant,type EmployeeList} from '../../shared/api/client';
@@ -296,6 +296,7 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
   };
   let destination:{parentId:string|null;beforeId:string|null}|null=null;
   let lastTarget='';
+  let targetY=0;
   const reset=()=>{
    animation.stop();
    destination=null;
@@ -303,10 +304,12 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
    setPreview(null);
    setDrop(undefined);
   };
+  const originalRoots=ordered(null).filter(d=>d.id!==source.id&&!d.effectiveArchived);
   const original=siblings(source);
   const nextId=original[original.findIndex(d=>d.id===source.id)+1]?.id??null;
   const update=(e:globalThis.PointerEvent)=>{
    if(!inside(e))return reset();
+   if(lastTarget&&Math.abs(e.clientY-targetY)<6)return;
    // Measure the stationary parent so an animated row cannot move its own drop zone.
    const elements=Array.from(tree.querySelectorAll<HTMLElement>('[data-department-id]'));
    const boxes=elements.map(el=>({
@@ -314,21 +317,27 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
     top:el.parentElement!.getBoundingClientRect().top+el.offsetTop,
     height:el.offsetHeight,
    }));
+   const boundary = Array.from(tree.querySelectorAll<HTMLElement>('[data-after-branch]'))
+    .find(el => containsPoint(el,e));
+   const branch = boundary ? byId.get(boundary.dataset.afterBranch!) :
+    e.clientY>=tree.getBoundingClientRect().bottom
+     ? originalRoots.at(-1) : undefined;
    const under=boxes.find(box=>e.clientY>=box.top&&e.clientY<=box.top+box.height);
    // The blank row is the current insertion position. Keep it when releasing here.
-   if(under&&isWithin(under.item.id,source.id))return;
+   if(!branch&&under&&isWithin(under.item.id,source.id))return;
    const distance=(box:typeof boxes[number])=>Math.max(box.top-e.clientY,e.clientY-box.top-box.height,0);
    const hit=under??boxes.filter(box=>!isWithin(box.item.id,source.id))
     .reduce<(typeof boxes)[number]|undefined>((best,box)=>!best||distance(box)<distance(best)?box:best,undefined);
-   if(!hit||hit.item.effectiveArchived)return reset();
-   const {item}=hit;
+   if(!hit||(branch??hit.item).effectiveArchived)return reset();
+   const item=branch??hit.item;
    const fraction=(e.clientY-hit.top)/hit.height;
-   const zone=fraction<.25?'before':fraction>.75?'after':'inside';
+   const zone=branch?'after':fraction<.25?'before':fraction>.75?'after':'inside';
    const signature=item.id+zone;
    if(signature===lastTarget)return;
    const parentId=zone==='inside'?item.id:(item.parentId??null);
    if(parentId&&isWithin(parentId,source.id))return reset();
    lastTarget=signature;
+   targetY=e.clientY;
    // The server orders active siblings only, even when the archive is visible.
    const peers=ordered(parentId).filter(d=>!d.effectiveArchived&&d.id!==source.id);
    const index=zone==='inside'?peers.length:peers.findIndex(d=>d.id===item.id)+(zone==='after'?1:0);
@@ -338,11 +347,12 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
    animation.run(elements,()=>{
     setPreview(all.map(d=>d.id===source.id?{...d,parentId,position:index}:
      positions.has(d.id)?{...d,position:positions.get(d.id)!}:d));
-    setDrop({id:item.id,zone:zone==='inside'?'inside':'preview'});
+    setDrop({id:item.id,zone});
    });
   };
   hold.current=holdDrag(event,row,{
    immediate,
+   returnOutline:viewport,
    start(){
     setDragging(source.id);
     const ghost=document.createElement('div');
@@ -382,15 +392,28 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
    },
   });
  };
+ const targetName=drop&&byId.get(drop.id)?.name;
+ const positionLabel=drop?.zone==='inside'?'В отдел':drop?.zone==='after'?'После отдела':'Перед отделом';
  return <CatalogPanel className="panel catalog-panel"><div className="catalog-toolbar"><h2>Отделы {business.name}</h2><ArchiveFilter value={status} onChange={setStatus}/>{manage&&<CatalogButton className="button primary" onClick={()=>setDialog({type:'create'})}>Добавить отдел</CatalogButton>}</div>{manage&&<p className="field-help">Нажмите на строку, чтобы раскрыть отдел. Тяните за точки справа или удерживайте строку полсекунды. Для вложения отпустите в середине строки, для перестановки — сверху или снизу.</p>}
  <QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={action.error}/>
- {query.isPending?<Busy/>:!rows.length?<p className="empty">{status==='archived'?'В архиве нет отделов':'Отделов пока нет'}</p>:<div className="department-tree-scroll" role="region" aria-label="Дерево отделов" tabIndex={0}><ul className="department-tree" aria-label="Иерархия отделов" style={{'--max-depth':rows.reduce((max,row)=>Math.max(max,row.depth),0)} as CSSProperties}>{rows.map(({item:d,depth,last,guides,hasChildren,hiddenParentPath})=>{
+ {query.isPending?<Busy/>:!rows.length?<p className="empty">{status==='archived'?'В архиве нет отделов':'Отделов пока нет'}</p>:<div className="department-tree-scroll" role="region" aria-label="Дерево отделов" tabIndex={0}><ul className="department-tree" aria-label="Иерархия отделов" style={{'--max-depth':rows.reduce((max,row)=>Math.max(max,row.depth),0)} as CSSProperties}>{rows.map(({item:d,depth,last,guides,hasChildren,hiddenParentPath},rowIndex)=>{
  const active=manage&&!d.effectiveArchived,peers=siblings(d),index=peers.findIndex(x=>x.id===d.id),parent=d.parentId?byId.get(d.parentId):undefined;
- return <li key={d.id} className={`department-node ${dragging&&isWithin(d.id,dragging)?'opacity-0':''}`} style={{'--depth':depth} as CSSProperties}>
+ // The last visible descendant ends one or more expanded branches.
+ const ends:Item[]=[];
+ if(dragging) {
+  let ancestor=d.parentId?byId.get(d.parentId):undefined;
+  const nextDepth=rows[rowIndex+1]?.depth??0;
+  for(let level=depth-1;ancestor&&level>=nextDepth;level--){
+   if(!ancestor.effectiveArchived&&!isWithin(ancestor.id,dragging))ends.push(ancestor);
+   ancestor=ancestor.parentId?byId.get(ancestor.parentId):undefined;
+  }
+ }
+ const moving=d.id===dragging;
+ return <Fragment key={d.id}><li className={`department-node ${moving?'department-node-moving':''}`} style={{'--depth':depth} as CSSProperties}>
  {guides.map(level=><span key={level} className="department-guide" aria-hidden="true" style={{'--guide-level':level} as CSSProperties}/>)}
  {depth>0&&<span className={`department-branch${last?' last':''}`} aria-hidden="true"/>}{hasChildren&&!displayedCollapsed.has(d.id)&&<span className="department-stem" aria-hidden="true"/>}
  <div data-department-id={d.id} data-expandable={hasChildren||undefined}
-  className={`department-row ${drop?.id===d.id?'drop-'+drop.zone:''}`}
+  className={`department-row ${moving?'department-insertion':''} ${drop?.id===d.id?'drop-'+drop.zone:''}`}
   onPointerDown={event=>holdRow(event,d)}
   onClick={event=>{
    const target=event.target as HTMLElement;
@@ -421,9 +444,11 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
  {label:'В архив',danger:true,onSelect:()=>setDialog({type:'archive',item:d})}
  ]:[]),
  ...(manage&&d.archived&&!business.archived&&(!parent||!parent.effectiveArchived)?[{label:'Восстановить',onSelect:()=>setDialog({type:'restore',item:d})}]:[])
- ]}/></div>{hiddenParentPath&&<p className="field-help department-parent-path">В составе: {hiddenParentPath}</p>}</div></li>;
+ ]}/></div>{hiddenParentPath&&<p className="field-help department-parent-path">В составе: {hiddenParentPath}</p>}</div></li>
+ {ends.map((branch,i)=><li key={branch.id} data-after-branch={branch.id} className="department-branch-drop"
+ aria-hidden="true" style={{'--depth':depth-i-1} as CSSProperties}/>)}</Fragment>;
  })}</ul></div>}
- {notice&&<p role="status" className="success-note">{notice}</p>}
+ {dragging?<p role="status" className="field-help">{targetName?`${positionLabel} «${targetName}». ${drop?.zone==='inside'?'Подотдел':byId.get(drop!.id)?.parentId?'На том же уровне':'Отдельный отдел предприятия'}`:'Выберите место для отдела'}</p>:notice&&<p role="status" className="success-note">{notice}</p>}
  {dialog&&['create','rename','restore'].includes(dialog.type)&&<NameDialog title={dialog.type==='create'?'Добавить отдел':dialog.type==='restore'?'Восстановить отдел: проверьте наименование':'Переименовать отдел'} initial={dialog.item} onDirty={onDirty} onClose={()=>setDialog(undefined)} onSave={async(data,key)=>{const type=dialog.type;await action.mutateAsync({path:`/businesses/${business.id}/departments${type==='create'?'':`/${dialog.item!.id}${type==='restore'?'/restore':''}`}`,method:type==='rename'?'PATCH':'POST',data:{...data,...(type==='create'?{parentId:dialog.parentId||null}:{})},key:type==='create'?key:undefined});setDialog(undefined)}}/>}
  {dialog?.type==='archive'&&<ArchiveDialog name={dialog.item!.name} onClose={()=>setDialog(undefined)} onSave={async()=>{await action.mutateAsync({path:`/businesses/${business.id}/departments/${dialog.item!.id}/archive`});setDialog(undefined)}}/>}
  {dialog?.type==='move'&&<MoveDialog item={dialog.item!} all={all} onClose={()=>setDialog(undefined)} onSave={async parent=>{await move(dialog.item!,parent,null);setDialog(undefined)}}/>}

@@ -37,6 +37,17 @@ func (r WorkspaceRepository) Membership(ctx context.Context, tenant, subject str
 	return role, employee, err
 }
 
+// EmployeeForIdentity resolves historical assignments independently of current access.
+func (r WorkspaceRepository) EmployeeForIdentity(ctx context.Context, tenant, issuer, subject string) (string, error) {
+	var employee string
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT employee_id::text FROM settings.memberships
+		WHERE tenant_id=$1 AND issuer=$2 AND subject=$3`, tenant, issuer, subject).Scan(&employee)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return employee, err
+}
+
 func (r WorkspaceRepository) Role(ctx context.Context, tenant, subject string) (domain.Role, error) {
 	role, _, err := r.Membership(ctx, tenant, subject)
 	return role, err

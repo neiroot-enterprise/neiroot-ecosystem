@@ -1,30 +1,42 @@
 .sidebar-rail {
   --rail-left: var(--rail-left-light);
   --rail-right: var(--rail-right-light);
-  --rail-drag: var(--rail-drag-light);
   right: -9px;
   cursor: default;
 }
 .dark .sidebar-rail {
   --rail-left: var(--rail-left-dark);
   --rail-right: var(--rail-right-dark);
-  --rail-drag: var(--rail-drag-dark);
 }
 [data-side="right"] .sidebar-rail {
   right: auto;
   left: -9px;
 }
-.sidebar-rail[data-pointer-focus] { outline: none; }
-.sidebar-rail:focus-visible:not([data-pointer-focus]) {
-  outline: 1px solid var(--sidebar-primary);
-  outline-offset: -1px;
+.sidebar-rail:focus { outline: none; }
+.sidebar-rail:focus-visible:not([data-pointer-focus])::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--sidebar-primary);
 }
 .sidebar-rail[data-ready="true"] { cursor: var(--rail-left); }
 .sidebar-rail[data-ready="true"][aria-expanded="false"],
 [data-side="right"] .sidebar-rail[data-ready="true"] { cursor: var(--rail-right); }
 [data-side="right"] .sidebar-rail[data-ready="true"][aria-expanded="false"] { cursor: var(--rail-left); }
 
-.sidebar-rail[data-dragging="true"] { cursor: var(--rail-drag) !important; }
+.sidebar-rail[data-dragging="true"],
+body:has(.sidebar-rail[data-dragging="true"]) * { cursor: none !important; }
+.sidebar-rail-marker {
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  top: clamp(12px, var(--rail-marker-y), calc(100% - 12px));
+  transform: translate(-50%, -50%);
+  color: var(--sidebar-primary);
+}
 body:has(.sidebar-rail[data-dragging="true"]) { user-select: none; }
 
 /* Recolor the existing one-pixel divider, including the header. */
