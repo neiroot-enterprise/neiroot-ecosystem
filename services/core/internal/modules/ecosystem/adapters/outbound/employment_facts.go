@@ -2,6 +2,7 @@ package outbound
 
 import (
 	"context"
+	"errors"
 	"github.com/jackc/pgx/v5"
 	"neiroot/internal/platform"
 
@@ -132,4 +133,22 @@ func (r WorkspaceEmployees) SaveRestoredAssignments(ctx context.Context, tenant 
 		return err
 	}
 	return nil
+}
+
+// StartTransferredEmployment runs in the same target transaction as the operation record.
+func (r WorkspaceEmployees) StartTransferredEmployment(ctx context.Context, tenant, employee, department string) (string, error) {
+	q := r.DB.Q(ctx)
+	var period string
+	err := q.QueryRow(ctx, `INSERT INTO ecosystem.employment_periods (tenant_id,id,employee_id)
+		VALUES ($1,gen_random_uuid(),$2) ON CONFLICT (tenant_id,employee_id) WHERE is_open DO NOTHING
+		RETURNING id::text`, tenant, employee).Scan(&period)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", platform.Fail(409, "employment_already_open", "Сотрудник уже работает в целевом предприятии.")
+	}
+	if err != nil {
+		return "", err
+	}
+	_, err = q.Exec(ctx, `INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,department_id,state)
+		VALUES ($1,gen_random_uuid(),$2,$3,'active')`, tenant, period, department)
+	return period, err
 }

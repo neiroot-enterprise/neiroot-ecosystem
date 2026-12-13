@@ -60,3 +60,9 @@ func (r WorkspaceRepository) LockWorkAccess(ctx context.Context) error {
 	_, err := r.DB.Q(ctx).Exec(ctx, "LOCK TABLE settings.memberships, settings.period_roles, settings.work_permissions, settings.work_restrictions IN SHARE MODE")
 	return err
 }
+
+func (r WorkspaceRepository) StartUserPeriod(ctx context.Context, tenant, period, employee string) error {
+	_, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO settings.period_roles (tenant_id,period_id,employee_id,role)
+		VALUES ($1,$2,$3,'user')`, tenant, period, employee)
+	return err
+}

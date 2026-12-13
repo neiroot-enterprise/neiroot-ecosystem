@@ -245,6 +245,15 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 			if err := dst.repo.Assign(ctx, dst.tenant, op.Employee, transfer.TargetDepartment, true); err != nil {
 				return err
 			}
+			if !transfer.KeepSource {
+				period, err := dst.repo.StartTransferredEmployment(ctx, dst.tenant, op.Employee, transfer.TargetDepartment)
+				if err != nil {
+					return err
+				}
+				if err := dst.members.StartUserPeriod(ctx, dst.tenant, period, op.Employee); err != nil {
+					return err
+				}
+			}
 			state = app.TransferTargetAssigned
 			if transfer.KeepSource {
 				state = app.TransferCompleted

@@ -143,7 +143,7 @@
     <mxCell id="accept-label" parent="1" vertex="1" value="Сотрудник принимает приглашение" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="166" y="571" width="343" height="39" />
     </mxCell>
-    <mxCell id="resume-label" parent="1" vertex="1" value="Фоновый повтор · записать назначение и состояние в одной транзакции" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+    <mxCell id="resume-label" parent="1" vertex="1" value="Открыть период в Б · сохранить роль, назначение и состояние перевода одной транзакцией" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="623" width="713" height="39" />
     </mxCell>
     <mxCell id="finish-label" parent="1" vertex="1" value="Завершить исходное назначение · при повторе прочитать сохранённый результат А" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
