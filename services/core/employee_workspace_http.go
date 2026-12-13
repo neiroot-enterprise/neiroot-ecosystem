@@ -253,10 +253,7 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			return s.invitation(r.Context(), true)
 		}))
 		r.Post(employeePath+"/invitation", h.action(201, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			if err := s.reissueEmployeeInvitation(r.Context()); err != nil {
-				return nil, err
-			}
-			return s.invitation(r.Context(), false)
+			return s.reissueEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"))
 		}))
 		r.Delete(employeePath+"/invitation", h.action(204, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return nil, s.settings.Revoke(r.Context(), s.actor, s.tenant, s.employee)
