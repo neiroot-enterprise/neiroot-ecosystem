@@ -17,14 +17,14 @@ type departmentEditor struct {
 	command app.CatalogCommand
 }
 
-func departmentEditAccess(db *storage.DB, issuer string, command app.CatalogCommand) app.CatalogAccess {
+func departmentEditAccess(db *storage.DB, issuer string, command app.CatalogCommand) app.DepartmentCatalogAccess {
 	return departmentEditor{db, issuer, command}
 }
 
 func (c departmentEditor) Authorize(ctx context.Context, tenant, subject string, _ bool) error {
 	repo := eco.WorkspaceEmployees{Repository: eco.Repository{DB: c.db}}
 	owner, err := repo.Owns(ctx, tenant, c.issuer, subject)
-	if err != nil || owner {
+	if err != nil || (owner && c.command.Restore == nil) {
 		return err
 	}
 	// The catalog already holds the workspace catalog lock, which stabilizes the
@@ -36,11 +36,19 @@ func (c departmentEditor) Authorize(ctx context.Context, tenant, subject string,
 	if err := members.LockWorkAccess(ctx); err != nil {
 		return err
 	}
+	if c.command.Restore != nil {
+		if err := repo.LockRestoreMembers(ctx); err != nil {
+			return err
+		}
+	}
+	if owner {
+		return nil
+	}
 	rights, err := (access.WorkAccess{Membership: members, Participation: repo}).ForSubject(ctx, tenant, subject)
 	if err != nil {
 		return err
 	}
-	if c.command.Action == "archive" || c.command.Action == "restore" {
+	if c.command.Action == "archive" || c.command.Action == "restore" || c.command.Action == "restore-preview" {
 		role, employee, err := members.Membership(ctx, tenant, subject)
 		if err != nil {
 			return err
@@ -57,25 +65,7 @@ func (c departmentEditor) Authorize(ctx context.Context, tenant, subject string,
 		if hasHistory && (!rights.PeriodOpen || rights.Role != domain.Admin) {
 			return platform.Fail(403, "forbidden", "Нет действующих полномочий администратора.")
 		}
-		if c.command.Action == "restore" {
-			issuer, ownerSubject, err := repo.OwnerIdentity(ctx, tenant)
-			if err != nil {
-				return err
-			}
-			ownerEmployee, err := members.EmployeeForIdentity(ctx, tenant, issuer, ownerSubject)
-			if err != nil {
-				return err
-			}
-			if ownerEmployee != "" {
-				changes, err := repo.RestoresOwnerWithoutPosition(ctx, tenant, c.command.ID, ownerEmployee)
-				if err != nil {
-					return err
-				}
-				if changes {
-					return platform.Fail(403, "owner_assignment_protected", "Восстановление с изменением должности владельца доступно только владельцу.")
-				}
-			}
-		}
+
 		return nil
 	}
 	if c.command.Action == "move" {
@@ -114,4 +104,39 @@ func (c departmentEditor) Authorize(ctx context.Context, tenant, subject string,
 		return platform.Fail(403, "forbidden", "Недостаточно полномочий для этого действия в выбранной ветви.")
 	}
 	return nil
+}
+
+func (c departmentEditor) RestorePreview(ctx context.Context, tenant, subject, department string) (app.DepartmentRestorePreview, error) {
+	_, preview, err := c.restoreState(ctx, tenant, subject, department)
+	return preview, err
+}
+
+func (c departmentEditor) restoreState(ctx context.Context, tenant, subject, department string) ([]app.RestoreBranchRow, app.DepartmentRestorePreview, error) {
+	repo := eco.WorkspaceEmployees{Repository: eco.Repository{DB: c.db}}
+	issuer, ownerSubject, err := repo.OwnerIdentity(ctx, tenant)
+	if err != nil {
+		return nil, app.DepartmentRestorePreview{}, err
+	}
+	members := settings.WorkspaceRepository{Repository: settings.Repository{DB: c.db}}
+	employee, err := members.EmployeeForIdentity(ctx, tenant, issuer, ownerSubject)
+	if err != nil {
+		return nil, app.DepartmentRestorePreview{}, err
+	}
+	rows, err := repo.RestoreBranch(ctx, tenant, department)
+	if err != nil {
+		return nil, app.DepartmentRestorePreview{}, err
+	}
+	return rows, app.PreviewDepartmentRestore(rows, issuer == c.issuer && ownerSubject == subject, employee), nil
+}
+
+func (c departmentEditor) ApplyRestore(ctx context.Context, tenant, subject, department string, choice app.RestoreChoice) error {
+	rows, preview, err := c.restoreState(ctx, tenant, subject, department)
+	if err != nil {
+		return err
+	}
+	if err = preview.CheckChoice(choice); err != nil {
+		return err
+	}
+	repo := eco.WorkspaceEmployees{Repository: eco.Repository{DB: c.db}}
+	return repo.SaveRestoredAssignments(ctx, tenant, app.PlanRestoredAssignments(rows, choice.Mode))
 }

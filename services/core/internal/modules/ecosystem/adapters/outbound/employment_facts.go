@@ -69,16 +69,67 @@ func (r WorkspaceEmployees) OwnerIdentity(ctx context.Context, tenant string) (s
 	return issuer, subject, err
 }
 
-func (r WorkspaceEmployees) RestoresOwnerWithoutPosition(ctx context.Context, tenant, department, employee string) (bool, error) {
-	var changes bool
-	err := r.DB.Q(ctx).QueryRow(ctx, `WITH RECURSIVE restored(id) AS (
-		SELECT id FROM ecosystem.departments WHERE tenant_id=$1 AND id=$2 AND archived
-		UNION ALL SELECT d.id FROM ecosystem.departments d JOIN restored p ON p.id=d.parent_id
-		WHERE d.tenant_id=$1 AND NOT d.archived
-	) SELECT EXISTS (SELECT FROM ecosystem.work_assignments a
-	JOIN restored r ON r.id=a.department_id
-	JOIN ecosystem.employment_periods p ON p.tenant_id=a.tenant_id AND p.id=a.period_id
-	JOIN ecosystem.positions j ON j.tenant_id=a.tenant_id AND j.id=a.position_id
-	WHERE a.tenant_id=$1 AND p.employee_id=$3 AND p.is_open AND a.state IN ('active','suspended') AND j.archived)`, tenant, department, employee).Scan(&changes)
-	return changes, err
+// RestoreBranch includes empty departments so the version also tracks tree changes.
+func (r WorkspaceEmployees) RestoreBranch(ctx context.Context, tenant, department string) ([]app.RestoreBranchRow, error) {
+	rows, err := r.DB.Q(ctx).Query(ctx, `WITH RECURSIVE branch AS (
+ SELECT id,parent_id,name FROM ecosystem.departments WHERE tenant_id=$1 AND id=$2 AND archived
+ UNION ALL SELECT d.id,d.parent_id,d.name FROM ecosystem.departments d JOIN branch b ON b.id=d.parent_id
+ WHERE d.tenant_id=$1 AND NOT d.archived
+ ), placements AS (
+ SELECT a.department_id,a.id,p.employee_id,p.id AS period,a.position_id,a.state,j.archived
+ FROM branch b JOIN ecosystem.work_assignments a ON a.department_id=b.id
+ JOIN ecosystem.employment_periods p ON p.tenant_id=a.tenant_id AND p.id=a.period_id
+ LEFT JOIN ecosystem.positions j ON j.tenant_id=a.tenant_id AND j.id=a.position_id
+ WHERE a.tenant_id=$1 AND p.is_open AND a.state IN ('active','suspended')
+ ), branch_assignments AS (
+ SELECT * FROM placements
+ UNION ALL
+ SELECT l.department_id,NULL::uuid,l.employee_id,NULL::uuid,NULL::uuid,'legacy',false
+ FROM branch b JOIN ecosystem.department_employee_assignments l ON l.department_id=b.id
+ WHERE l.tenant_id=$1 AND NOT EXISTS (
+ SELECT 1 FROM placements p WHERE p.department_id=l.department_id AND p.employee_id=l.employee_id)
+ ) SELECT b.id::text,coalesce(b.parent_id::text,''),b.name,coalesce(a.id::text,''),coalesce(a.employee_id::text,''),
+ coalesce(a.period::text,''),coalesce(a.position_id::text,''),coalesce(a.state,''),coalesce(a.archived,false)
+ FROM branch b LEFT JOIN branch_assignments a ON a.department_id=b.id ORDER BY b.id,a.id,a.employee_id`, tenant, department)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[app.RestoreBranchRow])
+}
+
+func (r WorkspaceEmployees) LockRestoreMembers(ctx context.Context) error {
+	_, err := r.DB.Q(ctx).Exec(ctx, "LOCK TABLE ecosystem.department_employee_assignments IN SHARE ROW EXCLUSIVE MODE")
+	return err
+}
+
+func (r WorkspaceEmployees) SaveRestoredAssignments(ctx context.Context, tenant string, plan app.RestoredAssignments) error {
+	q := r.DB.Q(ctx)
+	for _, p := range plan.End {
+		if plan.ClearMemberships {
+			// Remove only the legacy projection of a verified open-period assignment.
+			_, err := q.Exec(ctx, `DELETE FROM ecosystem.department_employee_assignments l
+    USING ecosystem.work_assignments a, ecosystem.employment_periods p
+    WHERE a.tenant_id=$1 AND a.id=$2 AND p.tenant_id=a.tenant_id AND p.id=a.period_id
+    AND l.tenant_id=a.tenant_id AND l.employee_id=p.employee_id AND l.department_id=a.department_id`, tenant, p.ID)
+			if err != nil {
+				return err
+			}
+		}
+		_, err := q.Exec(ctx, `UPDATE ecosystem.work_assignments SET state='ended',ended_at=now(),successor_id=nullif($3,'')::uuid
+   WHERE tenant_id=$1 AND id=$2`, tenant, p.ID, p.Successor)
+		if err != nil {
+			return err
+		}
+	}
+	for _, p := range plan.New {
+		_, err := q.Exec(ctx, `INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,department_id,state) VALUES($1,$2,$3,$4,'active')`, tenant, p.ID, p.Period, p.Department)
+		if err != nil {
+			return err
+		}
+	}
+	if len(plan.Resume) > 0 {
+		_, err := q.Exec(ctx, `UPDATE ecosystem.work_assignments SET state='active',archive_operation_id=NULL WHERE tenant_id=$1 AND id=ANY($2::uuid[])`, tenant, plan.Resume)
+		return err
+	}
+	return nil
 }

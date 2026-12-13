@@ -9096,69 +9096,55 @@
     },
     "/api/v2/enterprises/{enterpriseId}/departments/{departmentId}/restore": {
       "post": {
-        "operationId": "restoreDepartmentV2",
-        "description": "Enterprise v2 catalog operation. Requires completed personal onboarding.",
+        "operationId": "workPostEnterprisesEnterpriseidDepartmentsDepartmentidRestore",
         "parameters": [
           {
-            "name": "enterpriseId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
           },
           {
-            "name": "departmentId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
+            "$ref": "#/components/parameters/WorkPathdepartmentId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
           }
         ],
+        "responses": {
+          "204": {
+            "description": "Confirmed result"
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RestoreCatalogInput"
+                "$ref": "#/components/schemas/WorkDepartmentRestore"
               }
             }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CatalogItem"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/CatalogOperationError"
-          },
-          "401": {
-            "$ref": "#/components/responses/CatalogOperationError"
-          },
-          "403": {
-            "$ref": "#/components/responses/CatalogOperationError"
-          },
-          "404": {
-            "$ref": "#/components/responses/CatalogOperationError"
-          },
-          "409": {
-            "$ref": "#/components/responses/CatalogOperationError"
-          },
-          "422": {
-            "$ref": "#/components/responses/CatalogOperationError"
-          },
-          "503": {
-            "$ref": "#/components/responses/CatalogOperationError"
           }
         }
       }
@@ -9541,6 +9527,55 @@
           },
           "503": {
             "$ref": "#/components/responses/CatalogOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/departments/{departmentId}/restore-preview": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidDepartmentsDepartmentidRestorePreview",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathdepartmentId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
           }
         }
       }
@@ -11802,110 +11837,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/WorkEnterpriseRestore"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v2/enterprises/{enterpriseId}/departments/{departmentId}/restore-preview": {
-      "post": {
-        "operationId": "workPostEnterprisesEnterpriseidDepartmentsDepartmentidRestorePreview",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/WorkPathenterpriseId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkPathdepartmentId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Confirmed result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkPreview"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Work400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Work401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Work403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Work404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Work409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Work422"
-          },
-          "503": {
-            "$ref": "#/components/responses/Work503"
-          }
-        }
-      }
-    },
-    "/api/v2/enterprises/{enterpriseId}/departments/{departmentId}/restore": {
-      "post": {
-        "operationId": "workPostEnterprisesEnterpriseidDepartmentsDepartmentidRestore",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/WorkPathenterpriseId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkPathdepartmentId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Confirmed result"
-          },
-          "400": {
-            "$ref": "#/components/responses/Work400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Work401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Work403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Work404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Work409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Work422"
-          },
-          "503": {
-            "$ref": "#/components/responses/Work503"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WorkDepartmentRestore"
               }
             }
           }
@@ -15268,6 +15199,11 @@
           "version": {
             "type": "integer",
             "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           }
         },
         "required": [

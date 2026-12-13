@@ -246,7 +246,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
       .click();
     await page.getByRole("option", { name: "Архив", exact: true }).click();
     await expect(row(leafName).locator(".department-parent-path")).toHaveText(
-      "В составе: Дирекция / Разработка",
+      "«Дирекция» → «Разработка»",
     );
     await expect(
       row(leafName).locator("..").locator(".department-branch"),

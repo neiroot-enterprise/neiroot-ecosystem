@@ -1,4 +1,8 @@
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
+import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
+import { ArchiveRestore } from "lucide-react";
 import { containsPoint, holdDrag, reorderAnimation } from "@/shared/ui/hold-drag";
+import { refreshEmployeeAssignmentViews } from "./employee-assignment-queries";
 import { enterpriseEmployeesPage } from "./employee-scope";
 import { TableColumnMenu, useTableColumns } from '@/shared/ui/table-column-menu';
 import { ListHeader } from '@/shared/ui/list-header';
@@ -136,9 +140,9 @@ export function NameDialog({title:heading,initial,organization=false,onDirty=noo
  const close=()=>{if(saving)return;if(!dirty)onClose();else setDiscard(true)};
  return <><Modal title={heading} onClose={close}><form onSubmit={e=>{e.preventDefault();void save()}}><div className="field"><label htmlFor="catalog-name">Наименование</label><CatalogInput id="catalog-name" autoFocus required maxLength={200} value={name} onChange={e=>{setName(e.target.value);if(!organization)setError(undefined)}}/></div>{organization&&<div className="field"><label htmlFor="catalog-inn">ИНН</label><CatalogInput id="catalog-inn" required inputMode="numeric" pattern="([0-9]{10}|[0-9]{12})" maxLength={12} value={inn} onChange={e=>{setInn(e.target.value);setInnError(undefined);if(error instanceof APIError&&error.code==='invalid_inn')setError(undefined)}} onInvalid={e=>{e.preventDefault();setError(undefined);setInnError(new Error('Введите без пробелов: 10 цифр для юридического лица или 12 для ИП.'));e.currentTarget.focus()}} aria-invalid={!!displayedInnError} aria-describedby={displayedInnError?"inn-error":"inn-help"}/>{!displayedInnError&&<small id="inn-help">Введите без пробелов: 10 цифр для юридического лица или 12 для ИП. Проверяется контрольная сумма ИНН.</small>}{displayedInnError&&<div id="inn-error"><ErrorMessage error={displayedInnError}/></div>}</div>}<ErrorMessage error={displayedInnError?undefined:error}/><div className="form-actions"><CatalogButton className="button primary" disabled={saving||!name.trim()}>{saving?'Сохраняем…':'Сохранить'}</CatalogButton><CatalogButton type="button" className="button" disabled={saving} onClick={close}>Отмена</CatalogButton></div></form></Modal>{discard&&<Modal confirmation title="Отменить изменения?" onClose={()=>setDiscard(false)}><p>Несохранённые изменения будут потеряны.</p><div className="form-actions"><CatalogButton className="button danger" onClick={onClose}>Отменить</CatalogButton><CatalogButton className="button" onClick={()=>setDiscard(false)}>Продолжить редактирование</CatalogButton></div></Modal>}</>;
 }
-function ArchiveDialog({name,onSave,onClose}:{name:string;onSave:()=>Promise<void>;onClose:()=>void}){
+function ArchiveDialog({name,department,onSave,onClose}:{name:string;department?:boolean;onSave:()=>Promise<void>;onClose:()=>void}){
  const[error,setError]=useState<unknown>(),[saving,setSaving]=useState(false);
- return <Modal confirmation title="Архивировать?" onClose={()=>{if(!saving)onClose()}}><p>«{name}» и вложенная структура исчезнут из рабочих списков. Назначения сотрудников и связи сохранятся. Объект можно восстановить из архива.</p><ErrorMessage error={error}/><div className="form-actions"><CatalogButton className="button danger" disabled={saving} onClick={async()=>{setSaving(true);try{await onSave()}catch(err){setError(err)}finally{setSaving(false)}}}>Архивировать</CatalogButton><CatalogButton className="button" disabled={saving} onClick={onClose}>Отмена</CatalogButton></div></Modal>;
+ return <Modal confirmation title="Архивировать?" onClose={()=>{if(!saving)onClose()}}><p>{department ? <span className="grid gap-2 text-center"><span>Отдел «{name}» и его подотделы исчезнут из рабочих списков.</span><span>При восстановлении можно вернуть назначения или завершить их.</span><span className="rounded-md bg-destructive/10 px-3 py-2 font-normal text-destructive">Если к моменту восстановления должность в архиве, отдел восстановится без неё и прав по этой должности.</span></span> : <>«{name}» и вложенная структура исчезнут из рабочих списков. Назначения сотрудников и связи сохранятся. Объект можно восстановить из архива.</>}</p><ErrorMessage error={error}/><div className="form-actions"><CatalogButton className="button danger" disabled={saving} onClick={async()=>{setSaving(true);try{await onSave()}catch(err){setError(err)}finally{setSaving(false)}}}>Архивировать</CatalogButton><CatalogButton className="button" disabled={saving} onClick={onClose}>Отмена</CatalogButton></div></Modal>;
 }
 function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind: Kind; id: string; onDirty: Dirty }) {
   const path = `/${kind}/${id}`;
@@ -237,7 +241,7 @@ function departmentRows(all:Item[],status:string,collapsed:Set<string>){
    const parent=item.parentId?rendered.get(item.parentId):undefined;
    const names:string[]=[],seen=new Set<string>();let parentId=item.parentId;
    if(parentId&&!visible.has(parentId))while(parentId&&!seen.has(parentId)){seen.add(parentId);const p=byId.get(parentId);if(!p)break;names.unshift(p.name);parentId=p.parentId}
-   const row:Row={item,depth:parent?parent.depth+1:0,parentId:parent?.item.id||null,hiddenParentPath:names.join(' / '),last:true,guides:[],hasChildren:children.get(item.id)?.some(child=>visible.has(child.id))??false};
+   const row:Row={item,depth:parent?parent.depth+1:0,parentId:parent?.item.id||null,hiddenParentPath:names.length===1 ? `В составе отдела «${names[0]}»` : names.map(name=>`«${name}»`).join(' → '),last:true,guides:[],hasChildren:children.get(item.id)?.some(child=>visible.has(child.id))??false};
    rows.push(row);rendered.set(item.id,row);
   }
   if(!visible.has(item.id)||!collapsed.has(item.id))for(const child of [...(children.get(item.id)||[])].reverse())stack.push(child);
@@ -425,14 +429,15 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
   aria-expanded={!displayedCollapsed.has(d.id)} onClick={()=>toggleBranch(d.id)}>
   {displayedCollapsed.has(d.id)?<ChevronRight size={16}/>:<ChevronDown size={16}/>}
  </CatalogButton>:<span className="size-8 shrink-0" aria-hidden="true"/>}
- <strong>{d.name}</strong>{d.effectiveArchived&&<CatalogStatusBadge archived label="Архив" />}
+ {d.effectiveArchived ? <div className="min-w-0 flex-1"><strong className="block">{d.name}</strong>{hiddenParentPath&&<small className="text-muted-foreground department-parent-path">{hiddenParentPath}</small>}</div> : <strong>{d.name}</strong>}
  {active&&<Button type="button" variant="ghost" size="icon-sm" data-department-grip=""
   className="touch-none cursor-grab text-muted-foreground hover:text-foreground active:cursor-grabbing"
   disabled={action.isPending} aria-label={`Переместить отдел «${d.name}»`} title="Потяните, чтобы переместить отдел"
   onClick={event=>{if(event.detail===0)setDialog({type:'move',item:d})}}>
   <GripVertical className="size-4"/>
  </Button>}
- <ActionsMenu label={`Действия отдела ${d.name}`} actions={[
+ {d.effectiveArchived&&<CatalogStatusBadge archived label="Архив" />}
+ {tenant.version==='v2' && d.effectiveArchived ? (manage&&d.archived&&!business.archived&&(!parent||!parent.effectiveArchived)&&<Tooltip><TooltipTrigger render={<Button type="button" variant="ghost" size="icon-sm" aria-label={`Восстановить отдел ${d.name}`} onClick={()=>setDialog({type:'restore',item:d})}/>}><ArchiveRestore/></TooltipTrigger><TooltipContent>Восстановить отдел</TooltipContent></Tooltip>) : <ActionsMenu label={`Действия отдела ${d.name}`} actions={[
  ...(tenant.version==='v2'?[]:[{label:'Сотрудники',onSelect:()=>setDialog({type:'employees',item:d})}]),
  ...(active?[
  {label:'Добавить подотдел',onSelect:()=>setDialog({type:'create',parentId:d.id})},
@@ -444,17 +449,78 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
  {label:'В архив',danger:true,onSelect:()=>setDialog({type:'archive',item:d})}
  ]:[]),
  ...(manage&&d.archived&&!business.archived&&(!parent||!parent.effectiveArchived)?[{label:'Восстановить',onSelect:()=>setDialog({type:'restore',item:d})}]:[])
- ]}/></div>{hiddenParentPath&&<p className="field-help department-parent-path">В составе: {hiddenParentPath}</p>}</div></li>
+ ]}/>}</div>{!d.effectiveArchived&&hiddenParentPath&&<p className="field-help department-parent-path">{hiddenParentPath}</p>}</div></li>
  {ends.map((branch,i)=><li key={branch.id} data-after-branch={branch.id} className="department-branch-drop"
  aria-hidden="true" style={{'--depth':depth-i-1} as CSSProperties}/>)}</Fragment>;
  })}</ul></div>}
  {dragging?<p role="status" className="field-help">{targetName?`${positionLabel} «${targetName}». ${drop?.zone==='inside'?'Подотдел':byId.get(drop!.id)?.parentId?'На том же уровне':'Отдельный отдел предприятия'}`:'Выберите место для отдела'}</p>:notice&&<p role="status" className="success-note">{notice}</p>}
- {dialog&&['create','rename','restore'].includes(dialog.type)&&<NameDialog title={dialog.type==='create'?'Добавить отдел':dialog.type==='restore'?'Восстановить отдел: проверьте наименование':'Переименовать отдел'} initial={dialog.item} onDirty={onDirty} onClose={()=>setDialog(undefined)} onSave={async(data,key)=>{const type=dialog.type;await action.mutateAsync({path:`/businesses/${business.id}/departments${type==='create'?'':`/${dialog.item!.id}${type==='restore'?'/restore':''}`}`,method:type==='rename'?'PATCH':'POST',data:{...data,...(type==='create'?{parentId:dialog.parentId||null}:{})},key:type==='create'?key:undefined});setDialog(undefined)}}/>}
- {dialog?.type==='archive'&&<ArchiveDialog name={dialog.item!.name} onClose={()=>setDialog(undefined)} onSave={async()=>{await action.mutateAsync({path:`/businesses/${business.id}/departments/${dialog.item!.id}/archive`});setDialog(undefined)}}/>}
+ {dialog?.type==='restore' && tenant.version==='v2' && <DepartmentRestoreDialog tenant={tenant} businessId={business.id} item={dialog.item!} onDirty={onDirty} onClose={()=>setDialog(undefined)}/>}
+ {dialog&&!(dialog.type==='restore'&&tenant.version==='v2')&&['create','rename','restore'].includes(dialog.type)&&<NameDialog title={dialog.type==='create'?'Добавить отдел':dialog.type==='restore'?'Восстановить отдел: проверьте наименование':'Переименовать отдел'} initial={dialog.item} onDirty={onDirty} onClose={()=>setDialog(undefined)} onSave={async(data,key)=>{const type=dialog.type;await action.mutateAsync({path:`/businesses/${business.id}/departments${type==='create'?'':`/${dialog.item!.id}${type==='restore'?'/restore':''}`}`,method:type==='rename'?'PATCH':'POST',data:{...data,...(type==='create'?{parentId:dialog.parentId||null}:{})},key:type==='create'?key:undefined});setDialog(undefined)}}/>}
+ {dialog?.type==='archive'&&<ArchiveDialog department={tenant.version==='v2'} name={dialog.item!.name} onClose={()=>setDialog(undefined)} onSave={async()=>{await action.mutateAsync({path:`/businesses/${business.id}/departments/${dialog.item!.id}/archive`});setDialog(undefined)}}/>}
  {dialog?.type==='move'&&<MoveDialog item={dialog.item!} all={all} onClose={()=>setDialog(undefined)} onSave={async parent=>{await move(dialog.item!,parent,null);setDialog(undefined)}}/>}
  {dialog?.type==='employees'&&<Modal title={`Сотрудники отдела «${dialog.item!.name}»`} onClose={()=>setDialog(undefined)}><AssignmentPanel tenant={tenant} business={business} department={dialog.item}/></Modal>}
  </CatalogPanel>;
 }
+function DepartmentRestoreDialog({tenant, businessId, item, onDirty, onClose}: {
+ tenant: CatalogScope; businessId: string; item: Item; onDirty: Dirty; onClose: () => void;
+}) {
+ const path = `/businesses/${businessId}/departments/${item.id}`;
+ const action = useAction(tenant);
+ const client = useQueryClient();
+ const preview = useQuery({
+  queryKey: ['department-restore-preview', tenant.id, path],
+  queryFn: ({signal}) => api<components['schemas']['WorkPreview']>(catalogPath(tenant, path + '/restore-preview'), {method: 'POST', signal}),
+  retry: false, gcTime: 0, staleTime: Infinity,
+ });
+ const [name, setName] = useState(item.name);
+ const [mode, setMode] = useState<'resume' | 'clear'>();
+ const [discard, setDiscard] = useState(false);
+ const keys = useRef(new Map<string, string>());
+ const dirty = Boolean(mode) || name !== item.name;
+ useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
+ const close = () => { if (!action.isPending) { if (dirty) setDiscard(true); else onClose(); } };
+ const details = preview.data;
+ const canSave = mode && preview.data?.allowedActions.includes(mode) && name.trim() && !action.isPending && !preview.isFetching && !preview.isError;
+ async function save() {
+  if (!canSave || !preview.data) return;
+  const data = {mode, version: preview.data.version, name: name.trim()};
+  const payload = JSON.stringify(data);
+  const key = keys.current.get(payload) ?? crypto.randomUUID();
+  keys.current.set(payload, key);
+  try {
+   await action.mutateAsync({path: path + '/restore', data, key});
+   await refreshEmployeeAssignmentViews(client, businessId);
+   onClose();
+  } catch (error) {
+   if (error instanceof APIError && (error.status === 403 || ['legacy_assignments','stale_preview'].includes(error.code))) {
+    setMode(undefined);
+    await preview.refetch();
+   }
+  }
+ }
+ return <><Modal title="Восстановить отдел" onClose={close}>
+  <form onSubmit={event => {event.preventDefault(); void save();}}>
+   <label className="field">Наименование<CatalogInput required disabled={action.isPending} maxLength={200} value={name} onChange={event => setName(event.target.value)} /></label>
+   {preview.isPending && <Busy/>}
+   <QueryError error={preview.error} retry={() => void preview.refetch()}/>
+   {details && <fieldset className="grid gap-2" disabled={action.isPending}>
+    <legend>Как восстановить отдел?</legend>
+    <RadioGroup aria-label="Как восстановить отдел?" value={mode ?? null} onValueChange={value=>setMode(value as 'resume'|'clear')}>
+    {(['resume','clear'] as const).map((value, index) => <div key={value}>
+     <label className="flex items-center gap-2"><RadioGroupItem value={value} disabled={action.isPending || !details.allowedActions.includes(value)} />{value === 'resume' ? 'С назначениями' : 'Без назначений'}</label>
+     <p className="field-help whitespace-pre-line pl-6">{details.consequences?.[index]}</p>
+    </div>)}</RadioGroup>
+    {[...(details.blockedReasons ?? []), ...(details.warnings ?? [])].map(message => <p key={message}>{message}</p>)}
+   </fieldset>}
+   <ErrorMessage error={action.error}/>
+   <div className="form-actions"><CatalogButton className="button primary" disabled={!canSave}>Восстановить</CatalogButton>
+    <CatalogButton type="button" disabled={action.isPending} onClick={close}>Отмена</CatalogButton></div>
+  </form>
+ </Modal>{discard && <Modal confirmation title="Отменить изменения?" onClose={() => setDiscard(false)}>
+  <p>Отдел останется в архиве.</p><div className="form-actions"><CatalogButton onClick={onClose}>Отменить</CatalogButton>
+  <CatalogButton onClick={() => setDiscard(false)}>Продолжить редактирование</CatalogButton></div></Modal>}</>;
+}
+
 function MoveDialog({item,all,onSave,onClose}:{item:Item;all:Item[];onSave:(parent:string|null)=>Promise<void>;onClose:()=>void}){
  const[parent,setParent]=useState(item.parentId||''),[error,setError]=useState<unknown>(),[saving,setSaving]=useState(false);const excluded=new Set([item.id]);let changed=true;while(changed){changed=false;for(const d of all){if(d.parentId&&excluded.has(d.parentId)&&!excluded.has(d.id)){excluded.add(d.id);changed=true}}}
  const path=(d:Item)=>{const names=[d.name],seen=new Set([d.id]);let p=d.parentId;while(p&&!seen.has(p)){seen.add(p);const parent=all.find(x=>x.id===p);if(!parent)break;names.unshift(parent.name);p=parent.parentId}return names.join(' / ')};

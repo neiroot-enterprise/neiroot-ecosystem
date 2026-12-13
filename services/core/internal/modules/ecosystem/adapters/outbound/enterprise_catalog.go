@@ -19,7 +19,7 @@ import (
 )
 
 type EnterpriseCatalogs struct {
-	DepartmentEditor func(*storage.DB, string, app.CatalogCommand) app.CatalogAccess
+	DepartmentEditor func(*storage.DB, string, app.CatalogCommand) app.DepartmentCatalogAccess
 	Registry         *storage.DB
 	Node             string
 	mu               sync.Mutex
@@ -70,9 +70,9 @@ func (s *EnterpriseCatalogs) WithinWorkspace(ctx context.Context, issuer string,
 	if known && route.database != current.database {
 		s.forgetRoute(owner)
 	}
-	var editor func(*storage.DB) app.CatalogAccess
+	var editor func(*storage.DB) app.DepartmentCatalogAccess
 	if delegated {
-		editor = func(db *storage.DB) app.CatalogAccess { return s.DepartmentEditor(db, issuer, command) }
+		editor = func(db *storage.DB) app.DepartmentCatalogAccess { return s.DepartmentEditor(db, issuer, command) }
 	}
 	if err := s.openWorkspace(ctx, owner, current, false, editor, use); err != nil {
 		if errors.Is(err, app.ErrWorkspaceNotFound) {
@@ -124,7 +124,7 @@ func (s *EnterpriseCatalogs) lookupWorkspace(ctx context.Context, owner workspac
 	return tx, route, nil
 }
 
-func (s *EnterpriseCatalogs) openWorkspace(ctx context.Context, owner workspaceOwner, route workspaceRoute, readOnly bool, editor func(*storage.DB) app.CatalogAccess, use func(app.CatalogService) error) error {
+func (s *EnterpriseCatalogs) openWorkspace(ctx context.Context, owner workspaceOwner, route workspaceRoute, readOnly bool, editor func(*storage.DB) app.DepartmentCatalogAccess, use func(app.CatalogService) error) error {
 	// The catalog uses the same restricted runtime credentials as the registry on this node.
 	config := s.Registry.Pool.Config()
 	config.ConnConfig.Database = route.database

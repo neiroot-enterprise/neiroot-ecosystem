@@ -51,6 +51,16 @@ func catalogHandler(execute func(context.Context, app.CatalogCommand) (any, erro
 					return
 				}
 			}
+			if action == "confirm-restore" {
+				var input contracts.WorkDepartmentRestore
+				if err := platform.Decode(w, r, &input); err != nil {
+					platform.WriteError(w, r, err)
+					return
+				}
+				q.Action = "restore"
+				q.Restore = &app.RestoreChoice{Mode: string(input.Mode), Version: int64(input.Version)}
+				q.Input.Name = input.Name
+			}
 			if action == "create" || action == "update" || action == "restore" || action == "move" {
 				if err := decodeCatalog(w, r, &q); err != nil {
 					platform.WriteError(w, r, err)
@@ -70,7 +80,7 @@ func catalogHandler(execute func(context.Context, app.CatalogCommand) (any, erro
 			if action == "create" {
 				status = 201
 			}
-			if action == "assign" || action == "unassign" || action == "link" || action == "unlink" || action == "updateAssignments" {
+			if action == "confirm-restore" || action == "assign" || action == "unassign" || action == "link" || action == "unlink" || action == "updateAssignments" {
 				w.WriteHeader(204)
 				return
 			}

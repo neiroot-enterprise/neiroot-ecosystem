@@ -38,7 +38,8 @@ func EnterpriseCatalogRoutes(r chi.Router, service app.EnterpriseCatalogService,
 	r.Post(departments, workspace("departments", "create"))
 	r.Get(department, workspace("departments", "get"))
 	r.Patch(department, workspace("departments", "update"))
-	for _, action := range []string{"archive", "restore", "move"} {
+	r.Post(department+"/restore", workspace("departments", "confirm-restore"))
+	for _, action := range []string{"archive", "restore-preview", "move"} {
 		r.Post(department+"/"+action, workspace("departments", action))
 	}
 
