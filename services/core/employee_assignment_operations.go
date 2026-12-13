@@ -364,6 +364,36 @@ func (w *assignmentWorkspaces) CompleteSource(ctx context.Context, actor string,
 	})
 }
 
+// A committed source result can be delivered after the initiator loses access.
+// This path only acknowledges matching records; it never changes assignments.
+func deliverCompletedTransfer(ctx context.Context, source employeeSession, target ecosystemPG.WorkspaceEmployees, tenant string, pending ecosystemPG.AssignmentOperation) (bool, error) {
+	t := pending.Transfer
+	if t.KeepSource || t.TargetEnterprise != tenant || t.SourceEnterprise == tenant {
+		return false, nil
+	}
+	var committed bool
+	err := source.workspace.DB.Within(ctx, source.tenant, func(ctx context.Context) error {
+		op, found, err := source.repo.AssignmentOperation(ctx, source.tenant, t.ID)
+		committed = found && op.State == app.TransferCompleted && op.Employee == "" && op.Actor == pending.Actor && op.Transfer == t
+		return err
+	})
+	if err != nil || !committed {
+		return false, err
+	}
+	err = target.DB.Within(ctx, tenant, func(ctx context.Context) error {
+		if err := target.Lock(ctx, tenant, "assignment-op:"+t.ID); err != nil {
+			return err
+		}
+		op, found, err := target.AssignmentOperation(ctx, tenant, t.ID)
+		if err != nil || !found || op.State != app.TransferTargetAssigned || op.Employee == "" || op.Actor != pending.Actor || op.Transfer != t {
+			return err
+		}
+		op.State = app.TransferCompleted
+		return target.SaveAssignmentOperation(ctx, tenant, op)
+	})
+	return true, err
+}
+
 func (h employeeWorkspaceHTTP) resumeAssignmentOperations(ctx context.Context, tenant string, repo ecosystemPG.WorkspaceEmployees) {
 	var pending []ecosystemPG.AssignmentOperation
 	err := repo.DB.Within(ctx, tenant, func(ctx context.Context) error {
@@ -382,7 +412,10 @@ func (h employeeWorkspaceHTTP) resumeAssignmentOperations(ctx context.Context, t
 		if err != nil {
 			continue
 		}
-		_, _ = h.advanceAssignmentOperation(ctx, source, op.Actor, op.Transfer)
+		delivered, deliveryErr := deliverCompletedTransfer(ctx, source, repo, tenant, op)
+		if deliveryErr == nil && !delivered {
+			_, _ = h.advanceAssignmentOperation(ctx, source, op.Actor, op.Transfer)
+		}
 		source.workspace.DB.Pool.Close()
 	}
 }
