@@ -226,3 +226,12 @@ func (r WorkspaceEmployees) StopSourceEmploymentOperation(ctx context.Context, t
 		version=version+1,updated_at=now() WHERE tenant_id=$1 AND id=$2 AND kind='transfer' AND state='pending'`, tenant, id)
 	return err
 }
+
+func (r WorkspaceEmployees) OpenPeriod(ctx context.Context, tenant, employee string) (string, error) {
+	var period string
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT id::text FROM ecosystem.employment_periods WHERE tenant_id=$1 AND employee_id=$2 AND is_open`, tenant, employee).Scan(&period)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return period, err
+}

@@ -14,6 +14,7 @@ import (
 type WorkspaceRepository struct {
 	Repository
 	Issuer, Name string
+	OpenPeriod   func(context.Context, string, string) (string, error)
 	IsOwner      func(context.Context, string, string, string) (bool, error)
 }
 
@@ -34,7 +35,30 @@ func (r WorkspaceRepository) Membership(ctx context.Context, tenant, subject str
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = platform.Fail(403, "enterprise_forbidden", "Нет доступа к предприятию.")
 	}
-	return role, employee, err
+	if err != nil {
+		return "", "", err
+	}
+	var restricted bool
+	err = r.DB.Q(ctx).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM settings.work_restrictions w JOIN settings.period_roles p USING(tenant_id,period_id) WHERE w.tenant_id=$1 AND p.employee_id=$2 AND w.released_at IS NULL)`, tenant, employee).Scan(&restricted)
+	if err != nil {
+		return "", "", err
+	}
+	if restricted {
+		period, err := r.OpenPeriod(ctx, tenant, employee)
+		if err != nil {
+			return "", "", err
+		}
+		if period != "" {
+			err = r.DB.Q(ctx).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM settings.work_restrictions WHERE tenant_id=$1 AND period_id=$2 AND released_at IS NULL)`, tenant, period).Scan(&restricted)
+			if err != nil {
+				return "", "", err
+			}
+			if restricted {
+				return "", "", platform.Fail(403, "work_access_suspended", "Рабочий доступ приостановлен. Увольнение ожидает сверки.")
+			}
+		}
+	}
+	return role, employee, nil
 }
 
 // EmployeeForIdentity resolves historical assignments independently of current access.

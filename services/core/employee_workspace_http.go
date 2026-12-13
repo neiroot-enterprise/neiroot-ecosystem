@@ -52,7 +52,7 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 	repo := ecosystemPG.WorkspaceEmployees{Repository: ecosystemPG.Repository{DB: workspace.DB}}
 	members := settingsPG.WorkspaceRepository{
 		Repository: settingsPG.Repository{DB: workspace.DB, InvitationCipher: h.cipher},
-		Issuer:     h.issuer, Name: workspace.Name, IsOwner: repo.Owns,
+		Issuer:     h.issuer, Name: workspace.Name, OpenPeriod: repo.OpenPeriod, IsOwner: repo.Owns,
 	}
 	settings := &settingsApp.Service{Repo: &members, Tx: workspace.DB, PublicURL: h.publicURL, Workspace: true,
 		Registrations: &members, Profiles: &repo, Identity: h.identity,
@@ -166,7 +166,11 @@ func (h employeeWorkspaceHTTP) action(status int, public, publish bool, handle e
 			w.WriteHeader(status)
 			return
 		}
-		platform.JSON(w, status, value)
+		responseStatus := status
+		if op, ok := value.(contracts.WorkOperation); ok && op.WorkAccessSuspended != nil && *op.WorkAccessSuspended {
+			responseStatus = http.StatusAccepted
+		}
+		platform.JSON(w, responseStatus, value)
 	}
 }
 
@@ -366,14 +370,28 @@ func (h employeeWorkspaceHTTP) publishParticipations(ctx context.Context) {
 		return
 	}
 	for _, id := range ids {
-		workspace, err := h.workspaces.Open(ctx, id)
+		s, err := h.session(ctx, id)
 		if err != nil {
 			continue
 		}
-		repo := settingsPG.WorkspaceRepository{Repository: settingsPG.Repository{DB: workspace.DB}}
-		err = repo.PublishPending(ctx, id, h.workspaces.PublishParticipation)
-		h.resumeAssignmentOperations(ctx, id, ecosystemPG.WorkspaceEmployees{Repository: ecosystemPG.Repository{DB: workspace.DB}})
-		workspace.DB.Pool.Close()
+		err = s.members.PublishPending(ctx, id, h.workspaces.PublishParticipation)
+		h.resumeAssignmentOperations(ctx, id, s.repo)
+		if !s.workspace.Archived {
+			var ids []uuid.UUID
+			scanErr := s.workspace.DB.Within(ctx, id, func(ctx context.Context) error { var err error; ids, err = s.repo.ReadyDismissals(ctx, id); return err })
+			if scanErr != nil && ctx.Err() == nil {
+				slog.Warn("dismissal scan postponed", "enterpriseId", id)
+			}
+			for _, op := range ids {
+				if ctx.Err() != nil {
+					break
+				}
+				if e := s.reconcileDismissal(ctx, op); e != nil && ctx.Err() == nil {
+					slog.Warn("dismissal reconciliation postponed", "enterpriseId", id, "operationId", op)
+				}
+			}
+		}
+		s.workspace.DB.Pool.Close()
 		if err != nil && ctx.Err() == nil {
 			slog.Warn("participation outbox postponed", "enterpriseId", id)
 		}

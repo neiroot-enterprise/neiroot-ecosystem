@@ -32,7 +32,7 @@ func (c departmentEditor) Authorize(ctx context.Context, tenant, subject string,
 	if err := repo.LockEmploymentFacts(ctx); err != nil {
 		return err
 	}
-	members := settings.WorkspaceRepository{Repository: settings.Repository{DB: c.db}, Issuer: c.issuer, IsOwner: repo.Owns}
+	members := settings.WorkspaceRepository{Repository: settings.Repository{DB: c.db}, Issuer: c.issuer, OpenPeriod: repo.OpenPeriod, IsOwner: repo.Owns}
 	if err := members.LockWorkAccess(ctx); err != nil {
 		return err
 	}

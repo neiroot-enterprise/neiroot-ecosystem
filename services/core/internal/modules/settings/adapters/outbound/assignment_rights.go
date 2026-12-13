@@ -3,6 +3,7 @@ package outbound
 import (
 	"context"
 	"errors"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	eco "neiroot/services/core/internal/modules/ecosystem/application"
 	"neiroot/services/core/internal/modules/settings/domain"
@@ -75,5 +76,15 @@ func (r WorkspaceRepository) LockTransferRoles(ctx context.Context, tenant, acto
 		return err
 	}
 	_, err = q.Exec(ctx, `SELECT period_id FROM settings.period_roles WHERE tenant_id=$1 AND employee_id=$2 ORDER BY period_id FOR UPDATE`, tenant, employee)
+	return err
+}
+
+func (r WorkspaceRepository) SuspendPeriod(ctx context.Context, tenant, period string, operation uuid.UUID) error {
+	_, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO settings.work_restrictions(tenant_id,period_id,operation_id) VALUES($1,$2,$3) ON CONFLICT (tenant_id,operation_id) DO NOTHING`, tenant, period, operation)
+	return err
+}
+
+func (r WorkspaceRepository) ReleaseDismissalRestriction(ctx context.Context, tenant, period string, id uuid.UUID) error {
+	_, err := r.DB.Q(ctx).Exec(ctx, `UPDATE settings.work_restrictions SET released_at=now() WHERE tenant_id=$1 AND period_id=$2 AND operation_id=$3 AND released_at IS NULL`, tenant, period, id)
 	return err
 }

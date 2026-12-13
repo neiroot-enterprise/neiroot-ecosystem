@@ -1,4 +1,4 @@
-<mxfile host="app.diagrams.net"><diagram name="Серверный отзыв доступа" id="assignment-revocation"><mxGraphModel background="#182331" page="1" pageScale="1" pageWidth="1430" pageHeight="780" adaptiveColors="none">
+<mxfile host="app.diagrams.net"><diagram name="Серверный отзыв доступа" id="assignment-revocation"><mxGraphModel background="#182331" page="1" pageScale="1" pageWidth="1430" pageHeight="1135" adaptiveColors="none">
   <root>
     <mxCell id="0" />
     <mxCell id="1" parent="0" />
@@ -134,5 +134,23 @@
     <mxCell id="complete-label" parent="1" vertex="1" value="Кабинет при новом чтении получает список без А" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="622" width="713" height="39" />
     </mxCell>
-  </root>
+  <mxCell id="suspend-title" parent="1" vertex="1" value="Приостановка доступа в Б во время перевода" style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;fontSize=22;fontStyle=1;">
+      <mxGeometry as="geometry" x="24" y="792" width="1382" height="38" />
+    </mxCell>
+    <mxCell id="suspend-save" parent="1" vertex="1" value="Клиент через BFF → Core → рабочая база Б. Если после краткого ожидания исход в А неизвестен, Core повторно проверяет полномочия и одной транзакцией сохраняет запрос увольнения и ограничение для открытого периода Б. Ответ клиенту — HTTP 202." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+      <mxGeometry as="geometry" x="24" y="832" width="1382" height="68" />
+    </mxCell>
+    <mxCell id="suspend-access" parent="1" vertex="1" value="Следующий рабочий запрос сотрудника в Б получает HTTP 403. Период и назначения остаются открытыми. Повтор команды возвращает тот же запрос на сверку." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+      <mxGeometry as="geometry" x="24" y="907" width="1382" height="55" />
+    </mxCell>
+    <mxCell id="review-title" parent="1" vertex="1" value="После подтверждения исхода перевода" style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;fontSize=22;fontStyle=1;">
+      <mxGeometry as="geometry" x="24" y="980" width="1382" height="36" />
+    </mxCell>
+    <mxCell id="review-rights" parent="1" vertex="1" value="Core сверяет исход перевода для того же периода Б и заново проверяет полномочия инициатора. Если увольнение разрешено, Core закрывает период и назначения, отзывает рабочий доступ и снимает ограничение этого запроса." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+      <mxGeometry as="geometry" x="24" y="1022" width="1382" height="45" />
+    </mxCell>
+    <mxCell id="review-decision" parent="1" vertex="1" value="Если инициатор утратил право, запрос переходит в ожидание решения. Период и назначения остаются открытыми, приостановка доступа продолжает действовать." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+      <mxGeometry as="geometry" x="24" y="1077" width="1382" height="46" />
+    </mxCell>
+    </root>
 </mxGraphModel></diagram></mxfile>
