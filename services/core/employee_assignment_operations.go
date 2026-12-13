@@ -119,6 +119,9 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 		if found && (op.Transfer != transfer || op.Actor != actor || op.Employee != "") {
 			return platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другой операции.")
 		}
+		if op.State == app.TransferStopped {
+			return stoppedTransferError(op.TargetPeriodClosed)
+		}
 		if !transfer.KeepSource && op.State != app.TransferCompleted {
 			items, err := src.repo.Assignments(ctx, src.tenant, transfer.SourceEmployee, "active")
 			if err != nil {
@@ -130,6 +133,11 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 		}
 		if found {
 			return nil
+		}
+		if !transfer.KeepSource {
+			if err := src.repo.ReserveSourcePeriod(ctx, src.tenant, actor, transfer); err != nil {
+				return err
+			}
 		}
 		return src.repo.SaveAssignmentOperation(ctx, src.tenant, ecosystemPG.AssignmentOperation{
 			Actor: actor, Transfer: transfer, State: app.TransferAwaitingInvitation,
@@ -151,6 +159,9 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 		}
 		if found && (op.Transfer != transfer || op.Actor != actor) {
 			return platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другой операции.")
+		}
+		if found && op.State == app.TransferStopped {
+			return stoppedTransferError(op.TargetPeriodClosed)
 		}
 		if found && (op.State == app.TransferCompleted || op.State == app.TransferTargetAssigned ||
 			(op.State == app.TransferAwaitingAccount && subject == "")) {
@@ -250,6 +261,7 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 				if err != nil {
 					return err
 				}
+				op.TargetPeriod = period
 				if err := dst.members.StartUserPeriod(ctx, dst.tenant, period, op.Employee); err != nil {
 					return err
 				}
@@ -328,49 +340,103 @@ func hasTransferSource(items contracts.EnterpriseEmployeeAssignmentList, departm
 
 func (w *assignmentWorkspaces) CompleteSource(ctx context.Context, actor string, transfer app.Transfer) error {
 	src, dst := w.source, w.target
-	err := src.workspace.DB.Within(ctx, src.tenant, func(ctx context.Context) error {
-		if err := src.settings.Authorize(ctx, src.tenant, actor, true); err != nil {
+	var stopped, targetClosed bool
+	err := dst.workspace.DB.Within(ctx, dst.tenant, func(targetCtx context.Context) error {
+		if err := dst.repo.Lock(targetCtx, dst.tenant, "assignment-op:"+transfer.ID); err != nil {
 			return err
 		}
-		if err := src.repo.Lock(ctx, src.tenant, "assign:"+transfer.SourceEmployee); err != nil {
-			return err
-		}
-		op, found, err := src.repo.AssignmentOperation(ctx, src.tenant, transfer.ID)
+		target, found, err := dst.repo.AssignmentOperation(targetCtx, dst.tenant, transfer.ID)
 		if err != nil {
 			return err
 		}
-		if !found || op.Transfer != transfer || op.Actor != actor {
+		if !found || target.Transfer != transfer || target.Actor != actor || target.Employee == "" {
 			return platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другой операции.")
 		}
-		if op.State == app.TransferCompleted {
+		if target.State == app.TransferCompleted {
 			return nil
 		}
-		items, err := src.repo.Assignments(ctx, src.tenant, transfer.SourceEmployee, "active")
+		if target.State == app.TransferStopped {
+			return stoppedTransferError(target.TargetPeriodClosed)
+		}
+		if target.State != app.TransferTargetAssigned {
+			return platform.Fail(409, "transfer_pending", "Перевод ожидает оформления в целевом предприятии.")
+		}
+		outcome := app.TransferCompleted
+		err = src.workspace.DB.Within(ctx, src.tenant, func(ctx context.Context) error {
+			if err := src.settings.Authorize(ctx, src.tenant, actor, true); err != nil {
+				return err
+			}
+			if err := src.repo.Lock(ctx, src.tenant, "assign:"+transfer.SourceEmployee); err != nil {
+				return err
+			}
+			op, found, err := src.repo.AssignmentOperation(ctx, src.tenant, transfer.ID)
+			if err != nil {
+				return err
+			}
+			if !found || op.Transfer != transfer || op.Actor != actor {
+				return platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другой операции.")
+			}
+			if op.State == app.TransferCompleted {
+				return nil
+			}
+			if op.State == app.TransferStopped {
+				outcome, targetClosed = op.State, op.TargetPeriodClosed
+				return nil
+			}
+			open, err := dst.repo.LockTransferTargetPeriod(targetCtx, dst.tenant, target)
+			if err != nil {
+				return err
+			}
+			if !open {
+				if err := src.repo.StopSourceEmploymentOperation(ctx, src.tenant, transfer.ID); err != nil {
+					return err
+				}
+				outcome, targetClosed = app.TransferStopped, true
+				op.State, op.TargetPeriodClosed = outcome, true
+				return src.repo.SaveAssignmentOperation(ctx, src.tenant, op)
+			}
+			items, err := src.repo.Assignments(ctx, src.tenant, transfer.SourceEmployee, "active")
+			if err != nil {
+				return err
+			}
+			if !hasTransferSource(items, transfer.SourceDepartment) {
+				return platform.Fail(409, "source_assignment_missing", "Исходное назначение недоступно для перевода.")
+			}
+			closed, err := src.repo.EndTransferredEmployment(ctx, src.tenant, actor, transfer)
+			if err != nil {
+				return err
+			}
+			department := transfer.SourceDepartment
+			if closed {
+				department = ""
+				if err := src.members.RevokeAssignmentAccess(ctx, src.tenant, transfer.SourceEmployee); err != nil {
+					return err
+				}
+			}
+			if err := src.repo.Assign(ctx, src.tenant, transfer.SourceEmployee, department, false); err != nil {
+				return err
+			}
+			op.State = app.TransferCompleted
+			return src.repo.SaveAssignmentOperation(ctx, src.tenant, op)
+		})
 		if err != nil {
 			return err
 		}
-		if !hasTransferSource(items, transfer.SourceDepartment) {
-			return platform.Fail(409, "source_assignment_missing", "Исходное назначение недоступно для перевода.")
-		}
-		if err := src.repo.Assign(ctx, src.tenant, transfer.SourceEmployee, transfer.SourceDepartment, false); err != nil {
-			return err
-		}
-		return src.repo.SaveAssignmentOperation(ctx, src.tenant, ecosystemPG.AssignmentOperation{Actor: actor, Transfer: transfer, State: app.TransferCompleted})
+		stopped = outcome == app.TransferStopped
+		target.State, target.TargetPeriodClosed = outcome, targetClosed
+		return dst.repo.SaveAssignmentOperation(targetCtx, dst.tenant, target)
 	})
-	if err != nil {
-		return err
+	if err == nil && stopped {
+		return stoppedTransferError(targetClosed)
 	}
-	return dst.workspace.DB.Within(ctx, dst.tenant, func(ctx context.Context) error {
-		if err := dst.repo.Lock(ctx, dst.tenant, "assignment-op:"+transfer.ID); err != nil {
-			return err
-		}
-		op, _, err := dst.repo.AssignmentOperation(ctx, dst.tenant, transfer.ID)
-		if err != nil {
-			return err
-		}
-		op.State = app.TransferCompleted
-		return dst.repo.SaveAssignmentOperation(ctx, dst.tenant, op)
-	})
+	return err
+}
+
+func stoppedTransferError(targetClosed bool) error {
+	if !targetClosed {
+		return platform.Fail(409, "source_period_changed", "Перевод прекращён. Исходный период завершён отдельно. Работа в целевом предприятии сохранена.")
+	}
+	return platform.Fail(409, "target_period_closed", "Перевод прекращён. Период работы в целевом предприятии завершён.")
 }
 
 // A committed source result can be delivered after the initiator loses access.
@@ -380,13 +446,28 @@ func deliverCompletedTransfer(ctx context.Context, source employeeSession, targe
 	if t.KeepSource || t.TargetEnterprise != tenant || t.SourceEnterprise == tenant {
 		return false, nil
 	}
-	var committed bool
+	var outcome app.TransferState
+	var targetClosed bool
 	err := source.workspace.DB.Within(ctx, source.tenant, func(ctx context.Context) error {
 		op, found, err := source.repo.AssignmentOperation(ctx, source.tenant, t.ID)
-		committed = found && op.State == app.TransferCompleted && op.Employee == "" && op.Actor == pending.Actor && op.Transfer == t
-		return err
+		if err != nil || !found || op.Employee != "" || op.Actor != pending.Actor || op.Transfer != t {
+			return err
+		}
+		if op.State == app.TransferCompleted || op.State == app.TransferStopped {
+			outcome, targetClosed = op.State, op.TargetPeriodClosed
+			return nil
+		}
+		if pending.State != app.TransferTargetAssigned {
+			return nil
+		}
+		stopped, err := source.repo.StopSeparatelyClosedTransfer(ctx, source.tenant, op)
+		if err != nil || !stopped {
+			return err
+		}
+		outcome, op.State = app.TransferStopped, app.TransferStopped
+		return source.repo.SaveAssignmentOperation(ctx, source.tenant, op)
 	})
-	if err != nil || !committed {
+	if err != nil || outcome == "" {
 		return false, err
 	}
 	err = target.DB.Within(ctx, tenant, func(ctx context.Context) error {
@@ -397,7 +478,7 @@ func deliverCompletedTransfer(ctx context.Context, source employeeSession, targe
 		if err != nil || !found || op.State != app.TransferTargetAssigned || op.Employee == "" || op.Actor != pending.Actor || op.Transfer != t {
 			return err
 		}
-		op.State = app.TransferCompleted
+		op.State, op.TargetPeriodClosed = outcome, targetClosed
 		return target.SaveAssignmentOperation(ctx, tenant, op)
 	})
 	return true, err

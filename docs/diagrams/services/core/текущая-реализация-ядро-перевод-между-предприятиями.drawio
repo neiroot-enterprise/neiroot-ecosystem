@@ -116,13 +116,13 @@
         <mxPoint as="targetPoint" x="1240" y="774" />
       </mxGeometry>
     </mxCell>
-    <mxCell id="notes" parent="1" vertex="1" value="Принятие исходного приглашения связывает аккаунт с сохранёнными карточками. Core публикует участие через Outbox." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+    <mxCell id="notes" parent="1" vertex="1" value="Если период Б закрыт первым, перевод прекращается. Период, назначение и доступ в А сохраняются. Если А недоступно, сверка продолжится. Если А подтвердило отдельное закрытие исходного периода, повторы прекращаются. Работа в Б и новый период в А сохраняются." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
       <mxGeometry as="geometry" x="24" y="843" width="1382" height="35" />
     </mxCell>
     <mxCell id="request-label" parent="1" vertex="1" value="Меню «Действия» · подтвердить операцию" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="166" y="210" width="343" height="39" />
     </mxCell>
-    <mxCell id="source-label" parent="1" vertex="1" value="Проверить карточку и права · сохранить ключ" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+    <mxCell id="source-label" parent="1" vertex="1" value="Проверить права · связать перевод с исходным открытым периодом" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="257" width="348" height="39" />
     </mxCell>
     <mxCell id="target-label" parent="1" vertex="1" value="Проверить права и отдел, если указан · найти карточку по аккаунту" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
@@ -146,7 +146,7 @@
     <mxCell id="resume-label" parent="1" vertex="1" value="Открыть период в Б · сохранить роль, назначение и состояние перевода одной транзакцией" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="623" width="713" height="39" />
     </mxCell>
-    <mxCell id="finish-label" parent="1" vertex="1" value="Завершить исходное назначение · при повторе прочитать сохранённый результат А" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+    <mxCell id="finish-label" parent="1" vertex="1" value="Если период Б открыт, завершить работу в А под блокировкой периода Б" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="678" width="348" height="39" />
     </mxCell>
     <mxCell id="complete-label" parent="1" vertex="1" value="Доставить подтверждение А · сверить операцию и исполнителя, завершить запись в Б" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">

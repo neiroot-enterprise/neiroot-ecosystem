@@ -20,6 +20,7 @@ const (
 	TransferAwaitingInvitation TransferState = "awaiting_invitation"
 	TransferAwaitingAccount    TransferState = "awaiting_account"
 	TransferTargetAssigned     TransferState = "target_assigned"
+	TransferStopped            TransferState = "stopped"
 	TransferCompleted          TransferState = "completed"
 )
 

@@ -152,3 +152,77 @@ func (r WorkspaceEmployees) StartTransferredEmployment(ctx context.Context, tena
 		VALUES ($1,gen_random_uuid(),$2,$3,'active')`, tenant, period, department)
 	return period, err
 }
+
+// Bind the transfer to the open source period before requesting work in B.
+func (r WorkspaceEmployees) ReserveSourcePeriod(ctx context.Context, tenant, actor string, transfer app.Transfer) error {
+	_, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.employment_operations
+		(tenant_id,id,kind,period_id,peer_enterprise_id,initiator,state)
+		SELECT tenant_id,$2,'transfer',id,$4,$5,'pending' FROM ecosystem.employment_periods
+		WHERE tenant_id=$1 AND employee_id=$3 AND is_open FOR UPDATE`,
+		tenant, transfer.ID, transfer.SourceEmployee, transfer.TargetEnterprise, actor)
+	return err
+}
+
+func (r WorkspaceEmployees) EndTransferredEmployment(ctx context.Context, tenant, actor string, transfer app.Transfer) (bool, error) {
+	q := r.DB.Q(ctx)
+	var period string
+	err := q.QueryRow(ctx, `SELECT period_id::text FROM ecosystem.employment_operations
+		WHERE tenant_id=$1 AND id=$2 AND kind='transfer' AND state='pending' AND peer_enterprise_id=$3 AND initiator=$4 FOR UPDATE`,
+		tenant, transfer.ID, transfer.TargetEnterprise, actor).Scan(&period)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// A legacy transfer cannot close work begun after the transfer was requested.
+		history, err := r.HasEmploymentHistory(ctx, tenant, transfer.SourceEmployee)
+		if err == nil && history {
+			return false, platform.Fail(409, "source_period_changed", "Исходный период перевода недоступен.")
+		}
+		return false, err
+	}
+	if err != nil {
+		return false, err
+	}
+	tag, err := q.Exec(ctx, `UPDATE ecosystem.employment_periods SET is_open=false,ended_at=now()
+		WHERE tenant_id=$1 AND employee_id=$2 AND id=$3 AND is_open`, tenant, transfer.SourceEmployee, period)
+	if err != nil {
+		return false, err
+	}
+	if tag.RowsAffected() != 1 {
+		return false, platform.Fail(409, "source_period_changed", "Исходный период перевода уже завершён.")
+	}
+	if _, err = q.Exec(ctx, `UPDATE ecosystem.work_assignments SET state='ended',ended_at=now()
+		WHERE tenant_id=$1 AND period_id=$2 AND state IN ('active','suspended')`, tenant, period); err != nil {
+		return false, err
+	}
+	_, err = q.Exec(ctx, `UPDATE ecosystem.employment_operations SET state='completed',completed_by=$3,version=version+1,updated_at=now() WHERE tenant_id=$1 AND id=$2`, tenant, transfer.ID, actor)
+	return true, err
+}
+
+// Stop only on positive evidence from the exact period reserved by this transfer.
+func (r WorkspaceEmployees) StopSeparatelyClosedTransfer(ctx context.Context, tenant string, op AssignmentOperation) (bool, error) {
+	t := op.Transfer
+	tag, err := r.DB.Q(ctx).Exec(ctx, `UPDATE ecosystem.employment_operations e
+		SET state='stopped',version=version+1,updated_at=now()
+		FROM ecosystem.employment_periods p
+		WHERE e.tenant_id=$1 AND e.id=$2 AND e.kind='transfer' AND e.state='pending'
+		AND e.peer_enterprise_id=$3 AND e.initiator=$4 AND p.tenant_id=e.tenant_id
+		AND p.id=e.period_id AND p.employee_id=$5 AND NOT p.is_open`,
+		tenant, t.ID, t.TargetEnterprise, op.Actor, t.SourceEmployee)
+	return tag.RowsAffected() == 1, err
+}
+
+// Hold the period lock through the source commit so a concurrent dismissal is ordered with it.
+func (r WorkspaceEmployees) LockTransferTargetPeriod(ctx context.Context, tenant string, op AssignmentOperation) (bool, error) {
+	var open bool
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT is_open FROM ecosystem.employment_periods
+		WHERE tenant_id=$1 AND id=nullif($2,'')::uuid AND employee_id=$3 FOR SHARE`,
+		tenant, op.TargetPeriod, op.Employee).Scan(&open)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, platform.Fail(409, "target_period_unknown", "Период работы в целевом предприятии требует сверки.")
+	}
+	return open, err
+}
+
+func (r WorkspaceEmployees) StopSourceEmploymentOperation(ctx context.Context, tenant, id string) error {
+	_, err := r.DB.Q(ctx).Exec(ctx, `UPDATE ecosystem.employment_operations SET state='stopped',
+		version=version+1,updated_at=now() WHERE tenant_id=$1 AND id=$2 AND kind='transfer' AND state='pending'`, tenant, id)
+	return err
+}
