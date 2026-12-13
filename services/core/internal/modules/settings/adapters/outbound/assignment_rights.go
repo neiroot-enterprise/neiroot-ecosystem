@@ -66,3 +66,14 @@ func (r WorkspaceRepository) StartUserPeriod(ctx context.Context, tenant, period
 		VALUES ($1,$2,$3,'user')`, tenant, period, employee)
 	return err
 }
+
+// LockTransferRoles serializes source completion with changes to the actor and recipient.
+func (r WorkspaceRepository) LockTransferRoles(ctx context.Context, tenant, actor, employee string) error {
+	q := r.DB.Q(ctx)
+	_, err := q.Exec(ctx, `SELECT employee_id FROM settings.memberships WHERE tenant_id=$1 AND ((issuer=$2 AND subject=$3) OR employee_id=$4) ORDER BY employee_id FOR UPDATE`, tenant, r.Issuer, actor, employee)
+	if err != nil {
+		return err
+	}
+	_, err = q.Exec(ctx, `SELECT period_id FROM settings.period_roles WHERE tenant_id=$1 AND employee_id=$2 ORDER BY period_id FOR UPDATE`, tenant, employee)
+	return err
+}

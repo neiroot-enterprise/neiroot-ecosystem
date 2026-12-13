@@ -11,6 +11,7 @@ import (
 	"neiroot/internal/platform"
 	ecosystemPG "neiroot/services/core/internal/modules/ecosystem/adapters/outbound"
 	app "neiroot/services/core/internal/modules/ecosystem/application"
+	settingsDomain "neiroot/services/core/internal/modules/settings/domain"
 )
 
 type assignmentWorkspaces struct {
@@ -77,6 +78,47 @@ func (h employeeWorkspaceHTTP) advanceAssignmentOperation(ctx context.Context, s
 	return result, err
 }
 
+// Check the recipient in the source transaction, including the role of the open period.
+func (s employeeSession) protectTransferRecipient(ctx context.Context, actor, employee string) error {
+	if err := s.members.LockTransferRoles(ctx, s.tenant, actor, employee); err != nil {
+		return err
+	}
+	grants, err := s.members.Grants(ctx, s.tenant, []string{employee})
+	if err != nil {
+		return err
+	}
+	target := grants[employee]
+	if target.Subject == actor {
+		return platform.Fail(403, "self_dismissal_forbidden", "Нельзя завершить собственную работу переводом.")
+	}
+	owner, err := s.repo.Owns(ctx, s.tenant, s.members.Issuer, target.Subject)
+	if err != nil {
+		return err
+	}
+	if owner {
+		return platform.Fail(403, "owner_protected", "Нельзя завершить работу владельца переводом.")
+	}
+	facts, err := s.repo.EmploymentFacts(ctx, s.tenant, employee)
+	if err != nil {
+		return err
+	}
+	var period settingsDomain.AssignmentAccess
+	if facts.Period != "" {
+		period, err = s.members.PeriodAccess(ctx, s.tenant, employee, facts, period)
+		if err != nil {
+			return err
+		}
+	}
+	actorRole, err := s.members.Role(ctx, s.tenant, actor)
+	if err != nil {
+		return err
+	}
+	if !actorRole.CanEndWorkByTransfer(target.Role == settingsDomain.Admin || period.Role == settingsDomain.Admin) {
+		return platform.Fail(403, "transfer_forbidden", "Недостаточно прав для завершения работы сотрудника.")
+	}
+	return nil
+}
+
 func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, transfer app.Transfer) (app.TransferState, error) {
 	src, dst := w.source, w.target
 	var person contracts.Employee
@@ -123,6 +165,9 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 			return stoppedTransferError(op.TargetPeriodClosed)
 		}
 		if !transfer.KeepSource && op.State != app.TransferCompleted {
+			if err := src.protectTransferRecipient(ctx, actor, transfer.SourceEmployee); err != nil {
+				return err
+			}
 			items, err := src.repo.Assignments(ctx, src.tenant, transfer.SourceEmployee, "active")
 			if err != nil {
 				return err
@@ -394,6 +439,9 @@ func (w *assignmentWorkspaces) CompleteSource(ctx context.Context, actor string,
 				outcome, targetClosed = app.TransferStopped, true
 				op.State, op.TargetPeriodClosed = outcome, true
 				return src.repo.SaveAssignmentOperation(ctx, src.tenant, op)
+			}
+			if err := src.protectTransferRecipient(ctx, actor, transfer.SourceEmployee); err != nil {
+				return err
 			}
 			items, err := src.repo.Assignments(ctx, src.tenant, transfer.SourceEmployee, "active")
 			if err != nil {
