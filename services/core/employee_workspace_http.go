@@ -82,9 +82,11 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 		},
 	}
 	settings.Employees = employees
-	return employeeSession{workspace: workspace, settings: settings, members: members, repo: repo, employees: employees,
+	s := employeeSession{workspace: workspace, settings: settings, members: members, repo: repo, employees: employees,
 		assignments: ecosystemApp.WorkspaceAssignments{Repo: &repo, Tx: workspace.DB, Employees: employees, RevokeAccess: members.RevokeAssignmentAccess},
-		actor:       identity.Current(ctx), tenant: tenant}, nil
+		actor:       identity.Current(ctx), tenant: tenant}
+	s.assignments.AuthorizeUpdate = s.authorizeAssignmentUpdate
+	return s, nil
 }
 
 type employeeAction func(http.ResponseWriter, *http.Request, employeeSession) (any, error)

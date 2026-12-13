@@ -17,10 +17,11 @@ type WorkspaceAssignmentRepository interface {
 }
 
 type WorkspaceAssignments struct {
-	Repo         WorkspaceAssignmentRepository
-	Tx           Transactions
-	Employees    *Service
-	RevokeAccess func(context.Context, string, string) error
+	Repo            WorkspaceAssignmentRepository
+	Tx              Transactions
+	Employees       *Service
+	AuthorizeUpdate func(context.Context, string, string, string, contracts.UpdateEnterpriseEmployeeAssignmentsInput) error
+	RevokeAccess    func(context.Context, string, string) error
 }
 
 // CreateEmployee assigns a card created directly in this enterprise. Cards
@@ -52,10 +53,7 @@ func (s WorkspaceAssignments) Read(ctx context.Context, tenant, actor, employee,
 
 func (s WorkspaceAssignments) Update(ctx context.Context, tenant, actor, employee string, input contracts.UpdateEnterpriseEmployeeAssignmentsInput) error {
 	return s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-		if err := s.Employees.Access.Authorize(ctx, tenant, actor, true); err != nil {
-			return err
-		}
-		if err := s.Repo.Lock(ctx, tenant, "assign:"+employee); err != nil {
+		if err := s.AuthorizeUpdate(ctx, tenant, actor, employee, input); err != nil {
 			return err
 		}
 		if _, err := s.Employees.Repo.Get(ctx, tenant, employee); err != nil {

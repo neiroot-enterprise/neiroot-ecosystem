@@ -23,8 +23,14 @@ func (r WorkspaceRepository) PeriodAccess(ctx context.Context, tenant, employee 
 	if access.Suspended || len(facts.Placements) == 0 {
 		return access, nil
 	}
+	access.Bases, err = r.PlacementBases(ctx, tenant, facts.Placements)
+	return access, err
+}
+
+func (r WorkspaceRepository) PlacementBases(ctx context.Context, tenant string, placements []eco.EmploymentPlacement) ([]domain.AssignmentBasis, error) {
+	var bases []domain.AssignmentBasis
 	var departments, positions []string
-	for _, p := range facts.Placements {
+	for _, p := range placements {
 		if p.Department != "" {
 			departments = append(departments, p.Department)
 		}
@@ -34,27 +40,27 @@ func (r WorkspaceRepository) PeriodAccess(ctx context.Context, tenant, employee 
 	}
 	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT object_kind,object_id::text,assign_enterprise,assign_branch,edit_departments,move_departments,hire,dismiss FROM settings.work_permissions WHERE tenant_id=$1 AND ((object_kind='department' AND object_id=ANY($2::uuid[])) OR (object_kind='position' AND object_id=ANY($3::uuid[]))) ORDER BY object_kind,object_id`, tenant, departments, positions)
 	if err != nil {
-		return access, err
+		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var kind, object string
 		var flags [6]bool
 		if err := rows.Scan(&kind, &object, &flags[0], &flags[1], &flags[2], &flags[3], &flags[4], &flags[5]); err != nil {
-			return access, err
+			return nil, err
 		}
-		for _, p := range facts.Placements {
+		for _, p := range placements {
 			if kind == "department" && p.Department != object || kind == "position" && p.Position != object {
 				continue
 			}
 			for i, permission := range []string{"assign_enterprise", "assign_branch", "edit_departments", "move_departments", "hire", "dismiss"} {
 				if flags[i] {
-					access.Bases = append(access.Bases, domain.AssignmentBasis{Enterprise: tenant, Assignment: p.ID, Department: p.Department, Position: p.Position, SourceKind: kind, Object: object, Permission: permission})
+					bases = append(bases, domain.AssignmentBasis{Enterprise: tenant, Assignment: p.ID, Department: p.Department, Position: p.Position, SourceKind: kind, Object: object, Permission: permission})
 				}
 			}
 		}
 	}
-	return access, rows.Err()
+	return bases, rows.Err()
 }
 
 func (r WorkspaceRepository) LockWorkAccess(ctx context.Context) error {
