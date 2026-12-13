@@ -384,6 +384,10 @@ func hasTransferSource(items contracts.EnterpriseEmployeeAssignmentList, departm
 }
 
 func (w *assignmentWorkspaces) CompleteSource(ctx context.Context, actor string, transfer app.Transfer) error {
+	return w.completeSource(ctx, actor, transfer, nil)
+}
+
+func (w *assignmentWorkspaces) completeSource(ctx context.Context, actor string, transfer app.Transfer, command *app.ContinueTransfer) error {
 	src, dst := w.source, w.target
 	var stopped, targetClosed bool
 	err := dst.workspace.DB.Within(ctx, dst.tenant, func(targetCtx context.Context) error {
@@ -397,19 +401,32 @@ func (w *assignmentWorkspaces) CompleteSource(ctx context.Context, actor string,
 		if !found || target.Transfer != transfer || target.Actor != actor || target.Employee == "" {
 			return platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другой операции.")
 		}
-		if target.State == app.TransferCompleted {
+		if target.State == app.TransferCompleted && command == nil {
 			return nil
 		}
 		if target.State == app.TransferStopped {
 			return stoppedTransferError(target.TargetPeriodClosed)
 		}
-		if target.State != app.TransferTargetAssigned {
+		if target.State != app.TransferTargetAssigned && target.State != app.TransferCompleted {
 			return platform.Fail(409, "transfer_pending", "Перевод ожидает оформления в целевом предприятии.")
 		}
 		outcome := app.TransferCompleted
 		err = src.workspace.DB.Within(ctx, src.tenant, func(ctx context.Context) error {
-			if err := src.settings.Authorize(ctx, src.tenant, actor, true); err != nil {
-				return err
+			if command == nil {
+				if err := src.settings.Authorize(ctx, src.tenant, actor, true); err != nil {
+					return err
+				}
+			} else {
+				replay, err := src.checkContinue(ctx, *command, transfer)
+				if err != nil {
+					return err
+				}
+				if replay {
+					return nil
+				}
+				if target.State == app.TransferCompleted {
+					return platform.Fail(409, "operation_changed", "Состояние перевода изменилось.")
+				}
 			}
 			if err := src.repo.Lock(ctx, src.tenant, "assign:"+transfer.SourceEmployee); err != nil {
 				return err
@@ -440,8 +457,10 @@ func (w *assignmentWorkspaces) CompleteSource(ctx context.Context, actor string,
 				op.State, op.TargetPeriodClosed = outcome, true
 				return src.repo.SaveAssignmentOperation(ctx, src.tenant, op)
 			}
-			if err := src.protectTransferRecipient(ctx, actor, transfer.SourceEmployee); err != nil {
-				return err
+			if command == nil {
+				if err := src.protectTransferRecipient(ctx, actor, transfer.SourceEmployee); err != nil {
+					return err
+				}
 			}
 			items, err := src.repo.Assignments(ctx, src.tenant, transfer.SourceEmployee, "active")
 			if err != nil {
@@ -450,7 +469,11 @@ func (w *assignmentWorkspaces) CompleteSource(ctx context.Context, actor string,
 			if !hasTransferSource(items, transfer.SourceDepartment) {
 				return platform.Fail(409, "source_assignment_missing", "Исходное назначение недоступно для перевода.")
 			}
-			closed, err := src.repo.EndTransferredEmployment(ctx, src.tenant, actor, transfer)
+			executor := actor
+			if command != nil {
+				executor = command.Executor
+			}
+			closed, err := src.repo.EndTransferredEmployment(ctx, src.tenant, actor, executor, transfer)
 			if err != nil {
 				return err
 			}
@@ -463,6 +486,11 @@ func (w *assignmentWorkspaces) CompleteSource(ctx context.Context, actor string,
 			}
 			if err := src.repo.Assign(ctx, src.tenant, transfer.SourceEmployee, department, false); err != nil {
 				return err
+			}
+			if command != nil {
+				if err := src.repo.SaveContinueCommand(ctx, src.tenant, transfer.ID, *command); err != nil {
+					return err
+				}
 			}
 			op.State = app.TransferCompleted
 			return src.repo.SaveAssignmentOperation(ctx, src.tenant, op)

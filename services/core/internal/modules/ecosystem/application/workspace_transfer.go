@@ -47,3 +47,9 @@ func (s WorkspaceTransfers) Advance(ctx context.Context, actor string, transfer 
 	}
 	return TransferCompleted, nil
 }
+
+// ContinueTransfer identifies an explicit decision to finish the recorded source period.
+type ContinueTransfer struct {
+	Executor, Key string
+	Version       int
+}

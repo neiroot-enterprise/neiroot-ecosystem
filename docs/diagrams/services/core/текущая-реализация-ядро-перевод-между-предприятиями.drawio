@@ -1,9 +1,9 @@
-<mxfile host="app.diagrams.net"><diagram name="Перевод между предприятиями" id="assignment-transfer"><mxGraphModel background="#182331" page="1" pageScale="1" pageWidth="1430" pageHeight="1004" adaptiveColors="none">
+<mxfile host="app.diagrams.net"><diagram name="Перевод между предприятиями" id="assignment-transfer"><mxGraphModel background="#182331" page="1" pageScale="1" pageWidth="1430" pageHeight="1110" adaptiveColors="none">
   <root>
     <mxCell id="0" />
     <mxCell id="1" parent="0" />
     <mxCell id="canvas" parent="1" vertex="1" value="" style="fillColor=#182331;strokeColor=none;">
-      <mxGeometry as="geometry" x="0" y="0" width="1430" height="1004" />
+      <mxGeometry as="geometry" x="0" y="0" width="1430" height="1110" />
     </mxCell>
     <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Ядро (Core) · перевод между предприятиями" style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;fontSize=28;fontStyle=1;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="24" y="16" width="1382" height="45" />
@@ -154,6 +154,9 @@
     </mxCell>
     <mxCell id="assignment-read" parent="1" vertex="1" value="&lt;b&gt;Чтение назначений в карточке&lt;/b&gt;&lt;br&gt;Web → BFF → Core. Core сверяет доступ. До подключения находит назначения по операции, после подключения использует реестр участия.&lt;br&gt;В рабочих базах А и Б проверяется право просмотра. Карточка обновляет сохранённые назначения после операции." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
       <mxGeometry as="geometry" x="24" y="898" width="1382" height="82" />
+    </mxCell>
+  <mxCell id="continue-d56" parent="1" vertex="1" value="&lt;b&gt;Продолжение сохранённого перевода по D56&lt;/b&gt;&lt;br&gt;Владелец А отправляет continue с версией операции. Core проверяет текущие полномочия и завершает исходный период.&lt;br&gt;В истории А сохраняются инициатор и фактический исполнитель. Повтор возвращает прежний результат с тем же назначением в Б." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+      <mxGeometry as="geometry" x="24" y="1000" width="1382" height="82" />
     </mxCell>
   </root>
 </mxGraphModel></diagram></mxfile>

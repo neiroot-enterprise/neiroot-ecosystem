@@ -163,12 +163,12 @@ func (r WorkspaceEmployees) ReserveSourcePeriod(ctx context.Context, tenant, act
 	return err
 }
 
-func (r WorkspaceEmployees) EndTransferredEmployment(ctx context.Context, tenant, actor string, transfer app.Transfer) (bool, error) {
+func (r WorkspaceEmployees) EndTransferredEmployment(ctx context.Context, tenant, initiator, executor string, transfer app.Transfer) (bool, error) {
 	q := r.DB.Q(ctx)
 	var period string
 	err := q.QueryRow(ctx, `SELECT period_id::text FROM ecosystem.employment_operations
 		WHERE tenant_id=$1 AND id=$2 AND kind='transfer' AND state='pending' AND peer_enterprise_id=$3 AND initiator=$4 FOR UPDATE`,
-		tenant, transfer.ID, transfer.TargetEnterprise, actor).Scan(&period)
+		tenant, transfer.ID, transfer.TargetEnterprise, initiator).Scan(&period)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// A legacy transfer cannot close work begun after the transfer was requested.
 		history, err := r.HasEmploymentHistory(ctx, tenant, transfer.SourceEmployee)
@@ -192,7 +192,7 @@ func (r WorkspaceEmployees) EndTransferredEmployment(ctx context.Context, tenant
 		WHERE tenant_id=$1 AND period_id=$2 AND state IN ('active','suspended')`, tenant, period); err != nil {
 		return false, err
 	}
-	_, err = q.Exec(ctx, `UPDATE ecosystem.employment_operations SET state='completed',completed_by=$3,version=version+1,updated_at=now() WHERE tenant_id=$1 AND id=$2`, tenant, transfer.ID, actor)
+	_, err = q.Exec(ctx, `UPDATE ecosystem.employment_operations SET state='completed',completed_by=$3,version=version+1,updated_at=now() WHERE tenant_id=$1 AND id=$2`, tenant, transfer.ID, executor)
 	return true, err
 }
 

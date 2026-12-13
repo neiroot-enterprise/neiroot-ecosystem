@@ -3,6 +3,8 @@ package outbound
 import (
 	"context"
 	"errors"
+	"neiroot/internal/platform"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 	app "neiroot/services/core/internal/modules/ecosystem/application"
@@ -118,4 +120,37 @@ func (r WorkspaceEmployees) PendingEmployeeByEmail(ctx context.Context, tenant, 
 		return "", nil
 	}
 	return employee, err
+}
+
+func (r WorkspaceEmployees) TransferHistory(ctx context.Context, tenant string, t app.Transfer) (string, int, string, error) {
+	var period, state string
+	var version int
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT o.period_id::text,o.version,o.state FROM ecosystem.employment_operations o JOIN ecosystem.employment_periods p ON p.tenant_id=o.tenant_id AND p.id=o.period_id WHERE o.tenant_id=$1 AND o.id=$2 AND o.kind='transfer' AND p.employee_id=$3 AND o.peer_enterprise_id=$4`, tenant, t.ID, t.SourceEmployee, t.TargetEnterprise).Scan(&period, &version, &state)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = platform.Fail(409, "source_period_unknown", "Исходный период перевода требует сверки.")
+	}
+	return period, version, state, err
+}
+
+func continueFingerprint(id string, c app.ContinueTransfer) string {
+	return "continue:" + id + ":" + strconv.Itoa(c.Version)
+}
+
+func (r WorkspaceEmployees) HasContinueCommand(ctx context.Context, tenant, id string, c app.ContinueTransfer) (bool, error) {
+	var fp string
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT fingerprint FROM ecosystem.employment_commands WHERE tenant_id=$1 AND actor=$2 AND request_key=$3`, tenant, c.Executor, c.Key).Scan(&fp)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if fp != continueFingerprint(id, c) {
+		return false, platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другой команды.")
+	}
+	return true, nil
+}
+func (r WorkspaceEmployees) SaveContinueCommand(ctx context.Context, tenant, id string, c app.ContinueTransfer) error {
+	_, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.employment_commands(tenant_id,actor,request_key,fingerprint,operation_id) VALUES($1,$2,$3,$4,$5)`, tenant, c.Executor, c.Key, continueFingerprint(id, c), id)
+	return err
 }
