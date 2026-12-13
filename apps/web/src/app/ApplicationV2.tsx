@@ -262,7 +262,7 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
             : selected?.id === "ecosystem" && section?.[0] === "employees" && personal ? <Employees directory={{ subject: account.subject, enterprises: personal.enterprises }} />
             : selected?.id === "ecosystem" && section?.[0] === "structure" && personal ? <Structure ecosystem={personal} subject={account.subject} />
             : selected?.id === "ecosystem" && (section?.[0] === "businesses" || section?.[0] === "organizations") ? (
-              <CatalogPage kind={section[0]} tenant={{ id: account.subject, name: headerName ?? "", role: "owner", version: "v2" }} />
+              <CatalogPage hasWorkplaces={personal?.enterprises.some(item => item.role !== "owner")} kind={section[0]} tenant={{ id: account.subject, name: headerName ?? "", role: "owner", version: "v2" }} />
             )
             : section && <Placeholder key={section[0]} title={section[1]} subSections={subSections[section[0]]} />}
         </div>
