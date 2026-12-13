@@ -10,13 +10,17 @@ import (
 )
 
 func (r WorkspaceEmployees) DismissalResult(ctx context.Context, d app.Dismissal) (app.DismissalOutcome, error) {
+	return r.DismissalCommandResult(ctx, d, "dismiss:"+d.Employee+":"+d.Period)
+}
+
+func (r WorkspaceEmployees) DismissalCommandResult(ctx context.Context, d app.Dismissal, expected string) (app.DismissalOutcome, error) {
 	var out app.DismissalOutcome
 	var fingerprint string
 	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT o.id,o.state,o.version,c.fingerprint FROM ecosystem.employment_commands c JOIN ecosystem.employment_operations o ON o.tenant_id=c.tenant_id AND o.id=c.operation_id WHERE c.tenant_id=$1 AND c.actor=$2 AND c.request_key=$3`, d.Tenant, d.Actor, d.Key).Scan(&out.ID, &out.State, &out.Version, &fingerprint)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return app.DismissalOutcome{}, nil
 	}
-	if err == nil && fingerprint != "dismiss:"+d.Employee+":"+d.Period {
+	if err == nil && fingerprint != expected {
 		return app.DismissalOutcome{}, platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другой команды.")
 	}
 	return out, err
@@ -108,4 +112,30 @@ func (r WorkspaceEmployees) readReadyDismissal(ctx context.Context, tenant strin
 func (r WorkspaceEmployees) ResolveDismissal(ctx context.Context, d app.Dismissal, id uuid.UUID, state string) error {
 	_, err := r.DB.Q(ctx).Exec(ctx, `UPDATE ecosystem.employment_operations SET state=$3,version=version+1,updated_at=now(),completed_by=CASE WHEN $3='completed' THEN initiator ELSE NULL END WHERE tenant_id=$1 AND id=$2 AND state='awaiting_reconciliation'`, d.Tenant, id, state)
 	return err
+}
+
+func (r WorkspaceEmployees) DismissalTarget(ctx context.Context, tenant string, id uuid.UUID) (app.Dismissal, error) {
+	d := app.Dismissal{Tenant: tenant}
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT p.employee_id::text,d.period_id::text FROM ecosystem.employment_operations d JOIN ecosystem.employment_periods p ON p.tenant_id=d.tenant_id AND p.id=d.period_id WHERE d.tenant_id=$1 AND d.id=$2 AND d.kind='dismissal'`, tenant, id).Scan(&d.Employee, &d.Period)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return d, platform.Fail(404, "operation_not_found", "Операция не найдена.")
+	}
+	return d, err
+}
+
+func (r WorkspaceEmployees) SaveDismissalDecision(ctx context.Context, d app.Dismissal, id uuid.UUID, version int, state, fingerprint string) (app.DismissalOutcome, error) {
+	q := r.DB.Q(ctx)
+	out := app.DismissalOutcome{ID: id, State: state}
+	err := q.QueryRow(ctx, `UPDATE ecosystem.employment_operations o SET state=$4,version=version+1,updated_at=now(),completed_by=$5
+ WHERE tenant_id=$1 AND id=$2 AND version=$3 AND state='awaiting_decision' AND kind='dismissal' AND period_id=$6
+ AND EXISTS(SELECT 1 FROM ecosystem.employment_periods p WHERE p.tenant_id=o.tenant_id AND p.id=o.period_id AND p.employee_id=$7 AND p.is_open)
+ RETURNING version`, d.Tenant, id, version, state, d.Actor, d.Period, d.Employee).Scan(&out.Version)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return out, platform.Fail(409, "operation_changed", "Состояние запроса или период работы изменились.")
+	}
+	if err != nil {
+		return out, err
+	}
+	_, err = q.Exec(ctx, `INSERT INTO ecosystem.employment_commands(tenant_id,actor,request_key,fingerprint,operation_id) VALUES($1,$2,$3,$4,$5)`, d.Tenant, d.Actor, d.Key, fingerprint, id)
+	return out, err
 }

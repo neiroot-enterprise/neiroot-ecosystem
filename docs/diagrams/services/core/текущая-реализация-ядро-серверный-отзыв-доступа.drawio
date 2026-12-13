@@ -1,4 +1,4 @@
-<mxfile host="app.diagrams.net"><diagram name="Серверный отзыв доступа" id="assignment-revocation"><mxGraphModel background="#182331" page="1" pageScale="1" pageWidth="1430" pageHeight="1135" adaptiveColors="none">
+<mxfile host="app.diagrams.net"><diagram name="Серверный отзыв доступа" id="assignment-revocation"><mxGraphModel background="#182331" page="1" pageScale="1" pageWidth="1430" pageHeight="1300" adaptiveColors="none">
   <root>
     <mxCell id="0" />
     <mxCell id="1" parent="0" />
@@ -151,6 +151,15 @@
     </mxCell>
     <mxCell id="review-decision" parent="1" vertex="1" value="Если инициатор утратил право, запрос переходит в ожидание решения. Период и назначения остаются открытыми, приостановка доступа продолжает действовать." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
       <mxGeometry as="geometry" x="24" y="1077" width="1382" height="46" />
+    </mxCell>
+    <mxCell id="decision-title" parent="1" vertex="1" value="Решение другого исполнителя в Б" style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;fontSize=22;fontStyle=1;">
+      <mxGeometry as="geometry" x="24" y="1140" width="1382" height="36" />
+    </mxCell>
+    <mxCell id="decision-auth" parent="1" vertex="1" value="При подтверждении и отмене Core проверяет текущее право уволить адресата, открытый период и версию запроса. Решение и исполнитель сохраняются в рабочей базе Б." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+      <mxGeometry as="geometry" x="24" y="1180" width="1382" height="50" />
+    </mxCell>
+    <mxCell id="decision-effects" parent="1" vertex="1" value="Подтверждение завершает работу в Б. Отмена сохраняет период и назначения и снимает только ограничение этого запроса. Другие ограничения продолжают действовать. Перевод из А остаётся завершённым." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+      <mxGeometry as="geometry" x="24" y="1234" width="1382" height="56" />
     </mxCell>
     </root>
 </mxGraphModel></diagram></mxfile>

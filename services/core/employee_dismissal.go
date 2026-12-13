@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"neiroot/internal/contracts"
 	"neiroot/internal/platform"
@@ -10,6 +11,7 @@ import (
 	settings "neiroot/services/core/internal/modules/settings/application"
 	"neiroot/services/core/internal/modules/settings/domain"
 	"net/http"
+	"strconv"
 	"time"
 	"unicode/utf8"
 )
@@ -53,6 +55,9 @@ func (h employeeWorkspaceHTTP) dismissEmployee(w http.ResponseWriter, r *http.Re
 	if out.State == "awaiting_reconciliation" || out.State == "awaiting_decision" {
 		suspended := true
 		result.WorkAccessSuspended = &suspended
+	}
+	if err == nil && out.State == "awaiting_decision" {
+		result.AllowedActions = []string{"confirm", "cancel"}
 	}
 	return result, err
 }
@@ -137,4 +142,66 @@ func (s employeeSession) reconcileDismissal(ctx context.Context, id uuid.UUID) e
 		}
 		return s.repo.ResolveDismissal(ctx, d, id, "completed")
 	})
+}
+
+func (h employeeWorkspaceHTTP) dismissalDecision(state string) employeeAction {
+	return func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+		var input contracts.WorkDecision
+		if err := platform.Decode(w, r, &input); err != nil {
+			return nil, err
+		}
+		id, err := uuid.Parse(chi.URLParam(r, "operationId"))
+		if err != nil || id == uuid.Nil {
+			return nil, platform.Fail(404, "operation_not_found", "Операция не найдена.")
+		}
+		key := r.Header.Get("Idempotency-Key")
+		if input.Version < 1 || utf8.RuneCountInString(key) < 16 || utf8.RuneCountInString(key) > 100 {
+			return nil, platform.Fail(422, "invalid_decision", "Укажите версию операции и ключ команды.")
+		}
+		if err = s.settings.CheckMutation(); err != nil {
+			return nil, err
+		}
+		fingerprint := state + ":" + id.String() + ":" + strconv.Itoa(input.Version)
+		var out app.DismissalOutcome
+		err = s.workspace.DB.Within(r.Context(), s.tenant, func(ctx context.Context) error {
+			// Establish access before looking up another employee's operation.
+			rights, err := (settings.WorkAccess{Membership: s.members, Participation: s.repo}).ForSubject(ctx, s.tenant, s.actor.Subject)
+			if err != nil {
+				return err
+			}
+			if len(rights.Sources("dismiss", nil)) == 0 {
+				return platform.Fail(403, "dismiss_forbidden", "Нет права увольнять сотрудников.")
+			}
+			d, err := s.repo.DismissalTarget(ctx, s.tenant, id)
+			if err != nil {
+				return err
+			}
+			d.Actor = s.actor.Subject
+			d.Key = key
+			if err = s.lockDismissal(ctx, d); err != nil {
+				return err
+			}
+			if err = s.authorizeDismissal(ctx, d); err != nil {
+				return err
+			}
+			out, err = s.repo.DismissalCommandResult(ctx, d, fingerprint)
+			if err != nil || out.ID != uuid.Nil {
+				return err
+			}
+			out, err = s.repo.SaveDismissalDecision(ctx, d, id, input.Version, state, fingerprint)
+			if err != nil {
+				return err
+			}
+			if state == "completed" {
+				if err = s.repo.CloseDismissedPeriod(ctx, d); err != nil {
+					return err
+				}
+				if err = app.RevokeDismissedAccess(ctx, d, s.repo, &s.members); err != nil {
+					return err
+				}
+			}
+			return s.members.ReleaseDismissalRestriction(ctx, d.Tenant, d.Period, id)
+		})
+		return contracts.WorkOperation{Kind: contracts.WorkOperationKindDismissal, OperationId: out.ID, State: contracts.WorkOperationState(out.State), Version: out.Version, AllowedActions: []string{}}, err
+	}
 }
