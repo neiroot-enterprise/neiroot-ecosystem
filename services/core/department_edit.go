@@ -54,7 +54,7 @@ func (c departmentEditor) Authorize(ctx context.Context, tenant, subject string,
 			return err
 		}
 		if role != domain.Admin || rights.Suspended {
-			return platform.Fail(403, "forbidden", "Архивом отделов управляет владелец или администратор предприятия.")
+			return platform.Fail(403, "forbidden", "Архивом управляет владелец или администратор предприятия.")
 		}
 		// Pre-cutover memberships have no period history. Once a period exists,
 		// its active role is required as well as a non-revoked membership.

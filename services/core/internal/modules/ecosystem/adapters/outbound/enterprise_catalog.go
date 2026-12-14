@@ -42,7 +42,7 @@ const (
 
 func (s *EnterpriseCatalogs) WithinWorkspace(ctx context.Context, issuer string, command app.CatalogCommand, allowRegistryFallback bool, use func(app.CatalogService) error) error {
 	owner := workspaceOwner{issuer: issuer, subject: command.Subject, enterpriseID: command.BusinessID}
-	delegated := command.EditsDepartment() && s.DepartmentEditor != nil
+	delegated := command.EditsWorkspaceCatalog() && s.DepartmentEditor != nil
 	route, known := s.knownRoute(owner)
 	lookupCtx := ctx
 	cancel := func() {}
@@ -135,7 +135,8 @@ func (s *EnterpriseCatalogs) openWorkspace(ctx context.Context, owner workspaceO
 	defer pool.Close()
 	db := &storage.DB{Pool: pool}
 	catalog := app.CatalogService{
-		Repo: &Repository{DB: db, workspaceBusiness: &route.business}, Tx: db,
+		Positions: &Repository{DB: db, workspaceBusiness: &route.business},
+		Repo:      &Repository{DB: db, workspaceBusiness: &route.business}, Tx: db,
 		Access: catalogAccess(func(ctx context.Context, tenant, subject string, write bool) error {
 			if readOnly && write {
 				return errors.New("workspace changes require the registry")
