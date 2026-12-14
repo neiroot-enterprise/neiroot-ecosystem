@@ -54,16 +54,8 @@ func (s employeeSession) reissueEmployeeInvitation(ctx context.Context, expected
 				return err
 			}
 			if found {
-				link, err := s.replacementURL(ctx, s.tenant, s.employee, saved)
-				if err != nil {
-					return err
-				}
-				inv, err := s.members.CurrentInvitation(ctx, s.tenant, s.employee)
-				if err != nil {
-					return err
-				}
-				result = contracts.InvitationLink{InvitationURL: link, ExpiresAt: &inv.ExpiresAt}
-				return nil
+				result, err = s.savedInvitationLink(ctx, saved)
+				return err
 			}
 		}
 		if _, err = s.settings.Issue(ctx, s.tenant, s.employee); err != nil {
@@ -127,6 +119,44 @@ func (s employeeSession) authorizeHire(ctx context.Context, actor string, legacy
 		return false, platform.Fail(403, "hire_forbidden", "Нет права принимать сотрудников.")
 	}
 	return access.Owner, nil
+}
+
+func (s employeeSession) savedInvitationLink(ctx context.Context, id string) (contracts.InvitationLink, error) {
+	link, err := s.replacementURL(ctx, s.tenant, s.employee, id)
+	if err != nil {
+		return contracts.InvitationLink{}, err
+	}
+	inv, err := s.members.CurrentInvitation(ctx, s.tenant, s.employee)
+	if err != nil {
+		return contracts.InvitationLink{}, err
+	}
+	return contracts.InvitationLink{InvitationURL: link, ExpiresAt: &inv.ExpiresAt}, nil
+}
+
+func (s employeeSession) refreshEmployeeInvitation(ctx context.Context, period, key string) (any, error) {
+	return s.withInvitationPeriod(ctx, period, func(ctx context.Context) (any, error) {
+		if key == "" && period == "" {
+			return s.invitation(ctx, true)
+		}
+		if len(key) < 16 || len(key) > 100 {
+			return nil, platform.Fail(400, "idempotency_required", "Необходим ключ повторной отправки.")
+		}
+		fingerprint := "refresh-invitation:" + s.employee + ":" + period
+		var saved string
+		found, err := s.repo.ReadEmploymentCommand(ctx, s.tenant, s.actor.Subject, key, fingerprint, &saved)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			return s.savedInvitationLink(ctx, saved)
+		}
+		inv, err := s.settings.RefreshInvitation(ctx, s.actor, s.tenant, s.employee)
+		if err != nil {
+			return nil, err
+		}
+		link := contracts.InvitationLink{InvitationURL: platform.EmployeeInvitationURL(s.settings.PublicURL, true, s.tenant, inv.Token), ExpiresAt: &inv.ExpiresAt}
+		return link, s.repo.SaveEmploymentCommand(ctx, s.tenant, s.actor.Subject, key, "refresh_invitation", fingerprint, inv.ID)
+	})
 }
 
 func (s employeeSession) revokeEmployeeInvitation(ctx context.Context, period, key string) (any, error) {
