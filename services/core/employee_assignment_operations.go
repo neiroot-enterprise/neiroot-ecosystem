@@ -17,6 +17,7 @@ import (
 type assignmentWorkspaces struct {
 	source, target employeeSession
 	invitation     string
+	hiredCard      *contracts.Employee
 }
 
 func (h employeeWorkspaceHTTP) assignmentOperation(w http.ResponseWriter, r *http.Request, source employeeSession) (any, error) {
@@ -50,16 +51,16 @@ func (h employeeWorkspaceHTTP) assignmentOperation(w http.ResponseWriter, r *htt
 	}
 	transfer := app.Transfer{ID: id, KeepSource: input.KeepSource, SourceEnterprise: source.tenant, SourceEmployee: source.employee,
 		SourceDepartment: input.SourceDepartmentId, TargetEnterprise: input.TargetEnterpriseId.String(), TargetDepartment: department}
-	return h.advanceAssignmentOperation(r.Context(), source, source.actor.Subject, transfer)
+	return h.advanceAssignmentOperation(r.Context(), source, source.actor.Subject, transfer, nil)
 }
 
-func (h employeeWorkspaceHTTP) advanceAssignmentOperation(ctx context.Context, source employeeSession, actor string, transfer app.Transfer) (contracts.EnterpriseAssignmentOperationResult, error) {
+func (h employeeWorkspaceHTTP) advanceAssignmentOperation(ctx context.Context, source employeeSession, actor string, transfer app.Transfer, hiredCard *contracts.Employee) (contracts.EnterpriseAssignmentOperationResult, error) {
 	target, err := h.session(ctx, transfer.TargetEnterprise)
 	if err != nil {
 		return contracts.EnterpriseAssignmentOperationResult{}, err
 	}
 	defer target.workspace.DB.Pool.Close()
-	workspaces := &assignmentWorkspaces{source: source, target: target}
+	workspaces := &assignmentWorkspaces{source: source, target: target, hiredCard: hiredCard}
 	state, err := (app.WorkspaceTransfers{Workspaces: workspaces}).Advance(ctx, actor, transfer)
 	if err == nil && transfer.KeepSource && state == app.TransferCompleted {
 		if err := target.members.PublishPending(ctx, target.tenant, h.workspaces.PublishParticipation); err != nil {
@@ -130,16 +131,23 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 			}
 		}
 		var err error
-		person, err = src.employees.Get(ctx, actor, src.tenant, transfer.SourceEmployee)
-		if err != nil {
-			return err
+		if w.hiredCard != nil {
+			if _, err := src.authorizeHire(ctx, actor, true); err != nil {
+				return err
+			}
+			person = *w.hiredCard
+		} else {
+			person, err = src.employees.Get(ctx, actor, src.tenant, transfer.SourceEmployee)
+			if err != nil {
+				return err
+			}
 		}
 		grants, err := src.members.Grants(ctx, src.tenant, []string{transfer.SourceEmployee})
 		if err != nil {
 			return err
 		}
 		subject = grants[transfer.SourceEmployee].Subject
-		if subject == "" && !transfer.KeepSource {
+		if subject == "" && (!transfer.KeepSource || w.hiredCard != nil) {
 			return platform.Fail(409, "source_not_connected", "Сотрудник ещё не подключён к исходному предприятию.")
 		}
 		if transfer.KeepSource && subject != "" {
@@ -192,7 +200,11 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 	}
 	var state app.TransferState
 	err := dst.workspace.DB.Within(ctx, dst.tenant, func(ctx context.Context) error {
-		if err := dst.settings.Authorize(ctx, dst.tenant, actor, true); err != nil {
+		if w.hiredCard != nil {
+			if _, err := dst.authorizeHire(ctx, actor, true); err != nil {
+				return err
+			}
+		} else if err := dst.settings.Authorize(ctx, dst.tenant, actor, true); err != nil {
 			return err
 		}
 		if err := dst.repo.Lock(ctx, dst.tenant, "assignment-op:"+transfer.ID); err != nil {
@@ -310,7 +322,17 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 				if err := dst.members.StartUserPeriod(ctx, dst.tenant, period, op.Employee); err != nil {
 					return err
 				}
+			} else if w.hiredCard != nil {
+				period, err := dst.repo.StartEmployment(ctx, dst.tenant, op.Employee)
+				if err != nil {
+					return err
+				}
+				if err := dst.members.StartUserPeriod(ctx, dst.tenant, period, op.Employee); err != nil {
+					return err
+				}
+				op.TargetPeriod = period
 			}
+
 			state = app.TransferTargetAssigned
 			if transfer.KeepSource {
 				state = app.TransferCompleted
@@ -580,7 +602,7 @@ func (h employeeWorkspaceHTTP) resumeAssignmentOperations(ctx context.Context, t
 		}
 		delivered, deliveryErr := deliverCompletedTransfer(ctx, source, repo, tenant, op)
 		if deliveryErr == nil && !delivered {
-			_, _ = h.advanceAssignmentOperation(ctx, source, op.Actor, op.Transfer)
+			_, _ = h.advanceAssignmentOperation(ctx, source, op.Actor, op.Transfer, nil)
 		}
 		source.workspace.DB.Pool.Close()
 	}
@@ -620,7 +642,7 @@ func (h employeeWorkspaceHTTP) linkAssignmentsAfterAcceptance(ctx context.Contex
 		target.workspace.DB.Pool.Close()
 		if waiting {
 			// A temporary failure leaves the target operation for the publisher.
-			_, _ = h.advanceAssignmentOperation(ctx, source, link.Actor, link.Transfer)
+			_, _ = h.advanceAssignmentOperation(ctx, source, link.Actor, link.Transfer, nil)
 		}
 	}
 }

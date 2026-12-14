@@ -152,7 +152,7 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 		legacyFingerprint = string(input.Mode) + ":" + string(input.Role)
 		e.RequestFingerprint = e.CreationFingerprint(legacyFingerprint + assignmentScope)
 	}
-	localHire := s.AuthorizeCreation != nil && assignmentScope == ""
+	localHire := s.AuthorizeCreation != nil && (assignmentScope == "" || input.Mode == "password")
 	authorize := func(ctx context.Context) error {
 		if localHire {
 			return s.AuthorizeCreation(ctx, tenant, subject, input)

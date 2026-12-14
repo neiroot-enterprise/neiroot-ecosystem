@@ -56,7 +56,7 @@ func (h employeeWorkspaceHTTP) createWorkspaceEmployee(w http.ResponseWriter, r 
 			ID: operationKey.String(), KeepSource: true, SourceEnterprise: source.tenant,
 			SourceEmployee: created.Employee.ID, TargetEnterprise: tenant,
 		}
-		if _, err := h.advanceAssignmentOperation(ctx, source, actor, transfer); err != nil {
+		if _, err := h.advanceAssignmentOperation(ctx, source, actor, transfer, &created.Employee); err != nil {
 			var failure *platform.Error
 			if errors.As(err, &failure) {
 				return nil, platform.Fail(failure.Status, failure.Code,
@@ -76,6 +76,7 @@ func (h employeeWorkspaceHTTP) authorizeEmployeeCreation(ctx context.Context, ac
 	}
 	defer target.workspace.DB.Pool.Close()
 	return target.workspace.DB.Within(ctx, tenant, func(ctx context.Context) error {
-		return target.settings.Authorize(ctx, tenant, actor, true)
+		_, err := target.authorizeHire(ctx, actor, true)
+		return err
 	})
 }
