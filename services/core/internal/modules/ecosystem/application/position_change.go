@@ -70,7 +70,11 @@ func (s PositionChange) Execute(ctx context.Context, tenant, actor, employee, ke
 				if err := s.Repo.EndPositionAssignment(ctx, tenant, period, change.AssignmentId.String(), next); err != nil {
 					return err
 				}
-				additions = append(additions, addition{id: next, position: change.Target.PositionId})
+				item := addition{id: next, position: change.Target.PositionId}
+				if change.Target.DepartmentId != nil {
+					item.department = change.Target.DepartmentId.String()
+				}
+				additions = append(additions, item)
 			}
 		}
 		if input.Add != nil {

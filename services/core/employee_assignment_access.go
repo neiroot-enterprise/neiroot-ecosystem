@@ -21,26 +21,39 @@ func (s employeeSession) authorizeAssignmentUpdate(ctx context.Context, tenant, 
 			targets = append(targets, target)
 		}
 	}
-	return s.authorizeAssignmentChange(ctx, tenant, actor, employee, targets, false, len(input.Remove) > 0)
+	return s.authorizeAssignmentChange(ctx, tenant, actor, employee, targets, "", nil, len(input.Remove) > 0)
 }
 
 func (s employeeSession) authorizePositionChange(ctx context.Context, tenant, actor, employee string, input contracts.ChangePeriodPositions) error {
 	var targets []eco.EmploymentPlacement
+	var sources []string
+	appendTarget := func(ref contracts.PeriodPositionAddition) {
+		target := eco.EmploymentPlacement{Position: ref.PositionId.String()}
+		if ref.DepartmentId != nil {
+			target.Department = ref.DepartmentId.String()
+		}
+		targets = append(targets, target)
+	}
 	if input.Add != nil {
 		for _, ref := range *input.Add {
-			target := eco.EmploymentPlacement{Position: ref.PositionId.String()}
-			if ref.DepartmentId != nil {
-				target.Department = ref.DepartmentId.String()
-			}
-			targets = append(targets, target)
+			appendTarget(ref)
 		}
 	}
-	// Removal and replacement still address positions without a department.
-	ends := input.Remove != nil || input.Replace != nil
-	return s.authorizeAssignmentChange(ctx, tenant, actor, employee, targets, ends, ends)
+	if input.Remove != nil {
+		for _, id := range *input.Remove {
+			sources = append(sources, id.String())
+		}
+	}
+	if input.Replace != nil {
+		for _, change := range *input.Replace {
+			sources = append(sources, change.AssignmentId.String())
+			appendTarget(change.Target)
+		}
+	}
+	return s.authorizeAssignmentChange(ctx, tenant, actor, employee, targets, input.PeriodId.String(), sources, len(sources) > 0)
 }
 
-func (s employeeSession) authorizeAssignmentChange(ctx context.Context, tenant, actor, employee string, targets []eco.EmploymentPlacement, enterpriseOnly, endsAssignment bool) error {
+func (s employeeSession) authorizeAssignmentChange(ctx context.Context, tenant, actor, employee string, targets []eco.EmploymentPlacement, periodID string, sources []string, endsAssignment bool) error {
 	if err := s.settings.CheckMutation(); err != nil {
 		return err
 	}
@@ -103,8 +116,12 @@ func (s employeeSession) authorizeAssignmentChange(ctx context.Context, tenant, 
 	if len(rights.Sources("assign_enterprise", nil)) > 0 {
 		return nil
 	}
-	if enterpriseOnly {
-		return forbidden
+	for _, id := range sources {
+		source, err := s.repo.AssignmentPlacement(ctx, tenant, employee, periodID, id)
+		if err != nil {
+			return err
+		}
+		targets = append(targets, source)
 	}
 	for _, placement := range targets {
 		if placement.Department == "" {

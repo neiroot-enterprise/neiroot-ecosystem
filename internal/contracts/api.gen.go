@@ -977,14 +977,14 @@ type CatalogNameInput struct {
 	Name string `json:"name"`
 }
 
-// ChangePeriodPositions Atomic changes in the open employment period. Positions can be added in a department or without one. Removal and replacement apply to departmentless positions.
+// ChangePeriodPositions Atomic changes to positions in the open employment period. Removal checks the source assignment. Replacement checks the source and the destination.
 type ChangePeriodPositions struct {
 	Add      *[]PeriodPositionAddition `json:"add,omitempty"`
 	PeriodId openapi_types.UUID        `json:"periodId"`
 	Remove   *[]openapi_types.UUID     `json:"remove,omitempty"`
 	Replace  *[]struct {
-		AssignmentId openapi_types.UUID   `json:"assignmentId"`
-		Target       PeriodPositionTarget `json:"target"`
+		AssignmentId openapi_types.UUID     `json:"assignmentId"`
+		Target       PeriodPositionAddition `json:"target"`
 	} `json:"replace,omitempty"`
 }
 

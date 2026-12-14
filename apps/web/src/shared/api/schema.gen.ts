@@ -2136,7 +2136,7 @@ export interface components {
             email?: string;
             phone?: string;
         };
-        /** @description Atomic changes in the open employment period. Positions can be added in a department or without one. Removal and replacement apply to departmentless positions. */
+        /** @description Atomic changes to positions in the open employment period. Removal checks the source assignment. Replacement checks the source and the destination. */
         ChangePeriodPositions: {
             /** Format: uuid */
             periodId: string;
@@ -2145,7 +2145,7 @@ export interface components {
             replace?: {
                 /** Format: uuid */
                 assignmentId: string;
-                target: components["schemas"]["PeriodPositionTarget"];
+                target: components["schemas"]["PeriodPositionAddition"];
             }[];
         };
         PeriodPositionTarget: {

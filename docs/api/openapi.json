@@ -15593,14 +15593,14 @@
                   "format": "uuid"
                 },
                 "target": {
-                  "$ref": "#/components/schemas/PeriodPositionTarget"
+                  "$ref": "#/components/schemas/PeriodPositionAddition"
                 }
               }
             }
           }
         },
         "minProperties": 2,
-        "description": "Atomic changes in the open employment period. Positions can be added in a department or without one. Removal and replacement apply to departmentless positions."
+        "description": "Atomic changes to positions in the open employment period. Removal checks the source assignment. Replacement checks the source and the destination."
       },
       "PeriodPositionTarget": {
         "type": "object",
