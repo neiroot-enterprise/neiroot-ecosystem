@@ -316,7 +316,9 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			return nil, s.settings.ChangePeriodRole(r.Context(), s.actor, s.tenant, s.employee, string(input.Role), period)
 		}))
 		r.Get(employeePath+"/invitation", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			return s.invitation(r.Context(), false)
+			return s.withInvitationPeriod(r.Context(), r.URL.Query().Get("periodId"), func(ctx context.Context) (any, error) {
+				return s.invitation(ctx, false)
+			})
 		}))
 		r.Post(employeePath+"/invitation/refresh", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.invitation(r.Context(), true)
@@ -325,7 +327,9 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			return s.reissueEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"))
 		}))
 		r.Delete(employeePath+"/invitation", h.action(204, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			return nil, s.settings.Revoke(r.Context(), s.actor, s.tenant, s.employee)
+			return s.withInvitationPeriod(r.Context(), r.URL.Query().Get("periodId"), func(ctx context.Context) (any, error) {
+				return nil, s.settings.Revoke(ctx, s.actor, s.tenant, s.employee)
+			})
 		}))
 		r.Post("/invitations/accept", h.action(200, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var input contracts.TokenInput

@@ -104,3 +104,34 @@ func (s employeeSession) authorizeHire(ctx context.Context, actor string, legacy
 	}
 	return access.Owner, nil
 }
+
+func (s employeeSession) withInvitationPeriod(ctx context.Context, expected string, action func(context.Context) (any, error)) (any, error) {
+	var result any
+	err := s.workspace.DB.Within(ctx, s.tenant, func(ctx context.Context) error {
+		if _, err := s.authorizeHire(ctx, s.actor.Subject, true); err != nil {
+			return err
+		}
+		if _, err := s.repo.Get(ctx, s.tenant, s.employee); err != nil {
+			return err
+		}
+		period, err := s.repo.OpenPeriod(ctx, s.tenant, s.employee)
+		if err != nil {
+			return err
+		}
+		if period != expected {
+			return platform.Fail(409, "period_changed", "Период работы сотрудника изменился.")
+		}
+		if period == "" {
+			history, err := s.repo.HasEmploymentHistory(ctx, s.tenant, s.employee)
+			if err != nil {
+				return err
+			}
+			if history {
+				return platform.Fail(409, "period_changed", "Период работы завершён.")
+			}
+		}
+		result, err = action(ctx)
+		return err
+	})
+	return result, err
+}
