@@ -47,18 +47,18 @@ type Employees interface {
 	Pending(context.Context, string, string) error
 }
 type Service struct {
-	Repo                          Repository
-	Tx                            Transactions
-	Employees                     Employees
-	PublicURL                     string
-	Now                           func() time.Time
-	Workspace                     bool
-	CheckMutation                 func() error
-	AuthorizeInvitationRevocation func(context.Context, string, string) error
-	EmployeeEmail                 func(context.Context, string, string) (string, error)
-	Registrations                 InvitationRegistrations
-	Profiles                      InvitationProfiles
-	Identity                      ecosystem.Identity
+	Repo                      Repository
+	Tx                        Transactions
+	Employees                 Employees
+	PublicURL                 string
+	Now                       func() time.Time
+	Workspace                 bool
+	CheckMutation             func() error
+	AuthorizeInvitationAccess func(context.Context, string, string) error
+	EmployeeEmail             func(context.Context, string, string) (string, error)
+	Registrations             InvitationRegistrations
+	Profiles                  InvitationProfiles
+	Identity                  ecosystem.Identity
 }
 
 func (s *Service) clock() time.Time {
@@ -226,10 +226,21 @@ func (s *Service) RefreshInvitation(ctx context.Context, p security.Principal, t
 	return s.invitationLink(ctx, p, tenant, employee, true)
 }
 
+func (s *Service) authorizeInvitationAccess(ctx context.Context, tenant, subject string) error {
+	if s.AuthorizeInvitationAccess != nil {
+		return s.AuthorizeInvitationAccess(ctx, tenant, subject)
+	}
+	return s.Authorize(ctx, tenant, subject, true)
+}
+
 func (s *Service) invitationLink(ctx context.Context, p security.Principal, tenant, employee string, refresh bool) (Invitation, error) {
 	var inv Invitation
 	err := s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-		if err := s.Authorize(ctx, tenant, p.Subject, true); err != nil {
+		if refresh {
+			if err := s.Authorize(ctx, tenant, p.Subject, true); err != nil {
+				return err
+			}
+		} else if err := s.authorizeInvitationAccess(ctx, tenant, p.Subject); err != nil {
 			return err
 		}
 		if err := s.Repo.LockGrant(ctx, tenant, employee); err != nil {
@@ -285,11 +296,7 @@ func (s *Service) Reissue(ctx context.Context, p security.Principal, tenant, emp
 }
 func (s *Service) Revoke(ctx context.Context, p security.Principal, tenant, employee string) error {
 	return s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-		if s.AuthorizeInvitationRevocation != nil {
-			if err := s.AuthorizeInvitationRevocation(ctx, tenant, p.Subject); err != nil {
-				return err
-			}
-		} else if err := s.Authorize(ctx, tenant, p.Subject, true); err != nil {
+		if err := s.authorizeInvitationAccess(ctx, tenant, p.Subject); err != nil {
 			return err
 		}
 		if err := s.Repo.LockGrant(ctx, tenant, employee); err != nil {

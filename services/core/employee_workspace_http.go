@@ -85,7 +85,7 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 	s := employeeSession{workspace: workspace, settings: settings, members: members, repo: repo, employees: employees,
 		assignments: ecosystemApp.WorkspaceAssignments{Repo: &repo, Tx: workspace.DB, Employees: employees, RevokeAccess: members.RevokeAssignmentAccess},
 		actor:       identity.Current(ctx), tenant: tenant}
-	settings.AuthorizeInvitationRevocation = func(ctx context.Context, tenant, actor string) error {
+	settings.AuthorizeInvitationAccess = func(ctx context.Context, tenant, actor string) error {
 		_, err := s.authorizeHire(ctx, actor, true)
 		return err
 	}
