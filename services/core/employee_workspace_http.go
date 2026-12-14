@@ -255,6 +255,8 @@ func (h employeeWorkspaceHTTP) public(r chi.Router) {
 func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 	r.Get("/api/v2/me/employees", h.listEmployeeDirectory)
 	r.Route(employeeWorkspacePath, func(r chi.Router) {
+		r.Post("/restore-preview", h.action(200, false, false, h.enterpriseRestore(false)))
+		r.Post("/restore", h.action(204, false, true, h.enterpriseRestore(true)))
 		r.Post("/permission-preview", h.action(200, false, false, policyAction("")))
 		for _, entry := range []struct{ path, kind string }{{"/departments/{objectId:[0-9a-f-]{36}}/permissions", "department"}, {"/positions/{objectId:[0-9a-f-]{36}}/permissions", "position"}} {
 			handler := h.action(200, false, false, policyAction(entry.kind))
