@@ -15565,7 +15565,7 @@
             "type": "array",
             "minItems": 1,
             "items": {
-              "$ref": "#/components/schemas/PeriodPositionTarget"
+              "$ref": "#/components/schemas/PeriodPositionAddition"
             }
           },
           "remove": {
@@ -15600,7 +15600,7 @@
           }
         },
         "minProperties": 2,
-        "description": "Atomic changes to positions without a department within the specified open employment period."
+        "description": "Atomic changes in the open employment period. Positions can be added in a department or without one. Removal and replacement apply to departmentless positions."
       },
       "PeriodPositionTarget": {
         "type": "object",
@@ -15610,6 +15610,23 @@
         ],
         "properties": {
           "positionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "PeriodPositionAddition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "positionId"
+        ],
+        "properties": {
+          "positionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "departmentId": {
             "type": "string",
             "format": "uuid"
           }

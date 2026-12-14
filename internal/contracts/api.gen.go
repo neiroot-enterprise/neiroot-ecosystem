@@ -977,11 +977,11 @@ type CatalogNameInput struct {
 	Name string `json:"name"`
 }
 
-// ChangePeriodPositions Atomic changes to positions without a department within the specified open employment period.
+// ChangePeriodPositions Atomic changes in the open employment period. Positions can be added in a department or without one. Removal and replacement apply to departmentless positions.
 type ChangePeriodPositions struct {
-	Add      *[]PeriodPositionTarget `json:"add,omitempty"`
-	PeriodId openapi_types.UUID      `json:"periodId"`
-	Remove   *[]openapi_types.UUID   `json:"remove,omitempty"`
+	Add      *[]PeriodPositionAddition `json:"add,omitempty"`
+	PeriodId openapi_types.UUID        `json:"periodId"`
+	Remove   *[]openapi_types.UUID     `json:"remove,omitempty"`
 	Replace  *[]struct {
 		AssignmentId openapi_types.UUID   `json:"assignmentId"`
 		Target       PeriodPositionTarget `json:"target"`
@@ -1249,6 +1249,12 @@ type PendingEmployeeNameCorrection struct {
 	MiddleName *string            `json:"middleName,omitempty"`
 	PeriodId   openapi_types.UUID `json:"periodId"`
 	Phone      *string            `json:"phone,omitempty"`
+}
+
+// PeriodPositionAddition defines model for PeriodPositionAddition.
+type PeriodPositionAddition struct {
+	DepartmentId *openapi_types.UUID `json:"departmentId,omitempty"`
+	PositionId   openapi_types.UUID  `json:"positionId"`
 }
 
 // PeriodPositionTarget defines model for PeriodPositionTarget.

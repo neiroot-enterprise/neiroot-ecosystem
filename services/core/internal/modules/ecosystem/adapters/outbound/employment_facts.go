@@ -237,9 +237,14 @@ func (r WorkspaceEmployees) OpenPeriod(ctx context.Context, tenant, employee str
 	return period, err
 }
 
-func (r WorkspaceEmployees) AddPositionAssignment(ctx context.Context, tenant, period, position, id string) error {
-	tag, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,position_id,state)
- SELECT tenant_id,$4,$2,id,'active' FROM ecosystem.positions WHERE tenant_id=$1 AND id=$3 AND NOT archived`, tenant, period, position, id)
+func (r WorkspaceEmployees) AddPositionAssignment(ctx context.Context, tenant, period, position, department, id string) error {
+	if department != "" {
+		if _, err := r.ActiveDepartmentPath(ctx, tenant, department); err != nil {
+			return err
+		}
+	}
+	tag, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,position_id,department_id,state)
+ SELECT tenant_id,$4,$2,id,nullif($5,'')::uuid,'active' FROM ecosystem.positions WHERE tenant_id=$1 AND id=$3 AND NOT archived`, tenant, period, position, id, department)
 	if storage.Conflict(err) {
 		return platform.Fail(409, "duplicate_assignment", "Такое назначение уже действует.")
 	}

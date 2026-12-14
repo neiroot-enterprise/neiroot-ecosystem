@@ -11,15 +11,36 @@ import (
 )
 
 func (s employeeSession) authorizeAssignmentUpdate(ctx context.Context, tenant, actor, employee string, input contracts.UpdateEnterpriseEmployeeAssignmentsInput) error {
-	return s.authorizeAssignmentChange(ctx, tenant, actor, employee, input, false, len(input.Remove) > 0)
+	var targets []eco.EmploymentPlacement
+	for _, refs := range [][]contracts.EnterpriseEmployeeAssignmentReference{input.Add, input.Remove} {
+		for _, ref := range refs {
+			var target eco.EmploymentPlacement
+			if ref.DepartmentID != nil {
+				target.Department = ref.DepartmentID.String()
+			}
+			targets = append(targets, target)
+		}
+	}
+	return s.authorizeAssignmentChange(ctx, tenant, actor, employee, targets, false, len(input.Remove) > 0)
 }
 
-// Positions without a department require enterprise-wide assignment rights.
-func (s employeeSession) authorizePositionChange(ctx context.Context, tenant, actor, employee string, endsAssignment bool) error {
-	return s.authorizeAssignmentChange(ctx, tenant, actor, employee, contracts.UpdateEnterpriseEmployeeAssignmentsInput{}, true, endsAssignment)
+func (s employeeSession) authorizePositionChange(ctx context.Context, tenant, actor, employee string, input contracts.ChangePeriodPositions) error {
+	var targets []eco.EmploymentPlacement
+	if input.Add != nil {
+		for _, ref := range *input.Add {
+			target := eco.EmploymentPlacement{Position: ref.PositionId.String()}
+			if ref.DepartmentId != nil {
+				target.Department = ref.DepartmentId.String()
+			}
+			targets = append(targets, target)
+		}
+	}
+	// Removal and replacement still address positions without a department.
+	ends := input.Remove != nil || input.Replace != nil
+	return s.authorizeAssignmentChange(ctx, tenant, actor, employee, targets, ends, ends)
 }
 
-func (s employeeSession) authorizeAssignmentChange(ctx context.Context, tenant, actor, employee string, input contracts.UpdateEnterpriseEmployeeAssignmentsInput, enterpriseOnly, endsAssignment bool) error {
+func (s employeeSession) authorizeAssignmentChange(ctx context.Context, tenant, actor, employee string, targets []eco.EmploymentPlacement, enterpriseOnly, endsAssignment bool) error {
 	if err := s.settings.CheckMutation(); err != nil {
 		return err
 	}
@@ -85,38 +106,35 @@ func (s employeeSession) authorizeAssignmentChange(ctx context.Context, tenant, 
 	if enterpriseOnly {
 		return forbidden
 	}
-	for _, refs := range [][]contracts.EnterpriseEmployeeAssignmentReference{input.Add, input.Remove} {
-		for _, ref := range refs {
-			if ref.DepartmentID == nil {
+	for _, placement := range targets {
+		if placement.Department == "" {
+			return forbidden
+		}
+		path, err := s.repo.ActiveDepartmentPath(ctx, tenant, placement.Department)
+		if err != nil {
+			return err
+		}
+		if len(rights.Sources("assign_enterprise", path)) == 0 {
+			return forbidden
+		}
+		bases, err := s.members.PlacementBases(ctx, tenant, []eco.EmploymentPlacement{placement})
+		if err != nil {
+			return err
+		}
+		for _, basis := range bases {
+			action := basis.Permission
+			if action == "assign_enterprise" {
 				return forbidden
 			}
-			department := ref.DepartmentID.String()
-			path, err := s.repo.ActiveDepartmentPath(ctx, tenant, department)
-			if err != nil {
-				return err
+			if action == "assign_branch" {
+				continue
 			}
-			if len(rights.Sources("assign_enterprise", path)) == 0 {
+			if len(rights.Sources(action, path)) == 0 {
 				return forbidden
-			}
-			bases, err := s.members.PlacementBases(ctx, tenant, []eco.EmploymentPlacement{{Department: department}})
-			if err != nil {
-				return err
-			}
-			for _, basis := range bases {
-				action := basis.Permission
-				if action == "assign_enterprise" {
-					return forbidden
-				}
-				if action == "assign_branch" {
-					continue
-				}
-				if len(rights.Sources(action, path)) == 0 {
-					return forbidden
-				}
 			}
 		}
 	}
-	if len(input.Add)+len(input.Remove) == 0 {
+	if len(targets) == 0 {
 		return forbidden
 	}
 	return nil

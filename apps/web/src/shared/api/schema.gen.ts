@@ -2136,11 +2136,11 @@ export interface components {
             email?: string;
             phone?: string;
         };
-        /** @description Atomic changes to positions without a department within the specified open employment period. */
+        /** @description Atomic changes in the open employment period. Positions can be added in a department or without one. Removal and replacement apply to departmentless positions. */
         ChangePeriodPositions: {
             /** Format: uuid */
             periodId: string;
-            add?: components["schemas"]["PeriodPositionTarget"][];
+            add?: components["schemas"]["PeriodPositionAddition"][];
             remove?: string[];
             replace?: {
                 /** Format: uuid */
@@ -2151,6 +2151,12 @@ export interface components {
         PeriodPositionTarget: {
             /** Format: uuid */
             positionId: string;
+        };
+        PeriodPositionAddition: {
+            /** Format: uuid */
+            positionId: string;
+            /** Format: uuid */
+            departmentId?: string;
         };
     };
     responses: {

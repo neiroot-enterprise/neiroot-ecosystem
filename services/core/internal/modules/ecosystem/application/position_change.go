@@ -12,7 +12,7 @@ import (
 
 type PositionChangeRepository interface {
 	OpenPeriod(context.Context, string, string) (string, error)
-	AddPositionAssignment(context.Context, string, string, string, string) error
+	AddPositionAssignment(context.Context, string, string, string, string, string) error
 	EndPositionAssignment(context.Context, string, string, string, string) error
 	ReadEmploymentCommand(context.Context, string, string, string, string, any) (bool, error)
 	SaveEmploymentCommand(context.Context, string, string, string, string, string, any) error
@@ -20,7 +20,7 @@ type PositionChangeRepository interface {
 type PositionChange struct {
 	Tx        Transactions
 	Repo      PositionChangeRepository
-	Authorize func(context.Context, string, string, string, bool) error
+	Authorize func(context.Context, string, string, string, contracts.ChangePeriodPositions) error
 }
 
 func (s PositionChange) Execute(ctx context.Context, tenant, actor, employee, key string, input contracts.ChangePeriodPositions) error {
@@ -36,7 +36,7 @@ func (s PositionChange) Execute(ctx context.Context, tenant, actor, employee, ke
 	}
 	fingerprint := fmt.Sprintf("add-positions:%s:%x", employee, sha256.Sum256(payload))
 	return s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-		if err := s.Authorize(ctx, tenant, actor, employee, input.Remove != nil || input.Replace != nil); err != nil {
+		if err := s.Authorize(ctx, tenant, actor, employee, input); err != nil {
 			return err
 		}
 		period, err := s.Repo.OpenPeriod(ctx, tenant, employee)
@@ -52,8 +52,9 @@ func (s PositionChange) Execute(ctx context.Context, tenant, actor, employee, ke
 			return err
 		}
 		type addition struct {
-			id       string
-			position uuid.UUID
+			id         string
+			position   uuid.UUID
+			department string
 		}
 		var additions []addition
 		if input.Remove != nil {
@@ -69,19 +70,23 @@ func (s PositionChange) Execute(ctx context.Context, tenant, actor, employee, ke
 				if err := s.Repo.EndPositionAssignment(ctx, tenant, period, change.AssignmentId.String(), next); err != nil {
 					return err
 				}
-				additions = append(additions, addition{next, change.Target.PositionId})
+				additions = append(additions, addition{id: next, position: change.Target.PositionId})
 			}
 		}
 		if input.Add != nil {
 			for _, target := range *input.Add {
-				additions = append(additions, addition{platform.UUID(), target.PositionId})
+				item := addition{id: platform.UUID(), position: target.PositionId}
+				if target.DepartmentId != nil {
+					item.department = target.DepartmentId.String()
+				}
+				additions = append(additions, item)
 			}
 		}
 		for _, item := range additions {
 			if item.position == uuid.Nil {
 				return platform.Fail(422, "invalid_position", "Укажите должность.")
 			}
-			if err := s.Repo.AddPositionAssignment(ctx, tenant, period, item.position.String(), item.id); err != nil {
+			if err := s.Repo.AddPositionAssignment(ctx, tenant, period, item.position.String(), item.department, item.id); err != nil {
 				return err
 			}
 		}
