@@ -1230,6 +1230,14 @@ type OtherEnterpriseEmployeeAssignments struct {
 	EnterpriseName string                         `json:"enterpriseName"`
 }
 
+// PendingEmployeeNameCorrection Correct the name on a pending employee card in the specified open period.
+type PendingEmployeeNameCorrection struct {
+	FirstName  *string            `json:"firstName,omitempty"`
+	LastName   *string            `json:"lastName,omitempty"`
+	MiddleName *string            `json:"middleName,omitempty"`
+	PeriodId   openapi_types.UUID `json:"periodId"`
+}
+
 // PersonalEcosystem defines model for PersonalEcosystem.
 type PersonalEcosystem struct {
 	Enterprises []PersonalEnterprise `json:"enterprises"`
@@ -2039,6 +2047,14 @@ type AssignEnterpriseOwnerV2Params struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
 }
 
+// CorrectPendingEmployeeNameParams defines parameters for CorrectPendingEmployeeName.
+type CorrectPendingEmployeeNameParams struct {
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
 // ApplyEnterpriseAssignmentOperationParams defines parameters for ApplyEnterpriseAssignmentOperation.
 type ApplyEnterpriseAssignmentOperationParams struct {
 	IdempotencyKey openapi_types.UUID `json:"Idempotency-Key"`
@@ -2243,6 +2259,9 @@ type CreateEnterpriseEmployeeV2JSONRequestBody = CreateEnterpriseEmployeeInput
 
 // AssignEnterpriseOwnerV2JSONRequestBody defines body for AssignEnterpriseOwnerV2 for application/json ContentType.
 type AssignEnterpriseOwnerV2JSONRequestBody = EnterpriseEmployeeAssignmentReference
+
+// CorrectPendingEmployeeNameJSONRequestBody defines body for CorrectPendingEmployeeName for application/json ContentType.
+type CorrectPendingEmployeeNameJSONRequestBody = PendingEmployeeNameCorrection
 
 // ApplyEnterpriseAssignmentOperationJSONRequestBody defines body for ApplyEnterpriseAssignmentOperation for application/json ContentType.
 type ApplyEnterpriseAssignmentOperationJSONRequestBody = EnterpriseAssignmentOperationInput

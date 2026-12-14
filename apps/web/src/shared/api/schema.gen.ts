@@ -942,7 +942,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["correctPendingEmployeeName"];
         trace?: never;
     };
     "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/role": {
@@ -2124,6 +2124,14 @@ export interface components {
             middleName?: string;
             additionalEnterpriseIds?: string[];
             placements?: components["schemas"]["WorkPlacement"][];
+        };
+        /** @description Correct the name on a pending employee card in the specified open period. */
+        PendingEmployeeNameCorrection: {
+            firstName?: string;
+            lastName?: string;
+            middleName?: string;
+            /** Format: uuid */
+            periodId: string;
         };
     };
     responses: {
@@ -7928,6 +7936,44 @@ export interface operations {
             403: components["responses"]["EnterpriseEmployeeOperationError"];
             404: components["responses"]["EnterpriseEmployeeOperationError"];
             503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    correctPendingEmployeeName: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["WorkHeaderIdempotencyKey"];
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                employeeId: components["parameters"]["WorkPathemployeeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PendingEmployeeNameCorrection"];
+            };
+        };
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCorrected"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
         };
     };
     changeEnterpriseEmployeeRoleV2: {

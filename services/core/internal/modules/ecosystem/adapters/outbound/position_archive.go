@@ -32,32 +32,43 @@ func (r *Repository) MarkPositionArchived(ctx context.Context, tenant, id string
 }
 
 func (r *Repository) ArchivedPositionResult(ctx context.Context, tenant, actor, key, id string) (*app.Position, error) {
+	var p app.Position
+	found, err := r.ReadEmploymentCommand(ctx, tenant, actor, key, "position-archive:"+id, &p)
+	if err != nil || !found {
+		return nil, err
+	}
+	return &p, nil
+}
+
+func (r *Repository) ReadEmploymentCommand(ctx context.Context, tenant, actor, key, expected string, dest any) (bool, error) {
 	var fingerprint string
 	var result []byte
 	err := r.DB.Q(ctx).QueryRow(ctx, "SELECT fingerprint,result FROM ecosystem.employment_commands WHERE tenant_id=$1 AND actor=$2 AND request_key=$3", tenant, actor, key).Scan(&fingerprint, &result)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
+		return false, nil
 	}
 	if err != nil {
-		return nil, err
+		return false, err
 	}
-	if fingerprint != "position-archive:"+id {
-		return nil, platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другого запроса.")
+	if fingerprint != expected {
+		return false, platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другого запроса.")
 	}
-	var p app.Position
-	err = json.Unmarshal(result, &p)
-	return &p, err
+	return true, json.Unmarshal(result, dest)
 }
 
 func (r *Repository) SavePositionResult(ctx context.Context, tenant, actor, key string, p app.Position) error {
-	result, err := json.Marshal(p)
+	return r.SaveEmploymentCommand(ctx, tenant, actor, key, "position_archive", "position-archive:"+p.ID, p)
+}
+
+func (r *Repository) SaveEmploymentCommand(ctx context.Context, tenant, actor, key, kind, fingerprint string, value any) error {
+	result, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}
 	_, err = r.DB.Q(ctx).Exec(ctx, `WITH operation AS (
  INSERT INTO ecosystem.employment_operations(tenant_id,id,kind,initiator,completed_by,state,result)
- VALUES($1,gen_random_uuid(),'position_archive',$2,$2,'completed',$5) RETURNING id)
+ VALUES($1,gen_random_uuid(),$6,$2,$2,'completed',$5) RETURNING id)
  INSERT INTO ecosystem.employment_commands(tenant_id,actor,request_key,fingerprint,operation_id,result)
- SELECT $1,$2,$3,$4,id,$5 FROM operation`, tenant, actor, key, "position-archive:"+p.ID, result)
+ SELECT $1,$2,$3,$4,id,$5 FROM operation`, tenant, actor, key, fingerprint, result, kind)
 	return err
 }

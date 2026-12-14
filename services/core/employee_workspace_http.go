@@ -255,6 +255,7 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 		r.Get(employeePath, h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.readEmployee(r.Context())
 		}))
+		r.Patch(employeePath, h.action(200, false, false, h.correctPendingName))
 		r.Patch(employeePath+"/role", h.action(204, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var input contracts.RoleInput
 			if err := platform.Decode(w, r, &input); err != nil {

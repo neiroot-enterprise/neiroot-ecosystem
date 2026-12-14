@@ -7501,6 +7501,66 @@
             "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
           }
         }
+      },
+      "patch": {
+        "operationId": "correctPendingEmployeeName",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCorrected"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PendingEmployeeNameCorrection"
+              }
+            }
+          }
+        }
       }
     },
     "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/role": {
@@ -15432,6 +15492,35 @@
           "firstName",
           "password"
         ]
+      },
+      "PendingEmployeeNameCorrection": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "lastName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "middleName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "minProperties": 2,
+        "required": [
+          "periodId"
+        ],
+        "description": "Correct the name on a pending employee card in the specified open period."
       }
     },
     "securitySchemes": {
