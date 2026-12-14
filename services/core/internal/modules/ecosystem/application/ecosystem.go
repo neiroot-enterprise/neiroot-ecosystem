@@ -37,6 +37,7 @@ type Service struct {
 	Tx                Transactions
 	PublicURL         string
 	Workspace         bool
+	AuthorizeCreation func(context.Context, string, string, Input) error
 	AuthorizeEmployee func(context.Context, string, string, string) error
 }
 type Employee = contracts.Employee
@@ -151,10 +152,44 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 		legacyFingerprint = string(input.Mode) + ":" + string(input.Role)
 		e.RequestFingerprint = e.CreationFingerprint(legacyFingerprint + assignmentScope)
 	}
-	err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-		if err := s.Access.Authorize(ctx, tenant, subject, true); err != nil {
+	delegatedInvite := s.AuthorizeCreation != nil && input.Mode == "invite" && assignmentScope == ""
+	completeInvite := func(ctx context.Context) error {
+		if !delegatedInvite {
+			return nil
+		}
+		if result.InvitationURL == "" {
+			if invitations, ok := s.Access.(interface {
+				ExistingEmployeeInvitation(context.Context, string, string) (string, error)
+			}); ok {
+				url, err := invitations.ExistingEmployeeInvitation(ctx, tenant, e.ID)
+				if err != nil {
+					return err
+				}
+				result.InvitationURL = url
+			}
+		}
+		record, err := s.Repo.Get(ctx, tenant, e.ID)
+		if err != nil {
 			return err
 		}
+		grants, err := s.Access.Grants(ctx, tenant, []string{e.ID})
+		if err != nil {
+			return err
+		}
+		result.Employee = dto(record, grants[e.ID])
+		return nil
+	}
+	err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
+		var authErr error
+		if delegatedInvite {
+			authErr = s.AuthorizeCreation(ctx, tenant, subject, input)
+		} else {
+			authErr = s.Access.Authorize(ctx, tenant, subject, true)
+		}
+		if authErr != nil {
+			return authErr
+		}
+
 		// Serialize only the same tenant/key; uniqueness also protects concurrent distinct requests.
 		if lock, ok := s.Repo.(interface {
 			Lock(context.Context, string, string) error
@@ -181,7 +216,7 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 				}
 				e.Subject = grants[e.ID].Subject
 			}
-			return nil
+			return completeInvite(ctx)
 		}
 		if err = s.Repo.Create(ctx, e); err != nil {
 			return err
@@ -201,9 +236,9 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 			}
 			result.InvitationURL = platform.EmployeeInvitationURL(s.PublicURL, s.Workspace, tenant, token)
 		}
-		return nil
+		return completeInvite(ctx)
 	})
-	if err != nil {
+	if delegatedInvite || err != nil {
 		return result, err
 	}
 	if input.Mode == "password" && e.Subject == "" {

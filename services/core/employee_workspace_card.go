@@ -29,24 +29,8 @@ func (s employeeSession) readEmployee(ctx context.Context) (contracts.Employee, 
 func (s employeeSession) reissueEmployeeInvitation(ctx context.Context, expectedPeriod string) (contracts.InvitationLink, error) {
 	var result contracts.InvitationLink
 	err := s.workspace.DB.Within(ctx, s.tenant, func(ctx context.Context) error {
-		if err := s.settings.CheckMutation(); err != nil {
+		if _, err := s.authorizeHire(ctx, s.actor.Subject, false); err != nil {
 			return err
-		}
-		if err := s.repo.CatalogLock(ctx, s.tenant, "", true); err != nil {
-			return err
-		}
-		if err := s.repo.LockEmploymentFacts(ctx); err != nil {
-			return err
-		}
-		if err := s.members.LockWorkAccess(ctx); err != nil {
-			return err
-		}
-		access, err := (settings.WorkAccess{Membership: s.members, Participation: s.repo}).ForSubject(ctx, s.tenant, s.actor.Subject)
-		if err != nil {
-			return err
-		}
-		if len(access.Sources("hire", nil)) == 0 {
-			return platform.Fail(403, "hire_forbidden", "Нет права принимать сотрудников.")
 		}
 		period, err := s.repo.OpenPeriod(ctx, s.tenant, s.employee)
 		if err != nil {
@@ -81,4 +65,42 @@ func (s employeeSession) reissueEmployeeInvitation(ctx context.Context, expected
 		return nil
 	})
 	return result, err
+}
+
+func (s employeeSession) authorizeHire(ctx context.Context, actor string, legacyAdmin bool) (bool, error) {
+	if err := s.settings.CheckMutation(); err != nil {
+		return false, err
+	}
+	if err := s.repo.CatalogLock(ctx, s.tenant, "", true); err != nil {
+		return false, err
+	}
+	if err := s.repo.LockEmploymentFacts(ctx); err != nil {
+		return false, err
+	}
+	if err := s.members.LockWorkAccess(ctx); err != nil {
+		return false, err
+	}
+	access, err := (settings.WorkAccess{Membership: s.members, Participation: s.repo}).ForSubject(ctx, s.tenant, actor)
+	if err != nil {
+		return false, err
+	}
+	if len(access.Sources("hire", nil)) == 0 {
+		if legacyAdmin {
+			role, employee, err := s.members.Membership(ctx, s.tenant, actor)
+			if err != nil {
+				return false, err
+			}
+			if role == "admin" && !access.Suspended {
+				history, err := s.repo.HasEmploymentHistory(ctx, s.tenant, employee)
+				if err != nil {
+					return false, err
+				}
+				if !history {
+					return false, nil
+				}
+			}
+		}
+		return false, platform.Fail(403, "hire_forbidden", "Нет права принимать сотрудников.")
+	}
+	return access.Owner, nil
 }

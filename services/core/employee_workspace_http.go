@@ -85,6 +85,16 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 	s := employeeSession{workspace: workspace, settings: settings, members: members, repo: repo, employees: employees,
 		assignments: ecosystemApp.WorkspaceAssignments{Repo: &repo, Tx: workspace.DB, Employees: employees, RevokeAccess: members.RevokeAssignmentAccess},
 		actor:       identity.Current(ctx), tenant: tenant}
+	employees.AuthorizeCreation = func(ctx context.Context, tenant, actor string, input ecosystemApp.Input) error {
+		owner, err := s.authorizeHire(ctx, actor, true)
+		if err != nil {
+			return err
+		}
+		if input.Role == "admin" && !owner {
+			return platform.Fail(403, "forbidden", "Создавать администратора может только владелец предприятия.")
+		}
+		return nil
+	}
 	s.assignments.AuthorizeUpdate = s.authorizeAssignmentUpdate
 	return s, nil
 }
