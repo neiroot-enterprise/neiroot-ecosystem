@@ -152,7 +152,26 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 		legacyFingerprint = string(input.Mode) + ":" + string(input.Role)
 		e.RequestFingerprint = e.CreationFingerprint(legacyFingerprint + assignmentScope)
 	}
-	delegatedInvite := s.AuthorizeCreation != nil && input.Mode == "invite" && assignmentScope == ""
+	localHire := s.AuthorizeCreation != nil && assignmentScope == ""
+	authorize := func(ctx context.Context) error {
+		if localHire {
+			return s.AuthorizeCreation(ctx, tenant, subject, input)
+		}
+		return s.Access.Authorize(ctx, tenant, subject, true)
+	}
+	readCreated := func(ctx context.Context) error {
+		record, err := s.Repo.Get(ctx, tenant, e.ID)
+		if err != nil {
+			return err
+		}
+		grants, err := s.Access.Grants(ctx, tenant, []string{e.ID})
+		if err != nil {
+			return err
+		}
+		result.Employee = dto(record, grants[e.ID])
+		return nil
+	}
+	delegatedInvite := localHire && input.Mode == "invite"
 	completeInvite := func(ctx context.Context) error {
 		if !delegatedInvite {
 			return nil
@@ -168,26 +187,11 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 				result.InvitationURL = url
 			}
 		}
-		record, err := s.Repo.Get(ctx, tenant, e.ID)
-		if err != nil {
-			return err
-		}
-		grants, err := s.Access.Grants(ctx, tenant, []string{e.ID})
-		if err != nil {
-			return err
-		}
-		result.Employee = dto(record, grants[e.ID])
-		return nil
+		return readCreated(ctx)
 	}
 	err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-		var authErr error
-		if delegatedInvite {
-			authErr = s.AuthorizeCreation(ctx, tenant, subject, input)
-		} else {
-			authErr = s.Access.Authorize(ctx, tenant, subject, true)
-		}
-		if authErr != nil {
-			return authErr
+		if err := authorize(ctx); err != nil {
+			return err
 		}
 
 		// Serialize only the same tenant/key; uniqueness also protects concurrent distinct requests.
@@ -248,7 +252,7 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 			return result, provisionErr
 		}
 		err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-			if err := s.Access.Authorize(ctx, tenant, subject, true); err != nil {
+			if err := authorize(ctx); err != nil {
 				return err
 			}
 			if err := s.Access.Activate(ctx, tenant, e.ID, sub); err != nil {
@@ -275,6 +279,15 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 				return result, err
 			}
 		}
+	}
+	if localHire {
+		err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
+			if err := authorize(ctx); err != nil {
+				return err
+			}
+			return readCreated(ctx)
+		})
+		return result, err
 	}
 	result.Employee, err = s.Get(ctx, subject, tenant, e.ID)
 	return result, err
