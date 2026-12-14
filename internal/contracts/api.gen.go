@@ -1813,6 +1813,12 @@ type WorkTransfer struct {
 // WorkTransferKind defines model for WorkTransfer.Kind.
 type WorkTransferKind string
 
+// InvitationPeriodId defines model for InvitationPeriodId.
+type InvitationPeriodId = openapi_types.UUID
+
+// InvitationRetryKey defines model for InvitationRetryKey.
+type InvitationRetryKey = string
+
 // WorkHeaderIdempotencyKey defines model for WorkHeaderIdempotencyKey.
 type WorkHeaderIdempotencyKey = string
 
@@ -2108,20 +2114,42 @@ type UpdateEnterpriseEmployeeAssignmentsV2Params struct {
 
 // RevokeEnterpriseInvitationV2Params defines parameters for RevokeEnterpriseInvitationV2.
 type RevokeEnterpriseInvitationV2Params struct {
+	// PeriodId Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed.
+	PeriodId *InvitationPeriodId `form:"periodId,omitempty" json:"periodId,omitempty"`
+
 	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
 	XCSRFToken string `json:"X-CSRF-Token"`
+
+	// IdempotencyKey Required with periodId. Reuse the same key when retrying the same command. Legacy requests for cards without employment periods may omit it.
+	IdempotencyKey *InvitationRetryKey `json:"Idempotency-Key,omitempty"`
+}
+
+// GetEnterpriseInvitationLinkV2Params defines parameters for GetEnterpriseInvitationLinkV2.
+type GetEnterpriseInvitationLinkV2Params struct {
+	// PeriodId Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed.
+	PeriodId *InvitationPeriodId `form:"periodId,omitempty" json:"periodId,omitempty"`
 }
 
 // ReissueEnterpriseInvitationV2Params defines parameters for ReissueEnterpriseInvitationV2.
 type ReissueEnterpriseInvitationV2Params struct {
+	// PeriodId Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed.
+	PeriodId *InvitationPeriodId `form:"periodId,omitempty" json:"periodId,omitempty"`
+
 	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
-	XCSRFToken string `json:"X-CSRF-Token"`
+	XCSRFToken     string                   `json:"X-CSRF-Token"`
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
 }
 
 // RefreshEnterpriseInvitationV2Params defines parameters for RefreshEnterpriseInvitationV2.
 type RefreshEnterpriseInvitationV2Params struct {
+	// PeriodId Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed.
+	PeriodId *InvitationPeriodId `form:"periodId,omitempty" json:"periodId,omitempty"`
+
 	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
 	XCSRFToken string `json:"X-CSRF-Token"`
+
+	// IdempotencyKey Required with periodId. Reuse the same key when retrying the same command. Legacy requests for cards without employment periods may omit it.
+	IdempotencyKey *InvitationRetryKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ChangeEnterpriseEmployeeRoleV2Params defines parameters for ChangeEnterpriseEmployeeRoleV2.

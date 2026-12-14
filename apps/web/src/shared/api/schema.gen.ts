@@ -974,18 +974,18 @@ export interface paths {
         };
         /**
          * Read the active invitation link
-         * @description Enterprise owner or administrator. Reading does not replace the link or extend its validity.
+         * @description Requires current hiring permission in the enterprise. Reading does not replace the link or extend its validity.
          */
         get: operations["getEnterpriseInvitationLinkV2"];
         put?: never;
         /**
          * Issue a replacement invitation link
-         * @description Enterprise owner or administrator. The previous link becomes invalid.
+         * @description Requires current hiring permission in the enterprise. Issue a new invitation. A retry returns the original link while it is current.
          */
         post: operations["reissueEnterpriseInvitationV2"];
         /**
          * Cancel the employee invitation
-         * @description Enterprise owner or administrator. Cancellation also stops automatic link refresh.
+         * @description Requires current hiring permission in the enterprise. Cancel the invitation. A retry does not cancel a later invitation.
          */
         delete: operations["revokeEnterpriseInvitationV2"];
         options?: never;
@@ -1004,7 +1004,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh the invitation link
-         * @description Enterprise owner or administrator. A valid link is returned unchanged. An expired pending link is replaced once. Cancellation and acceptance prevent rotation.
+         * @description Requires current hiring permission in the enterprise. Return the valid link or replace an expired pending invitation. A cancelled invitation remains revoked. A keyed retry after replacement returns 409 invitation_changed.
          */
         post: operations["refreshEnterpriseInvitationV2"];
         delete?: never;
@@ -2271,6 +2271,10 @@ export interface components {
         WorkPathdepartmentId: string;
         /** @description Expected open period from the original card. Never substitute a later period after rehire. */
         WorkQueryPeriodId: string;
+        /** @description Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed. */
+        InvitationPeriodId: string;
+        /** @description Required with periodId. Reuse the same key when retrying the same command. Legacy requests for cards without employment periods may omit it. */
+        InvitationRetryKey: string;
     };
     requestBodies: never;
     headers: never;
@@ -8038,7 +8042,10 @@ export interface operations {
     };
     getEnterpriseInvitationLinkV2: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed. */
+                periodId?: components["parameters"]["InvitationPeriodId"];
+            };
             header?: never;
             path: {
                 enterpriseId: string;
@@ -8068,10 +8075,14 @@ export interface operations {
     };
     reissueEnterpriseInvitationV2: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed. */
+                periodId?: components["parameters"]["InvitationPeriodId"];
+            };
             header: {
                 /** @description The server session CSRF token. The BFF checks the request Origin. */
                 "X-CSRF-Token": string;
+                "Idempotency-Key": components["parameters"]["WorkHeaderIdempotencyKey"];
             };
             path: {
                 enterpriseId: string;
@@ -8101,10 +8112,15 @@ export interface operations {
     };
     revokeEnterpriseInvitationV2: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed. */
+                periodId?: components["parameters"]["InvitationPeriodId"];
+            };
             header: {
                 /** @description The server session CSRF token. The BFF checks the request Origin. */
                 "X-CSRF-Token": string;
+                /** @description Required with periodId. Reuse the same key when retrying the same command. Legacy requests for cards without employment periods may omit it. */
+                "Idempotency-Key"?: components["parameters"]["InvitationRetryKey"];
             };
             path: {
                 enterpriseId: string;
@@ -8132,10 +8148,15 @@ export interface operations {
     };
     refreshEnterpriseInvitationV2: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed. */
+                periodId?: components["parameters"]["InvitationPeriodId"];
+            };
             header: {
                 /** @description The server session CSRF token. The BFF checks the request Origin. */
                 "X-CSRF-Token": string;
+                /** @description Required with periodId. Reuse the same key when retrying the same command. Legacy requests for cards without employment periods may omit it. */
+                "Idempotency-Key"?: components["parameters"]["InvitationRetryKey"];
             };
             path: {
                 enterpriseId: string;

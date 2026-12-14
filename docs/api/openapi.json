@@ -7639,7 +7639,7 @@
       "get": {
         "operationId": "getEnterpriseInvitationLinkV2",
         "summary": "Read the active invitation link",
-        "description": "Enterprise owner or administrator. Reading does not replace the link or extend its validity.",
+        "description": "Requires current hiring permission in the enterprise. Reading does not replace the link or extend its validity.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -7658,6 +7658,9 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "$ref": "#/components/parameters/InvitationPeriodId"
           }
         ],
         "responses": {
@@ -7697,7 +7700,7 @@
       "post": {
         "operationId": "reissueEnterpriseInvitationV2",
         "summary": "Issue a replacement invitation link",
-        "description": "Enterprise owner or administrator. The previous link becomes invalid.",
+        "description": "Requires current hiring permission in the enterprise. Issue a new invitation. A retry returns the original link while it is current.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -7725,6 +7728,12 @@
               "type": "string"
             },
             "description": "The server session CSRF token. The BFF checks the request Origin."
+          },
+          {
+            "$ref": "#/components/parameters/InvitationPeriodId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
           }
         ],
         "responses": {
@@ -7764,7 +7773,7 @@
       "delete": {
         "operationId": "revokeEnterpriseInvitationV2",
         "summary": "Cancel the employee invitation",
-        "description": "Enterprise owner or administrator. Cancellation also stops automatic link refresh.",
+        "description": "Requires current hiring permission in the enterprise. Cancel the invitation. A retry does not cancel a later invitation.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -7792,6 +7801,12 @@
               "type": "string"
             },
             "description": "The server session CSRF token. The BFF checks the request Origin."
+          },
+          {
+            "$ref": "#/components/parameters/InvitationPeriodId"
+          },
+          {
+            "$ref": "#/components/parameters/InvitationRetryKey"
           }
         ],
         "responses": {
@@ -7826,7 +7841,7 @@
       "post": {
         "operationId": "refreshEnterpriseInvitationV2",
         "summary": "Refresh the invitation link",
-        "description": "Enterprise owner or administrator. A valid link is returned unchanged. An expired pending link is replaced once. Cancellation and acceptance prevent rotation.",
+        "description": "Requires current hiring permission in the enterprise. Return the valid link or replace an expired pending invitation. A cancelled invitation remains revoked. A keyed retry after replacement returns 409 invitation_changed.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -7854,6 +7869,12 @@
               "type": "string"
             },
             "description": "The server session CSRF token. The BFF checks the request Origin."
+          },
+          {
+            "$ref": "#/components/parameters/InvitationPeriodId"
+          },
+          {
+            "$ref": "#/components/parameters/InvitationRetryKey"
           }
         ],
         "responses": {
@@ -15781,6 +15802,27 @@
           "format": "uuid"
         },
         "description": "Expected open period from the original card. Never substitute a later period after rehire."
+      },
+      "InvitationPeriodId": {
+        "name": "periodId",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed."
+      },
+      "InvitationRetryKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 100
+        },
+        "description": "Required with periodId. Reuse the same key when retrying the same command. Legacy requests for cards without employment periods may omit it."
       }
     },
     "responses": {
