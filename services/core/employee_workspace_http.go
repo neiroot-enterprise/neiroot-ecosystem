@@ -220,6 +220,11 @@ func (h employeeWorkspaceHTTP) public(r chi.Router) {
 func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 	r.Get("/api/v2/me/employees", h.listEmployeeDirectory)
 	r.Route(employeeWorkspacePath, func(r chi.Router) {
+		for _, entry := range []struct{ path, kind string }{{"/departments/{objectId:[0-9a-f-]{36}}/permissions", "department"}, {"/positions/{objectId:[0-9a-f-]{36}}/permissions", "position"}} {
+			handler := h.action(200, false, false, policyAction(entry.kind))
+			r.Get(entry.path, handler)
+			r.Put(entry.path, handler)
+		}
 		r.Get("/employees/access", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var role settingsDomain.Role
 			var employee string

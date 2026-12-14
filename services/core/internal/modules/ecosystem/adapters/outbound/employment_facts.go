@@ -280,3 +280,21 @@ func (r WorkspaceEmployees) AssignmentPlacement(ctx context.Context, tenant, emp
 	}
 	return p, err
 }
+
+// PolicyAssignments identifies the assignments affected by editing this catalog entry.
+func (r WorkspaceEmployees) PolicyAssignments(ctx context.Context, tenant, kind, id string) (string, error) {
+	var exists bool
+	var assignments string
+	query := `SELECT EXISTS(SELECT FROM ecosystem.positions WHERE tenant_id=$1 AND id=$2 AND NOT archived),coalesce(string_agg(w.id::text,',' ORDER BY w.id),'') FROM ecosystem.work_assignments w WHERE w.tenant_id=$1 AND w.position_id=$2 AND w.state<>'ended'`
+	if kind == "department" {
+		if _, err := r.ActiveDepartmentPath(ctx, tenant, id); err != nil {
+			return "", err
+		}
+		query = `SELECT true,coalesce(string_agg(w.id::text,',' ORDER BY w.id),'') FROM ecosystem.work_assignments w WHERE w.tenant_id=$1 AND w.department_id=$2 AND w.state<>'ended'`
+	}
+	err := r.DB.Q(ctx).QueryRow(ctx, query, tenant, id).Scan(&exists, &assignments)
+	if err == nil && !exists {
+		return "", platform.Fail(404, "position_not_found", "Должность не найдена.")
+	}
+	return assignments, err
+}
