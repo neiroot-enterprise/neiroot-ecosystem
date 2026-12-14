@@ -34,7 +34,12 @@ func EnterpriseCatalogRoutes(r chi.Router, service app.EnterpriseCatalogService,
 	r.Patch(enterprise, personal("businesses", "update"))
 	r.Post(enterprise+"/archive", personal("businesses", "archive"))
 	r.Post(enterprise+"/restore", personal("businesses", "restore"))
-	r.Post(enterprise+"/positions/{positionId:[0-9a-f-]{36}}/archive", workspace("positions", "archive"))
+	const positions = enterprise + "/positions"
+	const position = positions + "/{positionId:[0-9a-f-]{36}}"
+	r.Post(positions, workspace("positions", "create"))
+	r.Patch(position, workspace("positions", "update"))
+	r.Post(position+"/archive", workspace("positions", "archive"))
+	r.Post(position+"/restore", workspace("positions", "restore"))
 	r.Get(departments, workspace("departments", "tree"))
 	r.Post(departments, workspace("departments", "create"))
 	r.Get(department, workspace("departments", "get"))

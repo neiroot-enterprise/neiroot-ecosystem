@@ -48,13 +48,13 @@ func (c departmentEditor) Authorize(ctx context.Context, tenant, subject string,
 	if err != nil {
 		return err
 	}
-	if c.command.Action == "archive" || c.command.Action == "restore" || c.command.Action == "restore-preview" {
+	if c.command.Kind == "positions" || c.command.Action == "archive" || c.command.Action == "restore" || c.command.Action == "restore-preview" {
 		role, employee, err := members.Membership(ctx, tenant, subject)
 		if err != nil {
 			return err
 		}
 		if role != domain.Admin || rights.Suspended {
-			return platform.Fail(403, "forbidden", "Архивом управляет владелец или администратор предприятия.")
+			return platform.Fail(403, "forbidden", "Действие доступно владельцу или администратору предприятия.")
 		}
 		// Pre-cutover memberships have no period history. Once a period exists,
 		// its active role is required as well as a non-revoked membership.

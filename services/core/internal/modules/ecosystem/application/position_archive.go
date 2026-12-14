@@ -1,6 +1,9 @@
 package application
 
-import "context"
+import (
+	"context"
+	"neiroot/services/core/internal/modules/ecosystem/domain"
+)
 
 type Position struct {
 	ID       string `json:"id"`
@@ -8,37 +11,54 @@ type Position struct {
 	Archived bool   `json:"archived"`
 }
 
-type PositionArchiveRepository interface {
-	ArchivedPositionResult(context.Context, string, string, string, string) (*Position, error)
-	SavePositionResult(context.Context, string, string, string, Position) error
+type PositionCatalogRepository interface {
+	ReadEmploymentCommand(context.Context, string, string, string, string, any) (bool, error)
+	SaveEmploymentCommand(context.Context, string, string, string, string, string, any) error
 	PositionForArchive(context.Context, string, string) (Position, bool, error)
 	MarkPositionArchived(context.Context, string, string) error
+	WritePosition(context.Context, string, string, string, string) (Position, error)
 }
 
-func (s *CatalogService) archivePosition(ctx context.Context, q CatalogCommand) (Position, error) {
-	var empty Position
+func (s *CatalogService) changePosition(ctx context.Context, q CatalogCommand) (Position, error) {
+	var p Position
 	if len(q.Key) < 16 || len(q.Key) > 100 {
-		return empty, catalogError(400, "idempotency_required", "Необходим ключ повторной отправки.")
+		return p, catalogError(400, "idempotency_required", "Необходим ключ повторной отправки.")
 	}
-	prior, err := s.Positions.ArchivedPositionResult(ctx, q.Tenant, q.Subject, q.Key, q.ID)
-	if err != nil {
-		return empty, err
-	}
-	if prior != nil {
-		return *prior, nil
-	}
-	p, occupied, err := s.Positions.PositionForArchive(ctx, q.Tenant, q.ID)
-	if err != nil {
-		return empty, err
-	}
-	if occupied {
-		return empty, catalogError(409, "position_in_use", "На должность есть действующее назначение. Сначала снимите или замените его.")
-	}
-	if !p.Archived {
-		if err = s.Positions.MarkPositionArchived(ctx, q.Tenant, q.ID); err != nil {
-			return empty, err
+	fingerprint := "position-" + q.Action + ":" + q.ID
+	var name string
+	if q.Action == "create" || q.Action == "update" {
+		if q.Input.Name == nil {
+			return p, catalogError(422, "invalid_name", "Укажите название должности.")
 		}
-		p.Archived = true
+		var err error
+		name, err = domain.Name(*q.Input.Name)
+		if err != nil {
+			return p, catalogError(422, "invalid_name", err.Error())
+		}
+		fingerprint += ":" + name
 	}
-	return p, s.Positions.SavePositionResult(ctx, q.Tenant, q.Subject, q.Key, p)
+	found, err := s.Positions.ReadEmploymentCommand(ctx, q.Tenant, q.Subject, q.Key, fingerprint, &p)
+	if err != nil || found {
+		return p, err
+	}
+	if q.Action == "archive" {
+		var occupied bool
+		p, occupied, err = s.Positions.PositionForArchive(ctx, q.Tenant, q.ID)
+		if err != nil {
+			return p, err
+		}
+		if occupied {
+			return p, catalogError(409, "position_in_use", "На должность есть действующее назначение. Сначала снимите или замените его.")
+		}
+		if !p.Archived {
+			err = s.Positions.MarkPositionArchived(ctx, q.Tenant, q.ID)
+			p.Archived = true
+		}
+	} else {
+		p, err = s.Positions.WritePosition(ctx, q.Tenant, q.ID, q.Action, name)
+	}
+	if err != nil {
+		return p, err
+	}
+	return p, s.Positions.SaveEmploymentCommand(ctx, q.Tenant, q.Subject, q.Key, "position_"+q.Action, fingerprint, p)
 }

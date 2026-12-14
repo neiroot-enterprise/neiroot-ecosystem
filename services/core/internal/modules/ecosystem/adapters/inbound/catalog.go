@@ -64,7 +64,7 @@ func catalogHandler(execute func(context.Context, app.CatalogCommand) (any, erro
 				q.Restore = &app.RestoreChoice{Mode: string(input.Mode), Version: int64(input.Version)}
 				q.Input.Name = input.Name
 			}
-			if action == "create" || action == "update" || action == "restore" || action == "move" {
+			if action == "create" || action == "update" || (action == "restore" && kind != "positions") || action == "move" {
 				if err := decodeCatalog(w, r, &q); err != nil {
 					platform.WriteError(w, r, err)
 					return

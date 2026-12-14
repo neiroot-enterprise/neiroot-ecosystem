@@ -31,13 +31,31 @@ func (r *Repository) MarkPositionArchived(ctx context.Context, tenant, id string
 	return err
 }
 
-func (r *Repository) ArchivedPositionResult(ctx context.Context, tenant, actor, key, id string) (*app.Position, error) {
+func (r *Repository) WritePosition(ctx context.Context, tenant, id, action, name string) (app.Position, error) {
 	var p app.Position
-	found, err := r.ReadEmploymentCommand(ctx, tenant, actor, key, "position-archive:"+id, &p)
-	if err != nil || !found {
-		return nil, err
+	if r.workspaceBusiness.Archived {
+		return p, platform.Fail(409, "archived", "Предприятие в архиве.")
 	}
-	return &p, nil
+	db := r.DB.Q(ctx)
+	var row pgx.Row
+	switch action {
+	case "create":
+		row = db.QueryRow(ctx, "INSERT INTO ecosystem.positions(tenant_id,id,name) VALUES($1,gen_random_uuid(),$2) RETURNING id,name,archived", tenant, name)
+	case "restore":
+		row = db.QueryRow(ctx, "UPDATE ecosystem.positions SET archived=false WHERE tenant_id=$1 AND id=$2 RETURNING id,name,archived", tenant, id)
+	case "update":
+		row = db.QueryRow(ctx, "UPDATE ecosystem.positions SET name=CASE WHEN archived THEN name ELSE $3 END WHERE tenant_id=$1 AND id=$2 RETURNING id,name,archived", tenant, id, name)
+	default:
+		return p, platform.Fail(400, "invalid_action", "Неизвестная операция с должностью.")
+	}
+	err := row.Scan(&p.ID, &p.Name, &p.Archived)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return p, platform.Fail(404, "position_not_found", "Должность не найдена.")
+	}
+	if err == nil && action == "update" && p.Archived {
+		return p, platform.Fail(409, "archived", "Должность в архиве.")
+	}
+	return p, err
 }
 
 func (r *Repository) ReadEmploymentCommand(ctx context.Context, tenant, actor, key, expected string, dest any) (bool, error) {
@@ -54,10 +72,6 @@ func (r *Repository) ReadEmploymentCommand(ctx context.Context, tenant, actor, k
 		return false, platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другого запроса.")
 	}
 	return true, json.Unmarshal(result, dest)
-}
-
-func (r *Repository) SavePositionResult(ctx context.Context, tenant, actor, key string, p app.Position) error {
-	return r.SaveEmploymentCommand(ctx, tenant, actor, key, "position_archive", "position-archive:"+p.ID, p)
 }
 
 func (r *Repository) SaveEmploymentCommand(ctx context.Context, tenant, actor, key, kind, fingerprint string, value any) error {

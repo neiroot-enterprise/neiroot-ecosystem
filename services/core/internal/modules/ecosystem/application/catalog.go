@@ -38,7 +38,7 @@ type DepartmentCatalogAccess interface {
 }
 
 type CatalogService struct {
-	Positions            PositionArchiveRepository
+	Positions            PositionCatalogRepository
 	Repo                 CatalogRepository
 	Tx                   Transactions
 	Access               CatalogAccess
@@ -59,7 +59,7 @@ type CatalogCommand struct {
 }
 
 func (q CatalogCommand) EditsWorkspaceCatalog() bool {
-	return (q.Kind == "positions" && q.Action == "archive") || q.Kind == "departments" && (q.Action == "create" || q.Action == "update" || q.Action == "move" || q.Action == "archive" || q.Action == "restore" || q.Action == "restore-preview")
+	return (q.Kind == "positions" && (q.Action == "create" || q.Action == "update" || q.Action == "archive" || q.Action == "restore")) || q.Kind == "departments" && (q.Action == "create" || q.Action == "update" || q.Action == "move" || q.Action == "archive" || q.Action == "restore" || q.Action == "restore-preview")
 }
 
 type CatalogList struct {
@@ -137,9 +137,9 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 				return err
 			}
 		}
-		if q.Kind == "positions" && q.Action == "archive" {
+		if q.Kind == "positions" {
 			var err error
-			result, err = s.archivePosition(ctx, q)
+			result, err = s.changePosition(ctx, q)
 			return err
 		}
 		c, err := s.Repo.CatalogLoad(ctx, q.Tenant)
