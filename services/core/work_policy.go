@@ -13,7 +13,25 @@ import (
 
 func policyAction(kind string) employeeAction {
 	return func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+		objectKind := kind
 		id := chi.URLParam(r, "objectId")
+		var preview *contracts.WorkPreviewInput
+		if r.Method == http.MethodPost {
+			preview = &contracts.WorkPreviewInput{}
+			if err := platform.Decode(w, r, preview); err != nil {
+				return nil, err
+			}
+			if preview.Permissions == nil || preview.EmployeeId != nil || preview.Placement != nil || (preview.DepartmentId == nil) == (preview.PositionId == nil) {
+				return nil, platform.Fail(422, "invalid_preview", "Выберите отдел или должность и укажите набор полномочий.")
+			}
+			if preview.DepartmentId != nil {
+				objectKind = "department"
+				id = preview.DepartmentId.String()
+			} else {
+				objectKind = "position"
+				id = preview.PositionId.String()
+			}
+		}
 		if _, err := uuid.Parse(id); err != nil {
 			return nil, platform.Fail(404, "object_not_found", "Объект не найден.")
 		}
@@ -24,7 +42,7 @@ func policyAction(kind string) employeeAction {
 				return nil, err
 			}
 		}
-		var result contracts.WorkPolicy
+		var result any
 		err := s.workspace.DB.Within(r.Context(), s.tenant, func(ctx context.Context) error {
 			if err := s.repo.CatalogLock(ctx, s.tenant, "", change != nil); err != nil {
 				return err
@@ -57,13 +75,17 @@ func policyAction(kind string) employeeAction {
 					}
 				}
 			}
-			if change != nil {
+			if change != nil || preview != nil {
 				if err := s.settings.CheckMutation(); err != nil {
 					return err
 				}
 			}
 			editor := settings.PolicyEditor{Store: s.members, Assignments: s.repo.PolicyAssignments, Commands: &s.repo.Repository}
-			result, err = editor.Execute(ctx, s.tenant, s.actor.Subject, kind, id, r.Header.Get("Idempotency-Key"), change)
+			if preview != nil {
+				result, err = editor.Preview(ctx, s.tenant, objectKind, id, *preview.Permissions)
+				return err
+			}
+			result, err = editor.Execute(ctx, s.tenant, s.actor.Subject, objectKind, id, r.Header.Get("Idempotency-Key"), change)
 			return err
 		})
 		return result, err

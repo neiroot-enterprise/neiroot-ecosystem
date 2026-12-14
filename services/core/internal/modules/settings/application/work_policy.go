@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"neiroot/internal/contracts"
 	"neiroot/internal/platform"
+	"strings"
 )
 
 type PolicyStore interface {
@@ -30,17 +32,43 @@ func policyVersion(p contracts.WorkPolicy, id, assignments string) int {
 	return int(binary.BigEndian.Uint64(sum[:8])>>12) + 1
 }
 
-func (e PolicyEditor) Execute(ctx context.Context, tenant, actor, kind, id, key string, change *contracts.WorkPermissionChange) (contracts.WorkPolicy, error) {
-	var result contracts.WorkPolicy
+func (e PolicyEditor) current(ctx context.Context, tenant, kind, id string) (contracts.WorkPolicy, string, error) {
 	assignments, err := e.Assignments(ctx, tenant, kind, id)
 	if err != nil {
-		return result, err
+		return contracts.WorkPolicy{}, "", err
 	}
 	current, err := e.Store.WorkPolicy(ctx, tenant, kind, id)
 	if err != nil {
-		return result, err
+		return contracts.WorkPolicy{}, "", err
 	}
 	current.Version = policyVersion(current, id, assignments)
+	return current, assignments, nil
+}
+
+func (e PolicyEditor) Preview(ctx context.Context, tenant, kind, id string, permissions []contracts.WorkPermission) (contracts.WorkPreview, error) {
+	var result contracts.WorkPreview
+	if err := validatePermissions(permissions); err != nil {
+		return result, err
+	}
+	current, assignments, err := e.current(ctx, tenant, kind, id)
+	if err != nil {
+		return result, err
+	}
+	count := 0
+	if assignments != "" {
+		count = strings.Count(assignments, ",") + 1
+	}
+	consequences := []string{fmt.Sprintf("Назначений, на которые распространяются эти настройки: %d.", count)}
+	warnings := []string{"После сохранения новые настройки будут действовать для всех сотрудников с соответствующим назначением."}
+	return contracts.WorkPreview{Version: current.Version, AllowedActions: []string{"save"}, Consequences: &consequences, Warnings: &warnings}, nil
+}
+
+func (e PolicyEditor) Execute(ctx context.Context, tenant, actor, kind, id, key string, change *contracts.WorkPermissionChange) (contracts.WorkPolicy, error) {
+	var result contracts.WorkPolicy
+	current, assignments, err := e.current(ctx, tenant, kind, id)
+	if err != nil {
+		return result, err
+	}
 	if change == nil {
 		return current, nil
 	}
@@ -50,12 +78,8 @@ func (e PolicyEditor) Execute(ctx context.Context, tenant, actor, kind, id, key 
 	if change.Permissions == nil || change.PreviewVersion < 1 {
 		return result, platform.Fail(422, "invalid_permissions", "Укажите полномочия и версию настроек.")
 	}
-	seen := map[contracts.WorkPermission]bool{}
-	for _, permission := range change.Permissions {
-		if !permission.Valid() || seen[permission] {
-			return result, platform.Fail(422, "invalid_permissions", "Некорректный набор полномочий.")
-		}
-		seen[permission] = true
+	if err := validatePermissions(change.Permissions); err != nil {
+		return result, err
 	}
 	data, _ := json.Marshal(change)
 	fingerprint := "work-policy:" + kind + ":" + id + ":" + string(data)
@@ -75,4 +99,15 @@ func (e PolicyEditor) Execute(ctx context.Context, tenant, actor, kind, id, key 
 	}
 	result.Version = policyVersion(result, id, assignments)
 	return result, e.Commands.SaveEmploymentCommand(ctx, tenant, actor, key, "work_policy", fingerprint, result)
+}
+
+func validatePermissions(permissions []contracts.WorkPermission) error {
+	seen := map[contracts.WorkPermission]bool{}
+	for _, permission := range permissions {
+		if !permission.Valid() || seen[permission] {
+			return platform.Fail(422, "invalid_permissions", "Некорректный набор полномочий.")
+		}
+		seen[permission] = true
+	}
+	return nil
 }
