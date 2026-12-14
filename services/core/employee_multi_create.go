@@ -21,6 +21,9 @@ func (h employeeWorkspaceHTTP) createWorkspaceEmployee(w http.ResponseWriter, r 
 	if err := platform.Decode(w, r, &input); err != nil {
 		return nil, err
 	}
+	if input.Mode == "invite" && len(input.AdditionalEnterpriseIDs) > 0 {
+		return nil, platform.Fail(422, "invalid_assignment_enterprises", "Для приглашения выберите одно предприятие.")
+	}
 	ctx, actor := r.Context(), source.actor.Subject
 	key := r.Header.Get("Idempotency-Key")
 	ids := make([]string, 0, len(input.AdditionalEnterpriseIDs))

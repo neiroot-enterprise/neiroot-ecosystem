@@ -1017,7 +1017,7 @@ type CreateEmployeeResult struct {
 
 // CreateEnterpriseEmployeeInput defines model for CreateEnterpriseEmployeeInput.
 type CreateEnterpriseEmployeeInput struct {
-	// AdditionalEnterpriseIds Additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role.
+	// AdditionalEnterpriseIds For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role.
 	AdditionalEnterpriseIds *[]openapi_types.UUID             `json:"additionalEnterpriseIds,omitempty"`
 	Email                   string                            `json:"email"`
 	FirstName               string                            `json:"firstName"`
