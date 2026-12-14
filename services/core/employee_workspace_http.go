@@ -326,7 +326,11 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			})
 		}))
 		r.Post(employeePath+"/invitation", h.action(201, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			return s.reissueEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"))
+			key := r.Header.Get("Idempotency-Key")
+			if len(key) < 16 || len(key) > 100 {
+				return nil, platform.Fail(400, "idempotency_required", "Необходим ключ повторной отправки.")
+			}
+			return s.reissueEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"), key)
 		}))
 		r.Delete(employeePath+"/invitation", h.action(204, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.withInvitationPeriod(r.Context(), r.URL.Query().Get("periodId"), func(ctx context.Context) (any, error) {

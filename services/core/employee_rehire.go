@@ -83,7 +83,7 @@ func (h employeeWorkspaceHTTP) rehireEmployee(w http.ResponseWriter, r *http.Req
 				}
 			}
 			if !connected {
-				link, err := s.reissueEmployeeInvitation(ctx, period.String())
+				link, err := s.reissueEmployeeInvitation(ctx, period.String(), "")
 				if err != nil {
 					return err
 				}

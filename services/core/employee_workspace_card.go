@@ -26,7 +26,7 @@ func (s employeeSession) readEmployee(ctx context.Context) (contracts.Employee, 
 	return item, err
 }
 
-func (s employeeSession) reissueEmployeeInvitation(ctx context.Context, expectedPeriod string) (contracts.InvitationLink, error) {
+func (s employeeSession) reissueEmployeeInvitation(ctx context.Context, expectedPeriod, key string) (contracts.InvitationLink, error) {
 	var result contracts.InvitationLink
 	err := s.workspace.DB.Within(ctx, s.tenant, func(ctx context.Context) error {
 		if _, err := s.authorizeHire(ctx, s.actor.Subject, false); err != nil {
@@ -46,6 +46,26 @@ func (s employeeSession) reissueEmployeeInvitation(ctx context.Context, expected
 		if awaitsSource {
 			return platform.Fail(409, "source_invitation_required", "Сотрудник подключится по приглашению из исходной карточки.")
 		}
+		fingerprint := "issue-invitation:" + s.employee + ":" + period
+		if key != "" {
+			var saved string
+			found, err := s.repo.ReadEmploymentCommand(ctx, s.tenant, s.actor.Subject, key, fingerprint, &saved)
+			if err != nil {
+				return err
+			}
+			if found {
+				link, err := s.replacementURL(ctx, s.tenant, s.employee, saved)
+				if err != nil {
+					return err
+				}
+				inv, err := s.members.CurrentInvitation(ctx, s.tenant, s.employee)
+				if err != nil {
+					return err
+				}
+				result = contracts.InvitationLink{InvitationURL: link, ExpiresAt: &inv.ExpiresAt}
+				return nil
+			}
+		}
 		if _, err = s.settings.Issue(ctx, s.tenant, s.employee); err != nil {
 			return err
 		}
@@ -62,6 +82,10 @@ func (s employeeSession) reissueEmployeeInvitation(ctx context.Context, expected
 			}
 		}
 		result = contracts.InvitationLink{InvitationURL: platform.EmployeeInvitationURL(s.settings.PublicURL, true, s.tenant, inv.Token), ExpiresAt: &inv.ExpiresAt}
+		if key != "" {
+			return s.repo.SaveEmploymentCommand(ctx, s.tenant, s.actor.Subject, key, "issue_invitation", fingerprint, inv.ID)
+		}
+
 		return nil
 	})
 	return result, err
