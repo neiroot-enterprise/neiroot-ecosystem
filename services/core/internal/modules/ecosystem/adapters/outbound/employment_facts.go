@@ -298,3 +298,37 @@ func (r WorkspaceEmployees) PolicyAssignments(ctx context.Context, tenant, kind,
 	}
 	return assignments, err
 }
+
+func (r WorkspaceEmployees) RehirePeriod(ctx context.Context, tenant, employee, previous, period string) (bool, error) {
+	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT id::text,is_open FROM ecosystem.employment_periods WHERE tenant_id=$1 AND employee_id=$2 ORDER BY started_at DESC,id DESC LIMIT 2`, tenant, employee)
+	if err != nil {
+		return false, err
+	}
+	type state struct {
+		ID   string
+		Open bool
+	}
+	periods, err := pgx.CollectRows(rows, pgx.RowToStructByPos[state])
+	if err != nil {
+		return false, err
+	}
+	if len(periods) == 2 && periods[0].Open && periods[0].ID == period && periods[1].ID == previous {
+		return true, nil
+	}
+	if len(periods) == 0 || periods[0].Open || periods[0].ID != previous {
+		return false, platform.Fail(409, "period_changed", "Период работы сотрудника изменился.")
+	}
+	_, err = r.DB.Q(ctx).Exec(ctx, "INSERT INTO ecosystem.employment_periods(tenant_id,id,employee_id) VALUES($1,$2,$3)", tenant, period, employee)
+	return false, err
+}
+
+func (r WorkspaceEmployees) AddRehireDepartment(ctx context.Context, tenant, period, department string) error {
+	if _, err := r.ActiveDepartmentPath(ctx, tenant, department); err != nil {
+		return err
+	}
+	_, err := r.DB.Q(ctx).Exec(ctx, "INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,department_id,state) VALUES($1,gen_random_uuid(),$2,$3,'active')", tenant, period, department)
+	if storage.Conflict(err) {
+		return platform.Fail(409, "duplicate_assignment", "Такое назначение уже действует.")
+	}
+	return err
+}

@@ -23,7 +23,7 @@
         <mxCell id="core-symbol" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;strokeColor=#48627C;strokeWidth=1.5;fontColor=#171B1E;fillColor=#B5C6D8;spacing=7;shape=component;jettyWidth=5;jettyHeight=3;" vertex="1" parent="core">
           <mxGeometry as="geometry" x="1332" y="9" width="20" height="16" />
         </mxCell>
-        <mxCell id="http" value="&lt;b&gt;Входной HTTP-адаптер · employeeWorkspaceHTTP&lt;/b&gt;&lt;br&gt;Bearer для защищённых запросов, разбор DTO и перевод ошибок в HTTP-ответы&lt;br&gt;Рабочий контекст по ID предприятия" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;strokeColor=#48627C;strokeWidth=1.5;fontColor=#171B1E;fillColor=#B5C6D8;spacing=7;" vertex="1" parent="core">
+        <mxCell id="http" value="&lt;b&gt;Входной HTTP-адаптер · employeeWorkspaceHTTP&lt;/b&gt;&lt;br&gt;Bearer для защищённых запросов, разбор DTO и перевод ошибок в HTTP-ответы&lt;br&gt;Повторный приём в прежней карточке · POST /rehire" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;strokeColor=#48627C;strokeWidth=1.5;fontColor=#171B1E;fillColor=#B5C6D8;spacing=7;" vertex="1" parent="core">
           <mxGeometry as="geometry" x="429" y="46" width="508" height="85" />
         </mxCell>
         <mxCell id="resolver" value="&lt;b&gt;EmployeeWorkspaces.Open&lt;/b&gt;&lt;br&gt;Выбирает рабочую базу по реестру" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;strokeColor=#48627C;strokeWidth=1.5;fontColor=#171B1E;fillColor=#B5C6D8;spacing=7;" vertex="1" parent="core">
@@ -74,7 +74,7 @@
         <mxCell id="settings-tx" value="«interface»&lt;br&gt;&lt;b&gt;Transactions&lt;/b&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;strokeColor=#48627C;strokeWidth=1.5;fontColor=#171B1E;fillColor=#B5C6D8;spacing=7;" vertex="1" parent="settings-app">
           <mxGeometry as="geometry" x="27" y="249" width="220" height="50" />
         </mxCell>
-        <mxCell id="eco-repo" value="&lt;b&gt;WorkspaceEmployees&lt;/b&gt;&lt;br&gt;Адаптер карточек и назначений" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;strokeColor=#48627C;strokeWidth=1.5;fontColor=#171B1E;fillColor=#B5C6D8;spacing=7;" vertex="1" parent="ecosystem">
+        <mxCell id="eco-repo" value="&lt;b&gt;WorkspaceEmployees&lt;/b&gt;&lt;br&gt;Карточки, периоды и назначения" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;strokeColor=#48627C;strokeWidth=1.5;fontColor=#171B1E;fillColor=#B5C6D8;spacing=7;" vertex="1" parent="ecosystem">
           <mxGeometry as="geometry" x="42" y="387" width="329" height="56" />
         </mxCell>
         <mxCell id="settings-repo" value="&lt;b&gt;WorkspaceRepository&lt;/b&gt;&lt;br&gt;Роли, приглашения и Outbox" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;strokeColor=#48627C;strokeWidth=1.5;fontColor=#171B1E;fillColor=#B5C6D8;spacing=7;" vertex="1" parent="settings">
@@ -89,13 +89,13 @@
         <mxCell id="keycloak" value="&lt;b&gt;Keycloak&lt;/b&gt;&lt;br&gt;Учётные записи" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;strokeColor=#48627C;strokeWidth=1.5;fontColor=#171B1E;fillColor=#B5C6D8;spacing=7;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="95" y="1046" width="281" height="67" />
         </mxCell>
-        <mxCell id="workspace-db" value="&lt;b&gt;PostgreSQL · рабочая база предприятия&lt;/b&gt;&lt;br&gt;ecosystem · карточки и назначения&lt;br&gt;settings · роли, приглашения и Outbox" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;strokeColor=#48627C;strokeWidth=1.5;fontColor=#171B1E;fillColor=#B5C6D8;spacing=7;shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=14;" vertex="1" parent="1">
+        <mxCell id="workspace-db" value="&lt;b&gt;PostgreSQL · рабочая база предприятия&lt;/b&gt;&lt;br&gt;ecosystem · карточки, периоды и назначения&lt;br&gt;settings · роли, приглашения и Outbox" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;strokeColor=#48627C;strokeWidth=1.5;fontColor=#171B1E;fillColor=#B5C6D8;spacing=7;shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=14;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="434" y="1032" width="578" height="99" />
         </mxCell>
         <mxCell id="registry-db" value="&lt;b&gt;PostgreSQL · общая база Core&lt;/b&gt;&lt;br&gt;Каталог размещения предприятий" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;strokeColor=#48627C;strokeWidth=1.5;fontColor=#171B1E;fillColor=#B5C6D8;spacing=7;shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=14;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="1086" y="1044" width="320" height="76" />
         </mxCell>
-        <mxCell id="legend" value="Сплошная стрелка — вызов. Пунктир с полым треугольником — реализация порта. Публикация участия из Outbox раскрыта на схеме хранения сотрудников." style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=15;" vertex="1" parent="1">
+        <mxCell id="legend" value="Сплошная стрелка — вызов. Пунктир с полым треугольником — реализация порта. Повторный приём в одной транзакции открывает период с ролью «Пользователь». Для неподключённого аккаунта приглашение привязывается к новому периоду." style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=15;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="42" y="1140" width="1366" height="30" />
         </mxCell>
         <mxCell id="web-http" source="web" target="http" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=17;edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;strokeWidth=1.6;strokeColor=#6D89A5;fontColor=#C9D7E5;labelBackgroundColor=#182331;fontSize=14;exitX=0.5;exitY=1;exitPerimeter=1;entryX=0.5;entryY=0;entryPerimeter=1;" edge="1" parent="1" value="">

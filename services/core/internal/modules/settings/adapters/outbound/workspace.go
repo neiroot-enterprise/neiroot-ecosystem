@@ -207,3 +207,11 @@ func (r WorkspaceRepository) BindInvitationPeriod(ctx context.Context, tenant, i
 	_, err := r.DB.Q(ctx).Exec(ctx, "UPDATE settings.invitations SET period_id=$3 WHERE tenant_id=$1 AND id=$2", tenant, invitation, period)
 	return err
 }
+
+func (r WorkspaceRepository) RestoreUserMembership(ctx context.Context, tenant, employee string, connected bool) error {
+	_, err := r.DB.Q(ctx).Exec(ctx, "UPDATE settings.memberships SET role='user',access_revoked=false WHERE tenant_id=$1 AND employee_id=$2", tenant, employee)
+	if err == nil && connected {
+		return r.enqueueParticipation(ctx, tenant, employee)
+	}
+	return err
+}
