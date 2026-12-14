@@ -11,6 +11,11 @@ const (
 func (r Role) CanManage() bool  { return r == Owner || r == Admin }
 func (r Role) Assignable() bool { return r == Admin || r == User }
 
+// CanEndWorkByTransfer protects the recipient of a workforce transfer.
+func (r Role) CanEndWorkByTransfer(recipientAdmin bool) bool {
+	return r == Owner || (r == Admin && !recipientAdmin)
+}
+
 type Tenant struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`

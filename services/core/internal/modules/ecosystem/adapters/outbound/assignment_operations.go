@@ -3,22 +3,26 @@ package outbound
 import (
 	"context"
 	"errors"
+	"neiroot/internal/platform"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 	app "neiroot/services/core/internal/modules/ecosystem/application"
 )
 
 type AssignmentOperation struct {
-	Transfer        app.Transfer
-	Actor, Employee string
-	State           app.TransferState
+	Transfer           app.Transfer
+	Actor, Employee    string
+	TargetPeriod       string
+	TargetPeriodClosed bool
+	State              app.TransferState
 }
 
 func (r WorkspaceEmployees) AssignmentOperation(ctx context.Context, tenant, id string) (AssignmentOperation, bool, error) {
 	var op AssignmentOperation
-	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT actor,request,coalesce(target_employee_id::text,''),state
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT actor,request,coalesce(target_employee_id::text,''),state,coalesce(target_period_id::text,''),target_period_closed
 		FROM ecosystem.assignment_operations WHERE tenant_id=$1 AND operation_id=$2`, tenant, id).
-		Scan(&op.Actor, &op.Transfer, &op.Employee, &op.State)
+		Scan(&op.Actor, &op.Transfer, &op.Employee, &op.State, &op.TargetPeriod, &op.TargetPeriodClosed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return op, false, nil
 	}
@@ -27,22 +31,22 @@ func (r WorkspaceEmployees) AssignmentOperation(ctx context.Context, tenant, id 
 
 func (r WorkspaceEmployees) SaveAssignmentOperation(ctx context.Context, tenant string, op AssignmentOperation) error {
 	_, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.assignment_operations
-		(tenant_id,operation_id,actor,request,target_employee_id,state)
-		VALUES($1,$2,$3,$4,nullif($5,'')::uuid,$6)
-		ON CONFLICT (tenant_id,operation_id) DO UPDATE SET state=excluded.state,updated_at=now()`,
-		tenant, op.Transfer.ID, op.Actor, op.Transfer, op.Employee, op.State)
+		(tenant_id,operation_id,actor,request,target_employee_id,state,target_period_id,target_period_closed)
+		VALUES($1,$2,$3,$4,nullif($5,'')::uuid,$6,nullif($7,'')::uuid,$8)
+		ON CONFLICT (tenant_id,operation_id) DO UPDATE SET state=excluded.state,target_period_id=coalesce(assignment_operations.target_period_id,excluded.target_period_id),target_period_closed=excluded.target_period_closed,updated_at=now()`,
+		tenant, op.Transfer.ID, op.Actor, op.Transfer, op.Employee, op.State, op.TargetPeriod, op.TargetPeriodClosed)
 	return err
 }
 
 func (r WorkspaceEmployees) PendingAssignmentOperations(ctx context.Context, tenant string) ([]AssignmentOperation, error) {
 	rows, err := r.DB.Q(ctx).Query(ctx, `WITH next AS (
 		SELECT operation_id FROM ecosystem.assignment_operations
-		WHERE tenant_id=$1 AND target_employee_id IS NOT NULL AND state<>'completed'
+		WHERE tenant_id=$1 AND target_employee_id IS NOT NULL AND state NOT IN ('completed','stopped')
 		ORDER BY updated_at,operation_id LIMIT 20 FOR UPDATE SKIP LOCKED
 	)
 	UPDATE ecosystem.assignment_operations a SET updated_at=now()
 	FROM next WHERE a.tenant_id=$1 AND a.operation_id=next.operation_id
-	RETURNING a.actor,a.request`, tenant)
+	RETURNING a.actor,a.request,a.state`, tenant)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +54,7 @@ func (r WorkspaceEmployees) PendingAssignmentOperations(ctx context.Context, ten
 	var out []AssignmentOperation
 	for rows.Next() {
 		var op AssignmentOperation
-		if err := rows.Scan(&op.Actor, &op.Transfer); err != nil {
+		if err := rows.Scan(&op.Actor, &op.Transfer, &op.State); err != nil {
 			return nil, err
 		}
 		out = append(out, op)
@@ -116,4 +120,37 @@ func (r WorkspaceEmployees) PendingEmployeeByEmail(ctx context.Context, tenant, 
 		return "", nil
 	}
 	return employee, err
+}
+
+func (r WorkspaceEmployees) TransferHistory(ctx context.Context, tenant string, t app.Transfer) (string, int, string, error) {
+	var period, state string
+	var version int
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT o.period_id::text,o.version,o.state FROM ecosystem.employment_operations o JOIN ecosystem.employment_periods p ON p.tenant_id=o.tenant_id AND p.id=o.period_id WHERE o.tenant_id=$1 AND o.id=$2 AND o.kind='transfer' AND p.employee_id=$3 AND o.peer_enterprise_id=$4`, tenant, t.ID, t.SourceEmployee, t.TargetEnterprise).Scan(&period, &version, &state)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = platform.Fail(409, "source_period_unknown", "Исходный период перевода требует сверки.")
+	}
+	return period, version, state, err
+}
+
+func continueFingerprint(id string, c app.ContinueTransfer) string {
+	return "continue:" + id + ":" + strconv.Itoa(c.Version)
+}
+
+func (r WorkspaceEmployees) HasContinueCommand(ctx context.Context, tenant, id string, c app.ContinueTransfer) (bool, error) {
+	var fp string
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT fingerprint FROM ecosystem.employment_commands WHERE tenant_id=$1 AND actor=$2 AND request_key=$3`, tenant, c.Executor, c.Key).Scan(&fp)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if fp != continueFingerprint(id, c) {
+		return false, platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другой команды.")
+	}
+	return true, nil
+}
+func (r WorkspaceEmployees) SaveContinueCommand(ctx context.Context, tenant, id string, c app.ContinueTransfer) error {
+	_, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.employment_commands(tenant_id,actor,request_key,fingerprint,operation_id) VALUES($1,$2,$3,$4,$5)`, tenant, c.Executor, c.Key, continueFingerprint(id, c), id)
+	return err
 }

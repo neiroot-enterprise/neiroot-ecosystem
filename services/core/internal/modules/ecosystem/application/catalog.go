@@ -26,10 +26,22 @@ type CatalogAccess interface {
 	Authorize(context.Context, string, string, bool) error
 }
 
+type RestoreChoice struct {
+	Mode    string
+	Version int64
+}
+
+type DepartmentCatalogAccess interface {
+	ApplyRestore(context.Context, string, string, string, RestoreChoice) error
+	CatalogAccess
+	RestorePreview(context.Context, string, string, string) (DepartmentRestorePreview, error)
+}
+
 type CatalogService struct {
-	Repo   CatalogRepository
-	Tx     Transactions
-	Access CatalogAccess
+	Repo                 CatalogRepository
+	Tx                   Transactions
+	Access               CatalogAccess
+	DepartmentEditAccess DepartmentCatalogAccess
 }
 type CatalogInput struct {
 	Name     *string `json:"name,omitempty"`
@@ -38,11 +50,17 @@ type CatalogInput struct {
 	BeforeID *string `json:"beforeId"`
 }
 type CatalogCommand struct {
+	Restore                                                                                        *RestoreChoice
 	Action, Kind, Tenant, Subject, ID, BusinessID, EmployeeID, OrganizationID, Key, Search, Status string
 	Limit, Offset                                                                                  int
 	Input                                                                                          CatalogInput
 	Assignments                                                                                    AssignmentChanges
 }
+
+func (q CatalogCommand) EditsDepartment() bool {
+	return q.Kind == "departments" && (q.Action == "create" || q.Action == "update" || q.Action == "move" || q.Action == "archive" || q.Action == "restore" || q.Action == "restore-preview")
+}
+
 type CatalogList struct {
 	Items  []domain.CatalogItem `json:"items"`
 	Total  int                  `json:"total"`
@@ -96,8 +114,11 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 	var result any
 	write := q.Action != "list" && q.Action != "get" && q.Action != "tree" && q.Action != "assignments" && q.Action != "employeeAssignments" && q.Action != "organizations" && q.Action != "businesses"
 	err := s.Tx.Within(ctx, q.Tenant, func(ctx context.Context) error {
-		if err := s.Access.Authorize(ctx, q.Tenant, q.Subject, write); err != nil {
-			return err
+		departmentEdit := q.EditsDepartment() && s.DepartmentEditAccess != nil
+		if !departmentEdit {
+			if err := s.Access.Authorize(ctx, q.Tenant, q.Subject, write); err != nil {
+				return err
+			}
 		}
 		if q.Status != "" && q.Status != "active" && q.Status != "archived" && q.Status != "all" {
 			return catalogError(422, "invalid_status", "Неизвестный режим списка.")
@@ -107,7 +128,11 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 		}
 		// A queued mutation must observe permission changes made while it waited.
 		if write {
-			if err := s.Access.Authorize(ctx, q.Tenant, q.Subject, true); err != nil {
+			access := s.Access
+			if departmentEdit {
+				access = s.DepartmentEditAccess
+			}
+			if err := access.Authorize(ctx, q.Tenant, q.Subject, true); err != nil {
 				return err
 			}
 		}
@@ -350,11 +375,25 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 			}
 			result = e
 			return nil
-		case "update", "archive", "restore", "move":
-			if q.Action != "restore" && e.EffectiveArchived {
+		case "update", "archive", "restore", "restore-preview", "move":
+			if q.Kind == "departments" && (q.Action == "update" || q.Action == "move") {
+				if _, err = requireBusiness(q.BusinessID, true); err != nil {
+					return err
+				}
+			}
+			if q.Action != "restore" && q.Action != "restore-preview" && e.EffectiveArchived {
 				return catalogError(409, "archived", "Архивные объекты доступны только для просмотра.")
 			}
-			if q.Action == "restore" {
+			if q.Action == "restore" || q.Action == "restore-preview" {
+				if q.Restore != nil {
+					if !departmentEdit {
+						return catalogError(503, "catalog_unavailable", "Подтверждение недоступно.")
+					}
+					replayed, err := s.rememberRestore(ctx, q)
+					if err != nil || replayed {
+						return err
+					}
+				}
 				if !e.Archived {
 					return catalogError(409, "not_archived", "Объект не находится в архиве либо скрыт архивным родителем.")
 				}
@@ -366,6 +405,18 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 						if _, err = requireDepartment(*e.ParentID, true); err != nil {
 							return err
 						}
+					}
+				}
+				if q.Action == "restore-preview" {
+					if !departmentEdit {
+						return catalogError(503, "catalog_unavailable", "Предварительный просмотр восстановления недоступен.")
+					}
+					result, err = s.DepartmentEditAccess.RestorePreview(ctx, q.Tenant, q.Subject, q.ID)
+					return err
+				}
+				if q.Restore != nil {
+					if err := s.DepartmentEditAccess.ApplyRestore(ctx, q.Tenant, q.Subject, q.ID, *q.Restore); err != nil {
+						return err
 					}
 				}
 				e.Archived = false
@@ -450,4 +501,33 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 		return catalogError(422, "invalid_action", "Неизвестное действие.")
 	})
 	return result, err
+}
+
+// Called under the catalog lock. A later failure rolls the key back with the changes.
+func (s *CatalogService) rememberRestore(ctx context.Context, q CatalogCommand) (bool, error) {
+	if q.Restore.Version < 1 || (q.Restore.Mode != "resume" && q.Restore.Mode != "clear") {
+		return false, catalogError(422, "invalid_restore", "Выберите режим восстановления и обновите предварительный просмотр.")
+	}
+	if len(q.Key) < 16 || len(q.Key) > 100 {
+		return false, catalogError(400, "idempotency_required", "Необходим ключ повторной отправки.")
+	}
+	raw, _ := json.Marshal(struct {
+		Department string
+		Choice     RestoreChoice
+		Name       *string
+	}{q.ID, *q.Restore, q.Input.Name})
+	sum := sha256.Sum256(raw)
+	fingerprint := hex.EncodeToString(sum[:])
+	kind := "restore/" + q.Subject
+	prior, old, err := s.Repo.CatalogRequest(ctx, q.Tenant, kind, q.Key)
+	if err != nil {
+		return false, err
+	}
+	if prior != "" {
+		if old != fingerprint {
+			return false, catalogError(409, "idempotency_conflict", "Ключ уже использован для другого запроса.")
+		}
+		return true, nil
+	}
+	return false, s.Repo.CatalogRemember(ctx, q.Tenant, kind, q.Key, q.ID, fingerprint)
 }

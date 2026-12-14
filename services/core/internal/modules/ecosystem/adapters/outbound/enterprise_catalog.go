@@ -19,10 +19,11 @@ import (
 )
 
 type EnterpriseCatalogs struct {
-	Registry *storage.DB
-	Node     string
-	mu       sync.Mutex
-	known    map[workspaceOwner]workspaceRoute
+	DepartmentEditor func(*storage.DB, string, app.CatalogCommand) app.DepartmentCatalogAccess
+	Registry         *storage.DB
+	Node             string
+	mu               sync.Mutex
+	known            map[workspaceOwner]workspaceRoute
 }
 
 type workspaceOwner struct {
@@ -39,15 +40,16 @@ const (
 	registryReadTimeout = time.Second
 )
 
-func (s *EnterpriseCatalogs) WithinWorkspace(ctx context.Context, issuer, subject, enterpriseID string, allowRegistryFallback bool, use func(app.CatalogService) error) error {
-	owner := workspaceOwner{issuer: issuer, subject: subject, enterpriseID: enterpriseID}
+func (s *EnterpriseCatalogs) WithinWorkspace(ctx context.Context, issuer string, command app.CatalogCommand, allowRegistryFallback bool, use func(app.CatalogService) error) error {
+	owner := workspaceOwner{issuer: issuer, subject: command.Subject, enterpriseID: command.BusinessID}
+	delegated := command.EditsDepartment() && s.DepartmentEditor != nil
 	route, known := s.knownRoute(owner)
 	lookupCtx := ctx
 	cancel := func() {}
 	if allowRegistryFallback && known {
 		lookupCtx, cancel = context.WithTimeout(ctx, registryReadTimeout)
 	}
-	tx, current, err := s.lookupWorkspace(lookupCtx, owner)
+	tx, current, err := s.lookupWorkspace(lookupCtx, owner, delegated)
 	cancel()
 	if err != nil {
 		if !registryUnavailable(err) {
@@ -58,7 +60,7 @@ func (s *EnterpriseCatalogs) WithinWorkspace(ctx context.Context, issuer, subjec
 		}
 		if allowRegistryFallback && ctx.Err() == nil {
 			if route, ok := s.knownRoute(owner); ok {
-				return s.openWorkspace(ctx, owner, route, true, use)
+				return s.openWorkspace(ctx, owner, route, true, nil, use)
 			}
 		}
 		return err
@@ -68,7 +70,11 @@ func (s *EnterpriseCatalogs) WithinWorkspace(ctx context.Context, issuer, subjec
 	if known && route.database != current.database {
 		s.forgetRoute(owner)
 	}
-	if err := s.openWorkspace(ctx, owner, current, false, use); err != nil {
+	var editor func(*storage.DB) app.DepartmentCatalogAccess
+	if delegated {
+		editor = func(db *storage.DB) app.DepartmentCatalogAccess { return s.DepartmentEditor(db, issuer, command) }
+	}
+	if err := s.openWorkspace(ctx, owner, current, false, editor, use); err != nil {
 		if errors.Is(err, app.ErrWorkspaceNotFound) {
 			s.forgetRoute(owner)
 		}
@@ -81,7 +87,7 @@ func (s *EnterpriseCatalogs) WithinWorkspace(ctx context.Context, issuer, subjec
 	return tx.Commit(ctx)
 }
 
-func (s *EnterpriseCatalogs) lookupWorkspace(ctx context.Context, owner workspaceOwner) (pgx.Tx, workspaceRoute, error) {
+func (s *EnterpriseCatalogs) lookupWorkspace(ctx context.Context, owner workspaceOwner, delegated bool) (pgx.Tx, workspaceRoute, error) {
 	var route workspaceRoute
 	tx, err := s.Registry.Pool.Begin(ctx)
 	if err != nil {
@@ -96,8 +102,14 @@ func (s *EnterpriseCatalogs) lookupWorkspace(ctx context.Context, owner workspac
 	var node string
 	var version int64
 	// Keep the business state stable while the workspace operation uses it.
+	if delegated {
+		if _, err = tx.Exec(ctx, "SELECT set_config('app.tenant_id',$1,true)", personalID); err != nil {
+			tx.Rollback(ctx)
+			return nil, route, err
+		}
+	}
 	err = tx.QueryRow(ctx, `SELECT name, archived, created_at, database_name, node_id, schema_version
-		FROM ecosystem.enterprise_registry WHERE ecosystem_id=$1 AND id=$2 AND schema_version IS NOT NULL FOR SHARE`, personalID, owner.enterpriseID).
+		FROM ecosystem.enterprise_registry WHERE (ecosystem_id=$1 OR ($3 AND EXISTS (SELECT 1 FROM ecosystem.enterprise_participations p WHERE p.ecosystem_id=$1 AND p.enterprise_id=$2))) AND id=$2 AND schema_version IS NOT NULL FOR SHARE`, personalID, owner.enterpriseID, delegated).
 		Scan(&route.business.Name, &route.business.Archived, &route.business.CreatedAt, &route.database, &node, &version)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -112,7 +124,7 @@ func (s *EnterpriseCatalogs) lookupWorkspace(ctx context.Context, owner workspac
 	return tx, route, nil
 }
 
-func (s *EnterpriseCatalogs) openWorkspace(ctx context.Context, owner workspaceOwner, route workspaceRoute, readOnly bool, use func(app.CatalogService) error) error {
+func (s *EnterpriseCatalogs) openWorkspace(ctx context.Context, owner workspaceOwner, route workspaceRoute, readOnly bool, editor func(*storage.DB) app.DepartmentCatalogAccess, use func(app.CatalogService) error) error {
 	// The catalog uses the same restricted runtime credentials as the registry on this node.
 	config := s.Registry.Pool.Config()
 	config.ConnConfig.Database = route.database
@@ -122,7 +134,7 @@ func (s *EnterpriseCatalogs) openWorkspace(ctx context.Context, owner workspaceO
 	}
 	defer pool.Close()
 	db := &storage.DB{Pool: pool}
-	return use(app.CatalogService{
+	catalog := app.CatalogService{
 		Repo: &Repository{DB: db, workspaceBusiness: &route.business}, Tx: db,
 		Access: catalogAccess(func(ctx context.Context, tenant, subject string, write bool) error {
 			if readOnly && write {
@@ -135,7 +147,11 @@ func (s *EnterpriseCatalogs) openWorkspace(ctx context.Context, owner workspaceO
 			}
 			return err
 		}),
-	})
+	}
+	if editor != nil {
+		catalog.DepartmentEditAccess = editor(db)
+	}
+	return use(catalog)
 }
 
 func (s *EnterpriseCatalogs) knownRoute(owner workspaceOwner) (workspaceRoute, bool) {

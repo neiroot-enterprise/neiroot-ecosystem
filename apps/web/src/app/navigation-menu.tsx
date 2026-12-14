@@ -201,6 +201,7 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
         }
       };
       cancelPointer.current = holdDrag(event, row, {
+        returnOutline: row.querySelector<HTMLElement>(".navigation-entry") ?? row,
         immediate: event.currentTarget.hasAttribute("data-move-id"),
         start() {
           if (!begin(list, id, name, false)) return null;

@@ -1306,8 +1306,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
-        post: operations["restoreDepartmentV2"];
+        post: operations["workPostEnterprisesEnterpriseidDepartmentsDepartmentidRestore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1379,6 +1378,22 @@ export interface paths {
         post?: never;
         /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
         delete: operations["unlinkOrganizationEnterpriseV2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/departments/{departmentId}/restore-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workPostEnterprisesEnterpriseidDepartmentsDepartmentidRestorePreview"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2062,6 +2077,7 @@ export interface components {
             /** @enum {string} */
             mode: "resume" | "clear";
             version: number;
+            name?: string;
         };
         /** @description Omit the dates object when history is hidden. Null means unknown or still open according to the explicit state. */
         WorkDates: {
@@ -8752,38 +8768,40 @@ export interface operations {
             503: components["responses"]["CatalogOperationError"];
         };
     };
-    restoreDepartmentV2: {
+    workPostEnterprisesEnterpriseidDepartmentsDepartmentidRestore: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["WorkHeaderIdempotencyKey"];
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
             path: {
-                enterpriseId: string;
-                departmentId: string;
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                departmentId: components["parameters"]["WorkPathdepartmentId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RestoreCatalogInput"];
+                "application/json": components["schemas"]["WorkDepartmentRestore"];
             };
         };
         responses: {
-            /** @description Successful response */
-            200: {
+            /** @description Confirmed result */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["CatalogItem"];
-                };
+                content?: never;
             };
-            400: components["responses"]["CatalogOperationError"];
-            401: components["responses"]["CatalogOperationError"];
-            403: components["responses"]["CatalogOperationError"];
-            404: components["responses"]["CatalogOperationError"];
-            409: components["responses"]["CatalogOperationError"];
-            422: components["responses"]["CatalogOperationError"];
-            503: components["responses"]["CatalogOperationError"];
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
         };
     };
     listEnterpriseOrganizationsV2: {
@@ -8964,6 +8982,39 @@ export interface operations {
             409: components["responses"]["CatalogOperationError"];
             422: components["responses"]["CatalogOperationError"];
             503: components["responses"]["CatalogOperationError"];
+        };
+    };
+    workPostEnterprisesEnterpriseidDepartmentsDepartmentidRestorePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                departmentId: components["parameters"]["WorkPathdepartmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPreview"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
         };
     };
 }

@@ -52,7 +52,7 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 	repo := ecosystemPG.WorkspaceEmployees{Repository: ecosystemPG.Repository{DB: workspace.DB}}
 	members := settingsPG.WorkspaceRepository{
 		Repository: settingsPG.Repository{DB: workspace.DB, InvitationCipher: h.cipher},
-		Issuer:     h.issuer, Name: workspace.Name, IsOwner: repo.Owns,
+		Issuer:     h.issuer, Name: workspace.Name, OpenPeriod: repo.OpenPeriod, IsOwner: repo.Owns,
 	}
 	settings := &settingsApp.Service{Repo: &members, Tx: workspace.DB, PublicURL: h.publicURL, Workspace: true,
 		Registrations: &members, Profiles: &repo, Identity: h.identity,
@@ -82,9 +82,11 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 		},
 	}
 	settings.Employees = employees
-	return employeeSession{workspace: workspace, settings: settings, members: members, repo: repo, employees: employees,
+	s := employeeSession{workspace: workspace, settings: settings, members: members, repo: repo, employees: employees,
 		assignments: ecosystemApp.WorkspaceAssignments{Repo: &repo, Tx: workspace.DB, Employees: employees, RevokeAccess: members.RevokeAssignmentAccess},
-		actor:       identity.Current(ctx), tenant: tenant}, nil
+		actor:       identity.Current(ctx), tenant: tenant}
+	s.assignments.AuthorizeUpdate = s.authorizeAssignmentUpdate
+	return s, nil
 }
 
 type employeeAction func(http.ResponseWriter, *http.Request, employeeSession) (any, error)
@@ -166,7 +168,11 @@ func (h employeeWorkspaceHTTP) action(status int, public, publish bool, handle e
 			w.WriteHeader(status)
 			return
 		}
-		platform.JSON(w, status, value)
+		responseStatus := status
+		if op, ok := value.(contracts.WorkOperation); ok && op.WorkAccessSuspended != nil && *op.WorkAccessSuspended {
+			responseStatus = http.StatusAccepted
+		}
+		platform.JSON(w, responseStatus, value)
 	}
 }
 
@@ -249,10 +255,7 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			return s.invitation(r.Context(), true)
 		}))
 		r.Post(employeePath+"/invitation", h.action(201, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			if err := s.reissueEmployeeInvitation(r.Context()); err != nil {
-				return nil, err
-			}
-			return s.invitation(r.Context(), false)
+			return s.reissueEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"))
 		}))
 		r.Delete(employeePath+"/invitation", h.action(204, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return nil, s.settings.Revoke(r.Context(), s.actor, s.tenant, s.employee)
@@ -271,6 +274,11 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			}
 			return contracts.PersonalEnterprise{Id: item.ID, Name: item.Name, Role: contracts.Role(item.Role)}, err
 		}))
+		decisionPath := "/employee-operations/{operationId}"
+		r.Post(decisionPath+"/continue", h.action(200, false, true, h.continueTransfer))
+		r.Post(decisionPath+"/confirm", h.action(200, false, true, h.dismissalDecision("completed")))
+		r.Post(decisionPath+"/cancel", h.action(200, false, false, h.dismissalDecision("cancelled")))
+		r.Post(employeePath+"/dismissals", h.action(200, false, true, h.dismissEmployee))
 		r.Post(employeePath+"/assignment-operations", h.action(200, false, false, h.assignmentOperation))
 		r.Get(employeePath+"/assignments", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.assignments.Read(r.Context(), s.tenant, s.actor.Subject, s.employee, r.URL.Query().Get("status"))
@@ -365,14 +373,28 @@ func (h employeeWorkspaceHTTP) publishParticipations(ctx context.Context) {
 		return
 	}
 	for _, id := range ids {
-		workspace, err := h.workspaces.Open(ctx, id)
+		s, err := h.session(ctx, id)
 		if err != nil {
 			continue
 		}
-		repo := settingsPG.WorkspaceRepository{Repository: settingsPG.Repository{DB: workspace.DB}}
-		err = repo.PublishPending(ctx, id, h.workspaces.PublishParticipation)
-		h.resumeAssignmentOperations(ctx, id, ecosystemPG.WorkspaceEmployees{Repository: ecosystemPG.Repository{DB: workspace.DB}})
-		workspace.DB.Pool.Close()
+		err = s.members.PublishPending(ctx, id, h.workspaces.PublishParticipation)
+		h.resumeAssignmentOperations(ctx, id, s.repo)
+		if !s.workspace.Archived {
+			var ids []uuid.UUID
+			scanErr := s.workspace.DB.Within(ctx, id, func(ctx context.Context) error { var err error; ids, err = s.repo.ReadyDismissals(ctx, id); return err })
+			if scanErr != nil && ctx.Err() == nil {
+				slog.Warn("dismissal scan postponed", "enterpriseId", id)
+			}
+			for _, op := range ids {
+				if ctx.Err() != nil {
+					break
+				}
+				if e := s.reconcileDismissal(ctx, op); e != nil && ctx.Err() == nil {
+					slog.Warn("dismissal reconciliation postponed", "enterpriseId", id, "operationId", op)
+				}
+			}
+		}
+		s.workspace.DB.Pool.Close()
 		if err != nil && ctx.Err() == nil {
 			slog.Warn("participation outbox postponed", "enterpriseId", id)
 		}

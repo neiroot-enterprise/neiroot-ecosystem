@@ -14,6 +14,7 @@ import (
 type WorkspaceRepository struct {
 	Repository
 	Issuer, Name string
+	OpenPeriod   func(context.Context, string, string) (string, error)
 	IsOwner      func(context.Context, string, string, string) (bool, error)
 }
 
@@ -34,7 +35,41 @@ func (r WorkspaceRepository) Membership(ctx context.Context, tenant, subject str
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = platform.Fail(403, "enterprise_forbidden", "Нет доступа к предприятию.")
 	}
-	return role, employee, err
+	if err != nil {
+		return "", "", err
+	}
+	var restricted bool
+	err = r.DB.Q(ctx).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM settings.work_restrictions w JOIN settings.period_roles p USING(tenant_id,period_id) WHERE w.tenant_id=$1 AND p.employee_id=$2 AND w.released_at IS NULL)`, tenant, employee).Scan(&restricted)
+	if err != nil {
+		return "", "", err
+	}
+	if restricted {
+		period, err := r.OpenPeriod(ctx, tenant, employee)
+		if err != nil {
+			return "", "", err
+		}
+		if period != "" {
+			err = r.DB.Q(ctx).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM settings.work_restrictions WHERE tenant_id=$1 AND period_id=$2 AND released_at IS NULL)`, tenant, period).Scan(&restricted)
+			if err != nil {
+				return "", "", err
+			}
+			if restricted {
+				return "", "", platform.Fail(403, "work_access_suspended", "Рабочий доступ приостановлен. Увольнение ожидает сверки.")
+			}
+		}
+	}
+	return role, employee, nil
+}
+
+// EmployeeForIdentity resolves historical assignments independently of current access.
+func (r WorkspaceRepository) EmployeeForIdentity(ctx context.Context, tenant, issuer, subject string) (string, error) {
+	var employee string
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT employee_id::text FROM settings.memberships
+		WHERE tenant_id=$1 AND issuer=$2 AND subject=$3`, tenant, issuer, subject).Scan(&employee)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return employee, err
 }
 
 func (r WorkspaceRepository) Role(ctx context.Context, tenant, subject string) (domain.Role, error) {
@@ -160,4 +195,9 @@ func (r WorkspaceRepository) RevokeAssignmentAccess(ctx context.Context, tenant,
 		return err
 	}
 	return r.enqueueParticipation(ctx, tenant, employee)
+}
+
+func (r WorkspaceRepository) BindInvitationPeriod(ctx context.Context, tenant, invitation, period string) error {
+	_, err := r.DB.Q(ctx).Exec(ctx, "UPDATE settings.invitations SET period_id=$3 WHERE tenant_id=$1 AND id=$2", tenant, invitation, period)
+	return err
 }

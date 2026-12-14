@@ -309,11 +309,10 @@ function SidebarTrigger({
 }
 
 // The hotspot sits between the two chevrons. SVG cursors do not inherit theme colors.
-function railCursor(left: string, right: string, joined = false) {
+function railCursor(left: string, right: string) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path stroke="${left}" d="M8 7l-5 5 5 5"/>
     <path stroke="${right}" d="M16 7l5 5-5 5"/>
-    ${joined ? `<path stroke="${left}" d="M3 12h18"/>` : ""}
   </svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 12 12, ew-resize`;
 }
@@ -322,7 +321,6 @@ function railColors(green: string, gray: string, theme: string) {
   return {
     [`--rail-left-${theme}`]: railCursor(green, gray),
     [`--rail-right-${theme}`]: railCursor(gray, green),
-    [`--rail-drag-${theme}`]: railCursor(green, green, true),
   };
 }
 
@@ -389,6 +387,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
         suppressClick.current = false;
         if (!open) return;
         const rail = event.currentTarget;
+        rail.style.setProperty("--rail-marker-y", event.clientY - rail.getBoundingClientRect().top + "px");
         rail.setPointerCapture(event.pointerId);
         rail.focus({ preventScroll: true });
         gesture.current = {
@@ -401,6 +400,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
         const rail = event.currentTarget;
         const drag = gesture.current;
         if (!drag || drag.id !== event.pointerId) return;
+        rail.style.setProperty("--rail-marker-y", event.clientY - rail.getBoundingClientRect().top + "px");
         const delta = event.clientX - drag.x;
         if (drag.holdTimer !== undefined && Math.abs(delta) < 5) return;
         beginResize();
@@ -420,8 +420,12 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
       onPointerCancel={cancel}
       onBlur={event => { delete event.currentTarget.dataset.pointerFocus; cancel(); }}
       onKeyDown={event => {
-        delete event.currentTarget.dataset.pointerFocus;
-        if (event.key === "Escape") cancel();
+        if (event.key === "Escape" && gesture.current) {
+          event.preventDefault();
+          cancel();
+          return;
+        }
+        if (["ArrowLeft", "ArrowRight", "Enter", " "].includes(event.key)) delete event.currentTarget.dataset.pointerFocus;
         if (!open || gesture.current || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
         event.preventDefault();
         const panel = event.currentTarget.closest('[data-slot="sidebar-container"]')!;
@@ -434,7 +438,12 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
         if (!event.detail || !suppressClick.current) toggleSidebar();
       }}
       {...props}
-    />
+    >
+      {dragging && <svg aria-hidden="true" className="sidebar-rail-marker" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M8 7l-5 5 5 5 M16 7l5 5-5 5" />
+        <path d="M12 4v16" strokeWidth="3" />
+      </svg>}
+    </button>
   );
 
   return (

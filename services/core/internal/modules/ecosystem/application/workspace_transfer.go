@@ -20,6 +20,7 @@ const (
 	TransferAwaitingInvitation TransferState = "awaiting_invitation"
 	TransferAwaitingAccount    TransferState = "awaiting_account"
 	TransferTargetAssigned     TransferState = "target_assigned"
+	TransferStopped            TransferState = "stopped"
 	TransferCompleted          TransferState = "completed"
 )
 
@@ -45,4 +46,10 @@ func (s WorkspaceTransfers) Advance(ctx context.Context, actor string, transfer 
 		return TransferTargetAssigned, err
 	}
 	return TransferCompleted, nil
+}
+
+// ContinueTransfer identifies an explicit decision to finish the recorded source period.
+type ContinueTransfer struct {
+	Executor, Key string
+	Version       int
 }

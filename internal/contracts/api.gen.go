@@ -1422,6 +1422,7 @@ type WorkDecision struct {
 // WorkDepartmentRestore defines model for WorkDepartmentRestore.
 type WorkDepartmentRestore struct {
 	Mode    WorkDepartmentRestoreMode `json:"mode"`
+	Name    *string                   `json:"name,omitempty"`
 	Version int                       `json:"version"`
 }
 
@@ -2003,6 +2004,20 @@ type CreateDepartmentV2Params struct {
 	IdempotencyKey string `json:"Idempotency-Key"`
 }
 
+// WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestoreParams defines parameters for WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestore.
+type WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestoreParams struct {
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
+// WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestorePreviewParams defines parameters for WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestorePreview.
+type WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestorePreviewParams struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
 // ListEnterpriseEmployeesV2Params defines parameters for ListEnterpriseEmployeesV2.
 type ListEnterpriseEmployeesV2Params struct {
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
@@ -2220,8 +2235,8 @@ type RenameDepartmentV2JSONRequestBody = CatalogNameInput
 // MoveDepartmentV2JSONRequestBody defines body for MoveDepartmentV2 for application/json ContentType.
 type MoveDepartmentV2JSONRequestBody = MoveDepartmentInput
 
-// RestoreDepartmentV2JSONRequestBody defines body for RestoreDepartmentV2 for application/json ContentType.
-type RestoreDepartmentV2JSONRequestBody = RestoreCatalogInput
+// WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestoreJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestore for application/json ContentType.
+type WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestoreJSONRequestBody = WorkDepartmentRestore
 
 // CreateEnterpriseEmployeeV2JSONRequestBody defines body for CreateEnterpriseEmployeeV2 for application/json ContentType.
 type CreateEnterpriseEmployeeV2JSONRequestBody = CreateEnterpriseEmployeeInput
