@@ -93,7 +93,7 @@ func (r *Repository) Activate(ctx context.Context, t, e, sub string) error {
 	}
 	return err
 }
-func (r *Repository) ChangeRole(ctx context.Context, t, e string, role domain.Role) error {
+func (r *Repository) ChangeRole(ctx context.Context, t, e string, role domain.Role, _ string) error {
 	var current domain.Role
 	err := r.DB.Q(ctx).QueryRow(ctx, "SELECT role FROM settings.memberships WHERE tenant_id=$1 AND employee_id=$2 FOR UPDATE", t, e).Scan(&current)
 	if errors.Is(err, pgx.ErrNoRows) {

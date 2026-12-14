@@ -87,6 +87,41 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 	s := employeeSession{workspace: workspace, settings: settings, members: members, repo: repo, employees: employees,
 		assignments: ecosystemApp.WorkspaceAssignments{Repo: &repo, Tx: workspace.DB, Employees: employees, RevokeAccess: members.RevokeAssignmentAccess},
 		actor:       identity.Current(ctx), tenant: tenant}
+	settings.ResolveRolePeriod = func(ctx context.Context, tenant, employee, expected string) (string, error) {
+		if err := repo.LockEmploymentFacts(ctx); err != nil {
+			return "", err
+		}
+		grants, err := members.Grants(ctx, tenant, []string{employee})
+		if err != nil {
+			return "", err
+		}
+		if subject := grants[employee].Subject; subject != "" {
+			owner, err := repo.Owns(ctx, tenant, h.issuer, subject)
+			if err != nil {
+				return "", err
+			}
+			if owner {
+				return "", platform.Fail(403, "owner_protected", "Роль владельца нельзя изменить.")
+			}
+		}
+		period, err := repo.OpenPeriod(ctx, tenant, employee)
+		if err != nil {
+			return "", err
+		}
+		if expected != "" && period != expected {
+			return "", platform.Fail(409, "period_changed", "Период работы сотрудника изменился.")
+		}
+		if period == "" {
+			history, err := repo.HasEmploymentHistory(ctx, tenant, employee)
+			if err != nil {
+				return "", err
+			}
+			if history {
+				return "", platform.Fail(409, "period_changed", "Период работы завершён.")
+			}
+		}
+		return period, nil
+	}
 	settings.AuthorizeInvitationAccess = func(ctx context.Context, tenant, actor string) error {
 		_, err := s.authorizeHire(ctx, actor, true)
 		return err
@@ -265,11 +300,18 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 		}))
 		r.Patch(employeePath, h.action(200, false, false, h.correctPendingName))
 		r.Patch(employeePath+"/role", h.action(204, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			var input contracts.RoleInput
+			var input struct {
+				Role     contracts.AssignableRole `json:"role"`
+				PeriodID *uuid.UUID               `json:"periodId,omitempty"`
+			}
 			if err := platform.Decode(w, r, &input); err != nil {
 				return nil, err
 			}
-			return nil, s.settings.ChangeRole(r.Context(), s.actor, s.tenant, s.employee, string(input.Role))
+			var period string
+			if input.PeriodID != nil {
+				period = input.PeriodID.String()
+			}
+			return nil, s.settings.ChangePeriodRole(r.Context(), s.actor, s.tenant, s.employee, string(input.Role), period)
 		}))
 		r.Get(employeePath+"/invitation", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.invitation(r.Context(), false)

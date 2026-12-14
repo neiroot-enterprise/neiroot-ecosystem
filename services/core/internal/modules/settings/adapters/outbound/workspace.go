@@ -123,9 +123,15 @@ func (r WorkspaceRepository) Activate(ctx context.Context, tenant, employee, sub
 	return r.enqueueParticipation(ctx, tenant, employee)
 }
 
-func (r WorkspaceRepository) ChangeRole(ctx context.Context, tenant, employee string, role domain.Role) error {
-	if err := r.Repository.ChangeRole(ctx, tenant, employee, role); err != nil {
+func (r WorkspaceRepository) ChangeRole(ctx context.Context, tenant, employee string, role domain.Role, period string) error {
+	if err := r.Repository.ChangeRole(ctx, tenant, employee, role, period); err != nil {
 		return err
+	}
+	if period != "" {
+		_, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO settings.period_roles(tenant_id,period_id,employee_id,role) VALUES($1,$2,$3,$4) ON CONFLICT(tenant_id,period_id) DO UPDATE SET role=excluded.role`, tenant, period, employee, role)
+		if err != nil {
+			return err
+		}
 	}
 	return r.enqueueParticipation(ctx, tenant, employee)
 }
