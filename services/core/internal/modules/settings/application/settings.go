@@ -47,17 +47,18 @@ type Employees interface {
 	Pending(context.Context, string, string) error
 }
 type Service struct {
-	Repo          Repository
-	Tx            Transactions
-	Employees     Employees
-	PublicURL     string
-	Now           func() time.Time
-	Workspace     bool
-	CheckMutation func() error
-	EmployeeEmail func(context.Context, string, string) (string, error)
-	Registrations InvitationRegistrations
-	Profiles      InvitationProfiles
-	Identity      ecosystem.Identity
+	Repo                          Repository
+	Tx                            Transactions
+	Employees                     Employees
+	PublicURL                     string
+	Now                           func() time.Time
+	Workspace                     bool
+	CheckMutation                 func() error
+	AuthorizeInvitationRevocation func(context.Context, string, string) error
+	EmployeeEmail                 func(context.Context, string, string) (string, error)
+	Registrations                 InvitationRegistrations
+	Profiles                      InvitationProfiles
+	Identity                      ecosystem.Identity
 }
 
 func (s *Service) clock() time.Time {
@@ -284,7 +285,11 @@ func (s *Service) Reissue(ctx context.Context, p security.Principal, tenant, emp
 }
 func (s *Service) Revoke(ctx context.Context, p security.Principal, tenant, employee string) error {
 	return s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-		if err := s.Authorize(ctx, tenant, p.Subject, true); err != nil {
+		if s.AuthorizeInvitationRevocation != nil {
+			if err := s.AuthorizeInvitationRevocation(ctx, tenant, p.Subject); err != nil {
+				return err
+			}
+		} else if err := s.Authorize(ctx, tenant, p.Subject, true); err != nil {
 			return err
 		}
 		if err := s.Repo.LockGrant(ctx, tenant, employee); err != nil {
