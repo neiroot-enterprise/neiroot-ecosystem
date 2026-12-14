@@ -2125,13 +2125,15 @@ export interface components {
             additionalEnterpriseIds?: string[];
             placements?: components["schemas"]["WorkPlacement"][];
         };
-        /** @description Correct the name on a pending employee card in the specified open period. */
+        /** @description Correct the name or email before connection. Changing the email before registration replaces the active invitation in the same transaction. */
         PendingEmployeeNameCorrection: {
             firstName?: string;
             lastName?: string;
             middleName?: string;
             /** Format: uuid */
             periodId: string;
+            /** Format: email */
+            email?: string;
         };
     };
     responses: {

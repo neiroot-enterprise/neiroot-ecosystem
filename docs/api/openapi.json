@@ -15514,13 +15514,19 @@
           "periodId": {
             "type": "string",
             "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "x-go-type": "string"
           }
         },
         "minProperties": 2,
         "required": [
           "periodId"
         ],
-        "description": "Correct the name on a pending employee card in the specified open period."
+        "description": "Correct the name or email before connection. Changing the email before registration replaces the active invitation in the same transaction."
       }
     },
     "securitySchemes": {

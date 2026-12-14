@@ -1230,8 +1230,9 @@ type OtherEnterpriseEmployeeAssignments struct {
 	EnterpriseName string                         `json:"enterpriseName"`
 }
 
-// PendingEmployeeNameCorrection Correct the name on a pending employee card in the specified open period.
+// PendingEmployeeNameCorrection Correct the name or email before connection. Changing the email before registration replaces the active invitation in the same transaction.
 type PendingEmployeeNameCorrection struct {
+	Email      *string            `json:"email,omitempty"`
 	FirstName  *string            `json:"firstName,omitempty"`
 	LastName   *string            `json:"lastName,omitempty"`
 	MiddleName *string            `json:"middleName,omitempty"`

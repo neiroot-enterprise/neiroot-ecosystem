@@ -19,28 +19,38 @@ type PendingNameRepository interface {
 	ReadEmploymentCommand(context.Context, string, string, string, string, any) (bool, error)
 	SaveEmploymentCommand(context.Context, string, string, string, string, string, any) error
 }
+
+// Store the invitation ID for retries. The bearer link stays in the invitation store.
+type savedCorrection struct {
+	contracts.WorkCorrected
+	InvitationID string `json:"replacementId,omitempty"`
+}
+
 type PendingNameCorrection struct {
-	Tx        Transactions
-	Repo      PendingNameRepository
-	Access    Access
-	LockGrant func(context.Context, string, string) error
-	Authorize func(context.Context, string, string) error
+	ReplaceEmailInvitation func(context.Context, string, string, string, bool) (string, error)
+	ReplacementURL         func(context.Context, string, string, string) (string, error)
+	Tx                     Transactions
+	Repo                   PendingNameRepository
+	Access                 Access
+	LockGrant              func(context.Context, string, string) error
+	Authorize              func(context.Context, string, string) error
 }
 
 func (s PendingNameCorrection) Execute(ctx context.Context, tenant, enterpriseName, employee, actor, key string, input contracts.PendingEmployeeNameCorrection) (contracts.WorkCorrected, error) {
-	if input.PeriodId == uuid.Nil || (input.FirstName == nil && input.LastName == nil && input.MiddleName == nil) {
-		return contracts.WorkCorrected{}, platform.Fail(422, "invalid_correction", "Укажите период работы и изменение ФИО.")
+	if input.PeriodId == uuid.Nil || (input.FirstName == nil && input.LastName == nil && input.MiddleName == nil && input.Email == nil) {
+		return contracts.WorkCorrected{}, platform.Fail(422, "invalid_correction", "Укажите период работы и новое имя или почту.")
 	}
 	if len(key) < 16 || len(key) > 100 {
 		return contracts.WorkCorrected{}, platform.Fail(400, "idempotency_required", "Необходим ключ повторной отправки.")
 	}
-	var result contracts.WorkCorrected
+	var saved savedCorrection
+	result := &saved.WorkCorrected
 	payload, err := json.Marshal(input)
 	if err != nil {
 		return contracts.WorkCorrected{}, err
 	}
 	fingerprint := fmt.Sprintf("employee-name:%s:%x", employee, sha256.Sum256(payload))
-	err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
+	apply := func(ctx context.Context) error {
 		if err := s.Authorize(ctx, tenant, actor); err != nil {
 			return err
 		}
@@ -65,7 +75,7 @@ func (s PendingNameCorrection) Execute(ctx context.Context, tenant, enterpriseNa
 		if grants[employee].Subject != "" || record.AccessState != "pending" {
 			return platform.Fail(409, "already_active", "Исправление доступно до подключения аккаунта.")
 		}
-		found, err := s.Repo.ReadEmploymentCommand(ctx, tenant, actor, key, fingerprint, &result)
+		found, err := s.Repo.ReadEmploymentCommand(ctx, tenant, actor, key, fingerprint, &saved)
 		if err != nil || found {
 			return err
 		}
@@ -79,12 +89,23 @@ func (s PendingNameCorrection) Execute(ctx context.Context, tenant, enterpriseNa
 		if input.MiddleName != nil {
 			name.MiddleName = *input.MiddleName
 		}
-		profile, err := EmployeeProfile(name, record.Phone, record.Email)
+		email := record.Email
+		if input.Email != nil {
+			email = *input.Email
+		}
+		profile, err := EmployeeProfile(name, record.Phone, email)
 		if err != nil {
 			return err
 		}
 		if err = s.Repo.ApplyInvitationProfile(ctx, tenant, employee, profile); err != nil {
 			return err
+		}
+		if profile.Email != record.Email {
+			saved.InvitationID, err = s.ReplaceEmailInvitation(ctx, tenant, employee, period, grants[employee].InvitationState == "pending")
+			if err != nil {
+				return err
+			}
+			result.InvitationReplaced = saved.InvitationID != ""
 		}
 		tenantID, employeeID := uuid.MustParse(tenant), uuid.MustParse(employee)
 		connected := false
@@ -100,7 +121,20 @@ func (s PendingNameCorrection) Execute(ctx context.Context, tenant, enterpriseNa
 				AllowedActions: []string{"correctPendingEmployeeName"},
 			}},
 		}
-		return s.Repo.SaveEmploymentCommand(ctx, tenant, actor, key, "employee_name_correction", fingerprint, result)
+		return s.Repo.SaveEmploymentCommand(ctx, tenant, actor, key, "employee_name_correction", fingerprint, saved)
+	}
+	err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
+		if err := apply(ctx); err != nil {
+			return err
+		}
+		if saved.InvitationID != "" {
+			url, err := s.ReplacementURL(ctx, tenant, employee, saved.InvitationID)
+			if err != nil {
+				return err
+			}
+			result.InvitationUrl = &url
+		}
+		return nil
 	})
-	return result, err
+	return *result, err
 }
