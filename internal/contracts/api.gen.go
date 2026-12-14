@@ -1230,13 +1230,14 @@ type OtherEnterpriseEmployeeAssignments struct {
 	EnterpriseName string                         `json:"enterpriseName"`
 }
 
-// PendingEmployeeNameCorrection Correct the name or email before connection. Changing the email before registration replaces the active invitation in the same transaction.
+// PendingEmployeeNameCorrection Correct the name, phone or email before connection. Changing contact details before registration replaces the active invitation in the same transaction.
 type PendingEmployeeNameCorrection struct {
 	Email      *string            `json:"email,omitempty"`
 	FirstName  *string            `json:"firstName,omitempty"`
 	LastName   *string            `json:"lastName,omitempty"`
 	MiddleName *string            `json:"middleName,omitempty"`
 	PeriodId   openapi_types.UUID `json:"periodId"`
+	Phone      *string            `json:"phone,omitempty"`
 }
 
 // PersonalEcosystem defines model for PersonalEcosystem.

@@ -27,18 +27,18 @@ type savedCorrection struct {
 }
 
 type PendingNameCorrection struct {
-	ReplaceEmailInvitation func(context.Context, string, string, string, bool) (string, error)
-	ReplacementURL         func(context.Context, string, string, string) (string, error)
-	Tx                     Transactions
-	Repo                   PendingNameRepository
-	Access                 Access
-	LockGrant              func(context.Context, string, string) error
-	Authorize              func(context.Context, string, string) error
+	ReplaceContactInvitation func(context.Context, string, string, string, bool) (string, error)
+	ReplacementURL           func(context.Context, string, string, string) (string, error)
+	Tx                       Transactions
+	Repo                     PendingNameRepository
+	Access                   Access
+	LockGrant                func(context.Context, string, string) error
+	Authorize                func(context.Context, string, string) error
 }
 
 func (s PendingNameCorrection) Execute(ctx context.Context, tenant, enterpriseName, employee, actor, key string, input contracts.PendingEmployeeNameCorrection) (contracts.WorkCorrected, error) {
-	if input.PeriodId == uuid.Nil || (input.FirstName == nil && input.LastName == nil && input.MiddleName == nil && input.Email == nil) {
-		return contracts.WorkCorrected{}, platform.Fail(422, "invalid_correction", "Укажите период работы и новое имя или почту.")
+	if input.PeriodId == uuid.Nil || (input.FirstName == nil && input.LastName == nil && input.MiddleName == nil && input.Email == nil && input.Phone == nil) {
+		return contracts.WorkCorrected{}, platform.Fail(422, "invalid_correction", "Укажите период работы и изменение ФИО, телефона или почты.")
 	}
 	if len(key) < 16 || len(key) > 100 {
 		return contracts.WorkCorrected{}, platform.Fail(400, "idempotency_required", "Необходим ключ повторной отправки.")
@@ -93,15 +93,19 @@ func (s PendingNameCorrection) Execute(ctx context.Context, tenant, enterpriseNa
 		if input.Email != nil {
 			email = *input.Email
 		}
-		profile, err := EmployeeProfile(name, record.Phone, email)
+		phone := record.Phone
+		if input.Phone != nil {
+			phone = *input.Phone
+		}
+		profile, err := EmployeeProfile(name, phone, email)
 		if err != nil {
 			return err
 		}
 		if err = s.Repo.ApplyInvitationProfile(ctx, tenant, employee, profile); err != nil {
 			return err
 		}
-		if profile.Email != record.Email {
-			saved.InvitationID, err = s.ReplaceEmailInvitation(ctx, tenant, employee, period, grants[employee].InvitationState == "pending")
+		if profile.Email != record.Email || profile.Phone != record.Phone {
+			saved.InvitationID, err = s.ReplaceContactInvitation(ctx, tenant, employee, period, grants[employee].InvitationState == "pending")
 			if err != nil {
 				return err
 			}

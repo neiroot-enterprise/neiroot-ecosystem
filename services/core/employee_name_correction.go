@@ -15,11 +15,11 @@ func (h employeeWorkspaceHTTP) correctPendingName(w http.ResponseWriter, r *http
 	if err := platform.Decode(w, r, &input); err != nil {
 		return nil, err
 	}
-	correction := app.PendingNameCorrection{ReplaceEmailInvitation: s.replaceEmailInvitation, ReplacementURL: s.replacementURL, Tx: s.workspace.DB, Repo: &s.repo, Access: s.settings, LockGrant: s.members.LockGrant, Authorize: s.settings.AuthorizeInvitationAccess}
+	correction := app.PendingNameCorrection{ReplaceContactInvitation: s.replaceContactInvitation, ReplacementURL: s.replacementURL, Tx: s.workspace.DB, Repo: &s.repo, Access: s.settings, LockGrant: s.members.LockGrant, Authorize: s.settings.AuthorizeInvitationAccess}
 	return correction.Execute(r.Context(), s.tenant, s.workspace.Name, s.employee, s.actor.Subject, r.Header.Get("Idempotency-Key"), input)
 }
 
-func (s employeeSession) replaceEmailInvitation(ctx context.Context, tenant, employee, period string, active bool) (string, error) {
+func (s employeeSession) replaceContactInvitation(ctx context.Context, tenant, employee, period string, active bool) (string, error) {
 	registration, err := s.members.Registration(ctx, settings.Invitation{TenantID: tenant, EmployeeID: employee})
 	if err != nil {
 		return "", err

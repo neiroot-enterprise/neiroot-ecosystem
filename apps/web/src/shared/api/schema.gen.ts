@@ -2125,7 +2125,7 @@ export interface components {
             additionalEnterpriseIds?: string[];
             placements?: components["schemas"]["WorkPlacement"][];
         };
-        /** @description Correct the name or email before connection. Changing the email before registration replaces the active invitation in the same transaction. */
+        /** @description Correct the name, phone or email before connection. Changing contact details before registration replaces the active invitation in the same transaction. */
         PendingEmployeeNameCorrection: {
             firstName?: string;
             lastName?: string;
@@ -2134,6 +2134,7 @@ export interface components {
             periodId: string;
             /** Format: email */
             email?: string;
+            phone?: string;
         };
     };
     responses: {

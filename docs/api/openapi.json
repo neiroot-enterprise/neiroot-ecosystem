@@ -15520,13 +15520,17 @@
             "format": "email",
             "maxLength": 254,
             "x-go-type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+[1-9][0-9]{7,14}$"
           }
         },
         "minProperties": 2,
         "required": [
           "periodId"
         ],
-        "description": "Correct the name or email before connection. Changing the email before registration replaces the active invitation in the same transaction."
+        "description": "Correct the name, phone or email before connection. Changing contact details before registration replaces the active invitation in the same transaction."
       }
     },
     "securitySchemes": {
