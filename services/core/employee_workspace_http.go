@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"time"
@@ -300,6 +302,24 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 		}))
 		r.Get(employeePath+"/assignments/other-enterprises", h.action(200, false, false, h.otherEnterpriseAssignments))
 		r.Patch(employeePath+"/assignments", h.action(204, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			// Both contracts share this route. Decode the selected format strictly.
+			var raw json.RawMessage
+			if err := platform.Decode(w, r, &raw); err != nil {
+				return nil, err
+			}
+			var fields map[string]json.RawMessage
+			if err := json.Unmarshal(raw, &fields); err != nil {
+				return nil, platform.Fail(400, "invalid_request", "Ожидается объект назначения.")
+			}
+			r.Body = io.NopCloser(bytes.NewReader(raw))
+			if _, ok := fields["periodId"]; ok {
+				var input contracts.AddPeriodPositions
+				if err := platform.Decode(w, r, &input); err != nil {
+					return nil, err
+				}
+				command := ecosystemApp.PositionAddition{Tx: s.workspace.DB, Repo: &s.repo, Authorize: s.authorizePositionAddition}
+				return nil, command.Execute(r.Context(), s.tenant, s.actor.Subject, s.employee, r.Header.Get("Idempotency-Key"), input)
+			}
 			var input struct {
 				Add    []departmentTarget `json:"add"`
 				Remove []departmentTarget `json:"remove"`

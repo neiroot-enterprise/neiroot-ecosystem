@@ -897,6 +897,14 @@ type APIError struct {
 	RequestID string `json:"requestId"`
 }
 
+// AddPeriodPositions defines model for AddPeriodPositions.
+type AddPeriodPositions struct {
+	Add []struct {
+		PositionId openapi_types.UUID `json:"positionId"`
+	} `json:"add"`
+	PeriodId openapi_types.UUID `json:"periodId"`
+}
+
 // AssignableRole defines model for AssignableRole.
 type AssignableRole string
 
@@ -2070,10 +2078,18 @@ type GetEnterpriseEmployeeAssignmentsV2Params struct {
 // GetEnterpriseEmployeeAssignmentsV2ParamsStatus defines parameters for GetEnterpriseEmployeeAssignmentsV2.
 type GetEnterpriseEmployeeAssignmentsV2ParamsStatus string
 
+// UpdateEnterpriseEmployeeAssignmentsV2JSONBody defines parameters for UpdateEnterpriseEmployeeAssignmentsV2.
+type UpdateEnterpriseEmployeeAssignmentsV2JSONBody struct {
+	union json.RawMessage
+}
+
 // UpdateEnterpriseEmployeeAssignmentsV2Params defines parameters for UpdateEnterpriseEmployeeAssignmentsV2.
 type UpdateEnterpriseEmployeeAssignmentsV2Params struct {
 	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
 	XCSRFToken string `json:"X-CSRF-Token"`
+
+	// IdempotencyKey Required for period-scoped position additions.
+	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
 }
 
 // RevokeEnterpriseInvitationV2Params defines parameters for RevokeEnterpriseInvitationV2.
@@ -2269,7 +2285,7 @@ type CorrectPendingEmployeeNameJSONRequestBody = PendingEmployeeNameCorrection
 type ApplyEnterpriseAssignmentOperationJSONRequestBody = EnterpriseAssignmentOperationInput
 
 // UpdateEnterpriseEmployeeAssignmentsV2JSONRequestBody defines body for UpdateEnterpriseEmployeeAssignmentsV2 for application/json ContentType.
-type UpdateEnterpriseEmployeeAssignmentsV2JSONRequestBody = UpdateEnterpriseEmployeeAssignmentsInput
+type UpdateEnterpriseEmployeeAssignmentsV2JSONRequestBody UpdateEnterpriseEmployeeAssignmentsV2JSONBody
 
 // ChangeEnterpriseEmployeeRoleV2JSONRequestBody defines body for ChangeEnterpriseEmployeeRoleV2 for application/json ContentType.
 type ChangeEnterpriseEmployeeRoleV2JSONRequestBody = RoleInput
@@ -2486,6 +2502,68 @@ func (t WorkCreate) MarshalJSON() ([]byte, error) {
 }
 
 func (t *WorkCreate) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsUpdateEnterpriseEmployeeAssignmentsInput returns the union data inside the UpdateEnterpriseEmployeeAssignmentsV2JSONBody as a UpdateEnterpriseEmployeeAssignmentsInput
+func (t UpdateEnterpriseEmployeeAssignmentsV2JSONBody) AsUpdateEnterpriseEmployeeAssignmentsInput() (UpdateEnterpriseEmployeeAssignmentsInput, error) {
+	var body UpdateEnterpriseEmployeeAssignmentsInput
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromUpdateEnterpriseEmployeeAssignmentsInput overwrites any union data inside the UpdateEnterpriseEmployeeAssignmentsV2JSONBody as the provided UpdateEnterpriseEmployeeAssignmentsInput
+func (t *UpdateEnterpriseEmployeeAssignmentsV2JSONBody) FromUpdateEnterpriseEmployeeAssignmentsInput(v UpdateEnterpriseEmployeeAssignmentsInput) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeUpdateEnterpriseEmployeeAssignmentsInput performs a merge with any union data inside the UpdateEnterpriseEmployeeAssignmentsV2JSONBody, using the provided UpdateEnterpriseEmployeeAssignmentsInput
+func (t *UpdateEnterpriseEmployeeAssignmentsV2JSONBody) MergeUpdateEnterpriseEmployeeAssignmentsInput(v UpdateEnterpriseEmployeeAssignmentsInput) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAddPeriodPositions returns the union data inside the UpdateEnterpriseEmployeeAssignmentsV2JSONBody as a AddPeriodPositions
+func (t UpdateEnterpriseEmployeeAssignmentsV2JSONBody) AsAddPeriodPositions() (AddPeriodPositions, error) {
+	var body AddPeriodPositions
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAddPeriodPositions overwrites any union data inside the UpdateEnterpriseEmployeeAssignmentsV2JSONBody as the provided AddPeriodPositions
+func (t *UpdateEnterpriseEmployeeAssignmentsV2JSONBody) FromAddPeriodPositions(v AddPeriodPositions) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAddPeriodPositions performs a merge with any union data inside the UpdateEnterpriseEmployeeAssignmentsV2JSONBody, using the provided AddPeriodPositions
+func (t *UpdateEnterpriseEmployeeAssignmentsV2JSONBody) MergeAddPeriodPositions(v AddPeriodPositions) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t UpdateEnterpriseEmployeeAssignmentsV2JSONBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *UpdateEnterpriseEmployeeAssignmentsV2JSONBody) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

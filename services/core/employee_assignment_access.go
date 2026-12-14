@@ -11,6 +11,15 @@ import (
 )
 
 func (s employeeSession) authorizeAssignmentUpdate(ctx context.Context, tenant, actor, employee string, input contracts.UpdateEnterpriseEmployeeAssignmentsInput) error {
+	return s.authorizeAssignmentChange(ctx, tenant, actor, employee, input, false)
+}
+
+// Positions without a department require enterprise-wide assignment rights.
+func (s employeeSession) authorizePositionAddition(ctx context.Context, tenant, actor, employee string) error {
+	return s.authorizeAssignmentChange(ctx, tenant, actor, employee, contracts.UpdateEnterpriseEmployeeAssignmentsInput{}, true)
+}
+
+func (s employeeSession) authorizeAssignmentChange(ctx context.Context, tenant, actor, employee string, input contracts.UpdateEnterpriseEmployeeAssignmentsInput, enterpriseOnly bool) error {
 	if err := s.settings.CheckMutation(); err != nil {
 		return err
 	}
@@ -72,6 +81,9 @@ func (s employeeSession) authorizeAssignmentUpdate(ctx context.Context, tenant, 
 	}
 	if len(rights.Sources("assign_enterprise", nil)) > 0 {
 		return nil
+	}
+	if enterpriseOnly {
+		return forbidden
 	}
 	for _, refs := range [][]contracts.EnterpriseEmployeeAssignmentReference{input.Add, input.Remove} {
 		for _, ref := range refs {

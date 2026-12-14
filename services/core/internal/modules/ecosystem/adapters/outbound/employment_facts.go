@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"neiroot/internal/platform"
+	"neiroot/internal/platform/storage"
 
 	app "neiroot/services/core/internal/modules/ecosystem/application"
 )
@@ -234,4 +235,19 @@ func (r WorkspaceEmployees) OpenPeriod(ctx context.Context, tenant, employee str
 		return "", nil
 	}
 	return period, err
+}
+
+func (r WorkspaceEmployees) AddPositionAssignment(ctx context.Context, tenant, period, position string) error {
+	tag, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,position_id,state)
+ SELECT tenant_id,gen_random_uuid(),$2,id,'active' FROM ecosystem.positions WHERE tenant_id=$1 AND id=$3 AND NOT archived`, tenant, period, position)
+	if storage.Conflict(err) {
+		return platform.Fail(409, "duplicate_assignment", "Такое назначение уже действует.")
+	}
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return platform.Fail(422, "invalid_position", "Выберите действующую должность предприятия.")
+	}
+	return nil
 }

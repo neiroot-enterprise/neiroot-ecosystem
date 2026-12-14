@@ -2136,6 +2136,14 @@ export interface components {
             email?: string;
             phone?: string;
         };
+        AddPeriodPositions: {
+            /** Format: uuid */
+            periodId: string;
+            add: {
+                /** Format: uuid */
+                positionId: string;
+            }[];
+        };
     };
     responses: {
         /** @description Malformed request */
@@ -8277,6 +8285,8 @@ export interface operations {
             header: {
                 /** @description The server session CSRF token. The BFF checks the request Origin. */
                 "X-CSRF-Token": string;
+                /** @description Required for period-scoped position additions. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 enterpriseId: string;
@@ -8286,7 +8296,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateEnterpriseEmployeeAssignmentsInput"];
+                "application/json": components["schemas"]["UpdateEnterpriseEmployeeAssignmentsInput"] | components["schemas"]["AddPeriodPositions"];
             };
         };
         responses: {
