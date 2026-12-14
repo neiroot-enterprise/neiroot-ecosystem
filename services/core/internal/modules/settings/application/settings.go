@@ -257,11 +257,7 @@ func (s *Service) authorizeInvitationAccess(ctx context.Context, tenant, subject
 func (s *Service) invitationLink(ctx context.Context, p security.Principal, tenant, employee string, refresh bool) (Invitation, error) {
 	var inv Invitation
 	err := s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-		if refresh {
-			if err := s.Authorize(ctx, tenant, p.Subject, true); err != nil {
-				return err
-			}
-		} else if err := s.authorizeInvitationAccess(ctx, tenant, p.Subject); err != nil {
+		if err := s.authorizeInvitationAccess(ctx, tenant, p.Subject); err != nil {
 			return err
 		}
 		if err := s.Repo.LockGrant(ctx, tenant, employee); err != nil {

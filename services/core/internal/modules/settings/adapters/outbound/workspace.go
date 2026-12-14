@@ -203,6 +203,17 @@ func (r WorkspaceRepository) RevokeAssignmentAccess(ctx context.Context, tenant,
 	return r.enqueueParticipation(ctx, tenant, employee)
 }
 
+func (r WorkspaceRepository) Issue(ctx context.Context, invitation app.Invitation) error {
+	if err := r.Repository.Issue(ctx, invitation); err != nil {
+		return err
+	}
+	period, err := r.OpenPeriod(ctx, invitation.TenantID, invitation.EmployeeID)
+	if err != nil || period == "" {
+		return err
+	}
+	return r.BindInvitationPeriod(ctx, invitation.TenantID, invitation.ID, period)
+}
+
 func (r WorkspaceRepository) BindInvitationPeriod(ctx context.Context, tenant, invitation, period string) error {
 	_, err := r.DB.Q(ctx).Exec(ctx, "UPDATE settings.invitations SET period_id=$3 WHERE tenant_id=$1 AND id=$2", tenant, invitation, period)
 	return err

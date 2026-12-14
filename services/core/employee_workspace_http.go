@@ -321,7 +321,9 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			})
 		}))
 		r.Post(employeePath+"/invitation/refresh", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			return s.invitation(r.Context(), true)
+			return s.withInvitationPeriod(r.Context(), r.URL.Query().Get("periodId"), func(ctx context.Context) (any, error) {
+				return s.invitation(ctx, true)
+			})
 		}))
 		r.Post(employeePath+"/invitation", h.action(201, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.reissueEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"))
