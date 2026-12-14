@@ -333,9 +333,7 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			return s.reissueEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"), key)
 		}))
 		r.Delete(employeePath+"/invitation", h.action(204, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			return s.withInvitationPeriod(r.Context(), r.URL.Query().Get("periodId"), func(ctx context.Context) (any, error) {
-				return nil, s.settings.Revoke(ctx, s.actor, s.tenant, s.employee)
-			})
+			return s.revokeEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"), r.Header.Get("Idempotency-Key"))
 		}))
 		r.Post("/invitations/accept", h.action(200, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var input contracts.TokenInput

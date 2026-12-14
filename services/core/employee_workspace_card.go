@@ -129,6 +129,28 @@ func (s employeeSession) authorizeHire(ctx context.Context, actor string, legacy
 	return access.Owner, nil
 }
 
+func (s employeeSession) revokeEmployeeInvitation(ctx context.Context, period, key string) (any, error) {
+	return s.withInvitationPeriod(ctx, period, func(ctx context.Context) (any, error) {
+		// The legacy request for a card without an employment period has no key.
+		if key == "" && period == "" {
+			return nil, s.settings.Revoke(ctx, s.actor, s.tenant, s.employee)
+		}
+		if len(key) < 16 || len(key) > 100 {
+			return nil, platform.Fail(400, "idempotency_required", "Необходим ключ повторной отправки.")
+		}
+		fingerprint := "revoke-invitation:" + s.employee + ":" + period
+		var receipt struct{}
+		found, err := s.repo.ReadEmploymentCommand(ctx, s.tenant, s.actor.Subject, key, fingerprint, &receipt)
+		if err != nil || found {
+			return nil, err
+		}
+		if err := s.settings.Revoke(ctx, s.actor, s.tenant, s.employee); err != nil {
+			return nil, err
+		}
+		return nil, s.repo.SaveEmploymentCommand(ctx, s.tenant, s.actor.Subject, key, "revoke_invitation", fingerprint, receipt)
+	})
+}
+
 func (s employeeSession) withInvitationPeriod(ctx context.Context, expected string, action func(context.Context) (any, error)) (any, error) {
 	var result any
 	err := s.workspace.DB.Within(ctx, s.tenant, func(ctx context.Context) error {
