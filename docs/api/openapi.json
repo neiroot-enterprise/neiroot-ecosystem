@@ -8180,7 +8180,7 @@
             "in": "header",
             "name": "Idempotency-Key",
             "required": false,
-            "description": "Required for period-scoped position additions.",
+            "description": "Required for period-scoped position changes.",
             "schema": {
               "type": "string",
               "minLength": 16,
@@ -8198,7 +8198,7 @@
                     "$ref": "#/components/schemas/UpdateEnterpriseEmployeeAssignmentsInput"
                   },
                   {
-                    "$ref": "#/components/schemas/AddPeriodPositions"
+                    "$ref": "#/components/schemas/ChangePeriodPositions"
                   }
                 ]
               }
@@ -15550,12 +15550,11 @@
         ],
         "description": "Correct the name, phone or email before connection. Changing contact details before registration replaces the active invitation in the same transaction."
       },
-      "AddPeriodPositions": {
+      "ChangePeriodPositions": {
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "periodId",
-          "add"
+          "periodId"
         ],
         "properties": {
           "periodId": {
@@ -15566,18 +15565,53 @@
             "type": "array",
             "minItems": 1,
             "items": {
+              "$ref": "#/components/schemas/PeriodPositionTarget"
+            }
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "replace": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
               "type": "object",
               "additionalProperties": false,
               "required": [
-                "positionId"
+                "assignmentId",
+                "target"
               ],
               "properties": {
-                "positionId": {
+                "assignmentId": {
                   "type": "string",
                   "format": "uuid"
+                },
+                "target": {
+                  "$ref": "#/components/schemas/PeriodPositionTarget"
                 }
               }
             }
+          }
+        },
+        "minProperties": 2,
+        "description": "Atomic changes to positions without a department within the specified open employment period."
+      },
+      "PeriodPositionTarget": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "positionId"
+        ],
+        "properties": {
+          "positionId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       }

@@ -313,11 +313,11 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			}
 			r.Body = io.NopCloser(bytes.NewReader(raw))
 			if _, ok := fields["periodId"]; ok {
-				var input contracts.AddPeriodPositions
+				var input contracts.ChangePeriodPositions
 				if err := platform.Decode(w, r, &input); err != nil {
 					return nil, err
 				}
-				command := ecosystemApp.PositionAddition{Tx: s.workspace.DB, Repo: &s.repo, Authorize: s.authorizePositionAddition}
+				command := ecosystemApp.PositionChange{Tx: s.workspace.DB, Repo: &s.repo, Authorize: s.authorizePositionChange}
 				return nil, command.Execute(r.Context(), s.tenant, s.actor.Subject, s.employee, r.Header.Get("Idempotency-Key"), input)
 			}
 			var input struct {

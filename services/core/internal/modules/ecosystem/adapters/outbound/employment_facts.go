@@ -237,9 +237,9 @@ func (r WorkspaceEmployees) OpenPeriod(ctx context.Context, tenant, employee str
 	return period, err
 }
 
-func (r WorkspaceEmployees) AddPositionAssignment(ctx context.Context, tenant, period, position string) error {
+func (r WorkspaceEmployees) AddPositionAssignment(ctx context.Context, tenant, period, position, id string) error {
 	tag, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,position_id,state)
- SELECT tenant_id,gen_random_uuid(),$2,id,'active' FROM ecosystem.positions WHERE tenant_id=$1 AND id=$3 AND NOT archived`, tenant, period, position)
+ SELECT tenant_id,$4,$2,id,'active' FROM ecosystem.positions WHERE tenant_id=$1 AND id=$3 AND NOT archived`, tenant, period, position, id)
 	if storage.Conflict(err) {
 		return platform.Fail(409, "duplicate_assignment", "Такое назначение уже действует.")
 	}
@@ -248,6 +248,18 @@ func (r WorkspaceEmployees) AddPositionAssignment(ctx context.Context, tenant, p
 	}
 	if tag.RowsAffected() != 1 {
 		return platform.Fail(422, "invalid_position", "Выберите действующую должность предприятия.")
+	}
+	return nil
+}
+
+func (r WorkspaceEmployees) EndPositionAssignment(ctx context.Context, tenant, period, id, successor string) error {
+	tag, err := r.DB.Q(ctx).Exec(ctx, `UPDATE ecosystem.work_assignments SET state='ended',ended_at=now(),successor_id=nullif($4,'')::uuid
+ WHERE tenant_id=$1 AND period_id=$2 AND id=$3 AND state='active' AND department_id IS NULL AND position_id IS NOT NULL`, tenant, period, id, successor)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return platform.Fail(409, "assignment_changed", "Обновите список действующих назначений этого периода.")
 	}
 	return nil
 }

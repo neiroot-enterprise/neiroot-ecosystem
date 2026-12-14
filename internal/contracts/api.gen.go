@@ -897,14 +897,6 @@ type APIError struct {
 	RequestID string `json:"requestId"`
 }
 
-// AddPeriodPositions defines model for AddPeriodPositions.
-type AddPeriodPositions struct {
-	Add []struct {
-		PositionId openapi_types.UUID `json:"positionId"`
-	} `json:"add"`
-	PeriodId openapi_types.UUID `json:"periodId"`
-}
-
 // AssignableRole defines model for AssignableRole.
 type AssignableRole string
 
@@ -983,6 +975,17 @@ type CatalogList struct {
 // CatalogNameInput defines model for CatalogNameInput.
 type CatalogNameInput struct {
 	Name string `json:"name"`
+}
+
+// ChangePeriodPositions Atomic changes to positions without a department within the specified open employment period.
+type ChangePeriodPositions struct {
+	Add      *[]PeriodPositionTarget `json:"add,omitempty"`
+	PeriodId openapi_types.UUID      `json:"periodId"`
+	Remove   *[]openapi_types.UUID   `json:"remove,omitempty"`
+	Replace  *[]struct {
+		AssignmentId openapi_types.UUID   `json:"assignmentId"`
+		Target       PeriodPositionTarget `json:"target"`
+	} `json:"replace,omitempty"`
 }
 
 // CreateDepartmentInput defines model for CreateDepartmentInput.
@@ -1246,6 +1249,11 @@ type PendingEmployeeNameCorrection struct {
 	MiddleName *string            `json:"middleName,omitempty"`
 	PeriodId   openapi_types.UUID `json:"periodId"`
 	Phone      *string            `json:"phone,omitempty"`
+}
+
+// PeriodPositionTarget defines model for PeriodPositionTarget.
+type PeriodPositionTarget struct {
+	PositionId openapi_types.UUID `json:"positionId"`
 }
 
 // PersonalEcosystem defines model for PersonalEcosystem.
@@ -2088,7 +2096,7 @@ type UpdateEnterpriseEmployeeAssignmentsV2Params struct {
 	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
 	XCSRFToken string `json:"X-CSRF-Token"`
 
-	// IdempotencyKey Required for period-scoped position additions.
+	// IdempotencyKey Required for period-scoped position changes.
 	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
 }
 
@@ -2532,22 +2540,22 @@ func (t *UpdateEnterpriseEmployeeAssignmentsV2JSONBody) MergeUpdateEnterpriseEmp
 	return err
 }
 
-// AsAddPeriodPositions returns the union data inside the UpdateEnterpriseEmployeeAssignmentsV2JSONBody as a AddPeriodPositions
-func (t UpdateEnterpriseEmployeeAssignmentsV2JSONBody) AsAddPeriodPositions() (AddPeriodPositions, error) {
-	var body AddPeriodPositions
+// AsChangePeriodPositions returns the union data inside the UpdateEnterpriseEmployeeAssignmentsV2JSONBody as a ChangePeriodPositions
+func (t UpdateEnterpriseEmployeeAssignmentsV2JSONBody) AsChangePeriodPositions() (ChangePeriodPositions, error) {
+	var body ChangePeriodPositions
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAddPeriodPositions overwrites any union data inside the UpdateEnterpriseEmployeeAssignmentsV2JSONBody as the provided AddPeriodPositions
-func (t *UpdateEnterpriseEmployeeAssignmentsV2JSONBody) FromAddPeriodPositions(v AddPeriodPositions) error {
+// FromChangePeriodPositions overwrites any union data inside the UpdateEnterpriseEmployeeAssignmentsV2JSONBody as the provided ChangePeriodPositions
+func (t *UpdateEnterpriseEmployeeAssignmentsV2JSONBody) FromChangePeriodPositions(v ChangePeriodPositions) error {
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergeAddPeriodPositions performs a merge with any union data inside the UpdateEnterpriseEmployeeAssignmentsV2JSONBody, using the provided AddPeriodPositions
-func (t *UpdateEnterpriseEmployeeAssignmentsV2JSONBody) MergeAddPeriodPositions(v AddPeriodPositions) error {
+// MergeChangePeriodPositions performs a merge with any union data inside the UpdateEnterpriseEmployeeAssignmentsV2JSONBody, using the provided ChangePeriodPositions
+func (t *UpdateEnterpriseEmployeeAssignmentsV2JSONBody) MergeChangePeriodPositions(v ChangePeriodPositions) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err

@@ -2136,13 +2136,21 @@ export interface components {
             email?: string;
             phone?: string;
         };
-        AddPeriodPositions: {
+        /** @description Atomic changes to positions without a department within the specified open employment period. */
+        ChangePeriodPositions: {
             /** Format: uuid */
             periodId: string;
-            add: {
+            add?: components["schemas"]["PeriodPositionTarget"][];
+            remove?: string[];
+            replace?: {
                 /** Format: uuid */
-                positionId: string;
+                assignmentId: string;
+                target: components["schemas"]["PeriodPositionTarget"];
             }[];
+        };
+        PeriodPositionTarget: {
+            /** Format: uuid */
+            positionId: string;
         };
     };
     responses: {
@@ -8285,7 +8293,7 @@ export interface operations {
             header: {
                 /** @description The server session CSRF token. The BFF checks the request Origin. */
                 "X-CSRF-Token": string;
-                /** @description Required for period-scoped position additions. */
+                /** @description Required for period-scoped position changes. */
                 "Idempotency-Key"?: string;
             };
             path: {
@@ -8296,7 +8304,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateEnterpriseEmployeeAssignmentsInput"] | components["schemas"]["AddPeriodPositions"];
+                "application/json": components["schemas"]["UpdateEnterpriseEmployeeAssignmentsInput"] | components["schemas"]["ChangePeriodPositions"];
             };
         };
         responses: {

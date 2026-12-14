@@ -11,15 +11,15 @@ import (
 )
 
 func (s employeeSession) authorizeAssignmentUpdate(ctx context.Context, tenant, actor, employee string, input contracts.UpdateEnterpriseEmployeeAssignmentsInput) error {
-	return s.authorizeAssignmentChange(ctx, tenant, actor, employee, input, false)
+	return s.authorizeAssignmentChange(ctx, tenant, actor, employee, input, false, len(input.Remove) > 0)
 }
 
 // Positions without a department require enterprise-wide assignment rights.
-func (s employeeSession) authorizePositionAddition(ctx context.Context, tenant, actor, employee string) error {
-	return s.authorizeAssignmentChange(ctx, tenant, actor, employee, contracts.UpdateEnterpriseEmployeeAssignmentsInput{}, true)
+func (s employeeSession) authorizePositionChange(ctx context.Context, tenant, actor, employee string, endsAssignment bool) error {
+	return s.authorizeAssignmentChange(ctx, tenant, actor, employee, contracts.UpdateEnterpriseEmployeeAssignmentsInput{}, true, endsAssignment)
 }
 
-func (s employeeSession) authorizeAssignmentChange(ctx context.Context, tenant, actor, employee string, input contracts.UpdateEnterpriseEmployeeAssignmentsInput, enterpriseOnly bool) error {
+func (s employeeSession) authorizeAssignmentChange(ctx context.Context, tenant, actor, employee string, input contracts.UpdateEnterpriseEmployeeAssignmentsInput, enterpriseOnly, endsAssignment bool) error {
 	if err := s.settings.CheckMutation(); err != nil {
 		return err
 	}
@@ -61,7 +61,7 @@ func (s employeeSession) authorizeAssignmentChange(ctx context.Context, tenant, 
 	if target.Subject == actor {
 		return forbidden
 	}
-	if len(input.Remove) > 0 {
+	if endsAssignment {
 		period, err := s.repo.OpenPeriod(ctx, tenant, employee)
 		if err != nil {
 			return err
