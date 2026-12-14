@@ -21,6 +21,9 @@ func policyAction(kind string) employeeAction {
 			if err := platform.Decode(w, r, preview); err != nil {
 				return nil, err
 			}
+			if preview.Placement != nil {
+				return s.previewAssignment(r.Context(), *preview)
+			}
 			if preview.Permissions == nil || preview.EmployeeId != nil || preview.Placement != nil || (preview.DepartmentId == nil) == (preview.PositionId == nil) {
 				return nil, platform.Fail(422, "invalid_preview", "Выберите отдел или должность и укажите набор полномочий.")
 			}
