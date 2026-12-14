@@ -136,8 +136,7 @@ func (r WorkspaceEmployees) SaveRestoredAssignments(ctx context.Context, tenant 
 	return nil
 }
 
-// StartTransferredEmployment runs in the same target transaction as the operation record.
-func (r WorkspaceEmployees) StartTransferredEmployment(ctx context.Context, tenant, employee, department string) (string, error) {
+func (r WorkspaceEmployees) StartEmployment(ctx context.Context, tenant, employee string) (string, error) {
 	q := r.DB.Q(ctx)
 	var period string
 	err := q.QueryRow(ctx, `INSERT INTO ecosystem.employment_periods (tenant_id,id,employee_id)
@@ -146,10 +145,16 @@ func (r WorkspaceEmployees) StartTransferredEmployment(ctx context.Context, tena
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", platform.Fail(409, "employment_already_open", "Сотрудник уже работает в целевом предприятии.")
 	}
+	return period, err
+}
+
+// StartTransferredEmployment runs in the same target transaction as the operation record.
+func (r WorkspaceEmployees) StartTransferredEmployment(ctx context.Context, tenant, employee, department string) (string, error) {
+	period, err := r.StartEmployment(ctx, tenant, employee)
 	if err != nil {
 		return "", err
 	}
-	_, err = q.Exec(ctx, `INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,department_id,state)
+	_, err = r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,department_id,state)
 		VALUES ($1,gen_random_uuid(),$2,$3,'active')`, tenant, period, department)
 	return period, err
 }

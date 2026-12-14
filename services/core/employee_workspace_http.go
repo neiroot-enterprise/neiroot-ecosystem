@@ -85,7 +85,7 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 	}
 	settings.Employees = employees
 	s := employeeSession{workspace: workspace, settings: settings, members: members, repo: repo, employees: employees,
-		assignments: ecosystemApp.WorkspaceAssignments{Repo: &repo, Tx: workspace.DB, Employees: employees, RevokeAccess: members.RevokeAssignmentAccess},
+		assignments: ecosystemApp.WorkspaceAssignments{StartEmploymentRole: members.StartEmploymentRole, Repo: &repo, Tx: workspace.DB, Employees: employees, RevokeAccess: members.RevokeAssignmentAccess},
 		actor:       identity.Current(ctx), tenant: tenant}
 	settings.ResolveRolePeriod = func(ctx context.Context, tenant, employee, expected string) (string, error) {
 		if err := repo.LockEmploymentFacts(ctx); err != nil {
