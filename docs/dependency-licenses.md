@@ -1,6 +1,6 @@
 # Версии и лицензии
 
-Реестр получен из package-lock.json и установленного Go module cache; полный граф с npm integrity — [dependency-licenses.json](dependency-licenses.json). Полное обновление: node scripts/update-license-inventory.cjs; NEIROOT_GO задаёт абсолютный путь к Go при необходимости. Пересборка этого Markdown по сохранённому JSON и прямым зависимостям lock-файлов: node scripts/update-license-inventory.cjs --render-only. Этот режим сохраняет JSON и дату сбора реестра (2026-12-04).
+Реестр получен из package-lock.json и установленного Go module cache; полный граф с npm integrity — [dependency-licenses.json](dependency-licenses.json). Полное обновление: node scripts/update-license-inventory.cjs; NEIROOT_GO задаёт абсолютный путь к Go при необходимости. Пересборка этого Markdown по сохранённому JSON и прямым зависимостям lock-файлов: node scripts/update-license-inventory.cjs --render-only. Этот режим сохраняет JSON и дату сбора реестра (2026-12-15).
 
 ## Runtime и инструменты
 
@@ -34,13 +34,14 @@
 | github.com/jackc/pgx/v5 | v5.11.0 | MIT |
 | github.com/jackc/pgpassfile | v1.0.0 | MIT |
 | github.com/jackc/pgservicefile | v0.0.0-20240606120523-5a60cdf6a761 | MIT |
-| golang.org/x/text | v0.41.0 | BSD-3-Clause |
+| golang.org/x/text | v0.45.0 | BSD-3-Clause |
 | github.com/jackc/puddle/v2 | v2.2.2 | MIT |
-| golang.org/x/sync | v0.22.0 | BSD-3-Clause |
+| golang.org/x/sync | v0.25.0 | BSD-3-Clause |
 | github.com/pressly/goose/v3 | v3.28.0 | MIT |
 | github.com/mfridman/interpolate | v0.0.2 | MIT |
 | go.uber.org/multierr | v1.11.0 | MIT |
 | github.com/sethvargo/go-retry | v0.4.0 | Apache-2.0 |
+| golang.org/x/image | v0.49.0 | BSD-3-Clause |
 
 ## Прямые npm-зависимости
 

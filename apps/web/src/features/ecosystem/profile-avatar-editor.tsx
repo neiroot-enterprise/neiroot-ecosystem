@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useProfilePhoto } from "@/shared/lib/profile-photo";
+import { loadProfilePhotoSource, useProfilePhoto } from "@/shared/lib/profile-photo";
 import { Camera, ImagePlus, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/shared/ui/dialog";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/shared/ui/tooltip";
@@ -11,6 +11,9 @@ export function ProfileAvatarEditor({ fallback }: { fallback: ReactNode }) {
   const { saved, loading, setSaved } = useProfilePhoto();
   const { photo, original, crop: savedCrop } = saved;
   const [open, setOpen] = useState(false);
+  const [sourceLoading, setSourceLoading] = useState(false);
+  const [thumbnailOnly, setThumbnailOnly] = useState(false);
+  const serverDraft = useRef<Awaited<ReturnType<typeof loadProfilePhotoSource>>>(undefined);
   const [draft, setDraft] = useState<string>();
   const [crop, setCrop] = useState({ zoom: 1, x: 0, y: 0 });
   const [dimensions, setDimensions] = useState({ width: 192, height: 192 });
@@ -24,7 +27,7 @@ export function ProfileAvatarEditor({ fallback }: { fallback: ReactNode }) {
   }
   useEffect(() => {
     const element = frame;
-    if (!element || !draft) return;
+    if (!element || !draft || thumbnailOnly) return;
     function wheel(event: WheelEvent) {
       event.preventDefault();
       const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 192 : 1);
@@ -35,16 +38,42 @@ export function ProfileAvatarEditor({ fallback }: { fallback: ReactNode }) {
     }
     element.addEventListener("wheel", wheel, { passive: false });
     return () => element.removeEventListener("wheel", wheel);
-  }, [frame, draft, dimensions.width, dimensions.height]);
+  }, [frame, draft, dimensions.width, dimensions.height, thumbnailOnly]);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const preview = useRef<HTMLImageElement>(null);
   function edit(source: string) {
+    setThumbnailOnly(false);
     setCrop({ zoom: 1, x: 0, y: 0 });
     setSaveError(false);
     setError("");
     setDraft(source);
   }
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    serverDraft.current = undefined;
+    setSourceLoading(true);
+    loadProfilePhotoSource(controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      if (result) {
+        serverDraft.current = result;
+        setDraft(result.image);
+        setCrop(result.crop);
+      } else {
+        const source = original ?? photo;
+        setDraft(source);
+        setCrop(savedCrop);
+        setThumbnailOnly(!!photo && saved.synced === true && source === photo);
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setError("Не удалось загрузить исходное фото. Откройте редактор ещё раз.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setSourceLoading(false);
+    });
+    return () => controller.abort();
+  }, [open, original, photo, saved.synced, savedCrop]);
+
   async function persist(value: typeof saved) {
     setSaving(true);
     setSaveError(false);
@@ -59,10 +88,10 @@ export function ProfileAvatarEditor({ fallback }: { fallback: ReactNode }) {
   }
 
   function save() {
-    // When this browser only has the server thumbnail, reopening and saving it
-    // unchanged must preserve the larger version stored on the server.
-    if (saved.synced && draft === saved.photo &&
-        crop.zoom === savedCrop.zoom && crop.x === savedCrop.x && crop.y === savedCrop.y) {
+    const server = serverDraft.current;
+    const savedWithoutChanges = server && draft === server.image &&
+      crop.zoom === server.crop.zoom && crop.x === server.crop.x && crop.y === server.crop.y;
+    if (thumbnailOnly || savedWithoutChanges) {
       setOpen(false);
       return;
     }
@@ -117,7 +146,7 @@ export function ProfileAvatarEditor({ fallback }: { fallback: ReactNode }) {
         reader.onerror = () => setError("Не удалось прочитать фотографию.");
         reader.readAsDataURL(file);
       }} />
-      <button type="button" disabled={loading || saving} onClick={() => { edit(original ?? ""); setCrop(savedCrop); setOpen(true); }} className="group relative -m-1 size-12 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Изменить фото профиля">
+      <button type="button" disabled={loading || saving} onClick={() => { edit(""); setSourceLoading(true); setOpen(true); }} className="group relative -m-1 size-12 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Изменить фото профиля">
           {photo ? <img src={photo} alt="" className="size-full rounded-full object-cover" /> : fallback}
           <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/35 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100">
             <Camera className="size-4" aria-hidden="true" />
@@ -127,12 +156,11 @@ export function ProfileAvatarEditor({ fallback }: { fallback: ReactNode }) {
         <DialogContent showCloseButton={false} className="w-[calc(100%-2rem)] sm:max-w-sm">
           <DialogHeader className="text-center">
             <DialogTitle className="leading-6">Фото профиля</DialogTitle>
-            <p className="text-sm text-muted-foreground">После сохранения фото увидят коллеги во всех ваших предприятиях.</p>
           </DialogHeader>
           <div className="relative mx-auto size-48">
-          <div ref={setFrame} className={`relative mx-auto size-48 touch-none overflow-hidden rounded-full bg-muted ${draft ? "cursor-grab active:cursor-grabbing" : ""}`}
+          <div ref={setFrame} className={`relative mx-auto size-48 touch-none overflow-hidden rounded-full bg-muted ${draft && !thumbnailOnly ? "cursor-grab active:cursor-grabbing" : ""}`}
             onPointerDown={(event) => {
-              if (!draft || event.button !== 0) return;
+              if (!draft || thumbnailOnly || event.button !== 0) return;
               event.preventDefault();
               event.currentTarget.setPointerCapture(event.pointerId);
               drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -152,20 +180,22 @@ export function ProfileAvatarEditor({ fallback }: { fallback: ReactNode }) {
               style={{ width: dimensions.width * baseScale * crop.zoom, height: dimensions.height * baseScale * crop.zoom, left: "50%", top: "50%", transform: `translate(calc(-50% + ${crop.x}px), calc(-50% + ${crop.y}px))` }}
               onError={() => setError("Не удалось открыть изображение.")}
               onLoad={(event) => { setDimensions({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight }); setError(""); }} />
-              : <button type="button" className="flex size-full cursor-pointer items-center justify-center rounded-full text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" aria-label="Загрузить фото" onClick={() => input.current?.click()}><Camera className="size-10" aria-hidden="true" /></button>}
+              : <button type="button" disabled={sourceLoading} className="flex size-full cursor-pointer items-center justify-center rounded-full text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" aria-label="Загрузить фото" onClick={() => input.current?.click()}><Camera className="size-10" aria-hidden="true" /></button>}
           </div>
             <div className="pointer-events-none absolute inset-0">
-                <Tooltip><TooltipTrigger delay={800} render={<EmployeeCardButton variant="ghost" className="pointer-events-auto absolute right-[2.6px] bottom-[23.2px] size-7 rounded-full border bg-card px-0 shadow-sm hover:bg-muted" aria-label={draft ? "Заменить фото" : "Загрузить фото"} onClick={() => input.current?.click()} />}> <ImagePlus aria-hidden="true" /></TooltipTrigger><TooltipContent side="right">{draft ? "Заменить фото" : "Загрузить фото"}</TooltipContent></Tooltip>
-                <Tooltip><TooltipTrigger delay={800} render={<EmployeeCardButton variant="ghost" className="pointer-events-auto absolute right-5 bottom-0 size-7 rounded-full border bg-card px-0 text-destructive shadow-sm hover:bg-muted hover:text-destructive" disabled={!draft} aria-label="Удалить фото" onClick={() => { setDraft(""); setError(""); }} />}> <Trash2 aria-hidden="true" /></TooltipTrigger><TooltipContent side="right">Удалить фото</TooltipContent></Tooltip>
+                <Tooltip><TooltipTrigger delay={800} render={<EmployeeCardButton variant="ghost" className="pointer-events-auto absolute right-[2.6px] bottom-[23.2px] size-7 rounded-full border bg-card px-0 shadow-sm hover:bg-muted" disabled={sourceLoading} aria-label={draft ? "Заменить фото" : "Загрузить фото"} onClick={() => input.current?.click()} />}> <ImagePlus aria-hidden="true" /></TooltipTrigger><TooltipContent side="right">{draft ? "Заменить фото" : "Загрузить фото"}</TooltipContent></Tooltip>
+                <Tooltip><TooltipTrigger delay={800} render={<EmployeeCardButton variant="ghost" className="pointer-events-auto absolute right-5 bottom-0 size-7 rounded-full border bg-card px-0 text-destructive shadow-sm hover:bg-muted hover:text-destructive" disabled={!draft || sourceLoading} aria-label="Удалить фото" onClick={() => edit("")} />}> <Trash2 aria-hidden="true" /></TooltipTrigger><TooltipContent side="right">Удалить фото</TooltipContent></Tooltip>
             </div>
           </div>
           <p className="text-center text-sm text-muted-foreground">
-            {draft ? "Перетаскивайте фото. Колесо мыши изменяет масштаб." : "Загрузите фотографию."}
+            {sourceLoading ? "Загрузка исходного фото…" : thumbnailOnly
+              ? "Загрузите исходную фотографию, чтобы изменить кадр."
+              : draft ? "Перетаскивайте фото. Колесо мыши изменяет масштаб." : "Загрузите фотографию."}
           </p>
           {saveError && <p role="alert" className="text-sm text-destructive">Не удалось сохранить изменения. Попробуйте ещё раз.</p>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter className="grid grid-cols-2 *:w-full">
-            <EmployeeCardButton disabled={saving || !!error} onClick={save}>Сохранить</EmployeeCardButton>
+            <EmployeeCardButton disabled={saving || sourceLoading || !!error} onClick={save}>Сохранить</EmployeeCardButton>
             <EmployeeCardButton variant="outline" disabled={saving} onClick={() => setOpen(false)}>Отмена</EmployeeCardButton>
           </DialogFooter>
         </DialogContent>

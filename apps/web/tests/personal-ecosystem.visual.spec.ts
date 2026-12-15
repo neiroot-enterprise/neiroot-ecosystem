@@ -23,6 +23,7 @@ const defaultNavigation = {
 };
 
 async function mockSession(page: Page, readName: () => string | null) {
+  await page.route("**/api/v2/me/profile/photo/source", route => route.fulfill({ status: 204 }));
   await page.route("**/api/v2/me/profile/photo", route => route.fulfill({ json: { photo: "" } }));
   await page.route("**/api/v2/me/navigation", route => route.fulfill({ json: defaultNavigation }));
   await page.route("**/api/v2/me/employees?*", route => route.fulfill({ json: { items: [], total: 0 } }));
@@ -1159,13 +1160,22 @@ test("all navigation section labels fit on one line before the drag handle at th
 test("profile avatar can be previewed, saved and removed", async ({ page }) => {
   await mockSession(page, () => "Тестовая экосистема");
   let profilePhoto = "";
+  let sourcePhoto: { data: string; mediaType: string; crop: { zoom: number; x: number; y: number } } | undefined;
+  let legacyBrowser = false;
+  await page.route("**/api/v2/me/profile/photo/source", route => (
+    !otherUser && !legacyBrowser && sourcePhoto
+      ? route.fulfill({ json: sourcePhoto })
+      : route.fulfill({ status: 204 })
+  ));
   let otherUser = false;
   let rejectReads = false;
   let writes = 0;
   await page.route("**/api/v2/me/profile/photo", route => {
     if (route.request().method() === "PUT") {
       writes++;
-      profilePhoto = route.request().postDataJSON().photo;
+      const { photo, original, crop } = route.request().postDataJSON();
+      profilePhoto = photo;
+      sourcePhoto = original ? { data: original, mediaType: "image/png", crop } : undefined;
       return route.fulfill({ json: { photo: profilePhoto } });
     }
     if (rejectReads) return route.fulfill({ status: 503, json: { message: "Чтение недоступно" } });
@@ -1176,6 +1186,7 @@ test("profile avatar can be previewed, saved and removed", async ({ page }) => {
   await expect(avatar).toBeEnabled();
   await avatar.press("Enter");
   await expect(page.getByRole("dialog", { name: "Фото профиля" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Фото профиля" }).getByRole("button", { name: "Загрузить фото", exact: true }).first()).toBeEnabled();
   await page.getByLabel("Выбрать фотографию", { exact: true }).setInputFiles({
     name: "avatar.png", mimeType: "image/png",
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64")
@@ -1248,6 +1259,7 @@ test("profile avatar can be previewed, saved and removed", async ({ page }) => {
   await expect(rows.first().locator("img")).toHaveAttribute("src", photo!);
   await expect(rows.last().locator("img")).toHaveCount(0);
   otherUser = false;
+  legacyBrowser = true;
   // This account has no original in IndexedDB and receives only the server thumbnail.
   await page.goto("/account/profile");
   await expect(avatar.locator("img")).toHaveAttribute("src", photo!);
@@ -1256,6 +1268,7 @@ test("profile avatar can be previewed, saved and removed", async ({ page }) => {
   await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
   await expect(dialog).toBeHidden();
   expect(writes).toBe(writesBefore);
+  legacyBrowser = false;
   await page.unroute(otherAccount);
   await page.route(otherAccount, route => route.fulfill({ json: account }));
   await page.goto("/account/profile");

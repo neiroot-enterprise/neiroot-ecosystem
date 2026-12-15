@@ -6866,6 +6866,47 @@
         }
       }
     },
+    "/api/v2/me/profile/photo/source": {
+      "get": {
+        "operationId": "getProfilePhotoSource",
+        "description": "Reads the original image and crop for the current authenticated account. This route is private to the profile owner.",
+        "responses": {
+          "200": {
+            "description": "Original image and current crop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilePhotoSource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registry unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No original image saved"
+          }
+        }
+      }
+    },
     "/api/v2/me/profile/photo": {
       "get": {
         "operationId": "getProfilePhoto",
@@ -6905,7 +6946,7 @@
       },
       "put": {
         "operationId": "putProfilePhoto",
-        "description": "Current authenticated account only. Saves both sizes atomically. An empty photo removes both sizes.",
+        "description": "Current authenticated account only. Saves the original, crop and both sizes atomically. An empty photo removes all stored image versions.",
         "parameters": [
           {
             "name": "X-CSRF-Token",
@@ -12715,6 +12756,52 @@
           }
         }
       },
+      "ProfilePhotoCrop": {
+        "type": "object",
+        "required": [
+          "zoom",
+          "x",
+          "y"
+        ],
+        "properties": {
+          "zoom": {
+            "type": "number",
+            "format": "double",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "ProfilePhotoSource": {
+        "type": "object",
+        "required": [
+          "data",
+          "mediaType",
+          "crop"
+        ],
+        "properties": {
+          "data": {
+            "type": "string",
+            "maxLength": 13981016,
+            "description": "Original image bytes encoded in Base64"
+          },
+          "mediaType": {
+            "type": "string",
+            "description": "image/jpeg, image/png or image/webp"
+          },
+          "crop": {
+            "$ref": "#/components/schemas/ProfilePhotoCrop"
+          }
+        }
+      },
       "ProfilePhotoInput": {
         "type": "object",
         "required": [
@@ -12730,6 +12817,14 @@
             "type": "string",
             "maxLength": 144000,
             "description": "Optional Base64 JPEG 384x384 of the same crop (legacy 320x320 accepted)"
+          },
+          "original": {
+            "type": "string",
+            "maxLength": 13981016,
+            "description": "Original image bytes encoded in Base64, supplied together with crop"
+          },
+          "crop": {
+            "$ref": "#/components/schemas/ProfilePhotoCrop"
           }
         }
       },

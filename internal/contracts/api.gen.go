@@ -1269,13 +1269,36 @@ type ProfilePhoto struct {
 	Photo string `json:"photo"`
 }
 
+// ProfilePhotoCrop defines model for ProfilePhotoCrop.
+type ProfilePhotoCrop struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
 // ProfilePhotoInput defines model for ProfilePhotoInput.
 type ProfilePhotoInput struct {
+	Crop *ProfilePhotoCrop `json:"crop,omitempty"`
+
+	// Original Original image bytes encoded in Base64, supplied together with crop
+	Original *string `json:"original,omitempty"`
+
 	// Photo Base64 JPEG, 160x160 pixels
 	Photo string `json:"photo"`
 
 	// Preview Optional Base64 JPEG 384x384 of the same crop (legacy 320x320 accepted)
 	Preview *string `json:"preview,omitempty"`
+}
+
+// ProfilePhotoSource defines model for ProfilePhotoSource.
+type ProfilePhotoSource struct {
+	Crop ProfilePhotoCrop `json:"crop"`
+
+	// Data Original image bytes encoded in Base64
+	Data string `json:"data"`
+
+	// MediaType image/jpeg, image/png or image/webp
+	MediaType string `json:"mediaType"`
 }
 
 // RestoreCatalogInput defines model for RestoreCatalogInput.

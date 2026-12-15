@@ -2,6 +2,9 @@ package outbound
 
 import (
 	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -73,11 +76,42 @@ func (p PersonalEcosystems) SaveName(ctx context.Context, issuer, subject, name 
 	return err
 }
 
-func (p PersonalEcosystems) SavePhoto(ctx context.Context, issuer, subject, photo, preview string) error {
-	_, err := p.Pool.Exec(ctx, `INSERT INTO ecosystem.personal_ecosystems(issuer,subject,profile_photo,profile_photo_preview)
- VALUES($1,$2,NULLIF($3,''),NULLIF($4,'')) ON CONFLICT(issuer,subject) DO UPDATE
- SET profile_photo=excluded.profile_photo, profile_photo_preview=excluded.profile_photo_preview`, issuer, subject, photo, preview)
-	return err
+func (p PersonalEcosystems) SavePhoto(ctx context.Context, issuer, subject, photo, preview string, source *app.PhotoSource) error {
+	return pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
+		var id string
+		err := tx.QueryRow(ctx, `INSERT INTO ecosystem.personal_ecosystems(issuer,subject,profile_photo,profile_photo_preview)
+			VALUES($1,$2,NULLIF($3,''),NULLIF($4,'')) ON CONFLICT(issuer,subject) DO UPDATE
+			SET profile_photo=excluded.profile_photo, profile_photo_preview=excluded.profile_photo_preview
+			RETURNING id::text`, issuer, subject, photo, preview).Scan(&id)
+		if err != nil {
+			return err
+		}
+		if source == nil {
+			_, err = tx.Exec(ctx, "DELETE FROM ecosystem.profile_photo_sources WHERE ecosystem_id=$1", id)
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO ecosystem.profile_photo_sources(ecosystem_id,image_bytes,media_type,zoom,crop_x,crop_y)
+			VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(ecosystem_id) DO UPDATE
+			SET image_bytes=excluded.image_bytes, media_type=excluded.media_type,
+				zoom=excluded.zoom, crop_x=excluded.crop_x, crop_y=excluded.crop_y`,
+			id, source.Bytes, source.MediaType, source.Crop.Zoom, source.Crop.X, source.Crop.Y)
+		return err
+	})
+}
+
+func (p PersonalEcosystems) LoadPhotoSource(ctx context.Context, issuer, subject string) (*app.PhotoSource, error) {
+	var source app.PhotoSource
+	err := p.Pool.QueryRow(ctx, `SELECT s.image_bytes,s.media_type,s.zoom,s.crop_x,s.crop_y
+		FROM ecosystem.profile_photo_sources s JOIN ecosystem.personal_ecosystems p ON p.id=s.ecosystem_id
+		WHERE p.issuer=$1 AND p.subject=$2`, issuer, subject).
+		Scan(&source.Bytes, &source.MediaType, &source.Crop.Zoom, &source.Crop.X, &source.Crop.Y)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &source, nil
 }
 
 func (p PersonalEcosystems) LoadPhotos(ctx context.Context, issuer string, subjects []string) (map[string]string, error) {

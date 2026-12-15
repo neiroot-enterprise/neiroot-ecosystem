@@ -791,6 +791,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/me/profile/photo/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Reads the original image and crop for the current authenticated account. This route is private to the profile owner. */
+        get: operations["getProfilePhotoSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/me/profile/photo": {
         parameters: {
             query?: never;
@@ -800,7 +817,7 @@ export interface paths {
         };
         /** @description Current authenticated account only. Base64 JPEG 160x160. Empty string means no photo. */
         get: operations["getProfilePhoto"];
-        /** @description Current authenticated account only. Saves both sizes atomically. An empty photo removes both sizes. */
+        /** @description Current authenticated account only. Saves the original, crop and both sizes atomically. An empty photo removes all stored image versions. */
         put: operations["putProfilePhoto"];
         post?: never;
         delete?: never;
@@ -1466,11 +1483,29 @@ export interface components {
             name: string;
             role: components["schemas"]["Role"];
         };
+        ProfilePhotoCrop: {
+            /** Format: double */
+            zoom: number;
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+        };
+        ProfilePhotoSource: {
+            /** @description Original image bytes encoded in Base64 */
+            data: string;
+            /** @description image/jpeg, image/png or image/webp */
+            mediaType: string;
+            crop: components["schemas"]["ProfilePhotoCrop"];
+        };
         ProfilePhotoInput: {
             /** @description Base64 JPEG, 160x160 pixels */
             photo: string;
             /** @description Optional Base64 JPEG 384x384 of the same crop (legacy 320x320 accepted) */
             preview?: string;
+            /** @description Original image bytes encoded in Base64, supplied together with crop */
+            original?: string;
+            crop?: components["schemas"]["ProfilePhotoCrop"];
         };
         EmployeePhotoPreview: {
             /** @description Base64 JPEG 384x384, legacy 320x320, or empty string */
@@ -7579,6 +7614,51 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PersonalEcosystem"];
                 };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Registry unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getProfilePhotoSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Original image and current crop */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfilePhotoSource"];
+                };
+            };
+            /** @description No original image saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Authentication required */
             401: {

@@ -427,7 +427,7 @@ func main() {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			maxBody := int64(32768)
 			if r.Method == http.MethodPut && r.URL.Path == "/api/v2/me/profile/photo" {
-				maxBody = 180000
+				maxBody = 14200000
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 			s.safeOrigin(w, r, next)
@@ -457,6 +457,7 @@ func main() {
 		r.Post("/api/v1/session/tenant", s.selectTenant)
 		r.Get("/api/v2/me/ecosystem", s.Proxy.ServeHTTP)
 		r.Get("/api/v2/me/profile/photo", s.Proxy.ServeHTTP)
+		r.Get("/api/v2/me/profile/photo/source", s.Proxy.ServeHTTP)
 		r.Put("/api/v2/me/profile/photo", s.Proxy.ServeHTTP)
 		r.Get("/api/v2/me/employees", s.Proxy.ServeHTTP)
 		r.Get("/api/v2/me/ecosystem/name", s.Proxy.ServeHTTP)

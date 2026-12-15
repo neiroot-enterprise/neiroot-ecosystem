@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-04",
+  "generatedAt": "2026-12-15",
   "npm": [
     {
       "workspace": "apps/web",
@@ -3382,7 +3382,7 @@
     },
     {
       "name": "golang.org/x/text",
-      "version": "v0.41.0",
+      "version": "v0.45.0",
       "license": "BSD-3-Clause",
       "licenseFile": "LICENSE",
       "source": "https://golang.org/x/text"
@@ -3396,7 +3396,7 @@
     },
     {
       "name": "golang.org/x/sync",
-      "version": "v0.22.0",
+      "version": "v0.25.0",
       "license": "BSD-3-Clause",
       "licenseFile": "LICENSE",
       "source": "https://golang.org/x/sync"
@@ -3428,6 +3428,13 @@
       "license": "Apache-2.0",
       "licenseFile": "LICENSE",
       "source": "https://github.com/sethvargo/go-retry"
+    },
+    {
+      "name": "golang.org/x/image",
+      "version": "v0.49.0",
+      "license": "BSD-3-Clause",
+      "licenseFile": "LICENSE",
+      "source": "https://golang.org/x/image"
     }
   ],
   "runtime": [

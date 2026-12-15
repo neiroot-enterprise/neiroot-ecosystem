@@ -5,12 +5,58 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"image"
 	"image/jpeg"
+	_ "image/png"
+	"math"
+
+	_ "golang.org/x/image/webp"
 )
 
 var ErrInvalidPhoto = errors.New("invalid profile photo")
 
-const MaxProfilePhotoBody = 180000
+const MaxProfilePhotoBody = 14200000
+const maxSourceBytes = 10 * 1024 * 1024
+const maxSourcePixels = 40_000_000
+
+type PhotoCrop struct {
+	Zoom, X, Y float64
+}
+
+type PhotoSource struct {
+	Bytes     []byte
+	MediaType string
+	Crop      PhotoCrop
+}
+
+func decodePhotoSource(encoded string, crop PhotoCrop) (*PhotoSource, error) {
+	if len(encoded) > base64.StdEncoding.EncodedLen(maxSourceBytes) {
+		return nil, ErrInvalidPhoto
+	}
+	raw, err := base64.StdEncoding.Strict().DecodeString(encoded)
+	if err != nil || len(raw) > maxSourceBytes {
+		return nil, ErrInvalidPhoto
+	}
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > maxSourcePixels/cfg.Height {
+		return nil, ErrInvalidPhoto
+	}
+	switch format {
+	case "jpeg", "png", "webp":
+	default:
+		return nil, ErrInvalidPhoto
+	}
+	if !(crop.Zoom >= 1 && crop.Zoom <= 5) || math.IsNaN(crop.X) || math.IsNaN(crop.Y) {
+		return nil, ErrInvalidPhoto
+	}
+	// The crop offsets are expressed in CSS pixels relative to the 192 px editor frame.
+	// Use a symmetric bound because a JPEG's EXIF orientation can swap width and height.
+	maxOffset := 96 * (float64(max(cfg.Width, cfg.Height))/float64(min(cfg.Width, cfg.Height))*crop.Zoom - 1)
+	if math.Abs(crop.X) > maxOffset+1 || math.Abs(crop.Y) > maxOffset+1 {
+		return nil, ErrInvalidPhoto
+	}
+	return &PhotoSource{Bytes: raw, MediaType: "image/" + format, Crop: crop}, nil
+}
 
 func sanitizePhoto(photo string, size, legacySize, limit, quality int) (string, error) {
 	if photo == "" {
@@ -45,8 +91,8 @@ func sanitizePhoto(photo string, size, legacySize, limit, quality int) (string, 
 	return "", ErrInvalidPhoto
 }
 
-func (s PersonalEcosystemService) SetPhoto(ctx context.Context, issuer, subject, photo, preview string) (string, error) {
-	if photo == "" && preview != "" {
+func (s PersonalEcosystemService) SetPhoto(ctx context.Context, issuer, subject, photo, preview, original string, crop *PhotoCrop) (string, error) {
+	if (photo == "" && (preview != "" || original != "")) || (original != "") != (crop != nil) {
 		return "", ErrInvalidPhoto
 	}
 	photo, err := sanitizePhoto(photo, 160, 160, 32000, 82)
@@ -57,10 +103,21 @@ func (s PersonalEcosystemService) SetPhoto(ctx context.Context, issuer, subject,
 	if err != nil {
 		return "", err
 	}
-	if err := s.Store.SavePhoto(ctx, issuer, subject, photo, preview); err != nil {
+	var source *PhotoSource
+	if crop != nil {
+		source, err = decodePhotoSource(original, *crop)
+		if err != nil {
+			return "", err
+		}
+	}
+	if err := s.Store.SavePhoto(ctx, issuer, subject, photo, preview, source); err != nil {
 		return "", err
 	}
 	return photo, nil
+}
+
+func (s PersonalEcosystemService) PhotoSource(ctx context.Context, issuer, subject string) (*PhotoSource, error) {
+	return s.Store.LoadPhotoSource(ctx, issuer, subject)
 }
 
 func (s PersonalEcosystemService) PhotoPreview(ctx context.Context, issuer, subject string) (string, error) {

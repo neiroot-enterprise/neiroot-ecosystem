@@ -1,6 +1,7 @@
 package inbound
 
 import (
+	"encoding/base64"
 	"errors"
 	"net/http"
 
@@ -23,10 +24,30 @@ func PersonalEcosystemRoutes(r chi.Router, service app.PersonalEcosystemService,
 		}
 		platform.JSON(w, 200, contracts.ProfilePhoto{Photo: photos[subject]})
 	})
+	r.Get("/api/v2/me/profile/photo/source", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		ctx := r.Context()
+		source, err := service.PhotoSource(ctx, issuer, identity.Current(ctx).Subject)
+		if err != nil {
+			platform.WriteError(w, r, platform.Fail(503, "photo_unavailable", "Не удалось загрузить исходное фото."))
+			return
+		}
+		if source == nil {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		platform.JSON(w, http.StatusOK, contracts.ProfilePhotoSource{
+			Data:      base64.StdEncoding.EncodeToString(source.Bytes),
+			MediaType: source.MediaType,
+			Crop:      contracts.ProfilePhotoCrop{Zoom: source.Crop.Zoom, X: source.Crop.X, Y: source.Crop.Y},
+		})
+	})
 	r.Put("/api/v2/me/profile/photo", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
-			Photo   *string `json:"photo"`
-			Preview string  `json:"preview,omitempty"`
+			Photo    *string                     `json:"photo"`
+			Preview  string                      `json:"preview,omitempty"`
+			Original string                      `json:"original,omitempty"`
+			Crop     *contracts.ProfilePhotoCrop `json:"crop,omitempty"`
 		}
 		if err := platform.DecodeLimit(w, r, &input, app.MaxProfilePhotoBody); err != nil {
 			platform.WriteError(w, r, err)
@@ -36,7 +57,11 @@ func PersonalEcosystemRoutes(r chi.Router, service app.PersonalEcosystemService,
 			platform.WriteError(w, r, platform.Fail(400, "invalid_request", "Укажите фото."))
 			return
 		}
-		photo, err := service.SetPhoto(r.Context(), issuer, identity.Current(r.Context()).Subject, *input.Photo, input.Preview)
+		var crop *app.PhotoCrop
+		if input.Crop != nil {
+			crop = &app.PhotoCrop{Zoom: input.Crop.Zoom, X: input.Crop.X, Y: input.Crop.Y}
+		}
+		photo, err := service.SetPhoto(r.Context(), issuer, identity.Current(r.Context()).Subject, *input.Photo, input.Preview, input.Original, crop)
 		if errors.Is(err, app.ErrInvalidPhoto) {
 			platform.WriteError(w, r, platform.Fail(422, "invalid_photo", "Не удалось обработать фото."))
 			return

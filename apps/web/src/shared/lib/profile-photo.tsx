@@ -7,6 +7,13 @@ import type { components } from "@/shared/api/schema.gen";
 const path = "/api/v2/me/profile/photo";
 type PhotoInput = components["schemas"]["ProfilePhotoInput"];
 type ResponsePhoto = components["schemas"]["ProfilePhoto"];
+type ResponseSource = components["schemas"]["ProfilePhotoSource"];
+
+export async function loadProfilePhotoSource(signal: AbortSignal) {
+  const result = await api<ResponseSource | undefined>(`${path}/source`, { signal });
+  if (!result) return;
+  return { image: `data:${result.mediaType};base64,${result.data}`, crop: result.crop };
+}
 
 type ProfilePhoto = {
   preview?: string;
@@ -67,12 +74,14 @@ export function ProfilePhotoProvider({ subject, children }: { subject: string; c
     const body: PhotoInput = {
       photo: value.photo?.split(",")[1] ?? "",
       preview: value.preview?.split(",")[1],
+      original: value.original?.split(",")[1],
+      crop: value.original ? value.crop : undefined,
     };
     const result = await api<ResponsePhoto>(path, { method: "PUT", body: JSON.stringify(body) });
     const photo = result.photo ? `data:image/jpeg;base64,${result.photo}` : undefined;
-    const savedPhoto = { ...value, photo, preview: undefined, synced: true };
-    setPhoto(savedPhoto);
-    await accessPhoto(subject, savedPhoto).catch(() => undefined);
+    setPhoto({ ...emptyPhoto, photo, synced: true });
+    // The local copy is only needed to migrate avatars saved by earlier versions.
+    await accessPhoto(subject, emptyPhoto).catch(() => undefined);
     for (const key of ["employees", "employee"]) {
       void client.invalidateQueries({ queryKey: [key] });
     }
