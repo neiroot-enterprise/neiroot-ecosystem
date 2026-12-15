@@ -158,5 +158,6 @@
   <mxCell id="continue-d56" parent="1" vertex="1" value="&lt;b&gt;Продолжение сохранённого перевода по D56&lt;/b&gt;&lt;br&gt;Владелец А отправляет continue с версией операции. Core проверяет текущие полномочия и завершает исходный период.&lt;br&gt;В истории А сохраняются инициатор и фактический исполнитель. Повтор возвращает прежний результат с тем же назначением в Б." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
       <mxGeometry as="geometry" x="24" y="1000" width="1382" height="82" />
     </mxCell>
+  <mxCell id="definitive-rejection" parent="1" vertex="1" value="&lt;b&gt;Отказ Б до оформления работы&lt;/b&gt;&lt;br&gt;Б откатывает подготовку и сохраняет причину. А завершает попытку. Старый ключ возвращает сохранённый отказ, новый запускает отдельную попытку.&lt;br&gt;Если ответ потерян, Core сверяет запись Б по ключу операции." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;"><mxGeometry as="geometry" x="24" y="1098" width="1382" height="90" /></mxCell>
   </root>
 </mxGraphModel></diagram></mxfile>
