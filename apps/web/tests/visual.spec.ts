@@ -142,7 +142,7 @@ test("desktop shell, expanded and collapsed Sidebar, placeholders", async ({
   await expect(profile.getByText("Тестов Алексей", { exact: true })).toBeVisible();
   const profileAvatar = profile.locator('[data-slot="avatar"]');
   await expect(profileAvatar).toHaveCSS("width", "34px");
-  await expect(profileAvatar.locator('[data-slot="avatar-image"]')).toBeVisible();
+  await expect(profileAvatar.locator('[data-slot="avatar-fallback"]')).toBeVisible();
   await expect(profile.getByText(/Петрович|Владелец/)).toHaveCount(0);
   await profile.click();
   const profileMenu = page.getByRole("menu");
@@ -155,7 +155,7 @@ test("desktop shell, expanded and collapsed Sidebar, placeholders", async ({
   ).toBeVisible();
   await expect(profileMenu.getByText("Тестов Алексей")).toBeVisible();
   await expect(profileMenu.locator('[data-slot="avatar"]')).toBeVisible();
-  await expect(profileMenu.locator('[data-slot="avatar-image"]')).toBeVisible();
+  await expect(profileMenu.locator('[data-slot="avatar-fallback"]')).toBeVisible();
   await page.screenshot({
     path: "test-results/sidebar-profile-menu.png",
     fullPage: true,
@@ -574,52 +574,6 @@ test("dirty form requires confirmation before navigation", async ({ page }) => {
   );
 });
 
-
-test("employee avatar can be previewed, saved and removed", async ({ page }) => {
-  await fixture(page);
-  await page.goto(`/ecosystem/employees/${employee.id}`);
-  await page.getByRole("button", { name: "Изменить фото сотрудника" }).click();
-  await expect(page.getByRole("dialog", { name: "Фото сотрудника" })).toBeVisible();
-  await page.getByLabel("Выбрать фотографию", { exact: true }).setInputFiles({
-    name: "avatar.png", mimeType: "image/png",
-    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64")
-  });
-  const dialog = page.getByRole("dialog", { name: "Фото сотрудника" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("img")).toBeVisible();
-  await dialog.getByRole("button", { name: "Заменить фото", exact: true }).hover();
-  const tooltip = page.locator('[data-slot="tooltip-content"]').filter({ hasText: "Заменить фото" });
-  await expect(tooltip).toBeVisible();
-  await expect(tooltip).toHaveAttribute("data-side", "right");
-  expect(await tooltip.evaluate((el) => getComputedStyle(el).backgroundColor === getComputedStyle(el.lastElementChild!).backgroundColor)).toBe(true);
-  await page.screenshot({ path: "test-results/avatar-tooltip.png" });
-  const image = dialog.getByRole("img");
-  const frame = (await image.locator("..").boundingBox())!;
-  await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2);
-  await page.mouse.wheel(0, -300);
-  await expect.poll(async () => (await image.boundingBox())!.width).toBeGreaterThan(192);
-  const source = await image.getAttribute("src");
-  const before = await image.getAttribute("style");
-  const box = (await image.boundingBox())!;
-  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  await page.mouse.move(center.x, center.y);
-  await page.mouse.down();
-  await page.mouse.move(center.x + 20, center.y + 10);
-  await page.mouse.up();
-  await expect(image).not.toHaveAttribute("style", before!);
-  await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
-  await page.getByRole("button", { name: "Изменить фото сотрудника" }).click();
-  await expect(dialog).toBeVisible();
-  await expect(image).toHaveAttribute("src", source!);
-  await expect.poll(async () => (await image.boundingBox())!.width).toBeGreaterThan(192);
-  const reopenedFrame = (await image.locator("..").boundingBox())!;
-  await page.mouse.move(reopenedFrame.x + 96, reopenedFrame.y + 96);
-  await page.mouse.wheel(0, 1000);
-  await expect.poll(async () => Math.round((await image.boundingBox())!.width)).toBe(192);
-  await dialog.getByRole("button", { name: "Удалить фото" }).click();
-  await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Изменить фото сотрудника" }).locator("img")).toHaveCount(0);
-});
 
 test("column settings toggle table fields, preserve label spacing and survive reload", async ({ page }) => {
   await fixture(page);

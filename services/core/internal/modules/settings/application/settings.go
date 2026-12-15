@@ -87,7 +87,7 @@ func (s *Service) Grants(ctx context.Context, tenant string, ids []string) (map[
 	items, err := s.Repo.Grants(ctx, tenant, ids)
 	result := map[string]ecosystem.Grant{}
 	for id, g := range items {
-		result[id] = ecosystem.Grant{Role: string(g.Role), InvitationState: g.InvitationState, Subject: g.Subject}
+		result[id] = ecosystem.Grant{Role: string(g.Role), InvitationState: g.InvitationState, Subject: g.Subject, Revoked: g.AccessRevoked}
 	}
 	return result, err
 }

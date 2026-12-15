@@ -23,6 +23,7 @@ const defaultNavigation = {
 };
 
 async function mockSession(page: Page, readName: () => string | null) {
+  await page.route("**/api/v2/me/profile/photo", route => route.fulfill({ json: { photo: "" } }));
   await page.route("**/api/v2/me/navigation", route => route.fulfill({ json: defaultNavigation }));
   await page.route("**/api/v2/me/employees?*", route => route.fulfill({ json: { items: [], total: 0 } }));
   await page.route("**/api/v2/session", (route) => route.fulfill({ json: account }));
@@ -162,6 +163,9 @@ test("the employee card returns to the list it was opened from", async ({ page }
   await page.getByRole("link", { name: ivan.fullName, exact: true }).press("Enter");
   await expect(page).toHaveURL(url => url.pathname === cardPath);
   await expect(page.getByRole("heading", { name: ivan.fullName })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Изменить фото/ })).toHaveCount(0);
+  await expect(page.locator('input[type="file"]')).toHaveCount(0);
+  await expect(page.locator('[data-slot="card"] [data-slot="avatar-fallback"]').first()).toHaveText("ПИ");
   await page.screenshot({ path: testInfo.outputPath("employee-desktop-light.png") });
   await page.getByRole("button", { name: "Действия", exact: true }).click();
   await page.getByRole("button", { name: "Добавить назначение", exact: true }).click();
@@ -1150,4 +1154,137 @@ test("all navigation section labels fit on one line before the drag handle at th
       expect(labels.filter(label => !label.fits)).toEqual([]);
     }
   }
+});
+
+test("profile avatar can be previewed, saved and removed", async ({ page }) => {
+  await mockSession(page, () => "Тестовая экосистема");
+  let profilePhoto = "";
+  let otherUser = false;
+  let rejectReads = false;
+  let writes = 0;
+  await page.route("**/api/v2/me/profile/photo", route => {
+    if (route.request().method() === "PUT") {
+      writes++;
+      profilePhoto = route.request().postDataJSON().photo;
+      return route.fulfill({ json: { photo: profilePhoto } });
+    }
+    if (rejectReads) return route.fulfill({ status: 503, json: { message: "Чтение недоступно" } });
+    return route.fulfill({ json: { photo: otherUser ? "" : profilePhoto } });
+  });
+  await page.goto("/account/profile");
+  const avatar = page.getByRole("button", { name: "Изменить фото профиля" });
+  await expect(avatar).toBeEnabled();
+  await avatar.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Фото профиля" })).toBeVisible();
+  await page.getByLabel("Выбрать фотографию", { exact: true }).setInputFiles({
+    name: "avatar.png", mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64")
+  });
+  const dialog = page.getByRole("dialog", { name: "Фото профиля" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("img")).toBeVisible();
+  await dialog.getByRole("button", { name: "Заменить фото", exact: true }).hover();
+  const tooltip = page.locator('[data-slot="tooltip-content"]').filter({ hasText: "Заменить фото" });
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toHaveAttribute("data-side", "right");
+  expect(await tooltip.evaluate((el) => getComputedStyle(el).backgroundColor === getComputedStyle(el.lastElementChild!).backgroundColor)).toBe(true);
+  await page.screenshot({ path: "test-results/avatar-tooltip.png" });
+  const image = dialog.getByRole("img");
+  const frame = (await image.locator("..").boundingBox())!;
+  await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2);
+  await page.mouse.wheel(0, -300);
+  await expect.poll(async () => (await image.boundingBox())!.width).toBeGreaterThan(192);
+  const source = await image.getAttribute("src");
+  const before = await image.getAttribute("style");
+  const box = (await image.boundingBox())!;
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  await page.mouse.move(center.x + 20, center.y + 10);
+  await page.mouse.up();
+  await expect(image).not.toHaveAttribute("style", before!);
+  rejectReads = true;
+  await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(avatar.locator("img")).toBeVisible();
+  rejectReads = false;
+  await page.reload();
+  await expect(avatar.locator("img")).toBeVisible();
+  const photo = await avatar.locator("img").getAttribute("src");
+  const enterprise = { id: "a0000000-0000-0000-0000-000000000001", name: "Мастерская А", role: "user" };
+  await page.route("**/api/v2/me/ecosystem", route => route.fulfill({
+    json: { id: "synthetic-ecosystem", name: "Тестовая экосистема", enterprises: [enterprise] },
+  }));
+  await page.route(`**/api/v2/enterprises/${enterprise.id}/employees/access`, route => route.fulfill({
+    json: { role: enterprise.role, name: enterprise.name, employeeId: "mine", archived: false },
+  }));
+  await page.route("**/api/v2/me/employees?*", route => route.fulfill({
+    json: { total: 2, items: ["mine", "other"].map(id => ({
+      employee: { id, photo: id === "mine" ? profilePhoto : undefined, fullName: account.fullName, role: "user", accessState: "active", email: "", phone: "" },
+      cardEnterpriseId: enterprise.id, enterprises: [enterprise],
+    })) },
+  }));
+  await page.goto("/ecosystem/employees");
+  const rows = page.getByRole("row").filter({ hasText: account.fullName });
+  await expect(rows.first().locator("img")).toHaveAttribute("src", photo!);
+  await page.getByRole("combobox", { name: "Предприятие", exact: true }).click();
+  await page.getByRole("option", { name: enterprise.name }).click();
+  await expect(page).toHaveURL(url => url.searchParams.get("enterprise") === enterprise.id);
+  await expect(rows.first().locator("img")).toHaveAttribute("src", photo!);
+  await expect(rows.last().locator("img")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cards = page.locator('[data-slot="card"]:visible').filter({ hasText: account.fullName });
+  await expect(cards.last().locator("img")).toHaveCount(0);
+  await expect(page.locator('[data-slot="card-header"] img:visible')).toHaveAttribute("src", photo!);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/account/profile");
+  otherUser = true;
+  const otherAccount = "**/api/v2/session";
+  await page.route(otherAccount, route => route.fulfill({ json: { ...account, subject: "other-account" } }));
+  await page.reload();
+  await expect(avatar).toBeEnabled();
+  await expect(avatar.locator("img")).toHaveCount(0);
+  await page.goto("/ecosystem/employees");
+  await expect(rows.first().locator("img")).toHaveAttribute("src", photo!);
+  await expect(rows.last().locator("img")).toHaveCount(0);
+  otherUser = false;
+  // This account has no original in IndexedDB and receives only the server thumbnail.
+  await page.goto("/account/profile");
+  await expect(avatar.locator("img")).toHaveAttribute("src", photo!);
+  await avatar.click();
+  const writesBefore = writes;
+  await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(writes).toBe(writesBefore);
+  await page.unroute(otherAccount);
+  await page.route(otherAccount, route => route.fulfill({ json: account }));
+  await page.goto("/account/profile");
+  await avatar.click();
+  await expect(dialog).toBeVisible();
+  await expect(image).toHaveAttribute("src", source!);
+  await expect.poll(async () => (await image.boundingBox())!.width).toBeGreaterThan(192);
+  const reopenedFrame = (await image.locator("..").boundingBox())!;
+  await page.mouse.move(reopenedFrame.x + 96, reopenedFrame.y + 96);
+  await page.mouse.wheel(0, 1000);
+  await expect.poll(async () => Math.round((await image.boundingBox())!.width)).toBe(192);
+  await dialog.getByRole("button", { name: "Удалить фото" }).click();
+  await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(avatar).toBeEnabled();
+  await expect(avatar.locator("img")).toHaveCount(0);
+});
+
+test("mobile profile opens the photo editor from the keyboard", async ({ page }, testInfo) => {
+  await mockSession(page, () => "Тестовая экосистема");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/account/profile");
+  const trigger = page.getByRole("button", { name: "Изменить фото профиля" });
+  await expect(trigger).toBeEnabled();
+  await trigger.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Фото профиля" })).toBeVisible();
+  await page.locator("html").evaluate(root => root.classList.add("dark"));
+  await page.screenshot({ animations: "disabled", path: testInfo.outputPath("profile-dark.png") });
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
 });

@@ -1,3 +1,4 @@
+import { isLocalPreview } from "@/shared/lib/local-preview";
 import type { components } from "@/shared/api/schema.gen";
 import {
   useCallback,
@@ -25,7 +26,7 @@ import {
   type Invitation,
 } from "@/shared/api/client";
 import { Brand, Busy, ErrorMessage } from "@/shared/ui/components";
-import { demoProfileAvatarSrc, isLocalPreview } from "@/shared/lib/local-preview";
+import { ProfilePhotoProvider, useProfilePhoto } from "@/shared/lib/profile-photo";
 import { ThemeToggle } from "@/shared/ui/theme-toggle";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import {
@@ -260,6 +261,7 @@ export function Application() {
     }
   })();
   return (
+    <ProfilePhotoProvider key={me.subject} subject={me.subject}>
     <SidebarProvider
       defaultOpen={defaultOpen}
       className="min-h-svh bg-background text-foreground"
@@ -414,6 +416,7 @@ export function Application() {
       </AlertDialog>
       )}
     </SidebarProvider>
+    </ProfilePhotoProvider>
   );
 }
 
@@ -526,12 +529,13 @@ export function AppSidebar({
     .join("")
     .toUpperCase();
   const profileMark = initials || <UserRound className="size-3.5" />;
+  const { saved: { photo } } = useProfilePhoto();
   const profileAvatar = (
     <Avatar
       aria-hidden="true"
       className="in-data-[slot=sidebar-footer]:size-[34px]"
     >
-      {isLocalPreview && <AvatarImage src={demoProfileAvatarSrc} alt="" />}
+      {photo && <AvatarImage src={photo} alt="" />}
       <AvatarFallback className="bg-primary/10 text-primary">
         {profileMark}
       </AvatarFallback>

@@ -1,8 +1,8 @@
 import { Bell } from "lucide-react";
 import type { Session } from "@/shared/api/client";
 import { formatPhone } from "@/shared/lib/phone";
-import { demoProfileAvatarSrc, isLocalPreview } from "@/shared/lib/local-preview";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
+import { ProfileAvatarEditor } from "@/features/ecosystem/profile-avatar-editor";
+import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Card, CardContent } from "@/shared/ui/card";
 import { initials, PersonCardHeader, PersonalDataCard, PersonalDataField, PersonalDataValue } from "@/shared/ui/person-card";
 
@@ -17,11 +17,12 @@ export function ProfilePage({ account }: {
 
   return (
     <section aria-label="Профиль" className="mx-auto max-w-3xl space-y-5">
-      <PersonCardHeader name={name} avatar={
-        <Avatar size="lg" aria-hidden="true">
-          {isLocalPreview && <AvatarImage src={demoProfileAvatarSrc} alt="" />}
-          <AvatarFallback className="bg-primary/10 text-primary">{initials(name)}</AvatarFallback>
-        </Avatar>
+      <PersonCardHeader className="py-3" name={name} avatar={
+        <ProfileAvatarEditor fallback={
+          <Avatar size="lg" className="data-[size=lg]:size-12" aria-hidden="true">
+            <AvatarFallback className="bg-primary/10 text-primary">{initials(name)}</AvatarFallback>
+          </Avatar>
+        } />
       } />
       <PersonalDataCard>
         <dl className="min-w-0 space-y-2">

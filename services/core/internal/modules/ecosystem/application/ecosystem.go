@@ -16,7 +16,10 @@ type Repository interface {
 	List(context.Context, string, string, int, int) ([]domain.Employee, int, error)
 	Link(context.Context, string, string, string, string) error
 }
-type Grant struct{ Role, InvitationState, Subject string }
+type Grant struct {
+	Role, InvitationState, Subject string
+	Revoked                        bool
+}
 type Access interface {
 	Authorize(context.Context, string, string, bool) error
 	EnsureGrant(context.Context, string, string, string, string) error
@@ -31,6 +34,7 @@ type Transactions interface {
 	Within(context.Context, string, func(context.Context) error) error
 }
 type Service struct {
+	Photos            PhotoLookup
 	Repo              Repository
 	Access            Access
 	Identity          Identity
@@ -65,8 +69,17 @@ func (s *Service) List(ctx context.Context, subject, tenant, search string, limi
 			return err
 		}
 		items := make([]Employee, 0, len(rows))
+		var visible []*Employee
+		var subjects []string
 		for _, e := range rows {
 			items = append(items, dto(e, grants[e.ID]))
+			if g := grants[e.ID]; !g.Revoked && g.Subject != "" {
+				visible = append(visible, &items[len(items)-1])
+				subjects = append(subjects, g.Subject)
+			}
+		}
+		if err := s.Photos.attach(ctx, visible, subjects); err != nil {
+			return err
 		}
 		result = contracts.EmployeeList{Items: items, Total: total, Limit: limit, Offset: offset}
 		return nil
@@ -74,6 +87,23 @@ func (s *Service) List(ctx context.Context, subject, tenant, search string, limi
 	return result, err
 }
 func (s *Service) Get(ctx context.Context, subject, tenant, id string) (Employee, error) {
+	return s.get(ctx, subject, tenant, id, func(ctx context.Context, item *Employee, linkedSubject string) error {
+		return s.Photos.attach(ctx, []*Employee{item}, []string{linkedSubject})
+	})
+}
+
+// GetPhotoPreview uses the same visibility and membership rules as the employee card.
+func (s *Service) GetPhotoPreview(ctx context.Context, subject, tenant, id string, load func(context.Context, string) (string, error)) (string, error) {
+	var photo string
+	_, err := s.get(ctx, subject, tenant, id, func(ctx context.Context, _ *Employee, linkedSubject string) error {
+		var err error
+		photo, err = load(ctx, linkedSubject)
+		return err
+	})
+	return photo, err
+}
+
+func (s *Service) get(ctx context.Context, subject, tenant, id string, attach func(context.Context, *Employee, string) error) (Employee, error) {
 	var result Employee
 	err := s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
 		authorize := func() error { return s.Access.Authorize(ctx, tenant, subject, false) }
@@ -92,6 +122,9 @@ func (s *Service) Get(ctx context.Context, subject, tenant, id string) (Employee
 			return err
 		}
 		result = dto(e, g[id])
+		if grant := g[id]; !grant.Revoked && grant.Subject != "" {
+			return attach(ctx, &result, grant.Subject)
+		}
 		return nil
 	})
 	return result, err

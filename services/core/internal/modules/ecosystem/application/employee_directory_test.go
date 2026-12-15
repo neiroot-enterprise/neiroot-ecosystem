@@ -1,6 +1,7 @@
 package application
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -39,5 +40,27 @@ func TestEmployeeDirectoryGroupsBeforeSearchAndPagination(t *testing.T) {
 	hiddenSource := EmployeeDirectory([]EmployeeDirectoryCard{pending, target}, "", 25, 0)
 	if hiddenSource.Total != 1 || len(hiddenSource.Items) != 1 || hiddenSource.Items[0].CardEnterpriseId.String() != b || len(hiddenSource.Items[0].Enterprises) != 2 {
 		t.Fatalf("expected only the two visible cards grouped, got %+v", hiddenSource)
+	}
+}
+
+func TestDirectoryPhotosUseVisibleEnterpriseAndEmployeePair(t *testing.T) {
+	a, b := uuid.New(), uuid.New()
+	id := uuid.NewString()
+	cards := []EmployeeDirectoryCard{}
+	for i, enterprise := range []uuid.UUID{a, b} {
+		cards = append(cards, NewEmployeeDirectoryCard(domain.Employee{ID: id, TenantID: enterprise.String(), FullName: "Анна Тестова", CreatedAt: time.Unix(int64(i), 0)}, Grant{Subject: []string{"first", "second"}[i]}, contracts.EmployeeDirectoryEnterprise{Id: enterprise}, EmployeeDirectoryCardRef{}))
+	}
+	page := EmployeeDirectory(cards, "", 1, 0)
+	lookup := PhotoLookup(func(_ context.Context, ids []string) (map[string]string, error) {
+		if len(ids) != 1 || ids[0] != "second" {
+			t.Fatalf("unexpected subjects %v", ids)
+		}
+		return map[string]string{"second": "photo"}, nil
+	})
+	if err := lookup.AttachDirectory(context.Background(), cards, page); err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 1 || page.Items[0].Employee.Photo != "photo" {
+		t.Fatal("missing photo for visible employee")
 	}
 }

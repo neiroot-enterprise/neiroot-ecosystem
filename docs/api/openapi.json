@@ -6866,6 +6866,130 @@
         }
       }
     },
+    "/api/v2/me/profile/photo": {
+      "get": {
+        "operationId": "getProfilePhoto",
+        "description": "Current authenticated account only. Base64 JPEG 160x160. Empty string means no photo.",
+        "responses": {
+          "200": {
+            "description": "Current profile photo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilePhoto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registry unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putProfilePhoto",
+        "description": "Current authenticated account only. Saves both sizes atomically. An empty photo removes both sizes.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfilePhotoInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved thumbnail, or an empty photo after removal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilePhoto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin or CSRF token rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid photo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Registry unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/me/ecosystem/name": {
       "get": {
         "operationId": "getPersonalEcosystemName",
@@ -7441,6 +7565,60 @@
             "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
           },
           "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/photo-preview": {
+      "get": {
+        "operationId": "getEnterpriseEmployeePhotoPreview",
+        "summary": "Read the high resolution employee avatar",
+        "description": "Same authorization as the employee card. Returns an empty photo for legacy avatars or missing previews.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeePhotoPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
             "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
           },
           "503": {
@@ -12537,6 +12715,50 @@
           }
         }
       },
+      "ProfilePhotoInput": {
+        "type": "object",
+        "required": [
+          "photo"
+        ],
+        "properties": {
+          "photo": {
+            "type": "string",
+            "maxLength": 32000,
+            "description": "Base64 JPEG, 160x160 pixels"
+          },
+          "preview": {
+            "type": "string",
+            "maxLength": 144000,
+            "description": "Optional Base64 JPEG 384x384 of the same crop (legacy 320x320 accepted)"
+          }
+        }
+      },
+      "EmployeePhotoPreview": {
+        "type": "object",
+        "required": [
+          "photo"
+        ],
+        "properties": {
+          "photo": {
+            "type": "string",
+            "maxLength": 144000,
+            "description": "Base64 JPEG 384x384, legacy 320x320, or empty string"
+          }
+        }
+      },
+      "ProfilePhoto": {
+        "type": "object",
+        "required": [
+          "photo"
+        ],
+        "properties": {
+          "photo": {
+            "type": "string",
+            "maxLength": 32000,
+            "description": "Base64 JPEG, 160x160 pixels"
+          }
+        }
+      },
       "Employee": {
         "type": "object",
         "required": [
@@ -12555,6 +12777,11 @@
           "id": {
             "type": "string",
             "x-go-name": "ID"
+          },
+          "photo": {
+            "type": "string",
+            "description": "Base64 JPEG for a visible linked employee",
+            "x-go-type-skip-optional-pointer": true
           },
           "fullName": {
             "type": "string"

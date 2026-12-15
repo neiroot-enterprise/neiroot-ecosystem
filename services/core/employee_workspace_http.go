@@ -67,7 +67,7 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 			return record.Email, err
 		},
 	}
-	employees := &ecosystemApp.Service{Repo: &repo, Tx: workspace.DB, Access: settings, Identity: h.identity,
+	employees := &ecosystemApp.Service{Photos: h.photos, Repo: &repo, Tx: workspace.DB, Access: settings, Identity: h.identity,
 		PublicURL: h.publicURL, Workspace: true,
 		AuthorizeEmployee: func(ctx context.Context, tenant, subject, employee string) error {
 			role, own, err := members.Membership(ctx, tenant, subject)
@@ -240,6 +240,13 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 		r.Post("/employees", h.action(201, false, true, h.createWorkspaceEmployee))
 		r.Get(employeePath, h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.readEmployee(r.Context())
+		}))
+		r.Get(employeePath+"/photo-preview", h.action(200, false, false, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			w.Header().Set("Cache-Control", "no-store")
+			photo, err := s.employees.GetPhotoPreview(r.Context(), s.actor.Subject, s.tenant, s.employee, func(ctx context.Context, subject string) (string, error) {
+				return h.personal.PhotoPreview(ctx, h.issuer, subject)
+			})
+			return contracts.EmployeePhotoPreview{Photo: photo}, err
 		}))
 		r.Patch(employeePath+"/role", h.action(204, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var input contracts.RoleInput

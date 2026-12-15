@@ -791,6 +791,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/me/profile/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Current authenticated account only. Base64 JPEG 160x160. Empty string means no photo. */
+        get: operations["getProfilePhoto"];
+        /** @description Current authenticated account only. Saves both sizes atomically. An empty photo removes both sizes. */
+        put: operations["putProfilePhoto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/me/ecosystem/name": {
         parameters: {
             query?: never;
@@ -919,6 +937,26 @@ export interface paths {
          * @description Enterprise owner or administrator. Creates the card with a direct enterprise assignment. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.
          */
         post: operations["createEnterpriseEmployeeV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/photo-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the high resolution employee avatar
+         * @description Same authorization as the employee card. Returns an empty photo for legacy avatars or missing previews.
+         */
+        get: operations["getEnterpriseEmployeePhotoPreview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1428,8 +1466,24 @@ export interface components {
             name: string;
             role: components["schemas"]["Role"];
         };
+        ProfilePhotoInput: {
+            /** @description Base64 JPEG, 160x160 pixels */
+            photo: string;
+            /** @description Optional Base64 JPEG 384x384 of the same crop (legacy 320x320 accepted) */
+            preview?: string;
+        };
+        EmployeePhotoPreview: {
+            /** @description Base64 JPEG 384x384, legacy 320x320, or empty string */
+            photo: string;
+        };
+        ProfilePhoto: {
+            /** @description Base64 JPEG, 160x160 pixels */
+            photo: string;
+        };
         Employee: {
             id: string;
+            /** @description Base64 JPEG for a visible linked employee */
+            photo?: string;
             fullName: string;
             phone: string;
             email: string;
@@ -7546,6 +7600,115 @@ export interface operations {
             };
         };
     };
+    getProfilePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current profile photo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfilePhoto"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Registry unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    putProfilePhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfilePhotoInput"];
+            };
+        };
+        responses: {
+            /** @description Saved thumbnail, or an empty photo after removal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfilePhoto"];
+                };
+            };
+            /** @description Invalid JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Origin or CSRF token rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Invalid photo */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Registry unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     getPersonalEcosystemName: {
         parameters: {
             query?: never;
@@ -7899,6 +8062,34 @@ export interface operations {
             404: components["responses"]["EnterpriseEmployeeOperationError"];
             409: components["responses"]["EnterpriseEmployeeOperationError"];
             422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    getEnterpriseEmployeePhotoPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeePhotoPreview"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
             503: components["responses"]["EnterpriseEmployeeOperationError"];
         };
     };

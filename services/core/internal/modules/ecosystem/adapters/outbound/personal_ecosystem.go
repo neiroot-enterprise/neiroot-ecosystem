@@ -72,3 +72,38 @@ func (p PersonalEcosystems) SaveName(ctx context.Context, issuer, subject, name 
 		ON CONFLICT (issuer, subject) DO UPDATE SET name = EXCLUDED.name`, issuer, subject, name)
 	return err
 }
+
+func (p PersonalEcosystems) SavePhoto(ctx context.Context, issuer, subject, photo, preview string) error {
+	_, err := p.Pool.Exec(ctx, `INSERT INTO ecosystem.personal_ecosystems(issuer,subject,profile_photo,profile_photo_preview)
+ VALUES($1,$2,NULLIF($3,''),NULLIF($4,'')) ON CONFLICT(issuer,subject) DO UPDATE
+ SET profile_photo=excluded.profile_photo, profile_photo_preview=excluded.profile_photo_preview`, issuer, subject, photo, preview)
+	return err
+}
+
+func (p PersonalEcosystems) LoadPhotos(ctx context.Context, issuer string, subjects []string) (map[string]string, error) {
+	if len(subjects) == 0 {
+		return nil, nil
+	}
+	rows, err := p.Pool.Query(ctx, `SELECT subject,profile_photo FROM ecosystem.personal_ecosystems
+ WHERE issuer=$1 AND subject=ANY($2::text[]) AND profile_photo IS NOT NULL`, issuer, subjects)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	photos := make(map[string]string)
+	for rows.Next() {
+		var subject, photo string
+		if err := rows.Scan(&subject, &photo); err != nil {
+			return nil, err
+		}
+		photos[subject] = photo
+	}
+	return photos, rows.Err()
+}
+
+func (p PersonalEcosystems) LoadPhotoPreview(ctx context.Context, issuer, subject string) (string, error) {
+	var preview string
+	err := p.Pool.QueryRow(ctx, `SELECT coalesce((SELECT profile_photo_preview
+		FROM ecosystem.personal_ecosystems WHERE issuer=$1 AND subject=$2),'')`, issuer, subject).Scan(&preview)
+	return preview, err
+}

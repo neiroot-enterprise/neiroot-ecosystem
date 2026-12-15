@@ -2,6 +2,7 @@ package application
 
 import (
 	"cmp"
+	"context"
 	"slices"
 	"strings"
 
@@ -99,4 +100,20 @@ func EmployeeDirectory(cards []EmployeeDirectoryCard, search string, limit, offs
 		page.Total++
 	}
 	return page
+}
+
+// Attach photos only for authorized cards on the requested page.
+func (lookup PhotoLookup) AttachDirectory(ctx context.Context, cards []EmployeeDirectoryCard, page contracts.EmployeeDirectoryPage) error {
+	byRef := make(map[EmployeeDirectoryCardRef]string, len(cards))
+	for _, card := range cards {
+		byRef[card.ref] = card.subject
+	}
+	var employees []*Employee
+	var subjects []string
+	for i := range page.Items {
+		row := &page.Items[i]
+		employees = append(employees, &row.Employee)
+		subjects = append(subjects, byRef[EmployeeDirectoryCardRef{row.CardEnterpriseId.String(), row.Employee.ID}])
+	}
+	return lookup.attach(ctx, employees, subjects)
 }

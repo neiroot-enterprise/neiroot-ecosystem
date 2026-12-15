@@ -20,6 +20,9 @@ type PersonalEnterprise struct {
 }
 
 type PersonalEcosystemStore interface {
+	LoadPhotos(context.Context, string, []string) (map[string]string, error)
+	SavePhoto(context.Context, string, string, string, string) error
+	LoadPhotoPreview(context.Context, string, string) (string, error)
 	Load(ctx context.Context, issuer, subject string) (PersonalEcosystem, error)
 	LoadName(ctx context.Context, issuer, subject string) (*string, error)
 	Completed(ctx context.Context, issuer, subject string) (bool, error)

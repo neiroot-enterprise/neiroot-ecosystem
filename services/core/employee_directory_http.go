@@ -57,7 +57,12 @@ func (h employeeWorkspaceHTTP) listEmployeeDirectory(w http.ResponseWriter, r *h
 		}
 		cards = append(cards, rows...)
 	}
-	platform.JSON(w, http.StatusOK, app.EmployeeDirectory(cards, query.Get("search"), limit, offset))
+	page := app.EmployeeDirectory(cards, query.Get("search"), limit, offset)
+	if err := app.PhotoLookup(h.photos).AttachDirectory(ctx, cards, page); err != nil {
+		platform.WriteError(w, r, platform.Fail(503, "photo_unavailable", "Не удалось загрузить фотографии."))
+		return
+	}
+	platform.JSON(w, http.StatusOK, page)
 }
 
 func (h employeeWorkspaceHTTP) directoryCards(ctx context.Context, tenant, subject string) ([]app.EmployeeDirectoryCard, error) {
@@ -106,4 +111,8 @@ func (h employeeWorkspaceHTTP) directoryCards(ctx context.Context, tenant, subje
 		return nil
 	})
 	return cards, err
+}
+
+func (h employeeWorkspaceHTTP) photos(ctx context.Context, subjects []string) (map[string]string, error) {
+	return h.personal.Photos(ctx, h.issuer, subjects)
 }

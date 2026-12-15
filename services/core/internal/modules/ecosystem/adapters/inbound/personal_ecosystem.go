@@ -13,6 +13,41 @@ import (
 )
 
 func PersonalEcosystemRoutes(r chi.Router, service app.PersonalEcosystemService, issuer string) {
+	r.Get("/api/v2/me/profile/photo", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		subject := identity.Current(r.Context()).Subject
+		photos, err := service.Photos(r.Context(), issuer, []string{subject})
+		if err != nil {
+			platform.WriteError(w, r, platform.Fail(503, "photo_unavailable", "Не удалось загрузить фото."))
+			return
+		}
+		platform.JSON(w, 200, contracts.ProfilePhoto{Photo: photos[subject]})
+	})
+	r.Put("/api/v2/me/profile/photo", func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			Photo   *string `json:"photo"`
+			Preview string  `json:"preview,omitempty"`
+		}
+		if err := platform.DecodeLimit(w, r, &input, app.MaxProfilePhotoBody); err != nil {
+			platform.WriteError(w, r, err)
+			return
+		}
+		if input.Photo == nil {
+			platform.WriteError(w, r, platform.Fail(400, "invalid_request", "Укажите фото."))
+			return
+		}
+		photo, err := service.SetPhoto(r.Context(), issuer, identity.Current(r.Context()).Subject, *input.Photo, input.Preview)
+		if errors.Is(err, app.ErrInvalidPhoto) {
+			platform.WriteError(w, r, platform.Fail(422, "invalid_photo", "Не удалось обработать фото."))
+			return
+		}
+		if err != nil {
+			platform.WriteError(w, r, platform.Fail(503, "photo_unavailable", "Не удалось сохранить фото."))
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		platform.JSON(w, http.StatusOK, contracts.ProfilePhoto{Photo: photo})
+	})
 	r.Get("/api/v2/me/ecosystem", func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		result, err := service.Get(ctx, issuer, identity.Current(ctx).Subject)

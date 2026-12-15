@@ -1,3 +1,4 @@
+import { ProfilePhotoProvider } from "@/shared/lib/profile-photo";
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -134,7 +135,11 @@ export function ApplicationV2() {
   if (location.pathname === "/invite") return <WorkspaceInvite account={account} />;
   if (!account) return <Login />;
 
-  return <PersonalWorkspace key={account.subject} account={account} onLogout={logout} logoutError={logoutError} />;
+  return (
+    <ProfilePhotoProvider key={account.subject} subject={account.subject}>
+      <PersonalWorkspace account={account} onLogout={logout} logoutError={logoutError} />
+    </ProfilePhotoProvider>
+  );
 }
 
 function WorkspaceInvite({ account }: { account?: Account }) {

@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { useId, type ReactNode } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "./card";
 
@@ -8,17 +9,18 @@ export function initials(fullName: string) {
     .toUpperCase() || "—";
 }
 
-export function PersonCardHeader({ name, avatar, children }: {
+export function PersonCardHeader({ name, avatar, children, className }: {
+  className?: string;
   name: string;
   avatar: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <Card className="gap-2">
+    <Card className={cn("gap-2", className)}>
       <CardHeader>
         <div className="flex items-start gap-3 sm:items-center">
           {avatar}
-          <div className="min-w-0 space-y-2">
+          <div className="min-w-0 space-y-1.5">
             <h1 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] md:text-3xl">
               {name}
             </h1>

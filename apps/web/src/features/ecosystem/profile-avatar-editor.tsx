@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useProfilePhoto } from "@/shared/lib/profile-photo";
 import { Camera, ImagePlus, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/shared/ui/dialog";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/shared/ui/tooltip";
 import { EmployeeCardButton } from "./employee-card-ui";
 
-export function EmployeeAvatarEditor({ initialImage, fallback }: { initialImage?: string; fallback: ReactNode }) {
+export function ProfileAvatarEditor({ fallback }: { fallback: ReactNode }) {
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const { saved, loading, setSaved } = useProfilePhoto();
+  const { photo, original, crop: savedCrop } = saved;
   const [open, setOpen] = useState(false);
-  const [photo, setPhoto] = useState(initialImage);
-  const [original, setOriginal] = useState(initialImage);
-  const [savedCrop, setSavedCrop] = useState({ zoom: 1, x: 0, y: 0 });
   const [draft, setDraft] = useState<string>();
   const [crop, setCrop] = useState({ zoom: 1, x: 0, y: 0 });
   const [dimensions, setDimensions] = useState({ width: 192, height: 192 });
@@ -39,29 +41,66 @@ export function EmployeeAvatarEditor({ initialImage, fallback }: { initialImage?
   const preview = useRef<HTMLImageElement>(null);
   function edit(source: string) {
     setCrop({ zoom: 1, x: 0, y: 0 });
+    setSaveError(false);
     setError("");
     setDraft(source);
   }
-  function save() {
-    if (!draft) {
-      setPhoto(undefined);
-      setOriginal(undefined);
-      setSavedCrop({ zoom: 1, x: 0, y: 0 });
+  async function persist(value: typeof saved) {
+    setSaving(true);
+    setSaveError(false);
+    try {
+      await setSaved(value);
       setOpen(false);
+    } catch {
+      setSaveError(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function save() {
+    // When this browser only has the server thumbnail, reopening and saving it
+    // unchanged must preserve the larger version stored on the server.
+    if (saved.synced && draft === saved.photo &&
+        crop.zoom === savedCrop.zoom && crop.x === savedCrop.x && crop.y === savedCrop.y) {
+      setOpen(false);
+      return;
+    }
+    if (!draft) {
+      void persist({ crop: { zoom: 1, x: 0, y: 0 } });
       return;
     }
     const image = preview.current;
     if (!image?.naturalWidth) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 256;
-    const context = canvas.getContext("2d");
-    if (!context) return;
+    const source = image;
     const side = Math.min(image.naturalWidth, image.naturalHeight) / crop.zoom;
-    context.drawImage(image, (image.naturalWidth - side) / 2 - crop.x / (baseScale * crop.zoom), (image.naturalHeight - side) / 2 - crop.y / (baseScale * crop.zoom), side, side, 0, 0, 256, 256);
-    setPhoto(canvas.toDataURL("image/webp"));
-    setOriginal(draft);
-    setSavedCrop(crop);
-    setOpen(false);
+    const sourceX = (image.naturalWidth - side) / 2 - crop.x / (baseScale * crop.zoom);
+    const sourceY = (image.naturalHeight - side) / 2 - crop.y / (baseScale * crop.zoom);
+
+    const canvas = document.createElement("canvas");
+    function render(size: number, quality: number) {
+      canvas.width = canvas.height = size;
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.imageSmoothingQuality = "high";
+      context.drawImage(source, sourceX, sourceY, side, side, 0, 0, size, size);
+      return canvas.toDataURL("image/jpeg", quality);
+    }
+
+    const photo = render(160, 0.8);
+    if (!photo) return;
+    let largePhoto: string | undefined;
+    if (image.naturalWidth >= 320 && image.naturalHeight >= 320) {
+      // Highly detailed crops may need slightly stronger compression to fit the API limit.
+      for (const quality of [0.9, 0.85, 0.8, 0.75]) {
+        const candidate = render(384, quality);
+        if (candidate && candidate.length - "data:image/jpeg;base64,".length <= 144000) {
+          largePhoto = candidate;
+          break;
+        }
+      }
+    }
+    void persist({ photo, preview: largePhoto, original: draft, crop });
   }
   return (
     <>
@@ -78,7 +117,7 @@ export function EmployeeAvatarEditor({ initialImage, fallback }: { initialImage?
         reader.onerror = () => setError("Не удалось прочитать фотографию.");
         reader.readAsDataURL(file);
       }} />
-      <button type="button" onClick={() => { edit(original ?? ""); setCrop(savedCrop); setOpen(true); }} className="group relative size-10 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Изменить фото сотрудника">
+      <button type="button" disabled={loading || saving} onClick={() => { edit(original ?? ""); setCrop(savedCrop); setOpen(true); }} className="group relative -m-1 size-12 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Изменить фото профиля">
           {photo ? <img src={photo} alt="" className="size-full rounded-full object-cover" /> : fallback}
           <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/35 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100">
             <Camera className="size-4" aria-hidden="true" />
@@ -87,7 +126,8 @@ export function EmployeeAvatarEditor({ initialImage, fallback }: { initialImage?
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent showCloseButton={false} className="w-[calc(100%-2rem)] sm:max-w-sm">
           <DialogHeader className="text-center">
-            <DialogTitle className="leading-6">Фото сотрудника</DialogTitle>
+            <DialogTitle className="leading-6">Фото профиля</DialogTitle>
+            <p className="text-sm text-muted-foreground">После сохранения фото увидят коллеги во всех ваших предприятиях.</p>
           </DialogHeader>
           <div className="relative mx-auto size-48">
           <div ref={setFrame} className={`relative mx-auto size-48 touch-none overflow-hidden rounded-full bg-muted ${draft ? "cursor-grab active:cursor-grabbing" : ""}`}
@@ -122,10 +162,11 @@ export function EmployeeAvatarEditor({ initialImage, fallback }: { initialImage?
           <p className="text-center text-sm text-muted-foreground">
             {draft ? "Перетаскивайте фото. Колесо мыши изменяет масштаб." : "Загрузите фотографию."}
           </p>
+          {saveError && <p role="alert" className="text-sm text-destructive">Не удалось сохранить изменения. Попробуйте ещё раз.</p>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter className="grid grid-cols-2 *:w-full">
-            <EmployeeCardButton disabled={!!error} onClick={save}>Сохранить</EmployeeCardButton>
-            <EmployeeCardButton variant="outline" onClick={() => setOpen(false)}>Отмена</EmployeeCardButton>
+            <EmployeeCardButton disabled={saving || !!error} onClick={save}>Сохранить</EmployeeCardButton>
+            <EmployeeCardButton variant="outline" disabled={saving} onClick={() => setOpen(false)}>Отмена</EmployeeCardButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

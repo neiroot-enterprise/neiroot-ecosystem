@@ -1039,7 +1039,10 @@ type Employee struct {
 	LastName        string    `json:"lastName"`
 	MiddleName      string    `json:"middleName"`
 	Phone           string    `json:"phone"`
-	Role            Role      `json:"role"`
+
+	// Photo Base64 JPEG for a visible linked employee
+	Photo string `json:"photo,omitempty"`
+	Role  Role   `json:"role"`
 }
 
 // EmployeeDirectoryEnterprise defines model for EmployeeDirectoryEnterprise.
@@ -1067,6 +1070,12 @@ type EmployeeList struct {
 	Limit  int        `json:"limit"`
 	Offset int        `json:"offset"`
 	Total  int        `json:"total"`
+}
+
+// EmployeePhotoPreview defines model for EmployeePhotoPreview.
+type EmployeePhotoPreview struct {
+	// Photo Base64 JPEG 384x384, legacy 320x320, or empty string
+	Photo string `json:"photo"`
 }
 
 // EnterpriseAssignmentOperationInput defines model for EnterpriseAssignmentOperationInput.
@@ -1252,6 +1261,21 @@ type PersonalEnterprise struct {
 	Id   string `json:"id"`
 	Name string `json:"name"`
 	Role Role   `json:"role"`
+}
+
+// ProfilePhoto defines model for ProfilePhoto.
+type ProfilePhoto struct {
+	// Photo Base64 JPEG, 160x160 pixels
+	Photo string `json:"photo"`
+}
+
+// ProfilePhotoInput defines model for ProfilePhotoInput.
+type ProfilePhotoInput struct {
+	// Photo Base64 JPEG, 160x160 pixels
+	Photo string `json:"photo"`
+
+	// Preview Optional Base64 JPEG 384x384 of the same crop (legacy 320x320 accepted)
+	Preview *string `json:"preview,omitempty"`
 }
 
 // RestoreCatalogInput defines model for RestoreCatalogInput.
@@ -2152,6 +2176,11 @@ type ListOrganizationEnterpriseesV2Params struct {
 // ListOrganizationEnterpriseesV2ParamsStatus defines parameters for ListOrganizationEnterpriseesV2.
 type ListOrganizationEnterpriseesV2ParamsStatus string
 
+// PutProfilePhotoParams defines parameters for PutProfilePhoto.
+type PutProfilePhotoParams struct {
+	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
 // RecordSessionActivityParams defines parameters for RecordSessionActivity.
 type RecordSessionActivityParams struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
@@ -2282,6 +2311,9 @@ type UpdateOrganizationV2JSONRequestBody = OrganizationUpdate
 
 // RestoreOrganizationV2JSONRequestBody defines body for RestoreOrganizationV2 for application/json ContentType.
 type RestoreOrganizationV2JSONRequestBody = RestoreCatalogInput
+
+// PutProfilePhotoJSONRequestBody defines body for PutProfilePhoto for application/json ContentType.
+type PutProfilePhotoJSONRequestBody = ProfilePhotoInput
 
 // AsAuthenticatedSession returns the union data inside the Session as a AuthenticatedSession
 func (t Session) AsAuthenticatedSession() (AuthenticatedSession, error) {

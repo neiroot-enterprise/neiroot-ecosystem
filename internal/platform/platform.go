@@ -41,7 +41,11 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	JSON(w, e.Status, contracts.APIError{Code: e.Code, Message: e.Message, RequestID: r.Header.Get("X-Request-ID")})
 }
 func Decode(w http.ResponseWriter, r *http.Request, dst any) error {
-	r.Body = http.MaxBytesReader(w, r.Body, 32768)
+	return DecodeLimit(w, r, dst, 32768)
+}
+
+func DecodeLimit(w http.ResponseWriter, r *http.Request, dst any, maxBytes int64) error {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(dst); err != nil {

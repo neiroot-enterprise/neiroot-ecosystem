@@ -1,3 +1,4 @@
+import type { components } from "@/shared/api/schema.gen";
 import { employeeAPI, employeePage, enterpriseEmployeesPage, type EmployeeScope } from "./employee-scope";
 import { employeesQuery, listEmployeeDirectory, type EmployeeDirectory, type EmployeeDirectoryPage, type EmployeeRow } from "./employee-directory";
 import { initials, PersonCardHeader } from "@/shared/ui/person-card";
@@ -5,6 +6,7 @@ import { TableColumnMenu, useTableColumns } from '@/shared/ui/table-column-menu'
 import { ListHeader } from '@/shared/ui/list-header';
 import { ListPagination } from '@/shared/ui/list-pagination';
 import { createContext, useContext, useEffect, useMemo, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { Popover } from "@base-ui/react/popover";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCreateAtom, useSelector } from "@tanstack/react-store";
 import {
@@ -28,6 +30,7 @@ import {
   Mail,
   Phone,
   UserPlus,
+  ZoomIn,
   Users,
 } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -40,7 +43,6 @@ import {
 } from "@/shared/api/client";
 import { formatPhone, normalizePhone } from "@/shared/lib/phone";
 import { cn } from "@/shared/lib/utils";
-import { demoProfileAvatarSrc, isLocalPreview } from "@/shared/lib/local-preview";
 import { Busy, ErrorMessage, InvitationLink } from "@/shared/ui/components";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { AlertDialog, AlertDialogContent, AlertDialogFooter, AlertDialogTitle } from "@/shared/ui/alert-dialog";
@@ -83,7 +85,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/ui/table";
-import { EmployeeAvatarEditor } from "./employee-avatar-editor";
 import { EmployeeTooltip } from "./employee-tooltip";
 import { EmployeePersonalData } from "./employee-personal-data";
 import { EmployeeRolePicker } from "./employee-role-picker";
@@ -97,16 +98,6 @@ const column = createColumnHelper<typeof tableFeatureSet, EmployeeRow>();
 const emptyEmployees: EmployeeRow[] = [];
 
 
-function employeeAvatarImage(employee: Employee) {
-  const name = [employee.lastName?.trim(), employee.firstName?.trim()]
-    .filter(Boolean)
-    .join(" ");
-  return isLocalPreview &&
-    (name.toLowerCase() === "шматко никита" ||
-      (!name && /^шматко\s+никита(?:\s|$)/i.test(employee.fullName.trim())));
-
-}
-
 function EmployeeAvatar({
   employee,
   size,
@@ -116,15 +107,94 @@ function EmployeeAvatar({
   size?: "lg";
   className?: string;
 }) {
-  const showDemoAvatar = employeeAvatarImage(employee);
-
   return (
     <Avatar aria-hidden="true" size={size} className={className}>
-      {showDemoAvatar && <AvatarImage src={demoProfileAvatarSrc} alt="" />}
+      {employee.photo && <AvatarImage src={`data:image/jpeg;base64,${employee.photo}`} alt="" />}
       <AvatarFallback className="bg-primary/10 text-primary">
         {initials(employee.fullName)}
       </AvatarFallback>
     </Avatar>
+  );
+}
+
+function EmployeePhotoPreview({ employee, tenant }: { employee: Employee; tenant: EmployeeScope }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const preview = useRef<HTMLDivElement>(null);
+  const largePhoto = useQuery({
+    queryKey: ["employee", tenant.id, employee.id, "photo-preview"],
+    queryFn: ({ signal }) => api<components["schemas"]["EmployeePhotoPreview"]>(
+      `${employeeAPI(tenant)}/${employee.id}/photo-preview`, { signal },
+    ),
+    enabled: open && tenant.version === "v2" && !!employee.photo,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  const headerHeight = 56; // AppHeader (h-14)
+  const bottomOffset = 60;
+  useEffect(() => {
+    if (!open) return;
+    function closeAtHeader() {
+      if (!trigger.current || !preview.current) return;
+      // Use the unshifted position before the popover can stick to the header.
+      const top = trigger.current.getBoundingClientRect().bottom + bottomOffset - preview.current.offsetHeight;
+      if (top <= headerHeight + 2) setOpen(false); // Include the 2px ring.
+    }
+    document.addEventListener("scroll", closeAtHeader, true);
+    return () => document.removeEventListener("scroll", closeAtHeader, true);
+  }, [open]);
+
+  const avatar = (
+    <EmployeeAvatar
+      employee={employee}
+      size="lg"
+      className={cn("data-[size=lg]:size-12", !employee.photo && "-m-1")}
+    />
+  );
+  if (!employee.photo) return avatar;
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
+        ref={trigger}
+        aria-label={`Посмотреть фото: ${employee.fullName}`}
+        className="group relative -m-1 shrink-0 cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+      >
+        {avatar}
+        <span className="absolute inset-0 grid place-items-center rounded-full bg-black/40 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <ZoomIn aria-hidden="true" className="size-4" />
+        </span>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner
+          side="bottom"
+          align="end"
+          alignOffset={-4}
+          sideOffset={({ positioner }) => bottomOffset - positioner.height}
+          collisionAvoidance={{ side: "shift", align: "shift" }}
+          sticky
+          collisionPadding={{ top: headerHeight + 2, right: 12, bottom: 12, left: 12 }}
+          className="z-30"
+        >
+          <Popover.Popup
+            ref={preview}
+            aria-label={`Фото: ${employee.fullName}`}
+            className="rounded-full bg-popover shadow-lg ring-2 ring-popover outline-none motion-safe:transition-[scale,opacity] motion-safe:duration-150 data-starting-style:scale-75 data-starting-style:opacity-0 data-ending-style:hidden"
+          >
+            <Popover.Close
+              aria-label="Закрыть фото"
+              className="block size-32 cursor-pointer sm:size-36 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <img
+                src={`data:image/jpeg;base64,${largePhoto.data?.photo || employee.photo}`}
+                alt=""
+                className="size-full rounded-full object-cover"
+              />
+            </Popover.Close>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
@@ -1236,12 +1306,8 @@ export function EmployeeCard({
         Список сотрудников
       </Link>
       <div className="space-y-5">
-        <PersonCardHeader name={employee.fullName} avatar={
-          <EmployeeAvatarEditor
-            key={employee.id}
-            initialImage={employeeAvatarImage(employee) ? demoProfileAvatarSrc : undefined}
-            fallback={<Avatar size="lg" aria-hidden="true"><AvatarFallback className="bg-primary/10 text-primary">{initials(employee.fullName)}</AvatarFallback></Avatar>}
-          />
+        <PersonCardHeader className="py-3" name={employee.fullName} avatar={
+          <EmployeePhotoPreview employee={employee} tenant={tenant} />
         }>
           <div className="flex flex-wrap items-center gap-2">
             <RoleBadge role={employee.role} />
