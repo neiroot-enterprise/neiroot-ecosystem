@@ -36,6 +36,9 @@ func main() {
 	}
 	workspaces := ecosystemPG.EnterpriseDatabases{AdminURL: provisionURL, Node: node}
 	if platform.EnvDefault("MIGRATE_ONLY", "") == "true" {
+		if len(os.Args) > 1 && os.Args[1] == "participation-transition" {
+			panic("participation transition requires the Core runtime, not MIGRATE_ONLY")
+		}
 		if os.Getenv("ENTERPRISE_PROVISION_FILE") != "" {
 			if err := verifyProvisionAccess(ctx, provisionURL); err != nil {
 				panic(err)
@@ -60,6 +63,12 @@ func main() {
 		panic(err)
 	}
 	defer db.Pool.Close()
+	if len(os.Args) > 1 && os.Args[1] == "participation-transition" {
+		if err := transitionParticipation(ctx, db, node, os.Args[1:]); err != nil {
+			panic(err)
+		}
+		return
+	}
 	invitationCipher, err := settingsPG.NewInvitationCipher(platform.Env("INVITATION_ENCRYPTION_KEY"))
 	if err != nil {
 		panic(err)
