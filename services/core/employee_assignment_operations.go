@@ -11,6 +11,7 @@ import (
 	"neiroot/internal/platform"
 	ecosystemPG "neiroot/services/core/internal/modules/ecosystem/adapters/outbound"
 	app "neiroot/services/core/internal/modules/ecosystem/application"
+	settings "neiroot/services/core/internal/modules/settings/application"
 	settingsDomain "neiroot/services/core/internal/modules/settings/domain"
 )
 
@@ -62,7 +63,7 @@ func (h employeeWorkspaceHTTP) advanceAssignmentOperation(ctx context.Context, s
 	defer target.workspace.DB.Pool.Close()
 	workspaces := &assignmentWorkspaces{source: source, target: target, hiredCard: hiredCard}
 	state, err := (app.WorkspaceTransfers{Workspaces: workspaces}).Advance(ctx, actor, transfer)
-	if err == nil && transfer.KeepSource && state == app.TransferCompleted {
+	if err == nil && state == app.TransferCompleted {
 		if err := target.members.PublishPending(ctx, target.tenant, h.workspaces.PublishParticipation); err != nil {
 			return contracts.EnterpriseAssignmentOperationResult{}, platform.Fail(503, "participation_pending",
 				"Назначение сохранено. Повторите запрос для обновления личной экосистемы.")
@@ -114,8 +115,48 @@ func (s employeeSession) protectTransferRecipient(ctx context.Context, actor, em
 	if err != nil {
 		return err
 	}
+	if actorRole == settingsDomain.User && target.Role != settingsDomain.Admin && period.Role != settingsDomain.Admin {
+		return s.authorizeDismissal(ctx, app.Dismissal{Tenant: s.tenant, Actor: actor, Employee: employee, Period: facts.Period})
+	}
 	if !actorRole.CanEndWorkByTransfer(target.Role == settingsDomain.Admin || period.Role == settingsDomain.Admin) {
 		return platform.Fail(403, "transfer_forbidden", "Недостаточно прав для завершения работы сотрудника.")
+	}
+	return nil
+}
+
+func (s employeeSession) lockTransferAccess(ctx context.Context, actor, employee string) error {
+	if err := s.settings.CheckMutation(); err != nil {
+		return err
+	}
+	if err := s.lockDismissal(ctx, app.Dismissal{Tenant: s.tenant, Employee: employee, Actor: actor}); err != nil {
+		return err
+	}
+	rights, err := (settings.WorkAccess{Membership: s.members, Participation: s.repo}).ForSubject(ctx, s.tenant, actor)
+	if err != nil {
+		return err
+	}
+	if len(rights.Sources("dismiss", nil)) == 0 {
+		return s.settings.Authorize(ctx, s.tenant, actor, true)
+	}
+	return nil
+}
+
+func (s employeeSession) checkTransferSource(ctx context.Context, t app.Transfer) error {
+	facts, err := s.repo.EmploymentFacts(ctx, s.tenant, t.SourceEmployee)
+	if err != nil {
+		return err
+	}
+	for _, placement := range facts.Placements {
+		if placement.Department == t.SourceDepartment {
+			return nil
+		}
+	}
+	items, err := s.repo.Assignments(ctx, s.tenant, t.SourceEmployee, "active")
+	if err != nil {
+		return err
+	}
+	if !hasTransferSource(items, t.SourceDepartment) {
+		return platform.Fail(409, "source_assignment_missing", "Исходное назначение недоступно для перевода.")
 	}
 	return nil
 }
@@ -126,8 +167,11 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 	var subject string
 	var recordRejection bool
 	if err := src.workspace.DB.Within(ctx, src.tenant, func(ctx context.Context) error {
+		if err := src.settings.CheckMutation(); err != nil {
+			return err
+		}
 		if !transfer.KeepSource {
-			if err := src.settings.Authorize(ctx, src.tenant, actor, true); err != nil {
+			if err := src.lockTransferAccess(ctx, actor, transfer.SourceEmployee); err != nil {
 				return err
 			}
 		}
@@ -138,7 +182,7 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 			}
 			person = *w.hiredCard
 		} else {
-			person, err = src.employees.Get(ctx, actor, src.tenant, transfer.SourceEmployee)
+			person, err = src.employees.TransferProfile(ctx, actor, src.tenant, transfer.SourceEmployee)
 			if err != nil {
 				return err
 			}
@@ -173,16 +217,12 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 		if op.State == app.TransferStopped && op.RejectionCode == "" {
 			return stoppedTransferError(op.TargetPeriodClosed)
 		}
-		if !transfer.KeepSource && op.State != app.TransferCompleted {
+		if !transfer.KeepSource && op.State != app.TransferCompleted && op.RejectionCode == "" {
 			if err := src.protectTransferRecipient(ctx, actor, transfer.SourceEmployee); err != nil {
 				return err
 			}
-			items, err := src.repo.Assignments(ctx, src.tenant, transfer.SourceEmployee, "active")
-			if err != nil {
+			if err := src.checkTransferSource(ctx, transfer); err != nil {
 				return err
-			}
-			if !hasTransferSource(items, transfer.SourceDepartment) {
-				return platform.Fail(409, "source_assignment_missing", "Исходное назначение недоступно для перевода.")
 			}
 		}
 		recordRejection = !transfer.KeepSource && (!found || op.RecordRejection)
@@ -203,11 +243,7 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 	var state app.TransferState
 	var rejection *platform.Error
 	err := dst.workspace.DB.Within(ctx, dst.tenant, func(ctx context.Context) error {
-		if w.hiredCard != nil {
-			if _, err := dst.authorizeHire(ctx, actor, true); err != nil {
-				return err
-			}
-		} else if err := dst.settings.Authorize(ctx, dst.tenant, actor, true); err != nil {
+		if _, err := dst.authorizeHire(ctx, actor, true); err != nil {
 			return err
 		}
 		if err := dst.repo.Lock(ctx, dst.tenant, "assignment-op:"+transfer.ID); err != nil {
@@ -242,7 +278,7 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 		prepare := func() error {
 			if !found {
 				op = ecosystemPG.AssignmentOperation{Actor: actor, Transfer: transfer}
-				op.Employee, err = dst.assignmentEmployee(ctx, actor, subject, person, transfer)
+				op.Employee, err = dst.assignmentEmployee(ctx, subject, person)
 				if err != nil {
 					return err
 				}
@@ -277,16 +313,9 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 				if archived {
 					return platform.Fail(409, "department_archived", "Нельзя выбрать архивный отдел.")
 				}
-			}
-			if transfer.KeepSource && subject == "" {
-				if found {
-					return platform.Fail(409, "source_not_connected", "Подключение исходной карточки стало недоступно.")
-				}
-				if err := dst.repo.Assign(ctx, dst.tenant, op.Employee, transfer.TargetDepartment, true); err != nil {
+				if err := dst.authorizeAssignmentChange(ctx, dst.tenant, actor, op.Employee, []app.EmploymentPlacement{{Department: transfer.TargetDepartment}}, "", nil, false); err != nil {
 					return err
 				}
-				state, op.State = app.TransferAwaitingAccount, app.TransferAwaitingAccount
-				return dst.repo.SaveAssignmentOperation(ctx, dst.tenant, op)
 			}
 			if transfer.KeepSource && grants[op.Employee].Subject == "" {
 				card, err := dst.repo.Get(ctx, dst.tenant, op.Employee)
@@ -330,15 +359,26 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 					if err := dst.members.StartUserPeriod(ctx, dst.tenant, period, op.Employee); err != nil {
 						return err
 					}
-				} else if w.hiredCard != nil {
-					period, err := dst.repo.StartEmployment(ctx, dst.tenant, op.Employee)
+				} else {
+					period, err := dst.repo.OpenPeriod(ctx, dst.tenant, op.Employee)
 					if err != nil {
 						return err
 					}
-					if err := dst.members.StartUserPeriod(ctx, dst.tenant, period, op.Employee); err != nil {
-						return err
+					if period == "" {
+						period, err = dst.repo.StartEmployment(ctx, dst.tenant, op.Employee)
+						if err != nil {
+							return err
+						}
+						if err := dst.members.StartUserPeriod(ctx, dst.tenant, period, op.Employee); err != nil {
+							return err
+						}
 					}
 					op.TargetPeriod = period
+					if transfer.TargetDepartment != "" {
+						if err := dst.repo.AddRehireDepartment(ctx, dst.tenant, period, transfer.TargetDepartment); err != nil {
+							return err
+						}
+					}
 				}
 
 				state = app.TransferTargetAssigned
@@ -397,29 +437,37 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 	return state, err
 }
 
-func (s employeeSession) assignmentEmployee(ctx context.Context, actor, subject string, person contracts.Employee, transfer app.Transfer) (string, error) {
-	if transfer.KeepSource && subject == "" {
-		return s.employees.CreateForAssignment(ctx, s.tenant, "", person)
+func (s employeeSession) assignmentEmployee(ctx context.Context, subject string, person contracts.Employee) (string, error) {
+	employee, err := s.members.EmployeeForIdentity(ctx, s.tenant, s.members.Issuer, subject)
+	if err != nil {
+		return "", err
 	}
-	_, employee, err := s.members.Membership(ctx, s.tenant, subject)
+	if employee == "" {
+		return s.employees.CreateForAssignment(ctx, s.tenant, subject, person)
+	}
+	_, _, err = s.members.Membership(ctx, s.tenant, subject)
 	if err == nil {
-		if employee == "" {
-			return "", platform.Fail(409, "target_employee_missing", "В целевом предприятии нет карточки сотрудника.")
-		}
 		return employee, nil
 	}
 	var failure *platform.Error
 	if !errors.As(err, &failure) || failure.Code != "enterprise_forbidden" {
 		return "", err
 	}
-	if transfer.KeepSource {
-		return s.employees.CreateForAssignment(ctx, s.tenant, subject, person)
+	history, err := s.repo.HasEmploymentHistory(ctx, s.tenant, employee)
+	if err != nil {
+		return "", err
 	}
-	created, err := s.employees.Create(ctx, actor, s.tenant, transfer.ID, contracts.CreateEmployeeInput{
-		FirstName: person.FirstName, LastName: person.LastName, MiddleName: person.MiddleName,
-		Phone: person.Phone, Email: person.Email, Mode: "invite", Role: "user",
-	})
-	return created.Employee.ID, err
+	open, err := s.repo.OpenPeriod(ctx, s.tenant, employee)
+	if err != nil {
+		return "", err
+	}
+	if !history || open != "" {
+		return "", platform.Fail(409, "target_account_changed", "Подключение в целевом предприятии изменилось.")
+	}
+	if err := s.members.RestoreUserMembership(ctx, s.tenant, employee, true); err != nil {
+		return "", err
+	}
+	return employee, nil
 }
 
 func hasTargetAssignment(items contracts.EnterpriseEmployeeAssignmentList, department string) bool {
@@ -473,7 +521,7 @@ func (w *assignmentWorkspaces) completeSource(ctx context.Context, actor string,
 		outcome := app.TransferCompleted
 		err = src.workspace.DB.Within(ctx, src.tenant, func(ctx context.Context) error {
 			if command == nil {
-				if err := src.settings.Authorize(ctx, src.tenant, actor, true); err != nil {
+				if err := src.lockTransferAccess(ctx, actor, transfer.SourceEmployee); err != nil {
 					return err
 				}
 			} else {
@@ -522,12 +570,8 @@ func (w *assignmentWorkspaces) completeSource(ctx context.Context, actor string,
 					return err
 				}
 			}
-			items, err := src.repo.Assignments(ctx, src.tenant, transfer.SourceEmployee, "active")
-			if err != nil {
+			if err := src.checkTransferSource(ctx, transfer); err != nil {
 				return err
-			}
-			if !hasTransferSource(items, transfer.SourceDepartment) {
-				return platform.Fail(409, "source_assignment_missing", "Исходное назначение недоступно для перевода.")
 			}
 			executor := actor
 			if command != nil {

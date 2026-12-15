@@ -97,6 +97,20 @@ func (s *Service) Get(ctx context.Context, subject, tenant, id string) (Employee
 	})
 	return result, err
 }
+
+// TransferProfile supplies the target workspace with the connected employee's
+// identity inside the source transaction. It is never a directory response.
+func (s *Service) TransferProfile(ctx context.Context, actor, tenant, id string) (Employee, error) {
+	if err := s.Access.Authorize(ctx, tenant, actor, false); err != nil {
+		return Employee{}, err
+	}
+	record, err := s.Repo.Get(ctx, tenant, id)
+	if err != nil {
+		return Employee{}, err
+	}
+	return dto(record, Grant{}), nil
+}
+
 func (s *Service) Create(ctx context.Context, subject, tenant, key string, input Input) (Result, error) {
 	return s.create(ctx, subject, tenant, key, input, "", nil, nil)
 }
