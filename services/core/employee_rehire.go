@@ -31,21 +31,9 @@ func (h employeeWorkspaceHTTP) rehireEmployee(w http.ResponseWriter, r *http.Req
 		if err != nil {
 			return err
 		}
-		var placements []app.EmploymentPlacement
-		if in.Placements != nil {
-			for _, p := range *in.Placements {
-				var target app.EmploymentPlacement
-				if p.DepartmentId != nil {
-					target.Department = p.DepartmentId.String()
-				}
-				if p.PositionId != nil {
-					target.Position = p.PositionId.String()
-				}
-				if target.Department == "" && target.Position == "" {
-					return platform.Fail(422, "invalid_placement", "Укажите отдел или должность.")
-				}
-				placements = append(placements, target)
-			}
+		placements, err := employmentPlacements(in.Placements)
+		if err != nil {
+			return err
 		}
 		if len(placements) > 0 {
 			if err := s.authorizeAssignmentChange(ctx, s.tenant, s.actor.Subject, s.employee, placements, "", nil, false); err != nil {
@@ -72,15 +60,8 @@ func (h employeeWorkspaceHTTP) rehireEmployee(w http.ResponseWriter, r *http.Req
 			if err = s.members.RestoreUserMembership(ctx, s.tenant, s.employee, connected); err != nil {
 				return err
 			}
-			for _, p := range placements {
-				if p.Position != "" {
-					err = s.repo.AddPositionAssignment(ctx, s.tenant, period.String(), p.Position, p.Department, platform.UUID())
-				} else {
-					err = s.repo.AddRehireDepartment(ctx, s.tenant, period.String(), p.Department)
-				}
-				if err != nil {
-					return err
-				}
+			if err := s.addEmploymentPlacements(ctx, period.String(), placements); err != nil {
+				return err
 			}
 			if !connected {
 				link, err := s.reissueEmployeeInvitation(ctx, period.String(), "")
@@ -107,4 +88,41 @@ func (h employeeWorkspaceHTTP) rehireEmployee(w http.ResponseWriter, r *http.Req
 		return nil
 	})
 	return result, err
+}
+
+func employmentPlacements(input *[]contracts.WorkPlacement) ([]app.EmploymentPlacement, error) {
+	if input == nil {
+		return nil, nil
+	}
+	var placements []app.EmploymentPlacement
+
+	for _, p := range *input {
+		var target app.EmploymentPlacement
+		if p.DepartmentId != nil {
+			target.Department = p.DepartmentId.String()
+		}
+		if p.PositionId != nil {
+			target.Position = p.PositionId.String()
+		}
+		if target.Department == "" && target.Position == "" {
+			return nil, platform.Fail(422, "invalid_placement", "Укажите отдел или должность.")
+		}
+		placements = append(placements, target)
+	}
+
+	return placements, nil
+}
+func (s employeeSession) addEmploymentPlacements(ctx context.Context, period string, placements []app.EmploymentPlacement) error {
+	var err error
+	for _, p := range placements {
+		if p.Position != "" {
+			err = s.repo.AddPositionAssignment(ctx, s.tenant, period, p.Position, p.Department, platform.UUID())
+		} else {
+			err = s.repo.AddRehireDepartment(ctx, s.tenant, period, p.Department)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }

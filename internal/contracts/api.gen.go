@@ -1026,7 +1026,10 @@ type CreateEnterpriseEmployeeInput struct {
 	Mode                    CreateEnterpriseEmployeeInputMode `json:"mode"`
 	Password                string                            `json:"password,omitempty"`
 	Phone                   string                            `json:"phone"`
-	Role                    AssignableRole                    `json:"role"`
+
+	// Placements Initial assignments in the enterprise in the path. Hiring permission and permission for every placement are required.
+	Placements *[]WorkPlacement `json:"placements,omitempty"`
+	Role       AssignableRole   `json:"role"`
 }
 
 // CreateEnterpriseEmployeeInputMode defines model for CreateEnterpriseEmployeeInput.Mode.

@@ -98,7 +98,7 @@ func (s *Service) Get(ctx context.Context, subject, tenant, id string) (Employee
 	return result, err
 }
 func (s *Service) Create(ctx context.Context, subject, tenant, key string, input Input) (Result, error) {
-	return s.create(ctx, subject, tenant, key, input, "", nil)
+	return s.create(ctx, subject, tenant, key, input, "", nil, nil)
 }
 
 // CreateForAssignment runs inside the target workspace's assignment transaction.
@@ -126,7 +126,7 @@ func (s *Service) CreateForAssignment(ctx context.Context, tenant, subject strin
 	return employee.ID, s.Access.Activate(ctx, tenant, employee.ID, subject)
 }
 
-func (s *Service) create(ctx context.Context, subject, tenant, key string, input Input, assignmentScope string, onCreate func(context.Context, domain.Employee) error) (Result, error) {
+func (s *Service) create(ctx context.Context, subject, tenant, key string, input Input, assignmentScope string, checkPlacements func(context.Context, string) error, onCreate func(context.Context, domain.Employee) error) (Result, error) {
 	var result Result
 	if len(key) < 16 || len(key) > 100 {
 		return result, platform.Fail(400, "idempotency_required", "Необходим ключ повторной отправки.")
@@ -152,7 +152,7 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 		legacyFingerprint = string(input.Mode) + ":" + string(input.Role)
 		e.RequestFingerprint = e.CreationFingerprint(legacyFingerprint + assignmentScope)
 	}
-	localHire := s.AuthorizeCreation != nil && (assignmentScope == "" || input.Mode == "password")
+	localHire := s.AuthorizeCreation != nil
 	authorize := func(ctx context.Context) error {
 		if localHire {
 			return s.AuthorizeCreation(ctx, tenant, subject, input)
@@ -212,6 +212,11 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 			if !matches && !legacyMatches {
 				return platform.Fail(409, "idempotency_conflict", "Этот ключ уже использован для другой карточки.")
 			}
+			if checkPlacements != nil {
+				if err := checkPlacements(ctx, prior.ID); err != nil {
+					return err
+				}
+			}
 			e = prior
 			if s.Workspace {
 				grants, err := s.Access.Grants(ctx, tenant, []string{e.ID})
@@ -227,6 +232,11 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 		}
 		if err = s.Access.EnsureGrant(ctx, tenant, e.ID, e.Email, string(input.Role)); err != nil {
 			return err
+		}
+		if checkPlacements != nil {
+			if err := checkPlacements(ctx, e.ID); err != nil {
+				return err
+			}
 		}
 		if onCreate != nil {
 			if err := onCreate(ctx, e); err != nil {

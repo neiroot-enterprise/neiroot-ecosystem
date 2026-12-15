@@ -1445,6 +1445,8 @@ export interface components {
         CreateEnterpriseEmployeeInput: components["schemas"]["CreateEmployeeInput"] & {
             /** @description For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role. */
             additionalEnterpriseIds?: string[];
+            /** @description Initial assignments in the enterprise in the path. Hiring permission and permission for every placement are required. */
+            placements?: components["schemas"]["WorkPlacement"][];
         };
         CreateEmployeeInput: {
             phone: string;

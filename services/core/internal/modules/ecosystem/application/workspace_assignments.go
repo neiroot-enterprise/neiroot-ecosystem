@@ -28,14 +28,19 @@ type WorkspaceAssignments struct {
 
 // CreateEmployee assigns a card created directly in this enterprise. Cards
 // prepared for an inter-enterprise operation are assigned after acceptance.
-func (s WorkspaceAssignments) CreateEmployee(ctx context.Context, actor, tenant, key string, input Input, assignmentScope string) (Result, error) {
-	return s.Employees.create(ctx, actor, tenant, key, input, assignmentScope, func(ctx context.Context, employee domain.Employee) error {
+func (s WorkspaceAssignments) CreateEmployee(ctx context.Context, actor, tenant, key string, input Input, assignmentScope string, checkPlacements func(context.Context, string) error, addPlacements func(context.Context, string) error) (Result, error) {
+	return s.Employees.create(ctx, actor, tenant, key, input, assignmentScope, checkPlacements, func(ctx context.Context, employee domain.Employee) error {
 		period, err := s.Repo.StartEmployment(ctx, tenant, employee.ID)
 		if err != nil {
 			return err
 		}
 		if err := s.StartEmploymentRole(ctx, tenant, period, employee.ID, string(input.Role)); err != nil {
 			return err
+		}
+		if addPlacements != nil {
+			if err := addPlacements(ctx, period); err != nil {
+				return err
+			}
 		}
 		return s.Repo.Assign(ctx, employee.TenantID, employee.ID, "", true)
 	})
