@@ -21,10 +21,26 @@ func departmentEditAccess(db *storage.DB, issuer string, command app.CatalogComm
 	return departmentEditor{db, issuer, command}
 }
 
-func (c departmentEditor) Authorize(ctx context.Context, tenant, subject string, _ bool) error {
+func (c departmentEditor) Authorize(ctx context.Context, tenant, subject string, write bool) error {
 	repo := eco.WorkspaceEmployees{Repository: eco.Repository{DB: c.db}}
 	owner, err := repo.Owns(ctx, tenant, c.issuer, subject)
 	if err != nil || (owner && c.command.Restore == nil) {
+		return err
+	}
+	members := settings.WorkspaceRepository{Repository: settings.Repository{DB: c.db}, Issuer: c.issuer, OpenPeriod: repo.OpenPeriod, IsOwner: repo.Owns}
+	if !write {
+		_, employee, err := members.Membership(ctx, tenant, subject)
+		if err != nil {
+			return err
+		}
+		period, err := repo.OpenPeriod(ctx, tenant, employee)
+		if err != nil || period != "" {
+			return err
+		}
+		hasHistory, err := repo.HasEmploymentHistory(ctx, tenant, employee)
+		if err == nil && hasHistory {
+			return app.ErrWorkspaceNotFound
+		}
 		return err
 	}
 	// The catalog already holds the workspace catalog lock, which stabilizes the
@@ -32,7 +48,7 @@ func (c departmentEditor) Authorize(ctx context.Context, tenant, subject string,
 	if err := repo.LockEmploymentFacts(ctx); err != nil {
 		return err
 	}
-	members := settings.WorkspaceRepository{Repository: settings.Repository{DB: c.db}, Issuer: c.issuer, OpenPeriod: repo.OpenPeriod, IsOwner: repo.Owns}
+
 	if err := members.LockWorkAccess(ctx); err != nil {
 		return err
 	}

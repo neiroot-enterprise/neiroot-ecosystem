@@ -72,15 +72,28 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 	employees := &ecosystemApp.Service{Repo: &repo, Tx: workspace.DB, Access: settings, Identity: h.identity,
 		PublicURL: h.publicURL, Workspace: true,
 		AuthorizeEmployee: func(ctx context.Context, tenant, subject, employee string) error {
-			role, own, err := members.Membership(ctx, tenant, subject)
-			if err != nil || (!role.CanManage() && own != employee) {
-				var failure *platform.Error
-				if err != nil && !errors.As(err, &failure) {
-					return err
+			_, _, err := members.Membership(ctx, tenant, subject)
+			if err == nil {
+				grants, e := members.Grants(ctx, tenant, []string{employee})
+				if e != nil {
+					return e
 				}
-				return platform.Fail(404, "employee_not_found", "Сотрудник не найден.")
+				if g, ok := grants[employee]; ok && !g.AccessRevoked {
+					period, e := repo.OpenPeriod(ctx, tenant, employee)
+					if e != nil || period != "" {
+						return e
+					}
+					history, e := repo.HasEmploymentHistory(ctx, tenant, employee)
+					if e != nil || !history {
+						return e
+					}
+				}
 			}
-			return nil
+			var failure *platform.Error
+			if err != nil && !errors.As(err, &failure) {
+				return err
+			}
+			return platform.Fail(404, "employee_not_found", "Сотрудник не найден.")
 		},
 	}
 	settings.Employees = employees
@@ -204,8 +217,26 @@ func (h employeeWorkspaceHTTP) action(status int, public, publish bool, handle e
 			return
 		}
 		defer session.workspace.DB.Pool.Close()
+		if !public && r.Method == http.MethodGet && session.workspace.Archived {
+			err = session.workspace.DB.Within(ctx, tenant, func(ctx context.Context) error {
+				owner, err := session.repo.Owns(ctx, tenant, h.issuer, session.actor.Subject)
+				if err == nil && !owner {
+					return platform.Fail(404, "enterprise_not_found", "Предприятие не найдено.")
+				}
+				return err
+			})
+			if err != nil {
+				platform.WriteError(w, r, err)
+				return
+			}
+		}
 		session.employee = employee
 		value, err := handle(w, r, session)
+		// Do not distinguish a missing card from an inaccessible workplace.
+		var failure *platform.Error
+		if employee != "" && r.Method == http.MethodGet && errors.As(err, &failure) && failure.Code == "enterprise_forbidden" {
+			err = platform.Fail(404, "employee_not_found", "Сотрудник не найден.")
+		}
 		if err == nil && publish {
 			if failure := session.members.PublishPending(ctx, tenant, h.workspaces.PublishParticipation); failure != nil {
 				err = platform.Fail(503, "participation_pending", "Изменение сохранено. Повторите запрос для обновления личной экосистемы.")
@@ -254,6 +285,10 @@ func (h employeeWorkspaceHTTP) public(r chi.Router) {
 
 func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 	r.Get("/api/v2/me/employees", h.listEmployeeDirectory)
+	r.Get("/api/v2/me/employees/filter-options", h.listEmployeeDirectory)
+	r.Get("/api/v2/me/employment-history", h.personalHistory)
+	r.Get("/api/v2/me/profile", h.profile)
+	r.Patch("/api/v2/me/profile", h.profile)
 	r.Route(employeeWorkspacePath, func(r chi.Router) {
 		r.Post("/restore-preview", h.action(200, false, false, h.enterpriseRestore(false)))
 		r.Post("/restore", h.action(204, false, true, h.enterpriseRestore(true)))
@@ -289,17 +324,12 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			return departments, err
 		}))
 
-		r.Get("/employees", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			limit, offset, err := platform.Pagination(r)
-			if err != nil {
-				return nil, err
-			}
-			return s.employees.List(r.Context(), s.actor.Subject, s.tenant, r.URL.Query().Get("search"), limit, offset)
-		}))
+		r.Get("/employees", h.action(200, false, false, h.workspaceDirectory))
+		r.Post("/employees/contact-matches", h.action(200, false, false, h.workspaceDirectory))
+		r.Get("/employees/filter-options", h.action(200, false, false, h.workspaceDirectory))
 		r.Post("/employees", h.action(201, false, true, h.createWorkspaceEmployee))
-		r.Get(employeePath, h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			return s.readEmployee(r.Context())
-		}))
+		r.Get(employeePath+"/history", h.action(200, false, false, employeeHistory))
+		r.Get(employeePath, h.action(200, false, false, h.workspaceDirectory))
 		r.Patch(employeePath, h.action(200, false, false, h.correctPendingName))
 		r.Patch(employeePath+"/role", h.action(204, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var input struct {

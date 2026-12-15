@@ -54,7 +54,7 @@ func (r WorkspaceRepository) Membership(ctx context.Context, tenant, subject str
 				return "", "", err
 			}
 			if restricted {
-				return "", "", platform.Fail(403, "work_access_suspended", "Рабочий доступ приостановлен. Увольнение ожидает сверки.")
+				return "", "", platform.Fail(403, "work_access_suspended", "Рабочий доступ приостановлен. Для получения разъяснений обратитесь на своё предприятие.")
 			}
 		}
 	}
@@ -225,4 +225,21 @@ func (r WorkspaceRepository) RestoreUserMembership(ctx context.Context, tenant, 
 		return r.enqueueParticipation(ctx, tenant, employee)
 	}
 	return err
+}
+
+func (r WorkspaceRepository) SuspendedEmployees(ctx context.Context, tenant string) (map[string]string, error) {
+	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT p.employee_id::text,p.period_id::text FROM settings.period_roles p JOIN settings.work_restrictions w USING(tenant_id,period_id) WHERE p.tenant_id=$1 AND w.released_at IS NULL`, tenant)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := map[string]string{}
+	for rows.Next() {
+		var id, period string
+		if err := rows.Scan(&id, &period); err != nil {
+			return nil, err
+		}
+		result[id] = period
+	}
+	return result, rows.Err()
 }

@@ -3,82 +3,265 @@ package main
 import (
 	"context"
 	"errors"
-	"net/http"
-
 	"github.com/google/uuid"
 	"neiroot/internal/contracts"
 	"neiroot/internal/platform"
 	"neiroot/internal/platform/identity"
 	app "neiroot/services/core/internal/modules/ecosystem/application"
+	settings "neiroot/services/core/internal/modules/settings/application"
+	"net/http"
+	"strings"
 )
+
+type directoryData struct {
+	cards        []app.EmployeeDirectoryCard
+	options      contracts.WorkFilterOptions
+	hire, former bool
+}
 
 func (h employeeWorkspaceHTTP) listEmployeeDirectory(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	limit, offset, err := platform.Pagination(r)
+	value, err := h.directory(w, r, nil)
 	if err != nil {
 		platform.WriteError(w, r, err)
 		return
 	}
-	query := r.URL.Query()
-	selected := query.Get("enterpriseId")
-	if selected != "" {
-		id, err := uuid.Parse(selected)
-		if err != nil {
-			platform.WriteError(w, r, platform.Fail(400, "invalid_enterprise", "Проверьте выбранное предприятие."))
-			return
-		}
-		selected = id.String()
-	}
-	ctx := r.Context()
-	subject := identity.Current(ctx).Subject
-	personal, err := h.personal.Get(ctx, h.issuer, subject)
-	if err != nil {
-		platform.WriteError(w, r, platform.Fail(503, "ecosystem_unavailable", "Личная экосистема временно недоступна."))
-		return
-	}
-	if personal.Name == nil {
-		platform.WriteError(w, r, platform.Fail(403, "onboarding_required", "Сначала назовите личную экосистему."))
-		return
-	}
-
-	var cards []app.EmployeeDirectoryCard
-	for _, enterprise := range personal.Enterprises {
-		if selected != "" && selected != enterprise.ID {
-			continue
-		}
-		rows, err := h.directoryCards(ctx, enterprise.ID, subject)
-		var failure *platform.Error
-		if errors.As(err, &failure) && (failure.Code == "enterprise_not_found" || failure.Code == "enterprise_forbidden") {
-			continue
-		}
-		if err != nil {
-			platform.WriteError(w, r, err)
-			return
-		}
-		cards = append(cards, rows...)
-	}
-	platform.JSON(w, http.StatusOK, app.EmployeeDirectory(cards, query.Get("search"), limit, offset))
+	platform.JSON(w, 200, value)
 }
 
-func (h employeeWorkspaceHTTP) directoryCards(ctx context.Context, tenant, subject string) ([]app.EmployeeDirectoryCard, error) {
-	session, err := h.session(ctx, tenant)
+func (h employeeWorkspaceHTTP) workspaceDirectory(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+	return h.directory(w, r, &s)
+}
+
+func (h employeeWorkspaceHTTP) directory(w http.ResponseWriter, r *http.Request, local *employeeSession) (any, error) {
+	limit, offset, err := platform.Pagination(r)
 	if err != nil {
 		return nil, err
 	}
-	defer session.workspace.DB.Pool.Close()
-	enterprise := contracts.EmployeeDirectoryEnterprise{Id: uuid.MustParse(tenant), Name: session.workspace.Name}
-	var cards []app.EmployeeDirectoryCard
-	err = session.workspace.DB.Within(ctx, tenant, func(ctx context.Context) error {
-		role, employee, err := session.members.Membership(ctx, tenant, subject)
+	q := r.URL.Query()
+	selected := q.Get("enterpriseId")
+	filter := app.DirectoryFilter{Department: q.Get("departmentId"), Position: q.Get("positionId"), Status: contracts.WorkFilter(q.Get("status")), Search: q.Get("search")}
+	for _, p := range []*string{&selected, &filter.Department, &filter.Position} {
+		if *p != "" {
+			id, e := uuid.Parse(*p)
+			if e != nil {
+				return nil, platform.Fail(400, "invalid_filter", "Проверьте параметры списка.")
+			}
+			*p = id.String()
+		}
+	}
+	if filter.Status == "" {
+		filter.Status = "working"
+	}
+	if !filter.Status.Valid() {
+		return nil, platform.Fail(422, "invalid_status", "Проверьте статус.")
+	}
+	ctx := r.Context()
+	subject := identity.Current(ctx).Subject
+	link := app.EmployeeDirectoryCardRef{}
+	options := strings.HasSuffix(r.URL.Path, "/filter-options")
+	match := r.Method == http.MethodPost
+	var data directoryData
+	if local != nil {
+		if selected != "" && selected != local.tenant {
+			return nil, platform.Fail(400, "invalid_enterprise", "Проверьте выбранное предприятие.")
+		}
+		selected = local.tenant
+		if local.employee != "" {
+			link = app.EmployeeDirectoryCardRef{EnterpriseID: selected, EmployeeID: local.employee}
+			filter = app.DirectoryFilter{Status: "all"}
+			limit = 1
+			offset = 0
+		}
+		data, err = h.readDirectory(ctx, *local, filter, options)
+		if err != nil {
+			return nil, err
+		}
+		if match {
+			if !data.hire || local.workspace.Archived {
+				return nil, platform.Fail(403, "hire_forbidden", "Нет права принимать сотрудников.")
+			}
+			selected = ""
+		}
+		if local.employee != "" {
+			found := false
+			for _, c := range data.cards {
+				if c.Ref() == link {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return nil, platform.Fail(404, "employee_not_found", "Сотрудник не найден.")
+			}
+			if q.Get("localOnly") != "true" {
+				selected = ""
+			}
+		}
+	}
+	if local == nil || selected == "" {
+		personal, e := h.personal.Get(ctx, h.issuer, subject)
+		if e != nil {
+			return nil, e
+		}
+		if personal.Name == nil {
+			return nil, platform.Fail(403, "onboarding_required", "Сначала назовите личную экосистему.")
+		}
+		enterprises := []contracts.WorkOption{}
+		for _, enterprise := range personal.Enterprises {
+			if selected != "" && selected != enterprise.ID || local != nil && local.tenant == enterprise.ID {
+				continue
+			}
+			session, e := h.session(ctx, enterprise.ID)
+			var part directoryData
+			if e == nil {
+				part, e = h.readDirectory(ctx, session, filter, options)
+				session.workspace.DB.Pool.Close()
+			}
+			var failure *platform.Error
+			if errors.As(e, &failure) && (failure.Code == "enterprise_not_found" || failure.Code == "enterprise_forbidden" || failure.Code == "work_access_suspended") {
+				continue
+			}
+			if e != nil {
+				return nil, e
+			}
+			data.cards = append(data.cards, part.cards...)
+			data.hire = data.hire || part.hire
+			data.former = data.former || part.former
+			data.options.Departments = append(data.options.Departments, part.options.Departments...)
+			data.options.Positions = append(data.options.Positions, part.options.Positions...)
+			enterprises = append(enterprises, contracts.WorkOption{Id: uuid.MustParse(enterprise.ID), EnterpriseId: uuid.MustParse(enterprise.ID), Name: session.workspace.Name})
+		}
+		data.options.Enterprises = &enterprises
+	}
+	if match {
+		var input contracts.WorkMatchQuery
+		if e := platform.Decode(w, r, &input); e != nil {
+			return nil, e
+		}
+		if input.Phone == nil && input.Email == nil {
+			return nil, platform.Fail(422, "invalid_contact", "Укажите телефон или почту.")
+		}
+		return app.MatchContacts(data.cards, input), nil
+	}
+	if options {
+		data.options.Statuses = []contracts.WorkFilter{"working"}
+		if data.hire {
+			data.options.Statuses = append(data.options.Statuses, "connected", "pending", "expired", "revoked", "error", "suspended")
+		}
+		if data.former {
+			data.options.Statuses = append(data.options.Statuses, "dismissed", "all")
+		}
+		if data.options.Departments == nil {
+			data.options.Departments = []contracts.WorkOption{}
+		}
+		if data.options.Positions == nil {
+			data.options.Positions = []contracts.WorkOption{}
+		}
+		return data.options, nil
+	}
+	if link.EmployeeID == "" {
+		former := filter.Status == "dismissed" || filter.Status == "all"
+		if former && !data.former || !former && filter.Status != "working" && !data.hire {
+			return nil, platform.Fail(403, "status_forbidden", "Статус недоступен.")
+		}
+	}
+	if !filter.Compatible(data.options) {
+		return nil, platform.Fail(400, "invalid_filter", "Отдел и должность должны относиться к одному предприятию.")
+	}
+	page := app.Directory(data.cards, filter, limit, offset, link)
+	result := contracts.WorkDirectoryPage{Items: []contracts.WorkReadCard{}, Total: page.Total, CategoryTotal: page.CategoryTotal, Limit: limit, Offset: offset}
+	for _, row := range page.Items {
+		value := directoryResponse(row, local == nil)
+		if link.EmployeeID != "" {
+			return value, nil
+		}
+		result.Items = append(result.Items, value)
+	}
+	if link.EmployeeID != "" {
+		return nil, platform.Fail(404, "employee_not_found", "Сотрудник не найден.")
+	}
+	return result, nil
+}
+
+// Project only the authorized local fields for clients transitioning to places.
+func directoryResponse(row app.DirectoryRow, personal bool) contracts.WorkReadCard {
+	e := row.Employee
+	fields := contracts.VisibleEmployee{ID: e.ID, FullName: e.FullName, FirstName: e.FirstName, LastName: e.LastName, MiddleName: e.MiddleName, InvitationState: e.InvitationState}
+	if e.Email != "" {
+		fields.Email = &e.Email
+	}
+	if e.Phone != "" {
+		fields.Phone = &e.Phone
+	}
+	if e.Role != "" {
+		fields.Role = &e.Role
+	}
+	if e.AccessState != "" {
+		fields.AccessState = &e.AccessState
+		fields.CreatedAt = &e.CreatedAt
+	}
+	value := contracts.WorkReadCard{Profile: row.Profile, Places: row.Places, CardEnterpriseId: row.CardEnterpriseId, CardEmployeeId: row.CardEmployeeId}
+	if personal {
+		value.Employee = &fields
+		value.Enterprises = &row.Enterprises
+		return value
+	}
+	value.ID = &fields.ID
+	value.FullName = &fields.FullName
+	value.FirstName = &fields.FirstName
+	value.LastName = &fields.LastName
+	value.MiddleName = fields.MiddleName
+	value.Email = fields.Email
+	value.Phone = fields.Phone
+	value.Role = fields.Role
+	value.AccessState = fields.AccessState
+	value.CreatedAt = fields.CreatedAt
+	value.InvitationState = fields.InvitationState
+	return value
+}
+
+func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSession, filter app.DirectoryFilter, options bool) (directoryData, error) {
+	var data directoryData
+	tenant, subject := s.tenant, s.actor.Subject
+	enterprise := contracts.EmployeeDirectoryEnterprise{Id: uuid.MustParse(tenant), Name: s.workspace.Name}
+	err := s.workspace.DB.Within(ctx, tenant, func(ctx context.Context) error {
+		role, own, err := s.members.Membership(ctx, tenant, subject)
 		if err != nil {
 			return err
 		}
-		if role.CanManage() {
-			employee = ""
-		} else if employee == "" {
+		if s.workspace.Archived && role != "owner" {
+			return platform.Fail(403, "enterprise_forbidden", "Нет доступа к предприятию.")
+		}
+		rights, err := (settings.WorkAccess{Membership: s.members, Participation: s.repo}).ForSubject(ctx, tenant, subject)
+		if err != nil {
+			return err
+		}
+		if role != "owner" && !rights.PeriodOpen {
+			history, e := s.repo.HasEmploymentHistory(ctx, tenant, own)
+			if e != nil {
+				return e
+			}
+			if history {
+				return platform.Fail(403, "enterprise_forbidden", "Нет доступа к предприятию.")
+			}
+		}
+		manager := rights.Owner || role.CanManage() && (!rights.PeriodOpen || rights.Role.CanManage())
+		data.hire = manager || len(rights.Sources("hire", nil)) > 0
+		full := manager || len(rights.Sources("assign_enterprise", nil)) > 0
+		data.former = data.hire || full
+		status := filter.Status
+		historical := full && (status == "all" || status == "dismissed")
+		if status == "dismissed" && !full && options {
 			return nil
 		}
-		rows, err := session.repo.DirectoryCards(ctx, tenant, employee)
+		if options || filter.Department != "" && filter.Position != "" {
+			data.options, err = s.repo.DirectoryOptions(ctx, tenant, historical)
+			if options || err != nil {
+				return err
+			}
+		}
+		rows, err := s.repo.DirectoryCards(ctx, tenant, "")
 		if err != nil || len(rows) == 0 {
 			return err
 		}
@@ -86,24 +269,73 @@ func (h employeeWorkspaceHTTP) directoryCards(ctx context.Context, tenant, subje
 		for i, row := range rows {
 			ids[i] = row.ID
 		}
-		grants, err := session.members.Grants(ctx, tenant, ids)
+		grants, err := s.members.Grants(ctx, tenant, ids)
 		if err != nil {
 			return err
 		}
-		origins, err := session.repo.DirectoryOrigins(ctx, tenant)
+		origins, err := s.repo.DirectoryOrigins(ctx, tenant)
+		if err != nil {
+			return err
+		}
+		work, err := s.repo.DirectoryWork(ctx, tenant, historical)
+		if err != nil {
+			return err
+		}
+		canDismiss := len(rights.Sources("dismiss", nil)) > 0
+		var suspended map[string]string
+		if data.hire || canDismiss {
+			suspended, err = s.members.SuspendedEmployees(ctx, tenant)
+			if err != nil {
+				return err
+			}
+		}
+		var subjects []string
+		for _, g := range grants {
+			if g.Subject != "" && (!g.AccessRevoked || data.former) {
+				subjects = append(subjects, g.Subject)
+			}
+		}
+		profiles, err := h.workspaces.Profiles(ctx, h.issuer, subjects)
 		if err != nil {
 			return err
 		}
 		for _, row := range rows {
-			grant := grants[row.ID]
-			if grant.AccessRevoked {
+			g, ok := grants[row.ID]
+			if !ok {
 				continue
 			}
-			cards = append(cards, app.NewEmployeeDirectoryCard(row, app.Grant{
-				Subject: grant.Subject, Role: string(grant.Role), InvitationState: grant.InvitationState,
-			}, enterprise, origins[row.ID]))
+			var current, history []contracts.WorkAssignment
+			former := false
+			if w := work[row.ID]; w != nil {
+				former = w.Closed && !w.Open
+				current = w.Current
+				history = w.History
+			}
+			if former && !data.former || !former && g.AccessRevoked {
+				continue
+			}
+			origin := origins[row.ID]
+			if origin.EmployeeID != "" && row.AccessState == "pending" {
+				g.InvitationState = "awaiting_source"
+			}
+			card := app.NewEmployeeDirectoryCard(row, app.Grant{Subject: g.Subject, Role: string(g.Role), InvitationState: g.InvitationState}, enterprise, origin)
+			card.Project(profiles[g.Subject], own == row.ID, former, data.hire, manager, suspended[row.ID] != "", current, history)
+			if work[row.ID] != nil && !former {
+				card.Place.Period = work[row.ID].Period
+			}
+			if period := suspended[row.ID]; canDismiss && period != "" && !former {
+				e := s.authorizeDismissal(ctx, app.Dismissal{Tenant: tenant, Employee: row.ID, Period: period, Actor: subject})
+				var denied *platform.Error
+				if e == nil {
+					reason := "Увольнение ожидает сверки."
+					card.Place.SuspensionReason = &reason
+				} else if !errors.As(e, &denied) || denied.Code != "dismiss_forbidden" {
+					return e
+				}
+			}
+			data.cards = append(data.cards, card)
 		}
 		return nil
 	})
-	return cards, err
+	return data, err
 }

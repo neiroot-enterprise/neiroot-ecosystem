@@ -9,23 +9,6 @@ import (
 	"neiroot/internal/platform"
 )
 
-func (s employeeSession) readEmployee(ctx context.Context) (contracts.Employee, error) {
-	var item contracts.Employee
-	err := s.workspace.DB.Within(ctx, s.tenant, func(ctx context.Context) error {
-		var err error
-		item, err = s.employees.Get(ctx, s.actor.Subject, s.tenant, s.employee)
-		if err != nil || item.AccessState != "pending" {
-			return err
-		}
-		awaitsSource, err := s.repo.AwaitsSourceAccount(ctx, s.tenant, s.employee)
-		if awaitsSource {
-			item.InvitationState = "awaiting_source"
-		}
-		return err
-	})
-	return item, err
-}
-
 func (s employeeSession) reissueEmployeeInvitation(ctx context.Context, expectedPeriod, key string) (contracts.InvitationLink, error) {
 	var result contracts.InvitationLink
 	err := s.workspace.DB.Within(ctx, s.tenant, func(ctx context.Context) error {

@@ -55,6 +55,9 @@ func (r *Repository) WritePosition(ctx context.Context, tenant, id, action, name
 	if err == nil && action == "update" && p.Archived {
 		return p, platform.Fail(409, "archived", "Должность в архиве.")
 	}
+	if err == nil {
+		err = r.recordWorkName(ctx, tenant, p.ID, p.Name, false)
+	}
 	return p, err
 }
 

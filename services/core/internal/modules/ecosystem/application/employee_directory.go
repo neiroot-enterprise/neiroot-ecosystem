@@ -2,8 +2,8 @@ package application
 
 import (
 	"cmp"
+	"github.com/google/uuid"
 	"slices"
-	"strings"
 
 	"neiroot/internal/contracts"
 	"neiroot/services/core/internal/modules/ecosystem/domain"
@@ -17,6 +17,8 @@ type EmployeeDirectoryCard struct {
 	subject    string
 	enterprise contracts.EmployeeDirectoryEnterprise
 	employee   Employee
+	Place      contracts.WorkPlace
+	History    []contracts.WorkAssignment
 }
 
 func NewEmployeeDirectoryCard(employee domain.Employee, grant Grant, enterprise contracts.EmployeeDirectoryEnterprise, origin EmployeeDirectoryCardRef) EmployeeDirectoryCard {
@@ -49,45 +51,134 @@ func (card EmployeeDirectoryCard) identity(cards map[EmployeeDirectoryCardRef]Em
 	return directoryIdentity{card: first}
 }
 
-// EmployeeDirectory groups authorized work cards before applying search and pagination.
-func EmployeeDirectory(cards []EmployeeDirectoryCard, search string, limit, offset int) contracts.EmployeeDirectoryPage {
+// DirectoryRow retains the local link for clients transitioning to WorkCard.
+// Only fields already visible at that workplace may be projected into it.
+type DirectoryRow struct {
+	contracts.WorkCard
+	Employee    Employee
+	Enterprises []contracts.EmployeeDirectoryEnterprise
+}
+type DirectoryPage struct {
+	Items                               []DirectoryRow
+	Total, CategoryTotal, Limit, Offset int
+}
+
+func (c *EmployeeDirectoryCard) Project(profile ProfileSettings, self, dismissed, canHire, canManage, suspended bool, placements, history []contracts.WorkAssignment) {
+	e := &c.employee
+	id := uuid.MustParse(e.ID)
+	place := contracts.WorkPlace{EnterpriseId: c.enterprise.Id, EmployeeId: id, Name: c.enterprise.Name, AllowedActions: []string{}}
+	if profile.NameConfirmed {
+		p := profile.Profile
+		e.FullName = p.FullName
+		e.FirstName = *p.FirstName
+		e.LastName = *p.LastName
+		e.MiddleName = *p.MiddleName
+	}
+	if dismissed {
+		status := contracts.WorkDisplayStatusDismissed
+		place.DisplayStatus = &status
+		e.Phone = ""
+		e.Email = ""
+		e.AccessState = ""
+		e.InvitationState = ""
+		e.Role = ""
+		c.History = history
+	} else {
+		contacts := profile.VisibleContacts(place.EnterpriseId, id, e.Phone, e.Email, self)
+		place.Contacts = &contacts
+		e.Phone = ""
+		e.Email = ""
+		for _, v := range contacts {
+			if v.Kind == "phone" && e.Phone == "" {
+				e.Phone = v.Value
+			}
+			if v.Kind == "email" && e.Email == "" {
+				e.Email = v.Value
+			}
+		}
+		if placements == nil {
+			placements = []contracts.WorkAssignment{}
+		}
+		place.Assignments = &placements
+		if canManage || self {
+			place.Role = &e.Role
+		} else {
+			e.Role = ""
+		}
+		if canHire {
+			connected := e.AccessState == "active"
+			place.Connected = &connected
+			status := contracts.WorkDisplayStatusPending
+			switch {
+			case suspended:
+				status = "suspended"
+			case connected:
+				status = "connected"
+			case e.AccessState == "error":
+				status = "error"
+			case e.InvitationState == "expired" || e.InvitationState == "revoked":
+				status = contracts.WorkDisplayStatus(e.InvitationState)
+			}
+			place.DisplayStatus = &status
+			place.WorkAccessSuspended = &suspended
+			if e.InvitationState != "" {
+				place.InvitationState = &e.InvitationState
+			}
+		} else {
+			e.AccessState = ""
+			e.InvitationState = ""
+		}
+	}
+	c.Place = place
+}
+
+func (c EmployeeDirectoryCard) Ref() EmployeeDirectoryCardRef { return c.ref }
+
+func Directory(cards []EmployeeDirectoryCard, filter DirectoryFilter, limit, offset int, link EmployeeDirectoryCardRef) DirectoryPage {
+	page := DirectoryPage{Limit: limit, Offset: offset, Items: []DirectoryRow{}}
 	byRef := make(map[EmployeeDirectoryCardRef]EmployeeDirectoryCard, len(cards))
-	for _, card := range cards {
-		byRef[card.ref] = card
+	for _, c := range cards {
+		byRef[c.ref] = c
 	}
 	slices.SortFunc(cards, func(a, b EmployeeDirectoryCard) int {
 		return cmp.Or(b.employee.CreatedAt.Compare(a.employee.CreatedAt), cmp.Compare(b.ref.EmployeeID, a.ref.EmployeeID), cmp.Compare(b.ref.EnterpriseID, a.ref.EnterpriseID))
 	})
-
 	type entry struct {
-		row     contracts.EmployeeDirectoryEntry
-		matches bool
+		row             DirectoryRow
+		matches, linked bool
 	}
-	search = strings.ToLower(strings.TrimSpace(search))
-	indices := make(map[directoryIdentity]int, len(cards))
-	entries := make([]entry, 0, len(cards))
-	for _, card := range cards {
-		key := card.identity(byRef)
-		index, found := indices[key]
-		if !found {
-			index = len(entries)
-			indices[key] = index
+	indices := map[directoryIdentity]int{}
+	entries := []entry{}
+	for _, c := range cards {
+		dismissed := c.Place.DisplayStatus != nil && *c.Place.DisplayStatus == "dismissed"
+		if (dismissed && filter.Status != "dismissed" && filter.Status != "all") || (!dismissed && filter.Status == "dismissed") {
+			continue
+		}
+		key := c.identity(byRef)
+		i, ok := indices[key]
+		if !ok {
+			i = len(entries)
+			indices[key] = i
 			entries = append(entries, entry{})
 		}
-		item := &entries[index]
-		// Keep the newest placement in the list and use the oldest visible card for the link.
-		item.row.Employee = card.employee
-		item.row.CardEnterpriseId = card.enterprise.Id
-		if !slices.ContainsFunc(item.row.Enterprises, func(e contracts.EmployeeDirectoryEnterprise) bool { return e.Id == card.enterprise.Id }) {
-			item.row.Enterprises = append(item.row.Enterprises, card.enterprise)
+		item := &entries[i]
+		row := &item.row
+		if !item.linked || link == c.ref {
+			row.Employee = c.employee
+			row.CardEnterpriseId = &c.enterprise.Id
+			row.CardEmployeeId = &c.Place.EmployeeId
+			row.Profile = contracts.WorkProfile{FullName: c.employee.FullName, FirstName: &c.employee.FirstName, LastName: &c.employee.LastName, MiddleName: &c.employee.MiddleName}
 		}
-		item.matches = item.matches || strings.Contains(strings.ToLower(card.employee.FullName), search) ||
-			strings.Contains(strings.ToLower(card.employee.Email), search) || strings.Contains(card.employee.Phone, search)
+		item.linked = item.linked || link == c.ref
+		row.Places = append(row.Places, c.Place)
+		if !slices.ContainsFunc(row.Enterprises, func(e contracts.EmployeeDirectoryEnterprise) bool { return e.Id == c.enterprise.Id }) {
+			row.Enterprises = append(row.Enterprises, c.enterprise)
+		}
+		item.matches = item.matches || filter.Matches(c.employee.FullName, c.Place, c.History)
 	}
-
-	page := contracts.EmployeeDirectoryPage{Items: []contracts.EmployeeDirectoryEntry{}}
+	page.CategoryTotal = len(entries)
 	for _, item := range entries {
-		if !item.matches {
+		if !item.matches || link.EmployeeID != "" && !item.linked {
 			continue
 		}
 		if page.Total >= offset && len(page.Items) < limit {

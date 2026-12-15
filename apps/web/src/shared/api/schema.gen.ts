@@ -764,8 +764,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Общий список сотрудников доступных предприятий */
-        get: operations["listEmployeeDirectory"];
+        /** @description Match department and position on one visible assignment. For dismissed employees include accessible history. Count distinct people before pagination. */
+        get: operations["workGetMeEmployees"];
         put?: never;
         post?: never;
         delete?: never;
@@ -908,11 +908,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List enterprise employees
-         * @description Enterprise owner or administrator. Search full name, email or phone. Newest first. The list and count are restricted to the named enterprise.
-         */
-        get: operations["listEnterpriseEmployeesV2"];
+        /** @description Match department and position on one visible assignment. For dismissed employees include accessible history. Count distinct people before pagination. */
+        get: operations["workGetEnterprisesEnterpriseidEmployees"];
         put?: never;
         /**
          * Create an enterprise employee
@@ -932,11 +929,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Read an enterprise employee
-         * @description Enterprise owner or administrator may read a local card. An employee may read their own card. An inaccessible or missing card returns the same 404.
-         */
-        get: operations["getEnterpriseEmployeeV2"];
+        get: operations["workGetEnterprisesEnterpriseidEmployeesEmployeeid"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1393,6 +1386,102 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["workPostEnterprisesEnterpriseidDepartmentsDepartmentidRestorePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/me/employment-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workGetMeEmploymentHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workGetEnterprisesEnterpriseidEmployeesEmployeeidHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/me/employees/filter-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workGetMeEmployeesFilterOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/filter-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workGetEnterprisesEnterpriseidEmployeesFilterOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workGetMeProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["workPatchMeProfile"];
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/contact-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workPostEnterprisesEnterpriseidEmployeesContactMatches"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1871,6 +1960,8 @@ export interface components {
             contacts?: components["schemas"]["WorkContact"][];
             previouslyEmployed?: boolean;
             allowedActions: string[];
+            /** @description Only when the reader can dismiss this employee. */
+            suspensionReason?: string;
         };
         WorkCard: {
             profile: components["schemas"]["WorkProfile"];
@@ -1908,7 +1999,7 @@ export interface components {
         };
         /** @description Count unique visible people before pagination. total includes all filters; categoryTotal is before refinements. */
         WorkDirectoryPage: {
-            items: components["schemas"]["WorkCard"][];
+            items: components["schemas"]["WorkReadCard"][];
             total: number;
             categoryTotal: number;
             limit: number;
@@ -2159,6 +2250,44 @@ export interface components {
             positionId: string;
             /** Format: uuid */
             departmentId?: string;
+        };
+        /** @description Local fields for existing clients. Omit inaccessible contacts, roles, dates and connection state. */
+        VisibleEmployee: {
+            id: string;
+            fullName: string;
+            phone?: string;
+            email?: string;
+            role?: components["schemas"]["Role"];
+            accessState?: string;
+            invitationState?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            lastName: string;
+            firstName: string;
+            middleName: string;
+        };
+        /** @description Work card with transitional local fields. Directory links and contacts are scoped to the authorized workplace. */
+        WorkReadCard: {
+            profile: components["schemas"]["WorkProfile"];
+            places: components["schemas"]["WorkPlace"][];
+            /** Format: uuid */
+            cardEnterpriseId?: string;
+            /** Format: uuid */
+            cardEmployeeId?: string;
+            id?: string;
+            fullName?: string;
+            phone?: string;
+            email?: string;
+            role?: components["schemas"]["Role"];
+            accessState?: string;
+            invitationState?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            lastName?: string;
+            firstName?: string;
+            middleName?: string;
+            employee?: components["schemas"]["VisibleEmployee"];
+            enterprises?: components["schemas"]["EmployeeDirectoryEnterprise"][];
         };
     };
     responses: {
@@ -7486,13 +7615,17 @@ export interface operations {
             };
         };
     };
-    listEmployeeDirectory: {
+    workGetMeEmployees: {
         parameters: {
             query?: {
-                enterpriseId?: string;
-                search?: string;
-                limit?: number;
-                offset?: number;
+                enterpriseId?: components["parameters"]["WorkQueryenterpriseId"];
+                limit?: components["parameters"]["WorkQuerylimit"];
+                offset?: components["parameters"]["WorkQueryoffset"];
+                search?: components["parameters"]["WorkQuerysearch"];
+                departmentId?: components["parameters"]["WorkQuerydepartmentId"];
+                positionId?: components["parameters"]["WorkQuerypositionId"];
+                /** @description One status, defaults to working. Check each enterprise before merging people. */
+                status?: components["parameters"]["WorkQuerystatus"];
             };
             header?: never;
             path?: never;
@@ -7500,51 +7633,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Одна строка на человека, только доступные предприятия */
+            /** @description Confirmed result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EmployeeDirectoryPage"];
+                    "application/json": components["schemas"]["WorkDirectoryPage"];
                 };
             };
-            /** @description Invalid filter or pagination */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Onboarding required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Registry or workspace unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
         };
     };
     getPersonalEcosystem: {
@@ -7872,36 +7976,41 @@ export interface operations {
             503: components["responses"]["EnterpriseEmployeeOperationError"];
         };
     };
-    listEnterpriseEmployeesV2: {
+    workGetEnterprisesEnterpriseidEmployees: {
         parameters: {
             query?: {
-                search?: string;
-                limit?: number;
-                offset?: number;
+                limit?: components["parameters"]["WorkQuerylimit"];
+                offset?: components["parameters"]["WorkQueryoffset"];
+                search?: components["parameters"]["WorkQuerysearch"];
+                departmentId?: components["parameters"]["WorkQuerydepartmentId"];
+                positionId?: components["parameters"]["WorkQuerypositionId"];
+                /** @description One status, defaults to working. Check each enterprise before merging people. */
+                status?: components["parameters"]["WorkQuerystatus"];
             };
             header?: never;
             path: {
-                enterpriseId: string;
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successful response */
+            /** @description Confirmed result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EmployeeList"];
+                    "application/json": components["schemas"]["WorkDirectoryPage"];
                 };
             };
-            400: components["responses"]["EnterpriseEmployeeOperationError"];
-            401: components["responses"]["EnterpriseEmployeeOperationError"];
-            403: components["responses"]["EnterpriseEmployeeOperationError"];
-            404: components["responses"]["EnterpriseEmployeeOperationError"];
-            422: components["responses"]["EnterpriseEmployeeOperationError"];
-            503: components["responses"]["EnterpriseEmployeeOperationError"];
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
         };
     };
     createEnterpriseEmployeeV2: {
@@ -7941,32 +8050,36 @@ export interface operations {
             503: components["responses"]["EnterpriseEmployeeOperationError"];
         };
     };
-    getEnterpriseEmployeeV2: {
+    workGetEnterprisesEnterpriseidEmployeesEmployeeid: {
         parameters: {
-            query?: never;
+            query?: {
+                localOnly?: components["parameters"]["WorkQuerylocalOnly"];
+            };
             header?: never;
             path: {
-                enterpriseId: string;
-                employeeId: string;
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                employeeId: components["parameters"]["WorkPathemployeeId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successful response */
+            /** @description Confirmed result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Employee"];
+                    "application/json": components["schemas"]["WorkReadCard"];
                 };
             };
-            400: components["responses"]["EnterpriseEmployeeOperationError"];
-            401: components["responses"]["EnterpriseEmployeeOperationError"];
-            403: components["responses"]["EnterpriseEmployeeOperationError"];
-            404: components["responses"]["EnterpriseEmployeeOperationError"];
-            503: components["responses"]["EnterpriseEmployeeOperationError"];
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
         };
     };
     correctPendingEmployeeName: {
@@ -9102,6 +9215,228 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkPreview"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workGetMeEmploymentHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["WorkQuerylimit"];
+                offset?: components["parameters"]["WorkQueryoffset"];
+                enterpriseId?: components["parameters"]["WorkQueryenterpriseId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHistoryPage"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workGetEnterprisesEnterpriseidEmployeesEmployeeidHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["WorkQuerylimit"];
+                offset?: components["parameters"]["WorkQueryoffset"];
+            };
+            header?: never;
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                employeeId: components["parameters"]["WorkPathemployeeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHistoryPage"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workGetMeEmployeesFilterOptions: {
+        parameters: {
+            query?: {
+                enterpriseId?: components["parameters"]["WorkQueryenterpriseId"];
+                status?: components["schemas"]["WorkFilter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkFilterOptions"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workGetEnterprisesEnterpriseidEmployeesFilterOptions: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["WorkFilter"];
+            };
+            header?: never;
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkFilterOptions"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workGetMeProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkProfile"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workPatchMeProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProfileChange"];
+            };
+        };
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkProfile"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workPostEnterprisesEnterpriseidEmployeesContactMatches: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkMatchQuery"];
+            };
+        };
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkMatch"];
                 };
             };
             400: components["responses"]["Work400"];

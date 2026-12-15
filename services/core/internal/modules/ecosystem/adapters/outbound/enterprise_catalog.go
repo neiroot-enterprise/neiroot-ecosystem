@@ -42,7 +42,7 @@ const (
 
 func (s *EnterpriseCatalogs) WithinWorkspace(ctx context.Context, issuer string, command app.CatalogCommand, allowRegistryFallback bool, use func(app.CatalogService) error) error {
 	owner := workspaceOwner{issuer: issuer, subject: command.Subject, enterpriseID: command.BusinessID}
-	delegated := command.EditsWorkspaceCatalog() && s.DepartmentEditor != nil
+	delegated := (command.EditsWorkspaceCatalog() || allowRegistryFallback) && s.DepartmentEditor != nil
 	route, known := s.knownRoute(owner)
 	lookupCtx := ctx
 	cancel := func() {}
@@ -140,6 +140,9 @@ func (s *EnterpriseCatalogs) openWorkspace(ctx context.Context, owner workspaceO
 		Access: catalogAccess(func(ctx context.Context, tenant, subject string, write bool) error {
 			if readOnly && write {
 				return errors.New("workspace changes require the registry")
+			}
+			if !write && !readOnly && !route.business.Archived && editor != nil {
+				return editor(db).Authorize(ctx, tenant, subject, false)
 			}
 			var authorized bool
 			err := db.Q(ctx).QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ecosystem.ownership WHERE enterprise_id=$1 AND issuer=$2 AND subject=$3)`, tenant, owner.issuer, subject).Scan(&authorized)

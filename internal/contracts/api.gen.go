@@ -1341,6 +1341,21 @@ type UpdateEnterpriseEmployeeAssignmentsInput struct {
 	Remove []EnterpriseEmployeeAssignmentReference `json:"remove"`
 }
 
+// VisibleEmployee Local fields for existing clients. Omit inaccessible contacts, roles, dates and connection state.
+type VisibleEmployee struct {
+	AccessState     *string    `json:"accessState,omitempty"`
+	CreatedAt       *time.Time `json:"createdAt,omitempty"`
+	Email           *string    `json:"email,omitempty"`
+	FirstName       string     `json:"firstName"`
+	FullName        string     `json:"fullName"`
+	ID              string     `json:"id"`
+	InvitationState string     `json:"invitationState,omitempty"`
+	LastName        string     `json:"lastName"`
+	MiddleName      string     `json:"middleName"`
+	Phone           *string    `json:"phone,omitempty"`
+	Role            *Role      `json:"role,omitempty"`
+}
+
 // WorkAssignment defines model for WorkAssignment.
 type WorkAssignment struct {
 	// Dates Omit the dates object when history is hidden. Null means unknown or still open according to the explicit state.
@@ -1466,11 +1481,11 @@ type WorkDepartmentRestoreMode string
 
 // WorkDirectoryPage Count unique visible people before pagination. total includes all filters; categoryTotal is before refinements.
 type WorkDirectoryPage struct {
-	CategoryTotal int        `json:"categoryTotal"`
-	Items         []WorkCard `json:"items"`
-	Limit         int        `json:"limit"`
-	Offset        int        `json:"offset"`
-	Total         int        `json:"total"`
+	CategoryTotal int            `json:"categoryTotal"`
+	Items         []WorkReadCard `json:"items"`
+	Limit         int            `json:"limit"`
+	Offset        int            `json:"offset"`
+	Total         int            `json:"total"`
 }
 
 // WorkDismiss defines model for WorkDismiss.
@@ -1666,19 +1681,22 @@ type WorkPermissionChange struct {
 
 // WorkPlace Fields are omitted when not visible in this enterprise. Never infer permissions from the role alone.
 type WorkPlace struct {
-	AllowedActions      []string           `json:"allowedActions"`
-	Assignments         *[]WorkAssignment  `json:"assignments,omitempty"`
-	Connected           *bool              `json:"connected,omitempty"`
-	Contacts            *[]WorkContact     `json:"contacts,omitempty"`
-	DisplayStatus       *WorkDisplayStatus `json:"displayStatus,omitempty"`
-	EmployeeId          openapi_types.UUID `json:"employeeId"`
-	EnterpriseId        openapi_types.UUID `json:"enterpriseId"`
-	InvitationState     *string            `json:"invitationState,omitempty"`
-	Name                string             `json:"name"`
-	Period              *WorkPeriod        `json:"period,omitempty"`
-	PreviouslyEmployed  *bool              `json:"previouslyEmployed,omitempty"`
-	Role                *Role              `json:"role,omitempty"`
-	WorkAccessSuspended *bool              `json:"workAccessSuspended,omitempty"`
+	AllowedActions     []string           `json:"allowedActions"`
+	Assignments        *[]WorkAssignment  `json:"assignments,omitempty"`
+	Connected          *bool              `json:"connected,omitempty"`
+	Contacts           *[]WorkContact     `json:"contacts,omitempty"`
+	DisplayStatus      *WorkDisplayStatus `json:"displayStatus,omitempty"`
+	EmployeeId         openapi_types.UUID `json:"employeeId"`
+	EnterpriseId       openapi_types.UUID `json:"enterpriseId"`
+	InvitationState    *string            `json:"invitationState,omitempty"`
+	Name               string             `json:"name"`
+	Period             *WorkPeriod        `json:"period,omitempty"`
+	PreviouslyEmployed *bool              `json:"previouslyEmployed,omitempty"`
+	Role               *Role              `json:"role,omitempty"`
+
+	// SuspensionReason Only when the reader can dismiss this employee.
+	SuspensionReason    *string `json:"suspensionReason,omitempty"`
+	WorkAccessSuspended *bool   `json:"workAccessSuspended,omitempty"`
 }
 
 // WorkPlacement Department, position or both. An empty set of placements represents working without assignments.
@@ -1766,6 +1784,29 @@ type WorkProfileChangeAdditionalContactsKind string
 
 // WorkProfileChangeVisibilityMode defines model for WorkProfileChange.Visibility.Mode.
 type WorkProfileChangeVisibilityMode string
+
+// WorkReadCard Work card with transitional local fields. Directory links and contacts are scoped to the authorized workplace.
+type WorkReadCard struct {
+	AccessState      *string             `json:"accessState,omitempty"`
+	CardEmployeeId   *openapi_types.UUID `json:"cardEmployeeId,omitempty"`
+	CardEnterpriseId *openapi_types.UUID `json:"cardEnterpriseId,omitempty"`
+	CreatedAt        *time.Time          `json:"createdAt,omitempty"`
+	Email            *string             `json:"email,omitempty"`
+
+	// Employee Local fields for existing clients. Omit inaccessible contacts, roles, dates and connection state.
+	Employee        *VisibleEmployee               `json:"employee,omitempty"`
+	Enterprises     *[]EmployeeDirectoryEnterprise `json:"enterprises,omitempty"`
+	FirstName       *string                        `json:"firstName,omitempty"`
+	FullName        *string                        `json:"fullName,omitempty"`
+	ID              *string                        `json:"id,omitempty"`
+	InvitationState string                         `json:"invitationState,omitempty"`
+	LastName        *string                        `json:"lastName,omitempty"`
+	MiddleName      string                         `json:"middleName,omitempty"`
+	Phone           *string                        `json:"phone,omitempty"`
+	Places          []WorkPlace                    `json:"places"`
+	Profile         WorkProfile                    `json:"profile"`
+	Role            *Role                          `json:"role,omitempty"`
+}
 
 // WorkRehire defines model for WorkRehire.
 type WorkRehire struct {
@@ -2059,11 +2100,16 @@ type WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestorePreviewParams 
 	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
 }
 
-// ListEnterpriseEmployeesV2Params defines parameters for ListEnterpriseEmployeesV2.
-type ListEnterpriseEmployeesV2Params struct {
-	Search *string `form:"search,omitempty" json:"search,omitempty"`
-	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset *int    `form:"offset,omitempty" json:"offset,omitempty"`
+// WorkGetEnterprisesEnterpriseidEmployeesParams defines parameters for WorkGetEnterprisesEnterpriseidEmployees.
+type WorkGetEnterprisesEnterpriseidEmployeesParams struct {
+	Limit        *WorkQuerylimit        `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset       *WorkQueryoffset       `form:"offset,omitempty" json:"offset,omitempty"`
+	Search       *WorkQuerysearch       `form:"search,omitempty" json:"search,omitempty"`
+	DepartmentId *WorkQuerydepartmentId `form:"departmentId,omitempty" json:"departmentId,omitempty"`
+	PositionId   *WorkQuerypositionId   `form:"positionId,omitempty" json:"positionId,omitempty"`
+
+	// Status One status, defaults to working. Check each enterprise before merging people.
+	Status *WorkQuerystatus `form:"status,omitempty" json:"status,omitempty"`
 }
 
 // CreateEnterpriseEmployeeV2Params defines parameters for CreateEnterpriseEmployeeV2.
@@ -2074,10 +2120,26 @@ type CreateEnterpriseEmployeeV2Params struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
 }
 
+// WorkPostEnterprisesEnterpriseidEmployeesContactMatchesParams defines parameters for WorkPostEnterprisesEnterpriseidEmployeesContactMatches.
+type WorkPostEnterprisesEnterpriseidEmployeesContactMatchesParams struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
+// WorkGetEnterprisesEnterpriseidEmployeesFilterOptionsParams defines parameters for WorkGetEnterprisesEnterpriseidEmployeesFilterOptions.
+type WorkGetEnterprisesEnterpriseidEmployeesFilterOptionsParams struct {
+	Status *WorkFilter `form:"status,omitempty" json:"status,omitempty"`
+}
+
 // AssignEnterpriseOwnerV2Params defines parameters for AssignEnterpriseOwnerV2.
 type AssignEnterpriseOwnerV2Params struct {
 	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
 	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
+// WorkGetEnterprisesEnterpriseidEmployeesEmployeeidParams defines parameters for WorkGetEnterprisesEnterpriseidEmployeesEmployeeid.
+type WorkGetEnterprisesEnterpriseidEmployeesEmployeeidParams struct {
+	LocalOnly *WorkQuerylocalOnly `form:"localOnly,omitempty" json:"localOnly,omitempty"`
 }
 
 // CorrectPendingEmployeeNameParams defines parameters for CorrectPendingEmployeeName.
@@ -2113,6 +2175,12 @@ type UpdateEnterpriseEmployeeAssignmentsV2Params struct {
 
 	// IdempotencyKey Required for period-scoped position changes.
 	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
+}
+
+// WorkGetEnterprisesEnterpriseidEmployeesEmployeeidHistoryParams defines parameters for WorkGetEnterprisesEnterpriseidEmployeesEmployeeidHistory.
+type WorkGetEnterprisesEnterpriseidEmployeesEmployeeidHistoryParams struct {
+	Limit  *WorkQuerylimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *WorkQueryoffset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
 // RevokeEnterpriseInvitationV2Params defines parameters for RevokeEnterpriseInvitationV2.
@@ -2183,12 +2251,30 @@ type SetPersonalEcosystemNameParams struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
 }
 
-// ListEmployeeDirectoryParams defines parameters for ListEmployeeDirectory.
-type ListEmployeeDirectoryParams struct {
-	EnterpriseId *openapi_types.UUID `form:"enterpriseId,omitempty" json:"enterpriseId,omitempty"`
-	Search       *string             `form:"search,omitempty" json:"search,omitempty"`
-	Limit        *int                `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset       *int                `form:"offset,omitempty" json:"offset,omitempty"`
+// WorkGetMeEmployeesParams defines parameters for WorkGetMeEmployees.
+type WorkGetMeEmployeesParams struct {
+	EnterpriseId *WorkQueryenterpriseId `form:"enterpriseId,omitempty" json:"enterpriseId,omitempty"`
+	Limit        *WorkQuerylimit        `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset       *WorkQueryoffset       `form:"offset,omitempty" json:"offset,omitempty"`
+	Search       *WorkQuerysearch       `form:"search,omitempty" json:"search,omitempty"`
+	DepartmentId *WorkQuerydepartmentId `form:"departmentId,omitempty" json:"departmentId,omitempty"`
+	PositionId   *WorkQuerypositionId   `form:"positionId,omitempty" json:"positionId,omitempty"`
+
+	// Status One status, defaults to working. Check each enterprise before merging people.
+	Status *WorkQuerystatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// WorkGetMeEmployeesFilterOptionsParams defines parameters for WorkGetMeEmployeesFilterOptions.
+type WorkGetMeEmployeesFilterOptionsParams struct {
+	EnterpriseId *WorkQueryenterpriseId `form:"enterpriseId,omitempty" json:"enterpriseId,omitempty"`
+	Status       *WorkFilter            `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// WorkGetMeEmploymentHistoryParams defines parameters for WorkGetMeEmploymentHistory.
+type WorkGetMeEmploymentHistoryParams struct {
+	Limit        *WorkQuerylimit        `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset       *WorkQueryoffset       `form:"offset,omitempty" json:"offset,omitempty"`
+	EnterpriseId *WorkQueryenterpriseId `form:"enterpriseId,omitempty" json:"enterpriseId,omitempty"`
 }
 
 // SetAccountNavigationModulesParams defines parameters for SetAccountNavigationModules.
@@ -2230,6 +2316,12 @@ type ListOrganizationEnterpriseesV2Params struct {
 
 // ListOrganizationEnterpriseesV2ParamsStatus defines parameters for ListOrganizationEnterpriseesV2.
 type ListOrganizationEnterpriseesV2ParamsStatus string
+
+// WorkPatchMeProfileParams defines parameters for WorkPatchMeProfile.
+type WorkPatchMeProfileParams struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
 
 // RecordSessionActivityParams defines parameters for RecordSessionActivity.
 type RecordSessionActivityParams struct {
@@ -2320,6 +2412,9 @@ type WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestoreJSONRequestBod
 // CreateEnterpriseEmployeeV2JSONRequestBody defines body for CreateEnterpriseEmployeeV2 for application/json ContentType.
 type CreateEnterpriseEmployeeV2JSONRequestBody = CreateEnterpriseEmployeeInput
 
+// WorkPostEnterprisesEnterpriseidEmployeesContactMatchesJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidEmployeesContactMatches for application/json ContentType.
+type WorkPostEnterprisesEnterpriseidEmployeesContactMatchesJSONRequestBody = WorkMatchQuery
+
 // AssignEnterpriseOwnerV2JSONRequestBody defines body for AssignEnterpriseOwnerV2 for application/json ContentType.
 type AssignEnterpriseOwnerV2JSONRequestBody = EnterpriseEmployeeAssignmentReference
 
@@ -2364,6 +2459,9 @@ type UpdateOrganizationV2JSONRequestBody = OrganizationUpdate
 
 // RestoreOrganizationV2JSONRequestBody defines body for RestoreOrganizationV2 for application/json ContentType.
 type RestoreOrganizationV2JSONRequestBody = RestoreCatalogInput
+
+// WorkPatchMeProfileJSONRequestBody defines body for WorkPatchMeProfile for application/json ContentType.
+type WorkPatchMeProfileJSONRequestBody = WorkProfileChange
 
 // AsAuthenticatedSession returns the union data inside the Session as a AuthenticatedSession
 func (t Session) AsAuthenticatedSession() (AuthenticatedSession, error) {

@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import type { Employee } from "@/shared/api/client";
+import type { EmployeeRow } from "./employee-directory";
 import { isLocalPreview } from "@/shared/lib/local-preview";
 import { formatPhone } from "@/shared/lib/phone";
 import { PersonalDataCard, PersonalDataField, PersonalDataValue } from "@/shared/ui/person-card";
@@ -17,7 +17,7 @@ type Values = Partial<Record<FieldName, string>>;
 export function EmployeePersonalData({
   employee, children, roleDirty, saving, onSaveRole, onCancelRole,
 }: {
-  employee: Employee;
+  employee: EmployeeRow;
   children: ReactNode;
   roleDirty: boolean;
   saving: boolean;
@@ -30,7 +30,7 @@ export function EmployeePersonalData({
   const dirty = Object.keys(changes).length > 0 || roleDirty;
 
   const original = (key: FieldName) =>
-    previewValues[key] ?? (key === "phone" ? formatPhone(employee.phone) : employee[key] || "");
+    previewValues[key] ?? (key === "phone" && employee.phone ? formatPhone(employee.phone) : employee[key] || "");
 
   const cancel = () => {
     setChanges({});
