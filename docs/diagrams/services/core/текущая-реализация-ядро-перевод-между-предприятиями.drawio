@@ -8,7 +8,7 @@
     <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Ядро (Core) · перевод между предприятиями" style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;fontSize=28;fontStyle=1;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="24" y="16" width="1382" height="45" />
     </mxCell>
-    <mxCell id="purpose" parent="1" vertex="1" value="Функциональное назначение — назначить сотрудника в Б, в том числе до подключения, либо перевести его в отдел Б." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+    <mxCell id="purpose" parent="1" vertex="1" value="Функциональное назначение — добавить работу в Б или перевести в Б сотрудника, подключённого в А." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
       <mxGeometry as="geometry" x="24" y="64" width="1382" height="35" />
     </mxCell>
     <mxCell id="tech" parent="1" vertex="1" value="Техническая реализация — Web через BFF, Core координирует отдельные транзакции А и Б. Ключ операции сохраняется в рабочих базах." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
@@ -122,13 +122,13 @@
     <mxCell id="request-label" parent="1" vertex="1" value="Меню «Действия» · подтвердить операцию" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="166" y="210" width="343" height="39" />
     </mxCell>
-    <mxCell id="source-label" parent="1" vertex="1" value="Проверить права · связать перевод с исходным открытым периодом" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+    <mxCell id="source-label" parent="1" vertex="1" value="Проверить права и подключение в А · до подключения вернуть 409" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="257" width="348" height="39" />
     </mxCell>
     <mxCell id="target-label" parent="1" vertex="1" value="Проверить права и отдел, если указан · найти карточку по аккаунту" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="305" width="713" height="39" />
     </mxCell>
-    <mxCell id="add-direct-label" parent="1" vertex="1" value="Добавление · сохранить назначение и подождать подключение, если аккаунта ещё нет" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+    <mxCell id="add-direct-label" parent="1" vertex="1" value="Добавление · сохранить назначение для подключённого сотрудника" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="357" width="713" height="39" />
     </mxCell>
     <mxCell id="add-confirmed-label" parent="1" vertex="1" value="Назначение добавлено · обновить карточку" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">

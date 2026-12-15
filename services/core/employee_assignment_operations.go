@@ -147,10 +147,10 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 			return err
 		}
 		subject = grants[transfer.SourceEmployee].Subject
-		if subject == "" && (!transfer.KeepSource || w.hiredCard != nil) {
+		if subject == "" {
 			return platform.Fail(409, "source_not_connected", "Сотрудник ещё не подключён к исходному предприятию.")
 		}
-		if transfer.KeepSource && subject != "" {
+		if transfer.KeepSource {
 			_, employee, err := src.members.Membership(ctx, src.tenant, subject)
 			if err != nil {
 				return err
