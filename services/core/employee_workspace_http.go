@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"time"
@@ -70,21 +72,83 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 	employees := &ecosystemApp.Service{Photos: h.photos, Repo: &repo, Tx: workspace.DB, Access: settings, Identity: h.identity,
 		PublicURL: h.publicURL, Workspace: true,
 		AuthorizeEmployee: func(ctx context.Context, tenant, subject, employee string) error {
-			role, own, err := members.Membership(ctx, tenant, subject)
-			if err != nil || (!role.CanManage() && own != employee) {
-				var failure *platform.Error
-				if err != nil && !errors.As(err, &failure) {
-					return err
+			_, _, err := members.Membership(ctx, tenant, subject)
+			if err == nil {
+				grants, e := members.Grants(ctx, tenant, []string{employee})
+				if e != nil {
+					return e
 				}
-				return platform.Fail(404, "employee_not_found", "Сотрудник не найден.")
+				if g, ok := grants[employee]; ok && !g.AccessRevoked {
+					period, e := repo.OpenPeriod(ctx, tenant, employee)
+					if e != nil || period != "" {
+						return e
+					}
+					history, e := repo.HasEmploymentHistory(ctx, tenant, employee)
+					if e != nil || !history {
+						return e
+					}
+				}
 			}
-			return nil
+			var failure *platform.Error
+			if err != nil && !errors.As(err, &failure) {
+				return err
+			}
+			return platform.Fail(404, "employee_not_found", "Сотрудник не найден.")
 		},
 	}
 	settings.Employees = employees
 	s := employeeSession{workspace: workspace, settings: settings, members: members, repo: repo, employees: employees,
-		assignments: ecosystemApp.WorkspaceAssignments{Repo: &repo, Tx: workspace.DB, Employees: employees, RevokeAccess: members.RevokeAssignmentAccess},
+		assignments: ecosystemApp.WorkspaceAssignments{StartEmploymentRole: members.StartEmploymentRole, Repo: &repo, Tx: workspace.DB, Employees: employees, RevokeAccess: members.RevokeAssignmentAccess},
 		actor:       identity.Current(ctx), tenant: tenant}
+	settings.ResolveRolePeriod = func(ctx context.Context, tenant, employee, expected string) (string, error) {
+		if err := repo.LockEmploymentFacts(ctx); err != nil {
+			return "", err
+		}
+		grants, err := members.Grants(ctx, tenant, []string{employee})
+		if err != nil {
+			return "", err
+		}
+		if subject := grants[employee].Subject; subject != "" {
+			owner, err := repo.Owns(ctx, tenant, h.issuer, subject)
+			if err != nil {
+				return "", err
+			}
+			if owner {
+				return "", platform.Fail(403, "owner_protected", "Роль владельца нельзя изменить.")
+			}
+		}
+		period, err := repo.OpenPeriod(ctx, tenant, employee)
+		if err != nil {
+			return "", err
+		}
+		if expected != "" && period != expected {
+			return "", platform.Fail(409, "period_changed", "Период работы сотрудника изменился.")
+		}
+		if period == "" {
+			history, err := repo.HasEmploymentHistory(ctx, tenant, employee)
+			if err != nil {
+				return "", err
+			}
+			if history {
+				return "", platform.Fail(409, "period_changed", "Период работы завершён.")
+			}
+		}
+		return period, nil
+	}
+	settings.AuthorizeInvitationAccess = func(ctx context.Context, tenant, actor string) error {
+		_, err := s.authorizeHire(ctx, actor, true)
+		return err
+	}
+	employees.AuthorizeCreation = func(ctx context.Context, tenant, actor string, input ecosystemApp.Input) error {
+		owner, err := s.authorizeHire(ctx, actor, true)
+		if err != nil {
+			return err
+		}
+		if input.Role == "admin" && !owner {
+			return platform.Fail(403, "forbidden", "Создавать администратора может только владелец предприятия.")
+		}
+		return nil
+	}
 	s.assignments.AuthorizeUpdate = s.authorizeAssignmentUpdate
 	return s, nil
 }
@@ -153,8 +217,26 @@ func (h employeeWorkspaceHTTP) action(status int, public, publish bool, handle e
 			return
 		}
 		defer session.workspace.DB.Pool.Close()
+		if !public && r.Method == http.MethodGet && session.workspace.Archived {
+			err = session.workspace.DB.Within(ctx, tenant, func(ctx context.Context) error {
+				owner, err := session.repo.Owns(ctx, tenant, h.issuer, session.actor.Subject)
+				if err == nil && !owner {
+					return platform.Fail(404, "enterprise_not_found", "Предприятие не найдено.")
+				}
+				return err
+			})
+			if err != nil {
+				platform.WriteError(w, r, err)
+				return
+			}
+		}
 		session.employee = employee
 		value, err := handle(w, r, session)
+		// Do not distinguish a missing card from an inaccessible workplace.
+		var failure *platform.Error
+		if employee != "" && r.Method == http.MethodGet && errors.As(err, &failure) && failure.Code == "enterprise_forbidden" {
+			err = platform.Fail(404, "employee_not_found", "Сотрудник не найден.")
+		}
 		if err == nil && publish {
 			if failure := session.members.PublishPending(ctx, tenant, h.workspaces.PublishParticipation); failure != nil {
 				err = platform.Fail(503, "participation_pending", "Изменение сохранено. Повторите запрос для обновления личной экосистемы.")
@@ -203,7 +285,19 @@ func (h employeeWorkspaceHTTP) public(r chi.Router) {
 
 func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 	r.Get("/api/v2/me/employees", h.listEmployeeDirectory)
+	r.Get("/api/v2/me/employees/filter-options", h.listEmployeeDirectory)
+	r.Get("/api/v2/me/employment-history", h.personalHistory)
+	r.Get("/api/v2/me/profile", h.profile)
+	r.Patch("/api/v2/me/profile", h.profile)
 	r.Route(employeeWorkspacePath, func(r chi.Router) {
+		r.Post("/restore-preview", h.action(200, false, false, h.enterpriseRestore(false)))
+		r.Post("/restore", h.action(204, false, true, h.enterpriseRestore(true)))
+		r.Post("/permission-preview", h.action(200, false, false, policyAction("")))
+		for _, entry := range []struct{ path, kind string }{{"/departments/{objectId:[0-9a-f-]{36}}/permissions", "department"}, {"/positions/{objectId:[0-9a-f-]{36}}/permissions", "position"}} {
+			handler := h.action(200, false, false, policyAction(entry.kind))
+			r.Get(entry.path, handler)
+			r.Put(entry.path, handler)
+		}
 		r.Get("/employees/access", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var role settingsDomain.Role
 			var employee string
@@ -230,17 +324,13 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			return departments, err
 		}))
 
-		r.Get("/employees", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			limit, offset, err := platform.Pagination(r)
-			if err != nil {
-				return nil, err
-			}
-			return s.employees.List(r.Context(), s.actor.Subject, s.tenant, r.URL.Query().Get("search"), limit, offset)
-		}))
+		r.Get("/employees", h.action(200, false, false, h.workspaceDirectory))
+		r.Post("/employees/contact-matches", h.action(200, false, false, h.workspaceDirectory))
+		r.Get("/employees/filter-options", h.action(200, false, false, h.workspaceDirectory))
 		r.Post("/employees", h.action(201, false, true, h.createWorkspaceEmployee))
-		r.Get(employeePath, h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			return s.readEmployee(r.Context())
-		}))
+		r.Get(employeePath+"/history", h.action(200, false, false, employeeHistory))
+		r.Get(employeePath, h.action(200, false, false, h.workspaceDirectory))
+		r.Patch(employeePath, h.action(200, false, false, h.correctPendingName))
 		r.Get(employeePath+"/photo-preview", h.action(200, false, false, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			w.Header().Set("Cache-Control", "no-store")
 			photo, err := s.employees.GetPhotoPreview(r.Context(), s.actor.Subject, s.tenant, s.employee, func(ctx context.Context, subject string) (string, error) {
@@ -249,23 +339,36 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			return contracts.EmployeePhotoPreview{Photo: photo}, err
 		}))
 		r.Patch(employeePath+"/role", h.action(204, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			var input contracts.RoleInput
+			var input struct {
+				Role     contracts.AssignableRole `json:"role"`
+				PeriodID *uuid.UUID               `json:"periodId,omitempty"`
+			}
 			if err := platform.Decode(w, r, &input); err != nil {
 				return nil, err
 			}
-			return nil, s.settings.ChangeRole(r.Context(), s.actor, s.tenant, s.employee, string(input.Role))
+			var period string
+			if input.PeriodID != nil {
+				period = input.PeriodID.String()
+			}
+			return nil, s.settings.ChangePeriodRole(r.Context(), s.actor, s.tenant, s.employee, string(input.Role), period)
 		}))
 		r.Get(employeePath+"/invitation", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			return s.invitation(r.Context(), false)
+			return s.withInvitationPeriod(r.Context(), r.URL.Query().Get("periodId"), func(ctx context.Context) (any, error) {
+				return s.invitation(ctx, false)
+			})
 		}))
 		r.Post(employeePath+"/invitation/refresh", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			return s.invitation(r.Context(), true)
+			return s.refreshEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"), r.Header.Get("Idempotency-Key"))
 		}))
 		r.Post(employeePath+"/invitation", h.action(201, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			return s.reissueEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"))
+			key := r.Header.Get("Idempotency-Key")
+			if len(key) < 16 || len(key) > 100 {
+				return nil, platform.Fail(400, "idempotency_required", "Необходим ключ повторной отправки.")
+			}
+			return s.reissueEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"), key)
 		}))
 		r.Delete(employeePath+"/invitation", h.action(204, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			return nil, s.settings.Revoke(r.Context(), s.actor, s.tenant, s.employee)
+			return s.revokeEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"), r.Header.Get("Idempotency-Key"))
 		}))
 		r.Post("/invitations/accept", h.action(200, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var input contracts.TokenInput
@@ -286,12 +389,31 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 		r.Post(decisionPath+"/confirm", h.action(200, false, true, h.dismissalDecision("completed")))
 		r.Post(decisionPath+"/cancel", h.action(200, false, false, h.dismissalDecision("cancelled")))
 		r.Post(employeePath+"/dismissals", h.action(200, false, true, h.dismissEmployee))
+		r.Post(employeePath+"/rehire", h.action(201, false, true, h.rehireEmployee))
 		r.Post(employeePath+"/assignment-operations", h.action(200, false, false, h.assignmentOperation))
 		r.Get(employeePath+"/assignments", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.assignments.Read(r.Context(), s.tenant, s.actor.Subject, s.employee, r.URL.Query().Get("status"))
 		}))
 		r.Get(employeePath+"/assignments/other-enterprises", h.action(200, false, false, h.otherEnterpriseAssignments))
 		r.Patch(employeePath+"/assignments", h.action(204, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+			// Both contracts share this route. Decode the selected format strictly.
+			var raw json.RawMessage
+			if err := platform.Decode(w, r, &raw); err != nil {
+				return nil, err
+			}
+			var fields map[string]json.RawMessage
+			if err := json.Unmarshal(raw, &fields); err != nil {
+				return nil, platform.Fail(400, "invalid_request", "Ожидается объект назначения.")
+			}
+			r.Body = io.NopCloser(bytes.NewReader(raw))
+			if _, ok := fields["periodId"]; ok {
+				var input contracts.ChangePeriodPositions
+				if err := platform.Decode(w, r, &input); err != nil {
+					return nil, err
+				}
+				command := ecosystemApp.PositionChange{Tx: s.workspace.DB, Repo: &s.repo, Authorize: s.authorizePositionChange}
+				return nil, command.Execute(r.Context(), s.tenant, s.actor.Subject, s.employee, r.Header.Get("Idempotency-Key"), input)
+			}
 			var input struct {
 				Add    []departmentTarget `json:"add"`
 				Remove []departmentTarget `json:"remove"`

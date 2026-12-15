@@ -17,7 +17,7 @@ func catalogHandler(execute func(context.Context, app.CatalogCommand) (any, erro
 	return func(kind, action string) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			q := app.CatalogCommand{Kind: kind, Action: action, Tenant: chi.URLParam(r, "tenantId"), Subject: identity.Current(r.Context()).Subject, BusinessID: chi.URLParam(r, "businessId"), OrganizationID: chi.URLParam(r, "organizationId"), EmployeeID: chi.URLParam(r, "employeeId"), Key: r.Header.Get("Idempotency-Key"), Search: r.URL.Query().Get("search"), Status: r.URL.Query().Get("status")}
-			for _, param := range []string{"tenantId", "businessId", "departmentId", "organizationId", "employeeId"} {
+			for _, param := range []string{"tenantId", "businessId", "departmentId", "positionId", "organizationId", "employeeId"} {
 				if value := chi.URLParam(r, param); value != "" {
 					if _, err := uuid.Parse(value); err != nil {
 						platform.WriteError(w, r, platform.Fail(404, "item_not_found", "Объект не найден."))
@@ -30,6 +30,9 @@ func catalogHandler(execute func(context.Context, app.CatalogCommand) (any, erro
 			}
 			if kind == "departments" {
 				q.ID = chi.URLParam(r, "departmentId")
+			}
+			if kind == "positions" {
+				q.ID = chi.URLParam(r, "positionId")
 			}
 			if kind == "organizations" {
 				q.ID = q.OrganizationID
@@ -61,7 +64,7 @@ func catalogHandler(execute func(context.Context, app.CatalogCommand) (any, erro
 				q.Restore = &app.RestoreChoice{Mode: string(input.Mode), Version: int64(input.Version)}
 				q.Input.Name = input.Name
 			}
-			if action == "create" || action == "update" || action == "restore" || action == "move" {
+			if action == "create" || action == "update" || (action == "restore" && kind != "positions") || action == "move" {
 				if err := decodeCatalog(w, r, &q); err != nil {
 					platform.WriteError(w, r, err)
 					return

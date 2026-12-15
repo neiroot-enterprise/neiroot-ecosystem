@@ -764,8 +764,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Общий список сотрудников доступных предприятий */
-        get: operations["listEmployeeDirectory"];
+        /** @description Match department and position on one visible assignment. For dismissed employees include accessible history. Count distinct people before pagination. */
+        get: operations["workGetMeEmployees"];
         put?: never;
         post?: never;
         delete?: never;
@@ -943,11 +943,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List enterprise employees
-         * @description Enterprise owner or administrator. Search full name, email or phone. Newest first. The list and count are restricted to the named enterprise.
-         */
-        get: operations["listEnterpriseEmployeesV2"];
+        /** @description Match department and position on one visible assignment. For dismissed employees include accessible history. Count distinct people before pagination. */
+        get: operations["workGetEnterprisesEnterpriseidEmployees"];
         put?: never;
         /**
          * Create an enterprise employee
@@ -987,17 +984,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Read an enterprise employee
-         * @description Enterprise owner or administrator may read a local card. An employee may read their own card. An inaccessible or missing card returns the same 404.
-         */
-        get: operations["getEnterpriseEmployeeV2"];
+        get: operations["workGetEnterprisesEnterpriseidEmployeesEmployeeid"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["correctPendingEmployeeName"];
         trace?: never;
     };
     "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/role": {
@@ -1029,18 +1022,18 @@ export interface paths {
         };
         /**
          * Read the active invitation link
-         * @description Enterprise owner or administrator. Reading does not replace the link or extend its validity.
+         * @description Requires current hiring permission in the enterprise. Reading does not replace the link or extend its validity.
          */
         get: operations["getEnterpriseInvitationLinkV2"];
         put?: never;
         /**
          * Issue a replacement invitation link
-         * @description Enterprise owner or administrator. The previous link becomes invalid.
+         * @description Requires current hiring permission in the enterprise. Issue a new invitation. A retry returns the original link while it is current.
          */
         post: operations["reissueEnterpriseInvitationV2"];
         /**
          * Cancel the employee invitation
-         * @description Enterprise owner or administrator. Cancellation also stops automatic link refresh.
+         * @description Requires current hiring permission in the enterprise. Cancel the invitation. A retry does not cancel a later invitation.
          */
         delete: operations["revokeEnterpriseInvitationV2"];
         options?: never;
@@ -1059,7 +1052,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh the invitation link
-         * @description Enterprise owner or administrator. A valid link is returned unchanged. An expired pending link is replaced once. Cancellation and acceptance prevent rotation.
+         * @description Requires current hiring permission in the enterprise. Return the valid link or replace an expired pending invitation. A cancelled invitation remains revoked. A keyed retry after replacement returns 409 invitation_changed.
          */
         post: operations["refreshEnterpriseInvitationV2"];
         delete?: never;
@@ -1454,6 +1447,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/me/employment-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workGetMeEmploymentHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workGetEnterprisesEnterpriseidEmployeesEmployeeidHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/me/employees/filter-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workGetMeEmployeesFilterOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/filter-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workGetEnterprisesEnterpriseidEmployeesFilterOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workGetMeProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["workPatchMeProfile"];
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/contact-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workPostEnterprisesEnterpriseidEmployeesContactMatches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1532,8 +1621,10 @@ export interface components {
             middleName: string;
         };
         CreateEnterpriseEmployeeInput: components["schemas"]["CreateEmployeeInput"] & {
-            /** @description Additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role. */
+            /** @description For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role. */
             additionalEnterpriseIds?: string[];
+            /** @description Initial assignments in the enterprise in the path. Hiring permission and permission for every placement are required. */
+            placements?: components["schemas"]["WorkPlacement"][];
         };
         CreateEmployeeInput: {
             phone: string;
@@ -1958,6 +2049,8 @@ export interface components {
             contacts?: components["schemas"]["WorkContact"][];
             previouslyEmployed?: boolean;
             allowedActions: string[];
+            /** @description Only when the reader can dismiss this employee. */
+            suspensionReason?: string;
         };
         WorkCard: {
             profile: components["schemas"]["WorkProfile"];
@@ -1995,7 +2088,7 @@ export interface components {
         };
         /** @description Count unique visible people before pagination. total includes all filters; categoryTotal is before refinements. */
         WorkDirectoryPage: {
-            items: components["schemas"]["WorkCard"][];
+            items: components["schemas"]["WorkReadCard"][];
             total: number;
             categoryTotal: number;
             limit: number;
@@ -2214,6 +2307,81 @@ export interface components {
             additionalEnterpriseIds?: string[];
             placements?: components["schemas"]["WorkPlacement"][];
         };
+        /** @description Correct the name, phone or email before connection. Changing contact details before registration replaces the active invitation in the same transaction. */
+        PendingEmployeeNameCorrection: {
+            firstName?: string;
+            lastName?: string;
+            middleName?: string;
+            /** Format: uuid */
+            periodId: string;
+            /** Format: email */
+            email?: string;
+            phone?: string;
+        };
+        /** @description Atomic changes to positions in the open employment period. Removal checks the source assignment. Replacement checks the source and the destination. */
+        ChangePeriodPositions: {
+            /** Format: uuid */
+            periodId: string;
+            add?: components["schemas"]["PeriodPositionAddition"][];
+            remove?: string[];
+            replace?: {
+                /** Format: uuid */
+                assignmentId: string;
+                target: components["schemas"]["PeriodPositionAddition"];
+            }[];
+        };
+        PeriodPositionTarget: {
+            /** Format: uuid */
+            positionId: string;
+        };
+        PeriodPositionAddition: {
+            /** Format: uuid */
+            positionId: string;
+            /** Format: uuid */
+            departmentId?: string;
+        };
+        /** @description Local fields for existing clients. Omit inaccessible contacts, roles, dates and connection state. */
+        VisibleEmployee: {
+            id: string;
+            /** @description Base64 JPEG for a visible linked employee */
+            photo?: string;
+            fullName: string;
+            phone?: string;
+            email?: string;
+            role?: components["schemas"]["Role"];
+            accessState?: string;
+            invitationState?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            lastName: string;
+            firstName: string;
+            middleName: string;
+        };
+        /** @description Work card with transitional local fields. Directory links and contacts are scoped to the authorized workplace. */
+        WorkReadCard: {
+            profile: components["schemas"]["WorkProfile"];
+            places: components["schemas"]["WorkPlace"][];
+            /** Format: uuid */
+            cardEnterpriseId?: string;
+            /** Format: uuid */
+            cardEmployeeId?: string;
+            id?: string;
+            /** @description Base64 JPEG for a visible linked employee */
+            photo?: string;
+            fullName?: string;
+            phone?: string;
+            email?: string;
+            role?: components["schemas"]["Role"];
+            accessState?: string;
+            invitationState?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            lastName?: string;
+            firstName?: string;
+            middleName?: string;
+            employee?: components["schemas"]["VisibleEmployee"];
+            enterprises?: components["schemas"]["EmployeeDirectoryEnterprise"][];
+        };
     };
     responses: {
         /** @description Malformed request */
@@ -2327,6 +2495,10 @@ export interface components {
         WorkPathdepartmentId: string;
         /** @description Expected open period from the original card. Never substitute a later period after rehire. */
         WorkQueryPeriodId: string;
+        /** @description Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed. */
+        InvitationPeriodId: string;
+        /** @description Required with periodId. Reuse the same key when retrying the same command. Legacy requests for cards without employment periods may omit it. */
+        InvitationRetryKey: string;
     };
     requestBodies: never;
     headers: never;
@@ -7536,13 +7708,17 @@ export interface operations {
             };
         };
     };
-    listEmployeeDirectory: {
+    workGetMeEmployees: {
         parameters: {
             query?: {
-                enterpriseId?: string;
-                search?: string;
-                limit?: number;
-                offset?: number;
+                enterpriseId?: components["parameters"]["WorkQueryenterpriseId"];
+                limit?: components["parameters"]["WorkQuerylimit"];
+                offset?: components["parameters"]["WorkQueryoffset"];
+                search?: components["parameters"]["WorkQuerysearch"];
+                departmentId?: components["parameters"]["WorkQuerydepartmentId"];
+                positionId?: components["parameters"]["WorkQuerypositionId"];
+                /** @description One status, defaults to working. Check each enterprise before merging people. */
+                status?: components["parameters"]["WorkQuerystatus"];
             };
             header?: never;
             path?: never;
@@ -7550,51 +7726,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Одна строка на человека, только доступные предприятия */
+            /** @description Confirmed result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EmployeeDirectoryPage"];
+                    "application/json": components["schemas"]["WorkDirectoryPage"];
                 };
             };
-            /** @description Invalid filter or pagination */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Onboarding required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Registry or workspace unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
         };
     };
     getPersonalEcosystem: {
@@ -8076,36 +8223,41 @@ export interface operations {
             503: components["responses"]["EnterpriseEmployeeOperationError"];
         };
     };
-    listEnterpriseEmployeesV2: {
+    workGetEnterprisesEnterpriseidEmployees: {
         parameters: {
             query?: {
-                search?: string;
-                limit?: number;
-                offset?: number;
+                limit?: components["parameters"]["WorkQuerylimit"];
+                offset?: components["parameters"]["WorkQueryoffset"];
+                search?: components["parameters"]["WorkQuerysearch"];
+                departmentId?: components["parameters"]["WorkQuerydepartmentId"];
+                positionId?: components["parameters"]["WorkQuerypositionId"];
+                /** @description One status, defaults to working. Check each enterprise before merging people. */
+                status?: components["parameters"]["WorkQuerystatus"];
             };
             header?: never;
             path: {
-                enterpriseId: string;
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successful response */
+            /** @description Confirmed result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EmployeeList"];
+                    "application/json": components["schemas"]["WorkDirectoryPage"];
                 };
             };
-            400: components["responses"]["EnterpriseEmployeeOperationError"];
-            401: components["responses"]["EnterpriseEmployeeOperationError"];
-            403: components["responses"]["EnterpriseEmployeeOperationError"];
-            404: components["responses"]["EnterpriseEmployeeOperationError"];
-            422: components["responses"]["EnterpriseEmployeeOperationError"];
-            503: components["responses"]["EnterpriseEmployeeOperationError"];
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
         };
     };
     createEnterpriseEmployeeV2: {
@@ -8173,32 +8325,74 @@ export interface operations {
             503: components["responses"]["EnterpriseEmployeeOperationError"];
         };
     };
-    getEnterpriseEmployeeV2: {
+    workGetEnterprisesEnterpriseidEmployeesEmployeeid: {
         parameters: {
-            query?: never;
+            query?: {
+                localOnly?: components["parameters"]["WorkQuerylocalOnly"];
+            };
             header?: never;
             path: {
-                enterpriseId: string;
-                employeeId: string;
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                employeeId: components["parameters"]["WorkPathemployeeId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successful response */
+            /** @description Confirmed result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Employee"];
+                    "application/json": components["schemas"]["WorkReadCard"];
                 };
             };
-            400: components["responses"]["EnterpriseEmployeeOperationError"];
-            401: components["responses"]["EnterpriseEmployeeOperationError"];
-            403: components["responses"]["EnterpriseEmployeeOperationError"];
-            404: components["responses"]["EnterpriseEmployeeOperationError"];
-            503: components["responses"]["EnterpriseEmployeeOperationError"];
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    correctPendingEmployeeName: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["WorkHeaderIdempotencyKey"];
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                employeeId: components["parameters"]["WorkPathemployeeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PendingEmployeeNameCorrection"];
+            };
+        };
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCorrected"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
         };
     };
     changeEnterpriseEmployeeRoleV2: {
@@ -8238,7 +8432,10 @@ export interface operations {
     };
     getEnterpriseInvitationLinkV2: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed. */
+                periodId?: components["parameters"]["InvitationPeriodId"];
+            };
             header?: never;
             path: {
                 enterpriseId: string;
@@ -8268,10 +8465,14 @@ export interface operations {
     };
     reissueEnterpriseInvitationV2: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed. */
+                periodId?: components["parameters"]["InvitationPeriodId"];
+            };
             header: {
                 /** @description The server session CSRF token. The BFF checks the request Origin. */
                 "X-CSRF-Token": string;
+                "Idempotency-Key": components["parameters"]["WorkHeaderIdempotencyKey"];
             };
             path: {
                 enterpriseId: string;
@@ -8301,10 +8502,15 @@ export interface operations {
     };
     revokeEnterpriseInvitationV2: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed. */
+                periodId?: components["parameters"]["InvitationPeriodId"];
+            };
             header: {
                 /** @description The server session CSRF token. The BFF checks the request Origin. */
                 "X-CSRF-Token": string;
+                /** @description Required with periodId. Reuse the same key when retrying the same command. Legacy requests for cards without employment periods may omit it. */
+                "Idempotency-Key"?: components["parameters"]["InvitationRetryKey"];
             };
             path: {
                 enterpriseId: string;
@@ -8332,10 +8538,15 @@ export interface operations {
     };
     refreshEnterpriseInvitationV2: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed. */
+                periodId?: components["parameters"]["InvitationPeriodId"];
+            };
             header: {
                 /** @description The server session CSRF token. The BFF checks the request Origin. */
                 "X-CSRF-Token": string;
+                /** @description Required with periodId. Reuse the same key when retrying the same command. Legacy requests for cards without employment periods may omit it. */
+                "Idempotency-Key"?: components["parameters"]["InvitationRetryKey"];
             };
             path: {
                 enterpriseId: string;
@@ -8499,6 +8710,8 @@ export interface operations {
             header: {
                 /** @description The server session CSRF token. The BFF checks the request Origin. */
                 "X-CSRF-Token": string;
+                /** @description Required for period-scoped position changes. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 enterpriseId: string;
@@ -8508,7 +8721,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateEnterpriseEmployeeAssignmentsInput"];
+                "application/json": components["schemas"]["UpdateEnterpriseEmployeeAssignmentsInput"] | components["schemas"]["ChangePeriodPositions"];
             };
         };
         responses: {
@@ -9277,6 +9490,228 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkPreview"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workGetMeEmploymentHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["WorkQuerylimit"];
+                offset?: components["parameters"]["WorkQueryoffset"];
+                enterpriseId?: components["parameters"]["WorkQueryenterpriseId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHistoryPage"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workGetEnterprisesEnterpriseidEmployeesEmployeeidHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["WorkQuerylimit"];
+                offset?: components["parameters"]["WorkQueryoffset"];
+            };
+            header?: never;
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                employeeId: components["parameters"]["WorkPathemployeeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHistoryPage"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workGetMeEmployeesFilterOptions: {
+        parameters: {
+            query?: {
+                enterpriseId?: components["parameters"]["WorkQueryenterpriseId"];
+                status?: components["schemas"]["WorkFilter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkFilterOptions"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workGetEnterprisesEnterpriseidEmployeesFilterOptions: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["WorkFilter"];
+            };
+            header?: never;
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkFilterOptions"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workGetMeProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkProfile"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workPatchMeProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProfileChange"];
+            };
+        };
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkProfile"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workPostEnterprisesEnterpriseidEmployeesContactMatches: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkMatchQuery"];
+            };
+        };
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkMatch"];
                 };
             };
             400: components["responses"]["Work400"];

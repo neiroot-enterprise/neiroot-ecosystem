@@ -6735,97 +6735,64 @@
     },
     "/api/v2/me/employees": {
       "get": {
-        "operationId": "listEmployeeDirectory",
-        "summary": "Общий список сотрудников доступных предприятий",
+        "operationId": "workGetMeEmployees",
         "parameters": [
           {
-            "name": "enterpriseId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
+            "$ref": "#/components/parameters/WorkQueryenterpriseId"
           },
           {
-            "name": "search",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
+            "$ref": "#/components/parameters/WorkQuerylimit"
           },
           {
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 25
-            }
+            "$ref": "#/components/parameters/WorkQueryoffset"
           },
           {
-            "name": "offset",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 1000000,
-              "default": 0
-            }
+            "$ref": "#/components/parameters/WorkQuerysearch"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerydepartmentId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerypositionId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerystatus"
           }
         ],
         "responses": {
           "200": {
-            "description": "Одна строка на человека, только доступные предприятия",
+            "description": "Confirmed result",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EmployeeDirectoryPage"
+                  "$ref": "#/components/schemas/WorkDirectoryPage"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid filter or pagination",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Work400"
           },
           "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Work401"
           },
           "403": {
-            "description": "Onboarding required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
           },
           "503": {
-            "description": "Registry or workspace unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Work503"
           }
-        }
+        },
+        "description": "Match department and position on one visible assignment. For dismissed employees include accessible history. Count distinct people before pagination."
       }
     },
     "/api/v2/me/ecosystem": {
@@ -7464,76 +7431,64 @@
     },
     "/api/v2/enterprises/{enterpriseId}/employees": {
       "get": {
-        "operationId": "listEnterpriseEmployeesV2",
-        "summary": "List enterprise employees",
-        "description": "Enterprise owner or administrator. Search full name, email or phone. Newest first. The list and count are restricted to the named enterprise.",
+        "operationId": "workGetEnterprisesEnterpriseidEmployees",
         "parameters": [
           {
-            "name": "enterpriseId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
           },
           {
-            "name": "search",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
+            "$ref": "#/components/parameters/WorkQuerylimit"
           },
           {
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 25
-            }
+            "$ref": "#/components/parameters/WorkQueryoffset"
           },
           {
-            "name": "offset",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0
-            }
+            "$ref": "#/components/parameters/WorkQuerysearch"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerydepartmentId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerypositionId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerystatus"
           }
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Confirmed result",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EmployeeList"
+                  "$ref": "#/components/schemas/WorkDirectoryPage"
                 }
               }
             }
           },
           "400": {
-            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+            "$ref": "#/components/responses/Work400"
           },
           "401": {
-            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+            "$ref": "#/components/responses/Work401"
           },
           "403": {
-            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+            "$ref": "#/components/responses/Work403"
           },
           "404": {
-            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
           },
           "422": {
-            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+            "$ref": "#/components/responses/Work422"
           },
           "503": {
-            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+            "$ref": "#/components/responses/Work503"
           }
-        }
+        },
+        "description": "Match department and position on one visible assignment. For dismissed employees include accessible history. Count distinct people before pagination."
       },
       "post": {
         "operationId": "createEnterpriseEmployeeV2",
@@ -7670,54 +7625,109 @@
     },
     "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}": {
       "get": {
-        "operationId": "getEnterpriseEmployeeV2",
-        "summary": "Read an enterprise employee",
-        "description": "Enterprise owner or administrator may read a local card. An employee may read their own card. An inaccessible or missing card returns the same 404.",
+        "operationId": "workGetEnterprisesEnterpriseidEmployeesEmployeeid",
         "parameters": [
           {
-            "name": "enterpriseId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
           },
           {
-            "name": "employeeId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerylocalOnly"
           }
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Confirmed result",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Employee"
+                  "$ref": "#/components/schemas/WorkReadCard"
                 }
               }
             }
           },
           "400": {
-            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+            "$ref": "#/components/responses/Work400"
           },
           "401": {
-            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+            "$ref": "#/components/responses/Work401"
           },
           "403": {
-            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+            "$ref": "#/components/responses/Work403"
           },
           "404": {
-            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
           },
           "503": {
-            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "correctPendingEmployeeName",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCorrected"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PendingEmployeeNameCorrection"
+              }
+            }
           }
         }
       }
@@ -7798,7 +7808,7 @@
       "get": {
         "operationId": "getEnterpriseInvitationLinkV2",
         "summary": "Read the active invitation link",
-        "description": "Enterprise owner or administrator. Reading does not replace the link or extend its validity.",
+        "description": "Requires current hiring permission in the enterprise. Reading does not replace the link or extend its validity.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -7817,6 +7827,9 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "$ref": "#/components/parameters/InvitationPeriodId"
           }
         ],
         "responses": {
@@ -7856,7 +7869,7 @@
       "post": {
         "operationId": "reissueEnterpriseInvitationV2",
         "summary": "Issue a replacement invitation link",
-        "description": "Enterprise owner or administrator. The previous link becomes invalid.",
+        "description": "Requires current hiring permission in the enterprise. Issue a new invitation. A retry returns the original link while it is current.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -7884,6 +7897,12 @@
               "type": "string"
             },
             "description": "The server session CSRF token. The BFF checks the request Origin."
+          },
+          {
+            "$ref": "#/components/parameters/InvitationPeriodId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
           }
         ],
         "responses": {
@@ -7923,7 +7942,7 @@
       "delete": {
         "operationId": "revokeEnterpriseInvitationV2",
         "summary": "Cancel the employee invitation",
-        "description": "Enterprise owner or administrator. Cancellation also stops automatic link refresh.",
+        "description": "Requires current hiring permission in the enterprise. Cancel the invitation. A retry does not cancel a later invitation.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -7951,6 +7970,12 @@
               "type": "string"
             },
             "description": "The server session CSRF token. The BFF checks the request Origin."
+          },
+          {
+            "$ref": "#/components/parameters/InvitationPeriodId"
+          },
+          {
+            "$ref": "#/components/parameters/InvitationRetryKey"
           }
         ],
         "responses": {
@@ -7985,7 +8010,7 @@
       "post": {
         "operationId": "refreshEnterpriseInvitationV2",
         "summary": "Refresh the invitation link",
-        "description": "Enterprise owner or administrator. A valid link is returned unchanged. An expired pending link is replaced once. Cancellation and acceptance prevent rotation.",
+        "description": "Requires current hiring permission in the enterprise. Return the valid link or replace an expired pending invitation. A cancelled invitation remains revoked. A keyed retry after replacement returns 409 invitation_changed.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -8013,6 +8038,12 @@
               "type": "string"
             },
             "description": "The server session CSRF token. The BFF checks the request Origin."
+          },
+          {
+            "$ref": "#/components/parameters/InvitationPeriodId"
+          },
+          {
+            "$ref": "#/components/parameters/InvitationRetryKey"
           }
         ],
         "responses": {
@@ -8334,6 +8365,17 @@
               "type": "string"
             },
             "description": "The server session CSRF token. The BFF checks the request Origin."
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "description": "Required for period-scoped position changes.",
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 100
+            }
           }
         ],
         "requestBody": {
@@ -8341,7 +8383,14 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateEnterpriseEmployeeAssignmentsInput"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdateEnterpriseEmployeeAssignmentsInput"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ChangePeriodPositions"
+                  }
+                ]
               }
             }
           }
@@ -9798,16 +9847,11 @@
           }
         }
       }
-    }
-  },
-  "x-employment-paths": {
-    "/api/v2/me/employees": {
+    },
+    "/api/v2/me/employment-history": {
       "get": {
-        "operationId": "workGetMeEmployees",
+        "operationId": "workGetMeEmploymentHistory",
         "parameters": [
-          {
-            "$ref": "#/components/parameters/WorkQueryenterpriseId"
-          },
           {
             "$ref": "#/components/parameters/WorkQuerylimit"
           },
@@ -9815,16 +9859,7 @@
             "$ref": "#/components/parameters/WorkQueryoffset"
           },
           {
-            "$ref": "#/components/parameters/WorkQuerysearch"
-          },
-          {
-            "$ref": "#/components/parameters/WorkQuerydepartmentId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkQuerypositionId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkQuerystatus"
+            "$ref": "#/components/parameters/WorkQueryenterpriseId"
           }
         ],
         "responses": {
@@ -9833,7 +9868,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkDirectoryPage"
+                  "$ref": "#/components/schemas/WorkHistoryPage"
                 }
               }
             }
@@ -9859,8 +9894,59 @@
           "503": {
             "$ref": "#/components/responses/Work503"
           }
-        },
-        "description": "Match department and position on one visible assignment. For dismissed employees include accessible history. Count distinct people before pagination."
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/history": {
+      "get": {
+        "operationId": "workGetEnterprisesEnterpriseidEmployeesEmployeeidHistory",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQuerylimit"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQueryoffset"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkHistoryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
       }
     },
     "/api/v2/me/employees/filter-options": {
@@ -9913,135 +9999,6 @@
         }
       }
     },
-    "/api/v2/enterprises/{enterpriseId}/employees": {
-      "get": {
-        "operationId": "workGetEnterprisesEnterpriseidEmployees",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/WorkPathenterpriseId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkQuerylimit"
-          },
-          {
-            "$ref": "#/components/parameters/WorkQueryoffset"
-          },
-          {
-            "$ref": "#/components/parameters/WorkQuerysearch"
-          },
-          {
-            "$ref": "#/components/parameters/WorkQuerydepartmentId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkQuerypositionId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkQuerystatus"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Confirmed result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkDirectoryPage"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Work400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Work401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Work403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Work404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Work409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Work422"
-          },
-          "503": {
-            "$ref": "#/components/responses/Work503"
-          }
-        },
-        "description": "Match department and position on one visible assignment. For dismissed employees include accessible history. Count distinct people before pagination."
-      },
-      "post": {
-        "operationId": "workPostEnterprisesEnterpriseidEmployees",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/WorkPathenterpriseId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Confirmed result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkCreated"
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "Persisted operation, read its state before reporting completion",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkOperation"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Work400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Work401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Work403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Work404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Work409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Work422"
-          },
-          "503": {
-            "$ref": "#/components/responses/Work503"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WorkCreate"
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v2/enterprises/{enterpriseId}/employees/filter-options": {
       "get": {
         "operationId": "workGetEnterprisesEnterpriseidEmployeesFilterOptions",
@@ -10064,55 +10021,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkFilterOptions"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Work400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Work401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Work403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Work404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Work409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Work422"
-          },
-          "503": {
-            "$ref": "#/components/responses/Work503"
-          }
-        }
-      }
-    },
-    "/api/v2/me/employment-history": {
-      "get": {
-        "operationId": "workGetMeEmploymentHistory",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/WorkQuerylimit"
-          },
-          {
-            "$ref": "#/components/parameters/WorkQueryoffset"
-          },
-          {
-            "$ref": "#/components/parameters/WorkQueryenterpriseId"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Confirmed result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkHistoryPage"
                 }
               }
             }
@@ -10231,6 +10139,133 @@
         }
       }
     },
+    "/api/v2/enterprises/{enterpriseId}/employees/contact-matches": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidEmployeesContactMatches",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkMatch"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkMatchQuery"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-employment-paths": {
+    "/api/v2/enterprises/{enterpriseId}/employees": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidEmployees",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCreated"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Persisted operation, read its state before reporting completion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOperation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkCreate"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/enterprises/{enterpriseId}/employees/access": {
       "get": {
         "operationId": "workGetEnterprisesEnterpriseidEmployeesAccess",
@@ -10322,110 +10357,7 @@
         }
       }
     },
-    "/api/v2/enterprises/{enterpriseId}/employees/contact-matches": {
-      "post": {
-        "operationId": "workPostEnterprisesEnterpriseidEmployeesContactMatches",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/WorkPathenterpriseId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Confirmed result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkMatch"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Work400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Work401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Work403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Work404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Work409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Work422"
-          },
-          "503": {
-            "$ref": "#/components/responses/Work503"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WorkMatchQuery"
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}": {
-      "get": {
-        "operationId": "workGetEnterprisesEnterpriseidEmployeesEmployeeid",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/WorkPathenterpriseId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkPathemployeeId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkQuerylocalOnly"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Confirmed result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkCard"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Work400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Work401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Work403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Work404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Work409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Work422"
-          },
-          "503": {
-            "$ref": "#/components/responses/Work503"
-          }
-        }
-      },
       "patch": {
         "operationId": "workPatchEnterprisesEnterpriseidEmployeesEmployeeid",
         "parameters": [
@@ -10483,58 +10415,6 @@
                 "$ref": "#/components/schemas/WorkCorrection"
               }
             }
-          }
-        }
-      }
-    },
-    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/history": {
-      "get": {
-        "operationId": "workGetEnterprisesEnterpriseidEmployeesEmployeeidHistory",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/WorkPathenterpriseId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkPathemployeeId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkQuerylimit"
-          },
-          {
-            "$ref": "#/components/parameters/WorkQueryoffset"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Confirmed result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkHistoryPage"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Work400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Work401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Work403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Work404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Work409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Work422"
-          },
-          "503": {
-            "$ref": "#/components/responses/Work503"
           }
         }
       }
@@ -12931,7 +12811,14 @@
                   "type": "string",
                   "format": "uuid"
                 },
-                "description": "Additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role."
+                "description": "For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role."
+              },
+              "placements": {
+                "type": "array",
+                "description": "Initial assignments in the enterprise in the path. Hiring permission and permission for every placement are required.",
+                "items": {
+                  "$ref": "#/components/schemas/WorkPlacement"
+                }
               }
             }
           }
@@ -14677,6 +14564,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "suspensionReason": {
+            "type": "string",
+            "description": "Only when the reader can dismiss this employee."
           }
         },
         "required": [
@@ -14814,7 +14705,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/WorkCard"
+              "$ref": "#/components/schemas/WorkReadCard"
             }
           },
           "total": {
@@ -15754,6 +15645,268 @@
           "firstName",
           "password"
         ]
+      },
+      "PendingEmployeeNameCorrection": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "lastName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "middleName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "x-go-type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+[1-9][0-9]{7,14}$"
+          }
+        },
+        "minProperties": 2,
+        "required": [
+          "periodId"
+        ],
+        "description": "Correct the name, phone or email before connection. Changing contact details before registration replaces the active invitation in the same transaction."
+      },
+      "ChangePeriodPositions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "periodId"
+        ],
+        "properties": {
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "add": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/PeriodPositionAddition"
+            }
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "replace": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "assignmentId",
+                "target"
+              ],
+              "properties": {
+                "assignmentId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "target": {
+                  "$ref": "#/components/schemas/PeriodPositionAddition"
+                }
+              }
+            }
+          }
+        },
+        "minProperties": 2,
+        "description": "Atomic changes to positions in the open employment period. Removal checks the source assignment. Replacement checks the source and the destination."
+      },
+      "PeriodPositionTarget": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "positionId"
+        ],
+        "properties": {
+          "positionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "PeriodPositionAddition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "positionId"
+        ],
+        "properties": {
+          "positionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "departmentId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "VisibleEmployee": {
+        "type": "object",
+        "required": [
+          "id",
+          "fullName",
+          "firstName",
+          "lastName",
+          "middleName"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "x-go-name": "ID"
+          },
+          "photo": {
+            "type": "string",
+            "description": "Base64 JPEG for a visible linked employee",
+            "x-go-type-skip-optional-pointer": true
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "accessState": {
+            "type": "string"
+          },
+          "invitationState": {
+            "type": "string",
+            "x-go-type-skip-optional-pointer": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "firstName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "middleName": {
+            "type": "string",
+            "maxLength": 200,
+            "x-go-type-skip-optional-pointer": true
+          }
+        },
+        "description": "Local fields for existing clients. Omit inaccessible contacts, roles, dates and connection state."
+      },
+      "WorkReadCard": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/WorkProfile"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPlace"
+            },
+            "minItems": 1
+          },
+          "cardEnterpriseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cardEmployeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "x-go-name": "ID"
+          },
+          "photo": {
+            "type": "string",
+            "description": "Base64 JPEG for a visible linked employee",
+            "x-go-type-skip-optional-pointer": true
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "accessState": {
+            "type": "string"
+          },
+          "invitationState": {
+            "type": "string",
+            "x-go-type-skip-optional-pointer": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "firstName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "middleName": {
+            "type": "string",
+            "maxLength": 200,
+            "x-go-type-skip-optional-pointer": true
+          },
+          "employee": {
+            "$ref": "#/components/schemas/VisibleEmployee"
+          },
+          "enterprises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeDirectoryEnterprise"
+            }
+          }
+        },
+        "required": [
+          "profile",
+          "places"
+        ],
+        "description": "Work card with transitional local fields. Directory links and contacts are scoped to the authorized workplace."
       }
     },
     "securitySchemes": {
@@ -15904,6 +16057,27 @@
           "format": "uuid"
         },
         "description": "Expected open period from the original card. Never substitute a later period after rehire."
+      },
+      "InvitationPeriodId": {
+        "name": "periodId",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed."
+      },
+      "InvitationRetryKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 100
+        },
+        "description": "Required with periodId. Reuse the same key when retrying the same command. Legacy requests for cards without employment periods may omit it."
       }
     },
     "responses": {

@@ -10,6 +10,7 @@ import (
 )
 
 type WorkspaceAssignmentRepository interface {
+	StartEmployment(context.Context, string, string) (string, error)
 	Assignments(context.Context, string, string, string) (contracts.EnterpriseEmployeeAssignmentList, error)
 	DepartmentArchived(context.Context, string, string) (bool, error)
 	Assign(context.Context, string, string, string, bool) error
@@ -17,17 +18,30 @@ type WorkspaceAssignmentRepository interface {
 }
 
 type WorkspaceAssignments struct {
-	Repo            WorkspaceAssignmentRepository
-	Tx              Transactions
-	Employees       *Service
-	AuthorizeUpdate func(context.Context, string, string, string, contracts.UpdateEnterpriseEmployeeAssignmentsInput) error
-	RevokeAccess    func(context.Context, string, string) error
+	StartEmploymentRole func(context.Context, string, string, string, string) error
+	Repo                WorkspaceAssignmentRepository
+	Tx                  Transactions
+	Employees           *Service
+	AuthorizeUpdate     func(context.Context, string, string, string, contracts.UpdateEnterpriseEmployeeAssignmentsInput) error
+	RevokeAccess        func(context.Context, string, string) error
 }
 
 // CreateEmployee assigns a card created directly in this enterprise. Cards
 // prepared for an inter-enterprise operation are assigned after acceptance.
-func (s WorkspaceAssignments) CreateEmployee(ctx context.Context, actor, tenant, key string, input Input, assignmentScope string) (Result, error) {
-	return s.Employees.create(ctx, actor, tenant, key, input, assignmentScope, func(ctx context.Context, employee domain.Employee) error {
+func (s WorkspaceAssignments) CreateEmployee(ctx context.Context, actor, tenant, key string, input Input, assignmentScope string, checkPlacements func(context.Context, string) error, addPlacements func(context.Context, string) error) (Result, error) {
+	return s.Employees.create(ctx, actor, tenant, key, input, assignmentScope, checkPlacements, func(ctx context.Context, employee domain.Employee) error {
+		period, err := s.Repo.StartEmployment(ctx, tenant, employee.ID)
+		if err != nil {
+			return err
+		}
+		if err := s.StartEmploymentRole(ctx, tenant, period, employee.ID, string(input.Role)); err != nil {
+			return err
+		}
+		if addPlacements != nil {
+			if err := addPlacements(ctx, period); err != nil {
+				return err
+			}
+		}
 		return s.Repo.Assign(ctx, employee.TenantID, employee.ID, "", true)
 	})
 }

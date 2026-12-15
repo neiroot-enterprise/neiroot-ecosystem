@@ -30,13 +30,13 @@ func (p interruptedPreparation) Prepare(ctx context.Context, r app.EnterpriseRes
 
 // Run with a disposable PostgreSQL cluster. Its lifecycle owns all generated databases.
 func TestEnterpriseRealPostgres(t *testing.T) {
-	const currentWorkspaceSchema = 11
+	const currentWorkspaceSchema = 14
 	migrationURL := os.Getenv("ENTERPRISE_TEST_MIGRATION_URL")
 	if migrationURL == "" {
 		t.Skip("requires isolated PostgreSQL cluster")
 	}
 	ctx := context.Background()
-	if err := storage.Migrate(migrationURL, migrations); err != nil {
+	if err := migrateRegistry(ctx, migrationURL); err != nil {
 		t.Fatal(err)
 	}
 	db, err := storage.Open(ctx, os.Getenv("ENTERPRISE_TEST_REGISTRY_URL"))

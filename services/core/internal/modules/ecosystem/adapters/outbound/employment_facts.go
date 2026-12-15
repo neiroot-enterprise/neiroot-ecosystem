@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"neiroot/internal/platform"
+	"neiroot/internal/platform/storage"
 
 	app "neiroot/services/core/internal/modules/ecosystem/application"
 )
@@ -135,8 +136,7 @@ func (r WorkspaceEmployees) SaveRestoredAssignments(ctx context.Context, tenant 
 	return nil
 }
 
-// StartTransferredEmployment runs in the same target transaction as the operation record.
-func (r WorkspaceEmployees) StartTransferredEmployment(ctx context.Context, tenant, employee, department string) (string, error) {
+func (r WorkspaceEmployees) StartEmployment(ctx context.Context, tenant, employee string) (string, error) {
 	q := r.DB.Q(ctx)
 	var period string
 	err := q.QueryRow(ctx, `INSERT INTO ecosystem.employment_periods (tenant_id,id,employee_id)
@@ -145,10 +145,16 @@ func (r WorkspaceEmployees) StartTransferredEmployment(ctx context.Context, tena
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", platform.Fail(409, "employment_already_open", "Сотрудник уже работает в целевом предприятии.")
 	}
+	return period, err
+}
+
+// StartTransferredEmployment runs in the same target transaction as the operation record.
+func (r WorkspaceEmployees) StartTransferredEmployment(ctx context.Context, tenant, employee, department string) (string, error) {
+	period, err := r.StartEmployment(ctx, tenant, employee)
 	if err != nil {
 		return "", err
 	}
-	_, err = q.Exec(ctx, `INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,department_id,state)
+	_, err = r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,department_id,state)
 		VALUES ($1,gen_random_uuid(),$2,$3,'active')`, tenant, period, department)
 	return period, err
 }
@@ -234,4 +240,100 @@ func (r WorkspaceEmployees) OpenPeriod(ctx context.Context, tenant, employee str
 		return "", nil
 	}
 	return period, err
+}
+
+func (r WorkspaceEmployees) AddPositionAssignment(ctx context.Context, tenant, period, position, department, id string) error {
+	if department != "" {
+		if _, err := r.ActiveDepartmentPath(ctx, tenant, department); err != nil {
+			return err
+		}
+	}
+	tag, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,position_id,department_id,state)
+ SELECT tenant_id,$4,$2,id,nullif($5,'')::uuid,'active' FROM ecosystem.positions WHERE tenant_id=$1 AND id=$3 AND NOT archived`, tenant, period, position, id, department)
+	if storage.Conflict(err) {
+		return platform.Fail(409, "duplicate_assignment", "Такое назначение уже действует.")
+	}
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return platform.Fail(422, "invalid_position", "Выберите действующую должность предприятия.")
+	}
+	return nil
+}
+
+func (r WorkspaceEmployees) EndPositionAssignment(ctx context.Context, tenant, period, id, successor string) error {
+	tag, err := r.DB.Q(ctx).Exec(ctx, `UPDATE ecosystem.work_assignments SET state='ended',ended_at=now(),successor_id=nullif($4,'')::uuid
+ WHERE tenant_id=$1 AND period_id=$2 AND id=$3 AND state='active' AND position_id IS NOT NULL`, tenant, period, id, successor)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return platform.Fail(409, "assignment_changed", "Обновите список действующих назначений этого периода.")
+	}
+	return nil
+}
+
+// Include ended rows so a retry can recheck the original scope before reading its stored result.
+func (r WorkspaceEmployees) AssignmentPlacement(ctx context.Context, tenant, employee, period, id string) (app.EmploymentPlacement, error) {
+	var p app.EmploymentPlacement
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT coalesce(w.department_id::text,''),w.position_id::text FROM ecosystem.work_assignments w
+ JOIN ecosystem.employment_periods e ON e.tenant_id=w.tenant_id AND e.id=w.period_id
+ WHERE w.tenant_id=$1 AND e.employee_id=$2 AND e.id=$3 AND w.id=$4 AND w.position_id IS NOT NULL`, tenant, employee, period, id).Scan(&p.Department, &p.Position)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = platform.Fail(409, "assignment_changed", "Обновите список назначений этого периода.")
+	}
+	return p, err
+}
+
+// PolicyAssignments identifies the assignments affected by editing this catalog entry.
+func (r WorkspaceEmployees) PolicyAssignments(ctx context.Context, tenant, kind, id string) (string, error) {
+	var exists bool
+	var assignments string
+	query := `SELECT EXISTS(SELECT FROM ecosystem.positions WHERE tenant_id=$1 AND id=$2 AND NOT archived),coalesce(string_agg(w.id::text,',' ORDER BY w.id),'') FROM ecosystem.work_assignments w WHERE w.tenant_id=$1 AND w.position_id=$2 AND w.state<>'ended'`
+	if kind == "department" {
+		if _, err := r.ActiveDepartmentPath(ctx, tenant, id); err != nil {
+			return "", err
+		}
+		query = `SELECT true,coalesce(string_agg(w.id::text,',' ORDER BY w.id),'') FROM ecosystem.work_assignments w WHERE w.tenant_id=$1 AND w.department_id=$2 AND w.state<>'ended'`
+	}
+	err := r.DB.Q(ctx).QueryRow(ctx, query, tenant, id).Scan(&exists, &assignments)
+	if err == nil && !exists {
+		return "", platform.Fail(404, "position_not_found", "Должность не найдена.")
+	}
+	return assignments, err
+}
+
+func (r WorkspaceEmployees) RehirePeriod(ctx context.Context, tenant, employee, previous, period string) (bool, error) {
+	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT id::text,is_open FROM ecosystem.employment_periods WHERE tenant_id=$1 AND employee_id=$2 ORDER BY started_at DESC,id DESC LIMIT 2`, tenant, employee)
+	if err != nil {
+		return false, err
+	}
+	type state struct {
+		ID   string
+		Open bool
+	}
+	periods, err := pgx.CollectRows(rows, pgx.RowToStructByPos[state])
+	if err != nil {
+		return false, err
+	}
+	if len(periods) == 2 && periods[0].Open && periods[0].ID == period && periods[1].ID == previous {
+		return true, nil
+	}
+	if len(periods) == 0 || periods[0].Open || periods[0].ID != previous {
+		return false, platform.Fail(409, "period_changed", "Период работы сотрудника изменился.")
+	}
+	_, err = r.DB.Q(ctx).Exec(ctx, "INSERT INTO ecosystem.employment_periods(tenant_id,id,employee_id) VALUES($1,$2,$3)", tenant, period, employee)
+	return false, err
+}
+
+func (r WorkspaceEmployees) AddRehireDepartment(ctx context.Context, tenant, period, department string) error {
+	if _, err := r.ActiveDepartmentPath(ctx, tenant, department); err != nil {
+		return err
+	}
+	_, err := r.DB.Q(ctx).Exec(ctx, "INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,department_id,state) VALUES($1,gen_random_uuid(),$2,$3,'active')", tenant, period, department)
+	if storage.Conflict(err) {
+		return platform.Fail(409, "duplicate_assignment", "Такое назначение уже действует.")
+	}
+	return err
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -16,10 +17,14 @@ import (
 func (h employeeWorkspaceHTTP) createWorkspaceEmployee(w http.ResponseWriter, r *http.Request, source employeeSession) (any, error) {
 	var input struct {
 		contracts.CreateEmployeeInput
-		AdditionalEnterpriseIDs []uuid.UUID `json:"additionalEnterpriseIds"`
+		Placements              *[]contracts.WorkPlacement `json:"placements"`
+		AdditionalEnterpriseIDs []uuid.UUID                `json:"additionalEnterpriseIds"`
 	}
 	if err := platform.Decode(w, r, &input); err != nil {
 		return nil, err
+	}
+	if input.Mode == "invite" && len(input.AdditionalEnterpriseIDs) > 0 {
+		return nil, platform.Fail(422, "invalid_assignment_enterprises", "Для приглашения выберите одно предприятие.")
 	}
 	ctx, actor := r.Context(), source.actor.Subject
 	key := r.Header.Get("Idempotency-Key")
@@ -43,7 +48,25 @@ func (h employeeWorkspaceHTTP) createWorkspaceEmployee(w http.ResponseWriter, r 
 	if len(ids) != 0 {
 		scope = ":" + strings.Join(ids, ",")
 	}
-	created, err := source.assignments.CreateEmployee(ctx, actor, source.tenant, key, input.CreateEmployeeInput, scope)
+	placements, err := employmentPlacements(input.Placements)
+	if err != nil {
+		return nil, err
+	}
+	var check, add func(context.Context, string) error
+	if len(placements) > 0 {
+		encoded, err := json.Marshal(placements)
+		if err != nil {
+			return nil, err
+		}
+		scope += ":placements:" + string(encoded)
+		check = func(ctx context.Context, employee string) error {
+			return source.authorizeAssignmentChange(ctx, source.tenant, actor, employee, placements, "", nil, false)
+		}
+		add = func(ctx context.Context, period string) error {
+			return source.addEmploymentPlacements(ctx, period, placements)
+		}
+	}
+	created, err := source.assignments.CreateEmployee(ctx, actor, source.tenant, key, input.CreateEmployeeInput, scope, check, add)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +76,7 @@ func (h employeeWorkspaceHTTP) createWorkspaceEmployee(w http.ResponseWriter, r 
 			ID: operationKey.String(), KeepSource: true, SourceEnterprise: source.tenant,
 			SourceEmployee: created.Employee.ID, TargetEnterprise: tenant,
 		}
-		if _, err := h.advanceAssignmentOperation(ctx, source, actor, transfer); err != nil {
+		if _, err := h.advanceAssignmentOperation(ctx, source, actor, transfer, &created.Employee); err != nil {
 			var failure *platform.Error
 			if errors.As(err, &failure) {
 				return nil, platform.Fail(failure.Status, failure.Code,
@@ -73,6 +96,7 @@ func (h employeeWorkspaceHTTP) authorizeEmployeeCreation(ctx context.Context, ac
 	}
 	defer target.workspace.DB.Pool.Close()
 	return target.workspace.DB.Within(ctx, tenant, func(ctx context.Context) error {
-		return target.settings.Authorize(ctx, tenant, actor, true)
+		_, err := target.authorizeHire(ctx, actor, true)
+		return err
 	})
 }

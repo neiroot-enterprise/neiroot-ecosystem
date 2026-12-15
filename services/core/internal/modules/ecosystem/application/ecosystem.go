@@ -41,6 +41,7 @@ type Service struct {
 	Tx                Transactions
 	PublicURL         string
 	Workspace         bool
+	AuthorizeCreation func(context.Context, string, string, Input) error
 	AuthorizeEmployee func(context.Context, string, string, string) error
 }
 type Employee = contracts.Employee
@@ -129,8 +130,22 @@ func (s *Service) get(ctx context.Context, subject, tenant, id string, attach fu
 	})
 	return result, err
 }
+
+// TransferProfile supplies the target workspace with the connected employee's
+// identity inside the source transaction. It is never a directory response.
+func (s *Service) TransferProfile(ctx context.Context, actor, tenant, id string) (Employee, error) {
+	if err := s.Access.Authorize(ctx, tenant, actor, false); err != nil {
+		return Employee{}, err
+	}
+	record, err := s.Repo.Get(ctx, tenant, id)
+	if err != nil {
+		return Employee{}, err
+	}
+	return dto(record, Grant{}), nil
+}
+
 func (s *Service) Create(ctx context.Context, subject, tenant, key string, input Input) (Result, error) {
-	return s.create(ctx, subject, tenant, key, input, "", nil)
+	return s.create(ctx, subject, tenant, key, input, "", nil, nil)
 }
 
 // CreateForAssignment runs inside the target workspace's assignment transaction.
@@ -158,7 +173,7 @@ func (s *Service) CreateForAssignment(ctx context.Context, tenant, subject strin
 	return employee.ID, s.Access.Activate(ctx, tenant, employee.ID, subject)
 }
 
-func (s *Service) create(ctx context.Context, subject, tenant, key string, input Input, assignmentScope string, onCreate func(context.Context, domain.Employee) error) (Result, error) {
+func (s *Service) create(ctx context.Context, subject, tenant, key string, input Input, assignmentScope string, checkPlacements func(context.Context, string) error, onCreate func(context.Context, domain.Employee) error) (Result, error) {
 	var result Result
 	if len(key) < 16 || len(key) > 100 {
 		return result, platform.Fail(400, "idempotency_required", "Необходим ключ повторной отправки.")
@@ -184,10 +199,48 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 		legacyFingerprint = string(input.Mode) + ":" + string(input.Role)
 		e.RequestFingerprint = e.CreationFingerprint(legacyFingerprint + assignmentScope)
 	}
-	err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-		if err := s.Access.Authorize(ctx, tenant, subject, true); err != nil {
+	localHire := s.AuthorizeCreation != nil
+	authorize := func(ctx context.Context) error {
+		if localHire {
+			return s.AuthorizeCreation(ctx, tenant, subject, input)
+		}
+		return s.Access.Authorize(ctx, tenant, subject, true)
+	}
+	readCreated := func(ctx context.Context) error {
+		record, err := s.Repo.Get(ctx, tenant, e.ID)
+		if err != nil {
 			return err
 		}
+		grants, err := s.Access.Grants(ctx, tenant, []string{e.ID})
+		if err != nil {
+			return err
+		}
+		result.Employee = dto(record, grants[e.ID])
+		return nil
+	}
+	delegatedInvite := localHire && input.Mode == "invite"
+	completeInvite := func(ctx context.Context) error {
+		if !delegatedInvite {
+			return nil
+		}
+		if result.InvitationURL == "" {
+			if invitations, ok := s.Access.(interface {
+				ExistingEmployeeInvitation(context.Context, string, string) (string, error)
+			}); ok {
+				url, err := invitations.ExistingEmployeeInvitation(ctx, tenant, e.ID)
+				if err != nil {
+					return err
+				}
+				result.InvitationURL = url
+			}
+		}
+		return readCreated(ctx)
+	}
+	err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
+		if err := authorize(ctx); err != nil {
+			return err
+		}
+
 		// Serialize only the same tenant/key; uniqueness also protects concurrent distinct requests.
 		if lock, ok := s.Repo.(interface {
 			Lock(context.Context, string, string) error
@@ -206,6 +259,11 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 			if !matches && !legacyMatches {
 				return platform.Fail(409, "idempotency_conflict", "Этот ключ уже использован для другой карточки.")
 			}
+			if checkPlacements != nil {
+				if err := checkPlacements(ctx, prior.ID); err != nil {
+					return err
+				}
+			}
 			e = prior
 			if s.Workspace {
 				grants, err := s.Access.Grants(ctx, tenant, []string{e.ID})
@@ -214,13 +272,18 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 				}
 				e.Subject = grants[e.ID].Subject
 			}
-			return nil
+			return completeInvite(ctx)
 		}
 		if err = s.Repo.Create(ctx, e); err != nil {
 			return err
 		}
 		if err = s.Access.EnsureGrant(ctx, tenant, e.ID, e.Email, string(input.Role)); err != nil {
 			return err
+		}
+		if checkPlacements != nil {
+			if err := checkPlacements(ctx, e.ID); err != nil {
+				return err
+			}
 		}
 		if onCreate != nil {
 			if err := onCreate(ctx, e); err != nil {
@@ -234,9 +297,9 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 			}
 			result.InvitationURL = platform.EmployeeInvitationURL(s.PublicURL, s.Workspace, tenant, token)
 		}
-		return nil
+		return completeInvite(ctx)
 	})
-	if err != nil {
+	if delegatedInvite || err != nil {
 		return result, err
 	}
 	if input.Mode == "password" && e.Subject == "" {
@@ -246,7 +309,7 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 			return result, provisionErr
 		}
 		err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-			if err := s.Access.Authorize(ctx, tenant, subject, true); err != nil {
+			if err := authorize(ctx); err != nil {
 				return err
 			}
 			if err := s.Access.Activate(ctx, tenant, e.ID, sub); err != nil {
@@ -273,6 +336,15 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 				return result, err
 			}
 		}
+	}
+	if localHire {
+		err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
+			if err := authorize(ctx); err != nil {
+				return err
+			}
+			return readCreated(ctx)
+		})
+		return result, err
 	}
 	result.Employee, err = s.Get(ctx, subject, tenant, e.ID)
 	return result, err

@@ -11,12 +11,14 @@ import (
 	"neiroot/internal/platform"
 	ecosystemPG "neiroot/services/core/internal/modules/ecosystem/adapters/outbound"
 	app "neiroot/services/core/internal/modules/ecosystem/application"
+	settings "neiroot/services/core/internal/modules/settings/application"
 	settingsDomain "neiroot/services/core/internal/modules/settings/domain"
 )
 
 type assignmentWorkspaces struct {
 	source, target employeeSession
 	invitation     string
+	hiredCard      *contracts.Employee
 }
 
 func (h employeeWorkspaceHTTP) assignmentOperation(w http.ResponseWriter, r *http.Request, source employeeSession) (any, error) {
@@ -50,18 +52,18 @@ func (h employeeWorkspaceHTTP) assignmentOperation(w http.ResponseWriter, r *htt
 	}
 	transfer := app.Transfer{ID: id, KeepSource: input.KeepSource, SourceEnterprise: source.tenant, SourceEmployee: source.employee,
 		SourceDepartment: input.SourceDepartmentId, TargetEnterprise: input.TargetEnterpriseId.String(), TargetDepartment: department}
-	return h.advanceAssignmentOperation(r.Context(), source, source.actor.Subject, transfer)
+	return h.advanceAssignmentOperation(r.Context(), source, source.actor.Subject, transfer, nil)
 }
 
-func (h employeeWorkspaceHTTP) advanceAssignmentOperation(ctx context.Context, source employeeSession, actor string, transfer app.Transfer) (contracts.EnterpriseAssignmentOperationResult, error) {
+func (h employeeWorkspaceHTTP) advanceAssignmentOperation(ctx context.Context, source employeeSession, actor string, transfer app.Transfer, hiredCard *contracts.Employee) (contracts.EnterpriseAssignmentOperationResult, error) {
 	target, err := h.session(ctx, transfer.TargetEnterprise)
 	if err != nil {
 		return contracts.EnterpriseAssignmentOperationResult{}, err
 	}
 	defer target.workspace.DB.Pool.Close()
-	workspaces := &assignmentWorkspaces{source: source, target: target}
+	workspaces := &assignmentWorkspaces{source: source, target: target, hiredCard: hiredCard}
 	state, err := (app.WorkspaceTransfers{Workspaces: workspaces}).Advance(ctx, actor, transfer)
-	if err == nil && transfer.KeepSource && state == app.TransferCompleted {
+	if err == nil && state == app.TransferCompleted {
 		if err := target.members.PublishPending(ctx, target.tenant, h.workspaces.PublishParticipation); err != nil {
 			return contracts.EnterpriseAssignmentOperationResult{}, platform.Fail(503, "participation_pending",
 				"Назначение сохранено. Повторите запрос для обновления личной экосистемы.")
@@ -113,8 +115,48 @@ func (s employeeSession) protectTransferRecipient(ctx context.Context, actor, em
 	if err != nil {
 		return err
 	}
+	if actorRole == settingsDomain.User && target.Role != settingsDomain.Admin && period.Role != settingsDomain.Admin {
+		return s.authorizeDismissal(ctx, app.Dismissal{Tenant: s.tenant, Actor: actor, Employee: employee, Period: facts.Period})
+	}
 	if !actorRole.CanEndWorkByTransfer(target.Role == settingsDomain.Admin || period.Role == settingsDomain.Admin) {
 		return platform.Fail(403, "transfer_forbidden", "Недостаточно прав для завершения работы сотрудника.")
+	}
+	return nil
+}
+
+func (s employeeSession) lockTransferAccess(ctx context.Context, actor, employee string) error {
+	if err := s.settings.CheckMutation(); err != nil {
+		return err
+	}
+	if err := s.lockDismissal(ctx, app.Dismissal{Tenant: s.tenant, Employee: employee, Actor: actor}); err != nil {
+		return err
+	}
+	rights, err := (settings.WorkAccess{Membership: s.members, Participation: s.repo}).ForSubject(ctx, s.tenant, actor)
+	if err != nil {
+		return err
+	}
+	if len(rights.Sources("dismiss", nil)) == 0 {
+		return s.settings.Authorize(ctx, s.tenant, actor, true)
+	}
+	return nil
+}
+
+func (s employeeSession) checkTransferSource(ctx context.Context, t app.Transfer) error {
+	facts, err := s.repo.EmploymentFacts(ctx, s.tenant, t.SourceEmployee)
+	if err != nil {
+		return err
+	}
+	for _, placement := range facts.Placements {
+		if placement.Department == t.SourceDepartment {
+			return nil
+		}
+	}
+	items, err := s.repo.Assignments(ctx, s.tenant, t.SourceEmployee, "active")
+	if err != nil {
+		return err
+	}
+	if !hasTransferSource(items, t.SourceDepartment) {
+		return platform.Fail(409, "source_assignment_missing", "Исходное назначение недоступно для перевода.")
 	}
 	return nil
 }
@@ -123,26 +165,37 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 	src, dst := w.source, w.target
 	var person contracts.Employee
 	var subject string
+	var recordRejection bool
 	if err := src.workspace.DB.Within(ctx, src.tenant, func(ctx context.Context) error {
+		if err := src.settings.CheckMutation(); err != nil {
+			return err
+		}
 		if !transfer.KeepSource {
-			if err := src.settings.Authorize(ctx, src.tenant, actor, true); err != nil {
+			if err := src.lockTransferAccess(ctx, actor, transfer.SourceEmployee); err != nil {
 				return err
 			}
 		}
 		var err error
-		person, err = src.employees.Get(ctx, actor, src.tenant, transfer.SourceEmployee)
-		if err != nil {
-			return err
+		if w.hiredCard != nil {
+			if _, err := src.authorizeHire(ctx, actor, true); err != nil {
+				return err
+			}
+			person = *w.hiredCard
+		} else {
+			person, err = src.employees.TransferProfile(ctx, actor, src.tenant, transfer.SourceEmployee)
+			if err != nil {
+				return err
+			}
 		}
 		grants, err := src.members.Grants(ctx, src.tenant, []string{transfer.SourceEmployee})
 		if err != nil {
 			return err
 		}
 		subject = grants[transfer.SourceEmployee].Subject
-		if subject == "" && !transfer.KeepSource {
+		if subject == "" {
 			return platform.Fail(409, "source_not_connected", "Сотрудник ещё не подключён к исходному предприятию.")
 		}
-		if transfer.KeepSource && subject != "" {
+		if transfer.KeepSource {
 			_, employee, err := src.members.Membership(ctx, src.tenant, subject)
 			if err != nil {
 				return err
@@ -161,21 +214,18 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 		if found && (op.Transfer != transfer || op.Actor != actor || op.Employee != "") {
 			return platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другой операции.")
 		}
-		if op.State == app.TransferStopped {
+		if op.State == app.TransferStopped && op.RejectionCode == "" {
 			return stoppedTransferError(op.TargetPeriodClosed)
 		}
-		if !transfer.KeepSource && op.State != app.TransferCompleted {
+		if !transfer.KeepSource && op.State != app.TransferCompleted && op.RejectionCode == "" {
 			if err := src.protectTransferRecipient(ctx, actor, transfer.SourceEmployee); err != nil {
 				return err
 			}
-			items, err := src.repo.Assignments(ctx, src.tenant, transfer.SourceEmployee, "active")
-			if err != nil {
+			if err := src.checkTransferSource(ctx, transfer); err != nil {
 				return err
 			}
-			if !hasTransferSource(items, transfer.SourceDepartment) {
-				return platform.Fail(409, "source_assignment_missing", "Исходное назначение недоступно для перевода.")
-			}
 		}
+		recordRejection = !transfer.KeepSource && (!found || op.RecordRejection)
 		if found {
 			return nil
 		}
@@ -185,14 +235,15 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 			}
 		}
 		return src.repo.SaveAssignmentOperation(ctx, src.tenant, ecosystemPG.AssignmentOperation{
-			Actor: actor, Transfer: transfer, State: app.TransferAwaitingInvitation,
+			Actor: actor, Transfer: transfer, RecordRejection: recordRejection, State: app.TransferAwaitingInvitation,
 		})
 	}); err != nil {
 		return "", err
 	}
 	var state app.TransferState
+	var rejection *platform.Error
 	err := dst.workspace.DB.Within(ctx, dst.tenant, func(ctx context.Context) error {
-		if err := dst.settings.Authorize(ctx, dst.tenant, actor, true); err != nil {
+		if _, err := dst.authorizeHire(ctx, actor, true); err != nil {
 			return err
 		}
 		if err := dst.repo.Lock(ctx, dst.tenant, "assignment-op:"+transfer.ID); err != nil {
@@ -204,6 +255,10 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 		}
 		if found && (op.Transfer != transfer || op.Actor != actor) {
 			return platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другой операции.")
+		}
+		if found && op.RejectionCode != "" {
+			rejection = &platform.Error{Status: 409, Code: op.RejectionCode, Message: op.RejectionMessage}
+			return nil
 		}
 		if found && op.State == app.TransferStopped {
 			return stoppedTransferError(op.TargetPeriodClosed)
@@ -220,146 +275,199 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 		if err := dst.repo.Lock(ctx, dst.tenant, "assignment-account:"+accountKey); err != nil {
 			return err
 		}
-		if !found {
-			op = ecosystemPG.AssignmentOperation{Actor: actor, Transfer: transfer}
-			op.Employee, err = dst.assignmentEmployee(ctx, actor, subject, person, transfer)
-			if err != nil {
-				return err
-			}
-		}
-		if err := dst.repo.Lock(ctx, dst.tenant, "assign:"+op.Employee); err != nil {
-			return err
-		}
-		if op.State == app.TransferAwaitingAccount {
-			items, err := dst.repo.Assignments(ctx, dst.tenant, op.Employee, "all")
-			if err != nil {
-				return err
-			}
-			// A manager may have withdrawn the entire assignment while the
-			// employee was waiting for their first sign-in.
-			if hasTargetAssignment(items, "") {
-				if err := dst.settings.LinkAssignmentAccount(ctx, dst.tenant, op.Employee, subject, true); err != nil {
-					return err
-				}
-			}
-			state, op.State = app.TransferCompleted, app.TransferCompleted
-			return dst.repo.SaveAssignmentOperation(ctx, dst.tenant, op)
-		}
-		grants, err := dst.members.Grants(ctx, dst.tenant, []string{op.Employee})
-		if err != nil {
-			return err
-		}
-		if transfer.TargetDepartment != "" {
-			archived, err := dst.repo.DepartmentArchived(ctx, dst.tenant, transfer.TargetDepartment)
-			if err != nil {
-				return err
-			}
-			if archived {
-				return platform.Fail(409, "department_archived", "Нельзя выбрать архивный отдел.")
-			}
-		}
-		if transfer.KeepSource && subject == "" {
-			if found {
-				return platform.Fail(409, "source_not_connected", "Подключение исходной карточки стало недоступно.")
-			}
-			if err := dst.repo.Assign(ctx, dst.tenant, op.Employee, transfer.TargetDepartment, true); err != nil {
-				return err
-			}
-			state, op.State = app.TransferAwaitingAccount, app.TransferAwaitingAccount
-			return dst.repo.SaveAssignmentOperation(ctx, dst.tenant, op)
-		}
-		if transfer.KeepSource && grants[op.Employee].Subject == "" {
-			card, err := dst.repo.Get(ctx, dst.tenant, op.Employee)
-			if err != nil {
-				return err
-			}
-			if card.IdempotencyKey != transfer.ID {
-				return platform.Fail(409, "target_card_conflict", "В выбранном предприятии есть отдельная карточка, ожидающая подключения.")
-			}
-			if err := dst.settings.LinkAssignmentAccount(ctx, dst.tenant, op.Employee, subject, false); err != nil {
-				return err
-			}
-		}
-		if transfer.KeepSource {
-			_, employee, err := dst.members.Membership(ctx, dst.tenant, subject)
-			if err != nil {
-				return err
-			}
-			if employee != op.Employee {
-				return platform.Fail(409, "target_account_changed", "Карточка связана с другим аккаунтом.")
-			}
-		}
-		switch {
-		case transfer.KeepSource || grants[op.Employee].Subject == subject:
-			items, err := dst.repo.Assignments(ctx, dst.tenant, op.Employee, "active")
-			if err != nil {
-				return err
-			}
-			if hasTargetAssignment(items, transfer.TargetDepartment) {
-				return platform.Fail(409, "assignment_exists", "У сотрудника уже есть выбранное назначение.")
-			}
-			if err := dst.repo.Assign(ctx, dst.tenant, op.Employee, transfer.TargetDepartment, true); err != nil {
-				return err
-			}
-			if !transfer.KeepSource {
-				period, err := dst.repo.StartTransferredEmployment(ctx, dst.tenant, op.Employee, transfer.TargetDepartment)
+		prepare := func() error {
+			if !found {
+				op = ecosystemPG.AssignmentOperation{Actor: actor, Transfer: transfer}
+				op.Employee, err = dst.assignmentEmployee(ctx, subject, person)
 				if err != nil {
 					return err
 				}
-				op.TargetPeriod = period
-				if err := dst.members.StartUserPeriod(ctx, dst.tenant, period, op.Employee); err != nil {
+			}
+			if err := dst.repo.Lock(ctx, dst.tenant, "assign:"+op.Employee); err != nil {
+				return err
+			}
+			if op.State == app.TransferAwaitingAccount {
+				items, err := dst.repo.Assignments(ctx, dst.tenant, op.Employee, "all")
+				if err != nil {
 					return err
 				}
+				// A manager may have withdrawn the entire assignment while the
+				// employee was waiting for their first sign-in.
+				if hasTargetAssignment(items, "") {
+					if err := dst.settings.LinkAssignmentAccount(ctx, dst.tenant, op.Employee, subject, true); err != nil {
+						return err
+					}
+				}
+				state, op.State = app.TransferCompleted, app.TransferCompleted
+				return dst.repo.SaveAssignmentOperation(ctx, dst.tenant, op)
 			}
-			state = app.TransferTargetAssigned
-			if transfer.KeepSource {
-				state = app.TransferCompleted
-			}
-		case grants[op.Employee].Subject == "":
-			w.invitation, err = dst.settings.ExistingEmployeeInvitation(ctx, dst.tenant, op.Employee)
+			grants, err := dst.members.Grants(ctx, dst.tenant, []string{op.Employee})
 			if err != nil {
 				return err
 			}
-			if w.invitation == "" {
-				return platform.Fail(409, "invitation_inactive", "Приглашение больше не действует.")
+			if transfer.TargetDepartment != "" {
+				archived, err := dst.repo.DepartmentArchived(ctx, dst.tenant, transfer.TargetDepartment)
+				if err != nil {
+					return err
+				}
+				if archived {
+					return platform.Fail(409, "department_archived", "Нельзя выбрать архивный отдел.")
+				}
+				if err := dst.authorizeAssignmentChange(ctx, dst.tenant, actor, op.Employee, []app.EmploymentPlacement{{Department: transfer.TargetDepartment}}, "", nil, false); err != nil {
+					return err
+				}
 			}
-			state = app.TransferAwaitingInvitation
-		default:
-			return platform.Fail(409, "target_account_changed", "Карточка связана с другим аккаунтом.")
+			if transfer.KeepSource && grants[op.Employee].Subject == "" {
+				card, err := dst.repo.Get(ctx, dst.tenant, op.Employee)
+				if err != nil {
+					return err
+				}
+				if card.IdempotencyKey != transfer.ID {
+					return platform.Fail(409, "target_card_conflict", "В выбранном предприятии есть отдельная карточка, ожидающая подключения.")
+				}
+				if err := dst.settings.LinkAssignmentAccount(ctx, dst.tenant, op.Employee, subject, false); err != nil {
+					return err
+				}
+			}
+			if transfer.KeepSource {
+				_, employee, err := dst.members.Membership(ctx, dst.tenant, subject)
+				if err != nil {
+					return err
+				}
+				if employee != op.Employee {
+					return platform.Fail(409, "target_account_changed", "Карточка связана с другим аккаунтом.")
+				}
+			}
+			switch {
+			case transfer.KeepSource || grants[op.Employee].Subject == subject:
+				items, err := dst.repo.Assignments(ctx, dst.tenant, op.Employee, "active")
+				if err != nil {
+					return err
+				}
+				if hasTargetAssignment(items, transfer.TargetDepartment) {
+					return platform.Fail(409, "assignment_exists", "У сотрудника уже есть выбранное назначение.")
+				}
+				if err := dst.repo.Assign(ctx, dst.tenant, op.Employee, transfer.TargetDepartment, true); err != nil {
+					return err
+				}
+				if !transfer.KeepSource {
+					period, err := dst.repo.StartTransferredEmployment(ctx, dst.tenant, op.Employee, transfer.TargetDepartment)
+					if err != nil {
+						return err
+					}
+					op.TargetPeriod = period
+					if err := dst.members.StartUserPeriod(ctx, dst.tenant, period, op.Employee); err != nil {
+						return err
+					}
+				} else {
+					period, err := dst.repo.OpenPeriod(ctx, dst.tenant, op.Employee)
+					if err != nil {
+						return err
+					}
+					if period == "" {
+						period, err = dst.repo.StartEmployment(ctx, dst.tenant, op.Employee)
+						if err != nil {
+							return err
+						}
+						if err := dst.members.StartUserPeriod(ctx, dst.tenant, period, op.Employee); err != nil {
+							return err
+						}
+					}
+					op.TargetPeriod = period
+					if transfer.TargetDepartment != "" {
+						if err := dst.repo.AddRehireDepartment(ctx, dst.tenant, period, transfer.TargetDepartment); err != nil {
+							return err
+						}
+					}
+				}
+
+				state = app.TransferTargetAssigned
+				if transfer.KeepSource {
+					state = app.TransferCompleted
+				}
+			case grants[op.Employee].Subject == "":
+				w.invitation, err = dst.settings.ExistingEmployeeInvitation(ctx, dst.tenant, op.Employee)
+				if err != nil {
+					return err
+				}
+				if w.invitation == "" {
+					return platform.Fail(409, "invitation_inactive", "Приглашение больше не действует.")
+				}
+				state = app.TransferAwaitingInvitation
+			default:
+				return platform.Fail(409, "target_account_changed", "Карточка связана с другим аккаунтом.")
+			}
+			op.State = state
+			return dst.repo.SaveAssignmentOperation(ctx, dst.tenant, op)
 		}
-		op.State = state
-		return dst.repo.SaveAssignmentOperation(ctx, dst.tenant, op)
+		if !recordRejection || found {
+			return prepare()
+		}
+		// Keep the operation lock while undoing any partial target writes.
+		q := dst.workspace.DB.Q(ctx)
+		if _, err := q.Exec(ctx, "SAVEPOINT prepare_transfer"); err != nil {
+			return err
+		}
+		err = prepare()
+		var failure *platform.Error
+		if !errors.As(err, &failure) || failure.Status != 409 || failure.Code == "idempotency_conflict" {
+			return err
+		}
+		if _, err = q.Exec(ctx, "ROLLBACK TO SAVEPOINT prepare_transfer"); err != nil {
+			return err
+		}
+		rejection = failure
+		return dst.repo.SaveAssignmentOperation(ctx, dst.tenant, ecosystemPG.AssignmentOperation{Actor: actor, Transfer: transfer, State: app.TransferStopped, RejectionCode: failure.Code, RejectionMessage: failure.Message})
+
 	})
+	if err == nil && rejection != nil {
+		err = src.workspace.DB.Within(ctx, src.tenant, func(ctx context.Context) error {
+			if err := src.repo.Lock(ctx, src.tenant, "assignment-op:"+transfer.ID); err != nil {
+				return err
+			}
+			if err := src.repo.StopSourceEmploymentOperation(ctx, src.tenant, transfer.ID); err != nil {
+				return err
+			}
+			return src.repo.SaveAssignmentOperation(ctx, src.tenant, ecosystemPG.AssignmentOperation{Actor: actor, Transfer: transfer, State: app.TransferStopped, RejectionCode: rejection.Code, RejectionMessage: rejection.Message})
+		})
+		if err == nil {
+			return "", rejection
+		}
+	}
 	return state, err
 }
 
-func (s employeeSession) assignmentEmployee(ctx context.Context, actor, subject string, person contracts.Employee, transfer app.Transfer) (string, error) {
-	if transfer.KeepSource && subject == "" {
-		return s.employees.CreateForAssignment(ctx, s.tenant, "", person)
+func (s employeeSession) assignmentEmployee(ctx context.Context, subject string, person contracts.Employee) (string, error) {
+	employee, err := s.members.EmployeeForIdentity(ctx, s.tenant, s.members.Issuer, subject)
+	if err != nil {
+		return "", err
 	}
-	_, employee, err := s.members.Membership(ctx, s.tenant, subject)
+	if employee == "" {
+		return s.employees.CreateForAssignment(ctx, s.tenant, subject, person)
+	}
+	_, _, err = s.members.Membership(ctx, s.tenant, subject)
 	if err == nil {
-		if employee == "" {
-			return "", platform.Fail(409, "target_employee_missing", "В целевом предприятии нет карточки сотрудника.")
-		}
 		return employee, nil
 	}
 	var failure *platform.Error
 	if !errors.As(err, &failure) || failure.Code != "enterprise_forbidden" {
 		return "", err
 	}
-	if transfer.KeepSource {
-		return s.employees.CreateForAssignment(ctx, s.tenant, subject, person)
+	history, err := s.repo.HasEmploymentHistory(ctx, s.tenant, employee)
+	if err != nil {
+		return "", err
 	}
-	employee, err = s.repo.PendingEmployeeByEmail(ctx, s.tenant, person.Email)
-	if err != nil || employee != "" {
-		return employee, err
+	open, err := s.repo.OpenPeriod(ctx, s.tenant, employee)
+	if err != nil {
+		return "", err
 	}
-	created, err := s.employees.Create(ctx, actor, s.tenant, transfer.ID, contracts.CreateEmployeeInput{
-		FirstName: person.FirstName, LastName: person.LastName, MiddleName: person.MiddleName,
-		Phone: person.Phone, Email: person.Email, Mode: "invite", Role: "user",
-	})
-	return created.Employee.ID, err
+	if !history || open != "" {
+		return "", platform.Fail(409, "target_account_changed", "Подключение в целевом предприятии изменилось.")
+	}
+	if err := s.members.RestoreUserMembership(ctx, s.tenant, employee, true); err != nil {
+		return "", err
+	}
+	return employee, nil
 }
 
 func hasTargetAssignment(items contracts.EnterpriseEmployeeAssignmentList, department string) bool {
@@ -413,7 +521,7 @@ func (w *assignmentWorkspaces) completeSource(ctx context.Context, actor string,
 		outcome := app.TransferCompleted
 		err = src.workspace.DB.Within(ctx, src.tenant, func(ctx context.Context) error {
 			if command == nil {
-				if err := src.settings.Authorize(ctx, src.tenant, actor, true); err != nil {
+				if err := src.lockTransferAccess(ctx, actor, transfer.SourceEmployee); err != nil {
 					return err
 				}
 			} else {
@@ -462,12 +570,8 @@ func (w *assignmentWorkspaces) completeSource(ctx context.Context, actor string,
 					return err
 				}
 			}
-			items, err := src.repo.Assignments(ctx, src.tenant, transfer.SourceEmployee, "active")
-			if err != nil {
+			if err := src.checkTransferSource(ctx, transfer); err != nil {
 				return err
-			}
-			if !hasTransferSource(items, transfer.SourceDepartment) {
-				return platform.Fail(409, "source_assignment_missing", "Исходное назначение недоступно для перевода.")
 			}
 			executor := actor
 			if command != nil {
@@ -580,7 +684,7 @@ func (h employeeWorkspaceHTTP) resumeAssignmentOperations(ctx context.Context, t
 		}
 		delivered, deliveryErr := deliverCompletedTransfer(ctx, source, repo, tenant, op)
 		if deliveryErr == nil && !delivered {
-			_, _ = h.advanceAssignmentOperation(ctx, source, op.Actor, op.Transfer)
+			_, _ = h.advanceAssignmentOperation(ctx, source, op.Actor, op.Transfer, nil)
 		}
 		source.workspace.DB.Pool.Close()
 	}
@@ -620,7 +724,7 @@ func (h employeeWorkspaceHTTP) linkAssignmentsAfterAcceptance(ctx context.Contex
 		target.workspace.DB.Pool.Close()
 		if waiting {
 			// A temporary failure leaves the target operation for the publisher.
-			_, _ = h.advanceAssignmentOperation(ctx, source, link.Actor, link.Transfer)
+			_, _ = h.advanceAssignmentOperation(ctx, source, link.Actor, link.Transfer, nil)
 		}
 	}
 }

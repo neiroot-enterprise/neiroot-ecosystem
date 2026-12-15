@@ -84,6 +84,9 @@ func (h employeeWorkspaceHTTP) readOtherAssignments(ctx context.Context, actor, 
 		return result, err
 	}
 	defer target.workspace.DB.Pool.Close()
+	if target.workspace.Archived {
+		return result, nil
+	}
 	err = target.workspace.DB.Within(ctx, tenant, func(ctx context.Context) error {
 		role, _, err := target.members.Membership(ctx, tenant, actor)
 		if err != nil || (actor != subject && !role.CanManage()) {

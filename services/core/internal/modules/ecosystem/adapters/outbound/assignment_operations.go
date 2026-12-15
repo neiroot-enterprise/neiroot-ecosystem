@@ -11,18 +11,20 @@ import (
 )
 
 type AssignmentOperation struct {
-	Transfer           app.Transfer
-	Actor, Employee    string
-	TargetPeriod       string
-	TargetPeriodClosed bool
-	State              app.TransferState
+	Transfer                        app.Transfer
+	Actor, Employee                 string
+	TargetPeriod                    string
+	TargetPeriodClosed              bool
+	RecordRejection                 bool
+	RejectionCode, RejectionMessage string
+	State                           app.TransferState
 }
 
 func (r WorkspaceEmployees) AssignmentOperation(ctx context.Context, tenant, id string) (AssignmentOperation, bool, error) {
 	var op AssignmentOperation
-	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT actor,request,coalesce(target_employee_id::text,''),state,coalesce(target_period_id::text,''),target_period_closed
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT actor,request,coalesce(target_employee_id::text,''),state,coalesce(target_period_id::text,''),target_period_closed,record_rejection,rejection_code,rejection_message
 		FROM ecosystem.assignment_operations WHERE tenant_id=$1 AND operation_id=$2`, tenant, id).
-		Scan(&op.Actor, &op.Transfer, &op.Employee, &op.State, &op.TargetPeriod, &op.TargetPeriodClosed)
+		Scan(&op.Actor, &op.Transfer, &op.Employee, &op.State, &op.TargetPeriod, &op.TargetPeriodClosed, &op.RecordRejection, &op.RejectionCode, &op.RejectionMessage)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return op, false, nil
 	}
@@ -31,10 +33,10 @@ func (r WorkspaceEmployees) AssignmentOperation(ctx context.Context, tenant, id 
 
 func (r WorkspaceEmployees) SaveAssignmentOperation(ctx context.Context, tenant string, op AssignmentOperation) error {
 	_, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.assignment_operations
-		(tenant_id,operation_id,actor,request,target_employee_id,state,target_period_id,target_period_closed)
-		VALUES($1,$2,$3,$4,nullif($5,'')::uuid,$6,nullif($7,'')::uuid,$8)
-		ON CONFLICT (tenant_id,operation_id) DO UPDATE SET state=excluded.state,target_period_id=coalesce(assignment_operations.target_period_id,excluded.target_period_id),target_period_closed=excluded.target_period_closed,updated_at=now()`,
-		tenant, op.Transfer.ID, op.Actor, op.Transfer, op.Employee, op.State, op.TargetPeriod, op.TargetPeriodClosed)
+		(tenant_id,operation_id,actor,request,target_employee_id,state,target_period_id,target_period_closed,record_rejection,rejection_code,rejection_message)
+		VALUES($1,$2,$3,$4,nullif($5,'')::uuid,$6,nullif($7,'')::uuid,$8,$9,$10,$11)
+		ON CONFLICT (tenant_id,operation_id) DO UPDATE SET state=excluded.state,target_period_id=coalesce(assignment_operations.target_period_id,excluded.target_period_id),target_period_closed=excluded.target_period_closed,rejection_code=excluded.rejection_code,rejection_message=excluded.rejection_message,updated_at=now()`,
+		tenant, op.Transfer.ID, op.Actor, op.Transfer, op.Employee, op.State, op.TargetPeriod, op.TargetPeriodClosed, op.RecordRejection, op.RejectionCode, op.RejectionMessage)
 	return err
 }
 

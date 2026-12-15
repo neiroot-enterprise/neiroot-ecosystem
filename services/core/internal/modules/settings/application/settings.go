@@ -27,7 +27,7 @@ type Repository interface {
 	EnsureGrant(context.Context, string, string, string, domain.Role, string) error
 	Grants(context.Context, string, []string) (map[string]domain.Grant, error)
 	Activate(context.Context, string, string, string) error
-	ChangeRole(context.Context, string, string, domain.Role) error
+	ChangeRole(context.Context, string, string, domain.Role, string) error
 	Issue(context.Context, Invitation) error
 	Lookup(context.Context, string, bool) (Invitation, error)
 	CurrentInvitation(context.Context, string, string) (Invitation, error)
@@ -47,17 +47,19 @@ type Employees interface {
 	Pending(context.Context, string, string) error
 }
 type Service struct {
-	Repo          Repository
-	Tx            Transactions
-	Employees     Employees
-	PublicURL     string
-	Now           func() time.Time
-	Workspace     bool
-	CheckMutation func() error
-	EmployeeEmail func(context.Context, string, string) (string, error)
-	Registrations InvitationRegistrations
-	Profiles      InvitationProfiles
-	Identity      ecosystem.Identity
+	Repo                      Repository
+	Tx                        Transactions
+	Employees                 Employees
+	PublicURL                 string
+	Now                       func() time.Time
+	Workspace                 bool
+	ResolveRolePeriod         func(context.Context, string, string, string) (string, error)
+	CheckMutation             func() error
+	AuthorizeInvitationAccess func(context.Context, string, string) error
+	EmployeeEmail             func(context.Context, string, string) (string, error)
+	Registrations             InvitationRegistrations
+	Profiles                  InvitationProfiles
+	Identity                  ecosystem.Identity
 }
 
 func (s *Service) clock() time.Time {
@@ -179,14 +181,34 @@ func (s *Service) Onboard(ctx context.Context, p security.Principal, name string
 	return tenant, err
 }
 func (s *Service) ChangeRole(ctx context.Context, p security.Principal, tenant, employee, role string) error {
+	return s.ChangePeriodRole(ctx, p, tenant, employee, role, "")
+}
+
+func (s *Service) ChangePeriodRole(ctx context.Context, p security.Principal, tenant, employee, role, expectedPeriod string) error {
 	if !domain.Role(role).Assignable() {
 		return platform.Fail(422, "invalid_role", "Можно назначить только администратора или пользователя.")
 	}
 	return s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-		if err := s.Authorize(ctx, tenant, p.Subject, true); err != nil {
+		actorRole, err := s.Repo.Role(ctx, tenant, p.Subject)
+		if err != nil {
 			return err
 		}
-		return s.Repo.ChangeRole(ctx, tenant, employee, domain.Role(role))
+		if actorRole != domain.Owner {
+			return platform.Fail(403, "forbidden", "Изменять роль может только владелец.")
+		}
+		if s.CheckMutation != nil {
+			if err := s.CheckMutation(); err != nil {
+				return err
+			}
+		}
+		var period string
+		if s.ResolveRolePeriod != nil {
+			period, err = s.ResolveRolePeriod(ctx, tenant, employee, expectedPeriod)
+			if err != nil {
+				return err
+			}
+		}
+		return s.Repo.ChangeRole(ctx, tenant, employee, domain.Role(role), period)
 	})
 }
 func (s *Service) Issue(ctx context.Context, tenant, employee string) (string, error) {
@@ -225,10 +247,17 @@ func (s *Service) RefreshInvitation(ctx context.Context, p security.Principal, t
 	return s.invitationLink(ctx, p, tenant, employee, true)
 }
 
+func (s *Service) authorizeInvitationAccess(ctx context.Context, tenant, subject string) error {
+	if s.AuthorizeInvitationAccess != nil {
+		return s.AuthorizeInvitationAccess(ctx, tenant, subject)
+	}
+	return s.Authorize(ctx, tenant, subject, true)
+}
+
 func (s *Service) invitationLink(ctx context.Context, p security.Principal, tenant, employee string, refresh bool) (Invitation, error) {
 	var inv Invitation
 	err := s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-		if err := s.Authorize(ctx, tenant, p.Subject, true); err != nil {
+		if err := s.authorizeInvitationAccess(ctx, tenant, p.Subject); err != nil {
 			return err
 		}
 		if err := s.Repo.LockGrant(ctx, tenant, employee); err != nil {
@@ -284,7 +313,7 @@ func (s *Service) Reissue(ctx context.Context, p security.Principal, tenant, emp
 }
 func (s *Service) Revoke(ctx context.Context, p security.Principal, tenant, employee string) error {
 	return s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-		if err := s.Authorize(ctx, tenant, p.Subject, true); err != nil {
+		if err := s.authorizeInvitationAccess(ctx, tenant, p.Subject); err != nil {
 			return err
 		}
 		if err := s.Repo.LockGrant(ctx, tenant, employee); err != nil {

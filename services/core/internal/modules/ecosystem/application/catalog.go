@@ -38,6 +38,7 @@ type DepartmentCatalogAccess interface {
 }
 
 type CatalogService struct {
+	Positions            PositionCatalogRepository
 	Repo                 CatalogRepository
 	Tx                   Transactions
 	Access               CatalogAccess
@@ -57,8 +58,8 @@ type CatalogCommand struct {
 	Assignments                                                                                    AssignmentChanges
 }
 
-func (q CatalogCommand) EditsDepartment() bool {
-	return q.Kind == "departments" && (q.Action == "create" || q.Action == "update" || q.Action == "move" || q.Action == "archive" || q.Action == "restore" || q.Action == "restore-preview")
+func (q CatalogCommand) EditsWorkspaceCatalog() bool {
+	return (q.Kind == "positions" && (q.Action == "create" || q.Action == "update" || q.Action == "archive" || q.Action == "restore")) || q.Kind == "departments" && (q.Action == "create" || q.Action == "update" || q.Action == "move" || q.Action == "archive" || q.Action == "restore" || q.Action == "restore-preview")
 }
 
 type CatalogList struct {
@@ -114,7 +115,7 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 	var result any
 	write := q.Action != "list" && q.Action != "get" && q.Action != "tree" && q.Action != "assignments" && q.Action != "employeeAssignments" && q.Action != "organizations" && q.Action != "businesses"
 	err := s.Tx.Within(ctx, q.Tenant, func(ctx context.Context) error {
-		departmentEdit := q.EditsDepartment() && s.DepartmentEditAccess != nil
+		departmentEdit := q.EditsWorkspaceCatalog() && s.DepartmentEditAccess != nil
 		if !departmentEdit {
 			if err := s.Access.Authorize(ctx, q.Tenant, q.Subject, write); err != nil {
 				return err
@@ -135,6 +136,11 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 			if err := access.Authorize(ctx, q.Tenant, q.Subject, true); err != nil {
 				return err
 			}
+		}
+		if q.Kind == "positions" {
+			var err error
+			result, err = s.changePosition(ctx, q)
+			return err
 		}
 		c, err := s.Repo.CatalogLoad(ctx, q.Tenant)
 		if err != nil {

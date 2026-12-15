@@ -69,8 +69,12 @@ func (r WorkspaceRepository) LockWorkAccess(ctx context.Context) error {
 }
 
 func (r WorkspaceRepository) StartUserPeriod(ctx context.Context, tenant, period, employee string) error {
+	return r.StartEmploymentRole(ctx, tenant, period, employee, "user")
+}
+
+func (r WorkspaceRepository) StartEmploymentRole(ctx context.Context, tenant, period, employee, role string) error {
 	_, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO settings.period_roles (tenant_id,period_id,employee_id,role)
-		VALUES ($1,$2,$3,'user')`, tenant, period, employee)
+		VALUES ($1,$2,$3,$4)`, tenant, period, employee, role)
 	return err
 }
 

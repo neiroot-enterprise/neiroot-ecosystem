@@ -39,7 +39,6 @@ import {
   canManage,
   roleNames,
   type CreateEmployeeResult,
-  type Employee,
 } from "@/shared/api/client";
 import { formatPhone, normalizePhone } from "@/shared/lib/phone";
 import { cn } from "@/shared/lib/utils";
@@ -103,7 +102,7 @@ function EmployeeAvatar({
   size,
   className,
 }: {
-  employee: Employee;
+  employee: EmployeeRow;
   size?: "lg";
   className?: string;
 }) {
@@ -117,7 +116,7 @@ function EmployeeAvatar({
   );
 }
 
-function EmployeePhotoPreview({ employee, tenant }: { employee: Employee; tenant: EmployeeScope }) {
+function EmployeePhotoPreview({ employee, tenant }: { employee: EmployeeRow; tenant: EmployeeScope }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const preview = useRef<HTMLDivElement>(null);
@@ -198,7 +197,8 @@ function EmployeePhotoPreview({ employee, tenant }: { employee: Employee; tenant
   );
 }
 
-function AccessState({ employee }: { employee: Employee }) {
+function AccessState({ employee }: { employee: EmployeeRow }) {
+  if (!employee.accessState) return null;
   let text = "Ожидает подключения";
   let variant: "default" | "secondary" | "destructive" | "outline" =
     "secondary";
@@ -227,7 +227,8 @@ function AccessState({ employee }: { employee: Employee }) {
   );
 }
 
-function RoleBadge({ role }: { role: Employee["role"] }) {
+function RoleBadge({ role }: { role: EmployeeRow["role"] }) {
+  if (!role) return null;
   return (
     <Badge variant="secondary" className="bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
       {roleNames[role]}
@@ -293,7 +294,7 @@ const employeeColumns = (page: string, showEnterprise: boolean) => column.column
     header: "Телефон",
     cell: (info) => (
       <span className="block truncate text-muted-foreground">
-        {formatPhone(String(info.getValue()))}
+        {info.getValue() ? formatPhone(String(info.getValue())) : "—"}
       </span>
     ),
   }),
@@ -419,6 +420,9 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
     manualPagination: true,
   });
   const total = result.data?.total ?? 0;
+  const count = (query || selected) && result.data?.categoryTotal != null
+    ? `Найдено сотрудников: ${total} из ${result.data.categoryTotal}`
+    : `Всего сотрудников: ${total}`;
   const canCreate = !!tenant && canManage(tenant.role) && !tenant.archived;
   const directoryCreate = directory?.enterprises.filter(enterprise => canManage(enterprise.role)) ?? [];
   const tableActions = <div className="hidden md:block"><TableColumnMenu columns={employeeToggleColumns} {...columnSettings} /></div>;
@@ -490,7 +494,7 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
       <Card size="sm" className="gap-0 overflow-visible pt-0">
         <div className="sticky top-0 z-20 rounded-t-xl bg-card pt-(--card-spacing)">
         <ListHeader title="Список сотрудников"
-          description={result.data && (showEnterprise || tenant?.version === "v2" || total) ? `Всего сотрудников: ${total}` : "Поиск и управление командой"}
+          description={result.data && (showEnterprise || tenant?.version === "v2" || total) ? count : "Поиск и управление командой"}
           search={search} searchLabel="Поиск сотрудников" placeholder="ФИО, email или телефон"
           onSearchChange={setSearch}
           filters={filters || undefined}
@@ -681,20 +685,20 @@ function MobileEmployee({ employee, page }: {
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
         {employee.enterprises && <EmployeeEnterprises enterprises={employee.enterprises} />}
-        <a
+        {employee.phone && <a
           href={`tel:${employee.phone}`}
           className="flex items-center gap-2 text-muted-foreground hover:text-foreground"
         >
           <Phone className="size-4" />
           {formatPhone(employee.phone)}
-        </a>
-        <a
+        </a>}
+        {employee.email && <a
           href={`mailto:${employee.email}`}
           className="flex min-w-0 items-center gap-2 text-muted-foreground hover:text-foreground"
         >
           <Mail className="size-4 shrink-0" />
           <span className="truncate">{employee.email}</span>
-        </a>
+        </a>}
       </CardContent>
       <CardFooter>
         <EmployeeListCardLink
@@ -1215,7 +1219,7 @@ export function EmployeeCard({
   const query = useQuery({
     queryKey: ["employee", tenant.id, id],
     queryFn: () =>
-      api<Employee>(`${employeeAPI(tenant)}/${id}`),
+      api<EmployeeRow>(`${employeeAPI(tenant)}/${id}`),
     refetchInterval: ({ state }) =>
       mayManage && tenant.version === "v2" && state.data?.accessState === "pending" &&
         (state.data.invitationState === "pending" || state.data.invitationState === "awaiting_source") ? 5_000 : false,
@@ -1249,7 +1253,7 @@ export function EmployeeCard({
     }
   }, [invitation.data, query.data?.invitationState, client, tenant.id, id]);
   useEffect(() => {
-    if (query.data && query.data.role !== "owner") setRole(query.data.role);
+    if (query.data?.role && query.data.role !== "owner") setRole(query.data.role);
   }, [query.data]);
   const update = async () => {
     await Promise.all([
@@ -1319,7 +1323,7 @@ export function EmployeeCard({
           saving={roleMutation.isPending}
           onSaveRole={() => roleMutation.mutateAsync()}
           onCancelRole={() => {
-            if (employee.role !== "owner") setRole(employee.role);
+            if (employee.role && employee.role !== "owner") setRole(employee.role);
             roleMutation.reset();
           }}
         >
@@ -1349,7 +1353,7 @@ export function EmployeeCard({
           <ErrorMessage error={roleMutation.error} className="mt-2" />
         </EmployeePersonalData>
         <EmployeeAssignments tenant={tenant} id={id} onDirty={onDirty} />
-        <Card role="region" aria-labelledby="employee-connection-title" className="gap-2">
+        {employee.accessState && <Card role="region" aria-labelledby="employee-connection-title" className="gap-2">
           <CardHeader>
             <CardTitle>
               <h2 id="employee-connection-title">Подключение сотрудника</h2>
@@ -1420,7 +1424,7 @@ export function EmployeeCard({
               </p>
             )}
           </CardContent>
-        </Card>
+        </Card>}
       </div>
       <EmployeeConfirmationSheet
         open={confirm}

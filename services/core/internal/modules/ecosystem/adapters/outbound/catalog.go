@@ -116,6 +116,9 @@ func (r *Repository) CatalogPut(ctx context.Context, t, kind string, e domain.Ca
 		_, err = r.DB.Q(ctx).Exec(ctx, `INSERT INTO `+table+` AS organization(id,tenant_id,name,inn,archived,created_at) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO UPDATE SET name=excluded.name,inn=excluded.inn,archived=excluded.archived WHERE organization.tenant_id=$2`, e.ID, t, e.Name, e.INN, e.Archived, e.CreatedAt)
 	case "departments":
 		_, err = r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.departments(id,tenant_id,business_id,parent_id,name,position,archived,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(id) DO UPDATE SET parent_id=excluded.parent_id,name=excluded.name,position=excluded.position,archived=excluded.archived WHERE ecosystem.departments.tenant_id=$2 AND ecosystem.departments.business_id=$3`, e.ID, t, e.BusinessID, e.ParentID, e.Name, e.Position, e.Archived, e.CreatedAt)
+		if err == nil && r.workspaceBusiness != nil {
+			return r.recordWorkName(ctx, t, e.ID, e.Name, true)
+		}
 	default:
 		return platform.Fail(422, "invalid_kind", "Неизвестный справочник.")
 	}

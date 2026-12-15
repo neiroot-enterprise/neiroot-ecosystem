@@ -26,18 +26,18 @@ func TestEmployeeDirectoryGroupsBeforeSearchAndPagination(t *testing.T) {
 	independent := makeCard(a, "same-contacts", "", 2, EmployeeDirectoryCardRef{})
 	cards := []EmployeeDirectoryCard{source, connected, pending, independent}
 
-	first := EmployeeDirectory(cards, "ТЕСТОВА", 1, 0)
+	first := Directory(cards, DirectoryFilter{Search: "ТЕСТОВА"}, 1, 0, EmployeeDirectoryCardRef{})
 	if first.Total != 2 || len(first.Items) != 1 || first.Items[0].Employee.ID != source.ref.EmployeeID || len(first.Items[0].Enterprises) != 3 {
 		t.Fatalf("expected one grouped row on the first page and two people total, got %+v", first)
 	}
-	second := EmployeeDirectory(cards, "ТЕСТОВА", 1, 1)
+	second := Directory(cards, DirectoryFilter{Search: "ТЕСТОВА"}, 1, 1, EmployeeDirectoryCardRef{})
 	if second.Total != 2 || len(second.Items) != 1 || second.Items[0].Employee.ID != independent.ref.EmployeeID {
 		t.Fatalf("independent card with identical contacts should be on the second page, got %+v", second)
 	}
 
 	// An inaccessible source may identify a pending group but cannot provide its displayed fields.
 	target := makeCard(b, "pending-b", "", 2, source.ref)
-	hiddenSource := EmployeeDirectory([]EmployeeDirectoryCard{pending, target}, "", 25, 0)
+	hiddenSource := Directory([]EmployeeDirectoryCard{pending, target}, DirectoryFilter{}, 25, 0, EmployeeDirectoryCardRef{})
 	if hiddenSource.Total != 1 || len(hiddenSource.Items) != 1 || hiddenSource.Items[0].CardEnterpriseId.String() != b || len(hiddenSource.Items[0].Enterprises) != 2 {
 		t.Fatalf("expected only the two visible cards grouped, got %+v", hiddenSource)
 	}
@@ -50,7 +50,7 @@ func TestDirectoryPhotosUseVisibleEnterpriseAndEmployeePair(t *testing.T) {
 	for i, enterprise := range []uuid.UUID{a, b} {
 		cards = append(cards, NewEmployeeDirectoryCard(domain.Employee{ID: id, TenantID: enterprise.String(), FullName: "Анна Тестова", CreatedAt: time.Unix(int64(i), 0)}, Grant{Subject: []string{"first", "second"}[i]}, contracts.EmployeeDirectoryEnterprise{Id: enterprise}, EmployeeDirectoryCardRef{}))
 	}
-	page := EmployeeDirectory(cards, "", 1, 0)
+	page := Directory(cards, DirectoryFilter{}, 1, 0, EmployeeDirectoryCardRef{})
 	lookup := PhotoLookup(func(_ context.Context, ids []string) (map[string]string, error) {
 		if len(ids) != 1 || ids[0] != "second" {
 			t.Fatalf("unexpected subjects %v", ids)
@@ -62,5 +62,47 @@ func TestDirectoryPhotosUseVisibleEnterpriseAndEmployeePair(t *testing.T) {
 	}
 	if len(page.Items) != 1 || page.Items[0].Employee.Photo != "photo" {
 		t.Fatal("missing photo for visible employee")
+	}
+}
+
+func TestDirectoryCountsPeopleBeforePaging(t *testing.T) {
+	var cards []EmployeeDirectoryCard
+	enterprise := contracts.EmployeeDirectoryEnterprise{Id: uuid.New()}
+	for i := 0; i < 150; i++ {
+		name := "Сотрудник"
+		if i < 12 {
+			name = "Анна"
+		}
+		id := uuid.NewString()
+		row := domain.Employee{TenantID: enterprise.Id.String(), ID: id, FullName: name}
+		card := NewEmployeeDirectoryCard(row, Grant{Subject: id}, enterprise, EmployeeDirectoryCardRef{})
+		card.Project(ProfileSettings{}, false, false, false, false, false, []contracts.WorkAssignment{{State: "active"}, {State: "active"}}, nil)
+		cards = append(cards, card)
+	}
+	for offset, size := range map[int]int{0: 10, 10: 2, 20: 0} {
+		page := Directory(cards, DirectoryFilter{Search: "АНН"}, 10, offset, EmployeeDirectoryCardRef{})
+		if page.Total != 12 || page.CategoryTotal != 150 || len(page.Items) != size {
+			t.Fatalf("offset %d: %d / %d, rows %d", offset, page.Total, page.CategoryTotal, len(page.Items))
+		}
+	}
+}
+
+func TestDirectoryDoesNotLoadPhotosForRevokedOrFormerEmployees(t *testing.T) {
+	enterprise := uuid.New()
+	for _, revoked := range []bool{false, true} {
+		card := NewEmployeeDirectoryCard(domain.Employee{ID: uuid.NewString(), TenantID: enterprise.String()}, Grant{Subject: "hidden", Revoked: revoked}, contracts.EmployeeDirectoryEnterprise{Id: enterprise}, EmployeeDirectoryCardRef{})
+		card.Project(ProfileSettings{}, false, !revoked, false, false, false, nil, nil)
+		cards := []EmployeeDirectoryCard{card}
+		page := Directory(cards, DirectoryFilter{Status: "all"}, 1, 0, EmployeeDirectoryCardRef{})
+		if len(page.Items) != 1 {
+			t.Fatal("expected a visible row")
+		}
+		lookup := PhotoLookup(func(context.Context, []string) (map[string]string, error) {
+			t.Fatal("unexpected lookup of a non-working employee's photo")
+			return nil, nil
+		})
+		if err := lookup.AttachDirectory(context.Background(), cards, page); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

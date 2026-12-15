@@ -11,7 +11,7 @@ test('preview replaces individual operations without mutating the live contract'
   for (const path of new Set([...Object.keys(source.paths), ...Object.keys(source['x-employment-paths'])])) {
     assert.deepEqual(target.paths[path], { ...source.paths[path], ...source['x-employment-paths'][path] });
   }
-  assert.ok(!source.paths['/api/v2/me/employment-history']);
+  assert.ok(source.paths['/api/v2/me/employment-history'].get);
   assert.ok(target.paths['/api/v2/me/employment-history'].get);
 });
 

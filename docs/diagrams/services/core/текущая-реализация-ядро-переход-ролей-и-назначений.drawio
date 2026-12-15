@@ -1,0 +1,115 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Переход ролей и назначений" id="participation-transition">
+    <mxGraphModel background="#182331" adaptiveColors="none" page="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="canvas" parent="1" vertex="1" value="" style="fillColor=#182331;strokeColor=none;">
+          <mxGeometry as="geometry" x="0" y="0" width="1430" height="974" />
+        </mxCell>
+        <mxCell id="title" parent="1" vertex="1" value="Текущая реализация — Ядро (Core) · переход ролей и назначений" style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;fontSize=28;fontStyle=1;fontColor=#F1F5F9;">
+          <mxGeometry as="geometry" x="24" y="16" width="1382" height="45" />
+        </mxCell>
+        <mxCell id="purpose" parent="1" vertex="1" value="Функциональное назначение — сохранить работу сотрудников и исправить список предприятий в кабинете." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+          <mxGeometry as="geometry" x="24" y="64" width="1382" height="35" />
+        </mxCell>
+        <mxCell id="tech" parent="1" vertex="1" value="Техническая реализация — отдельная команда Core для одной рабочей базы. Модули «Моя экосистема» и «Настройки» используют общую транзакцию." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+          <mxGeometry as="geometry" x="24" y="103" width="1382" height="40" />
+        </mxCell>
+        <mxCell id="web" parent="1" vertex="1" value="Оператор" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
+          <mxGeometry as="geometry" x="23" y="160" width="274" height="46" />
+        </mxCell>
+        <mxCell id="core" parent="1" vertex="1" value="Core · команда перехода" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
+          <mxGeometry as="geometry" x="378" y="160" width="274" height="46" />
+        </mxCell>
+        <mxCell id="a" parent="1" vertex="1" value="PostgreSQL · рабочая база" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
+          <mxGeometry as="geometry" x="738" y="160" width="274" height="46" />
+        </mxCell>
+        <mxCell id="b" parent="1" vertex="1" value="PostgreSQL · общий реестр" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
+          <mxGeometry as="geometry" x="1103" y="160" width="274" height="46" />
+        </mxCell>
+        <mxCell id="lane0" vertex="1" parent="1" value="" style="fillColor=none;strokeColor=#6D89A5;dashed=1;">
+          <mxGeometry as="geometry" x="160" y="206" width="1" height="548" />
+        </mxCell>
+        <mxCell id="lane1" vertex="1" parent="1" value="" style="fillColor=none;strokeColor=#6D89A5;dashed=1;">
+          <mxGeometry as="geometry" x="515" y="206" width="1" height="548" />
+        </mxCell>
+        <mxCell id="lane2" vertex="1" parent="1" value="" style="fillColor=none;strokeColor=#6D89A5;dashed=1;">
+          <mxGeometry as="geometry" x="875" y="206" width="1" height="548" />
+        </mxCell>
+        <mxCell id="lane3" vertex="1" parent="1" value="" style="fillColor=none;strokeColor=#6D89A5;dashed=1;">
+          <mxGeometry as="geometry" x="1240" y="206" width="1" height="548" />
+        </mxCell>
+        <mxCell id="m0" edge="1" parent="1" source="lane0" target="lane1" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;;exitX=0.5;exitY=0.08941605839416059;exitPerimeter=0;entryX=0.5;entryY=0.08941605839416059;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="label0" vertex="1" parent="1" value="Выбрать предприятие и режим" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+          <mxGeometry as="geometry" x="165" y="209" width="345" height="41" />
+        </mxCell>
+        <mxCell id="m1" edge="1" parent="1" source="lane1" target="lane3" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;;exitX=0.5;exitY=0.18795620437956204;exitPerimeter=0;entryX=0.5;entryY=0.18795620437956204;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="label1" vertex="1" parent="1" value="Проверить узел, версию базы и статус предприятия" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+          <mxGeometry as="geometry" x="520" y="263" width="715" height="41" />
+        </mxCell>
+        <mxCell id="m2" edge="1" parent="1" source="lane1" target="lane2" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;;exitX=0.5;exitY=0.2864963503649635;exitPerimeter=0;entryX=0.5;entryY=0.2864963503649635;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="label2" vertex="1" parent="1" value="Заблокировать записи на время сверки" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+          <mxGeometry as="geometry" x="520" y="317" width="350" height="41" />
+        </mxCell>
+        <mxCell id="m3" edge="1" parent="1" source="lane1" target="lane2" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;;exitX=0.5;exitY=0.38503649635036497;exitPerimeter=0;entryX=0.5;entryY=0.38503649635036497;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="label3" vertex="1" parent="1" value="Прочитать членство, периоды и отделы" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+          <mxGeometry as="geometry" x="520" y="371" width="350" height="41" />
+        </mxCell>
+        <mxCell id="m4" edge="1" parent="1" source="lane1" target="lane3" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;;exitX=0.5;exitY=0.4835766423357664;exitPerimeter=0;entryX=0.5;entryY=0.4835766423357664;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="label4" vertex="1" parent="1" value="Сравнить участие и роль в кабинете с данными предприятия" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+          <mxGeometry as="geometry" x="520" y="425" width="715" height="41" />
+        </mxCell>
+        <mxCell id="m5" edge="1" parent="1" source="lane1" target="lane0" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;;exitX=0.5;exitY=0.5821167883211679;exitPerimeter=0;entryX=0.5;entryY=0.5821167883211679;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="label5" vertex="1" parent="1" value="Предпросмотр · вернуть расчёт без записи" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+          <mxGeometry as="geometry" x="165" y="479" width="345" height="41" />
+        </mxCell>
+        <mxCell id="m6" edge="1" parent="1" source="lane1" target="lane2" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;;exitX=0.5;exitY=0.6806569343065694;exitPerimeter=0;entryX=0.5;entryY=0.6806569343065694;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="label6" vertex="1" parent="1" value="Применение · повторить расчёт, сохранить периоды, роли и Outbox" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+          <mxGeometry as="geometry" x="520" y="533" width="350" height="41" />
+        </mxCell>
+        <mxCell id="m7" edge="1" parent="1" source="lane1" target="lane3" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;;exitX=0.5;exitY=0.7791970802919708;exitPerimeter=0;entryX=0.5;entryY=0.7791970802919708;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="label7" vertex="1" parent="1" value="После фиксации обновить участие или отозвать публикацию" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+          <mxGeometry as="geometry" x="520" y="587" width="715" height="41" />
+        </mxCell>
+        <mxCell id="m8" edge="1" parent="1" source="lane1" target="lane2" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;;exitX=0.5;exitY=0.8777372262773723;exitPerimeter=0;entryX=0.5;entryY=0.8777372262773723;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="label8" vertex="1" parent="1" value="Подтвердить доставку записи Outbox" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+          <mxGeometry as="geometry" x="520" y="641" width="350" height="41" />
+        </mxCell>
+        <mxCell id="m9" edge="1" parent="1" source="lane1" target="lane0" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;;exitX=0.5;exitY=0.9762773722627737;exitPerimeter=0;entryX=0.5;entryY=0.9762773722627737;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="label9" vertex="1" parent="1" value="Вернуть итог или сообщить о сбое" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+          <mxGeometry as="geometry" x="165" y="695" width="345" height="41" />
+        </mxCell>
+        <mxCell id="note1" vertex="1" parent="1" value="Что сохраняется при переходе" style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;fontSize=22;fontStyle=1;">
+          <mxGeometry as="geometry" x="25" y="768" width="1370" height="38" />
+        </mxCell>
+        <mxCell id="note2" vertex="1" parent="1" value="Для подтверждённой работы без истории Core создаёт период и переносит отделы без вымышленных дат и должностей. Закрытые периоды остаются в истории. Спорный перевод не завершается автоматически." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+          <mxGeometry as="geometry" x="25" y="807" width="1370" height="62" />
+        </mxCell>
+        <mxCell id="note3" vertex="1" parent="1" value="При противоречии до фиксации Core отменяет изменения предприятия. При сбое публикации после фиксации запись остаётся в Outbox. Повторная доставка обновляет то же участие." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+          <mxGeometry as="geometry" x="25" y="874" width="1370" height="74" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
