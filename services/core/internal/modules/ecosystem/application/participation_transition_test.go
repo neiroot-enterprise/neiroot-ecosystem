@@ -38,3 +38,29 @@ func TestParticipationTransition(t *testing.T) {
 		})
 	}
 }
+
+func TestInvitationNeedsPeriod(t *testing.T) {
+	inv := TransitionInvitation{Email: "test@example.test", Role: "admin"}
+	direct := ParticipationFacts{Pending: true, Direct: true, Email: inv.Email}
+	if bind, err := invitationNeedsPeriod(inv, direct); err != nil || !bind {
+		t.Fatal(bind, err)
+	}
+	transfer := ParticipationFacts{Pending: true, TransferTarget: true, Email: inv.Email}
+	if bind, err := invitationNeedsPeriod(inv, transfer); err != nil || bind {
+		t.Fatal(bind, err)
+	}
+	for _, change := range []func(*ParticipationFacts){
+		func(f *ParticipationFacts) { f.Direct = false },
+		func(f *ParticipationFacts) { f.TransferTarget = true },
+		func(f *ParticipationFacts) { f.History = true },
+		func(f *ParticipationFacts) { f.Email = "other@example.test" },
+		func(f *ParticipationFacts) { f.Pending = false },
+		func(f *ParticipationFacts) { f.UnboundTransfer = true },
+	} {
+		f := direct
+		change(&f)
+		if bind, err := invitationNeedsPeriod(inv, f); err == nil || bind {
+			t.Errorf("accepted conflicting facts %+v", f)
+		}
+	}
+}

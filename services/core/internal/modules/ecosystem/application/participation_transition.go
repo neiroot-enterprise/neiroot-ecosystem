@@ -11,7 +11,13 @@ type ParticipationMember struct {
 	Revoked                         bool
 }
 
+type TransitionInvitation struct {
+	Employee, ID, Role, Email string
+}
+
 type ParticipationFacts struct {
+	Pending, TransferTarget                         bool
+	Email                                           string
 	Active, Direct, History, Owner, UnboundTransfer bool
 	Period                                          string
 	Departments                                     []string
@@ -24,6 +30,8 @@ type ParticipationWork interface {
 }
 
 type ParticipationAccess interface {
+	TransitionInvitations(context.Context, string) ([]TransitionInvitation, error)
+	BindInvitationPeriod(context.Context, string, string, string) error
 	TransitionMembers(context.Context, string) ([]ParticipationMember, error)
 	CheckTransitionRole(context.Context, string, string, string, string) error
 	CheckLegacyPermissions(context.Context, string, []string) error
@@ -41,6 +49,7 @@ type ParticipationTransition struct {
 
 type TransitionSummary struct {
 	Periods, Departments, Revocations, Publications, Withdrawals int
+	InvitationsBound, TransferInvitations                        int
 }
 
 type transitionAction struct{ importPeriod, revoke, publish bool }
@@ -111,19 +120,8 @@ func (s ParticipationTransition) Run(ctx context.Context, tenant string, apply b
 				}
 			}
 			if a.importPeriod {
-				if err = s.Access.CheckLegacyPermissions(ctx, tenant, f.Departments); err != nil {
+				if _, err = s.importPeriod(ctx, tenant, m, f, apply, &summary); err != nil {
 					return err
-				}
-				summary.Periods++
-				summary.Departments += len(f.Departments)
-				if apply {
-					period, err := s.Work.ImportEmployment(ctx, tenant, m.Employee, f.Departments)
-					if err != nil {
-						return err
-					}
-					if err = s.Access.StartEmploymentRole(ctx, tenant, period, m.Employee, m.Role); err != nil {
-						return err
-					}
 				}
 			}
 			if a.publish {
@@ -146,10 +144,73 @@ func (s ParticipationTransition) Run(ctx context.Context, tenant string, apply b
 				}
 			}
 		}
-		return nil
+		return s.transitionInvitations(ctx, tenant, apply, &summary)
 	})
 	if err != nil {
 		return TransitionSummary{}, err
 	}
 	return summary, nil
+}
+
+func (s ParticipationTransition) importPeriod(ctx context.Context, tenant string, m ParticipationMember, f ParticipationFacts, apply bool, summary *TransitionSummary) (string, error) {
+	if err := s.Access.CheckLegacyPermissions(ctx, tenant, f.Departments); err != nil {
+		return "", err
+	}
+	summary.Periods++
+	summary.Departments += len(f.Departments)
+	if !apply {
+		return "", nil
+	}
+	period, err := s.Work.ImportEmployment(ctx, tenant, m.Employee, f.Departments)
+	if err != nil {
+		return "", err
+	}
+	return period, s.Access.StartEmploymentRole(ctx, tenant, period, m.Employee, m.Role)
+}
+
+// A target created by a transfer must wait for that operation to start work in B.
+func invitationNeedsPeriod(inv TransitionInvitation, f ParticipationFacts) (bool, error) {
+	if !f.Pending || f.History || f.UnboundTransfer || inv.Email == "" || inv.Email != f.Email || (inv.Role != "user" && inv.Role != "admin") {
+		return false, errors.New("unconfirmed legacy invitation")
+	}
+	if f.TransferTarget && !f.Direct && len(f.Departments) == 0 {
+		return false, nil
+	}
+	if !f.Direct || f.TransferTarget {
+		return false, errors.New("ambiguous legacy invitation assignment")
+	}
+	return true, nil
+}
+
+func (s ParticipationTransition) transitionInvitations(ctx context.Context, tenant string, apply bool, summary *TransitionSummary) error {
+	invitations, err := s.Access.TransitionInvitations(ctx, tenant)
+	if err != nil {
+		return err
+	}
+	for _, inv := range invitations {
+		m := ParticipationMember{Employee: inv.Employee, Role: inv.Role}
+		f, err := s.Work.TransitionFacts(ctx, tenant, m)
+		if err != nil {
+			return err
+		}
+		bind, err := invitationNeedsPeriod(inv, f)
+		if err != nil {
+			return fmt.Errorf("employee %s: %w", m.Employee, err)
+		}
+		if !bind {
+			summary.TransferInvitations++
+			continue
+		}
+		period, err := s.importPeriod(ctx, tenant, m, f, apply, summary)
+		if err != nil {
+			return err
+		}
+		summary.InvitationsBound++
+		if apply {
+			if err = s.Access.BindInvitationPeriod(ctx, tenant, inv.ID, period); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

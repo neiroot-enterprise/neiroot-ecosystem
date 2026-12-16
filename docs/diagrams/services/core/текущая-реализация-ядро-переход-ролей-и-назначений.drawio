@@ -61,7 +61,7 @@
         <mxCell id="m3" edge="1" parent="1" source="lane1" target="lane2" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;;exitX=0.5;exitY=0.38503649635036497;exitPerimeter=0;entryX=0.5;entryY=0.38503649635036497;entryPerimeter=0;">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="label3" vertex="1" parent="1" value="Прочитать членство, периоды и отделы" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+        <mxCell id="label3" vertex="1" parent="1" value="Сверить членство, периоды, отделы, приглашения и переводы" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
           <mxGeometry as="geometry" x="520" y="371" width="350" height="41" />
         </mxCell>
         <mxCell id="m4" edge="1" parent="1" source="lane1" target="lane3" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;;exitX=0.5;exitY=0.4835766423357664;exitPerimeter=0;entryX=0.5;entryY=0.4835766423357664;entryPerimeter=0;">
@@ -79,7 +79,7 @@
         <mxCell id="m6" edge="1" parent="1" source="lane1" target="lane2" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;;exitX=0.5;exitY=0.6806569343065694;exitPerimeter=0;entryX=0.5;entryY=0.6806569343065694;entryPerimeter=0;">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="label6" vertex="1" parent="1" value="Применение · повторить расчёт, сохранить периоды, роли и Outbox" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+        <mxCell id="label6" vertex="1" parent="1" value="Применение · сохранить периоды, роли, связь приглашений и Outbox" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
           <mxGeometry as="geometry" x="520" y="533" width="350" height="41" />
         </mxCell>
         <mxCell id="m7" edge="1" parent="1" source="lane1" target="lane3" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;;exitX=0.5;exitY=0.7791970802919708;exitPerimeter=0;entryX=0.5;entryY=0.7791970802919708;entryPerimeter=0;">
@@ -103,7 +103,7 @@
         <mxCell id="note1" vertex="1" parent="1" value="Что сохраняется при переходе" style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;fontSize=22;fontStyle=1;">
           <mxGeometry as="geometry" x="25" y="768" width="1370" height="38" />
         </mxCell>
-        <mxCell id="note2" vertex="1" parent="1" value="Для подтверждённой работы без истории Core создаёт период и переносит отделы без вымышленных дат и должностей. Закрытые периоды остаются в истории. Спорный перевод не завершается автоматически." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+        <mxCell id="note2" vertex="1" parent="1" value="При прямом приёме Core связывает прежнюю ссылку с периодом без вымышленной даты. Черновик регистрации сохраняется. Приглашение самого перевода не открывает период в Б и не завершает работу в А." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
           <mxGeometry as="geometry" x="25" y="807" width="1370" height="62" />
         </mxCell>
         <mxCell id="note3" vertex="1" parent="1" value="При противоречии до фиксации Core отменяет изменения предприятия. При сбое публикации после фиксации запись остаётся в Outbox. Повторная доставка обновляет то же участие." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">

@@ -29,6 +29,14 @@ func (r WorkspaceEmployees) TransitionFacts(ctx context.Context, t string, m app
  ARRAY(SELECT department_id::text FROM ecosystem.department_employee_assignments WHERE tenant_id=$1 AND employee_id=e.id ORDER BY department_id)
  FROM ecosystem.employees e JOIN ecosystem.ownership o ON o.enterprise_id=e.tenant_id
  WHERE e.tenant_id=$1 AND e.id=$2`, t, m.Employee, m.Issuer, m.Subject).Scan(&f.Active, &f.Direct, &f.History, &f.Owner, &f.UnboundTransfer, &f.Period, &f.Departments)
+	if err == nil && m.Subject == "" {
+		err = r.DB.Q(ctx).QueryRow(ctx, `SELECT e.access_state='pending',e.email,
+   EXISTS(SELECT FROM ecosystem.assignment_operations a WHERE a.tenant_id=e.tenant_id
+   AND a.target_employee_id=e.id AND a.operation_id::text=e.idempotency_key
+   AND a.request->>'TargetEnterprise'=e.tenant_id::text AND a.request->>'KeepSource'='false'
+   AND a.state='awaiting_invitation' AND a.target_period_id IS NULL)
+   FROM ecosystem.employees e WHERE e.tenant_id=$1 AND e.id=$2`, t, m.Employee).Scan(&f.Pending, &f.Email, &f.TransferTarget)
+	}
 	if err == nil && !f.History && !m.Revoked {
 		for _, d := range f.Departments {
 			if _, err = r.ActiveDepartmentPath(ctx, t, d); err != nil {
