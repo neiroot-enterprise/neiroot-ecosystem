@@ -64,3 +64,26 @@ func TestInvitationNeedsPeriod(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewBoundToOpenPeriod(t *testing.T) {
+	changes := []DepartmentDifference{{Employee: "e", Period: "p", Department: "d", LegacyOnly: true}}
+	const review = "88719b43a9206a60dc3da9d298252988b777bf5990997feaf532b71c777793e4"
+	if checkDepartmentReview("t", changes, review) != nil {
+		t.Fatal("valid review rejected")
+	}
+	if checkDepartmentReview("t", nil, review) != nil {
+		t.Fatal("retry rejected")
+	}
+	if checkDepartmentReview("other", changes, review) == nil || checkDepartmentReview("t", changes, "") == nil {
+		t.Fatal("missing or foreign review accepted")
+	}
+	changes[0].LegacyOnly = false
+	if checkDepartmentReview("t", changes, review) == nil {
+		t.Fatal("reversed difference accepted")
+	}
+	changes[0].LegacyOnly = true
+	changes[0].Period = "new"
+	if checkDepartmentReview("t", changes, review) == nil {
+		t.Fatal("rehire accepted")
+	}
+}

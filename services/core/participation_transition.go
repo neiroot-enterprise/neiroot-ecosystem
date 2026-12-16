@@ -15,8 +15,8 @@ import (
 )
 
 func transitionParticipation(ctx context.Context, db *storage.DB, node string, args []string) error {
-	if len(args) != 3 || (args[1] != "preview" && args[1] != "apply") {
-		return errors.New("usage: participation-transition preview|apply ENTERPRISE_UUID")
+	if (len(args) != 3 && len(args) != 4) || (args[1] != "preview" && args[1] != "apply") {
+		return errors.New("usage: participation-transition preview|apply ENTERPRISE_UUID [REVIEW_SHA256]")
 	}
 	id, err := uuid.Parse(args[2])
 	if err != nil {
@@ -37,6 +37,9 @@ func transitionParticipation(ctx context.Context, db *storage.DB, node string, a
 	repo := eco.WorkspaceEmployees{Repository: eco.Repository{DB: ws.DB}}
 	members := settings.WorkspaceRepository{Repository: settings.Repository{DB: ws.DB}, Issuer: platform.Env("OIDC_ISSUER")}
 	transition := app.ParticipationTransition{Tx: ws.DB, Work: repo, Access: members, PublishedRole: registry.PublishedRole}
+	if len(args) == 4 {
+		transition.ReviewedDepartments = args[3]
+	}
 	apply := args[1] == "apply"
 	summary, err := transition.Run(ctx, tenant, apply)
 	if err != nil {

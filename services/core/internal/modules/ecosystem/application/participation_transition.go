@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 )
@@ -23,7 +24,15 @@ type ParticipationFacts struct {
 	Departments                                     []string
 }
 
+type DepartmentDifference struct {
+	Employee, Period, Department string
+	LegacyOnly                   bool
+}
+
 type ParticipationWork interface {
+	RestoreDepartmentLink(context.Context, string, DepartmentDifference) error
+	ActiveDepartmentPath(context.Context, string, string) ([]string, error)
+	DepartmentLinkDifferences(context.Context, string) ([]DepartmentDifference, error)
 	LockTransition(context.Context) error
 	TransitionFacts(context.Context, string, ParticipationMember) (ParticipationFacts, error)
 	ImportEmployment(context.Context, string, string, []string) (string, error)
@@ -41,13 +50,15 @@ type ParticipationAccess interface {
 }
 
 type ParticipationTransition struct {
-	Tx            Transactions
-	Work          ParticipationWork
-	Access        ParticipationAccess
-	PublishedRole func(context.Context, string, string, string) (string, error)
+	ReviewedDepartments string
+	Tx                  Transactions
+	Work                ParticipationWork
+	Access              ParticipationAccess
+	PublishedRole       func(context.Context, string, string, string) (string, error)
 }
 
 type TransitionSummary struct {
+	RestoredAssignments, RestoredLinks                           int
 	Periods, Departments, Revocations, Publications, Withdrawals int
 	InvitationsBound, TransferInvitations                        int
 }
@@ -99,6 +110,9 @@ func (s ParticipationTransition) Run(ctx context.Context, tenant string, apply b
 		}
 		members, err := s.Access.TransitionMembers(ctx, tenant)
 		if err != nil {
+			return err
+		}
+		if err := s.reconcileDepartments(ctx, tenant, apply, &summary); err != nil {
 			return err
 		}
 		for _, m := range members {
@@ -208,6 +222,55 @@ func (s ParticipationTransition) transitionInvitations(ctx context.Context, tena
 		summary.InvitationsBound++
 		if apply {
 			if err = s.Access.BindInvitationPeriod(ctx, tenant, inv.ID, period); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// Bind the review to this tenant, the exact open periods and the direction
+// of each difference. A completed retry no longer needs the review.
+func checkDepartmentReview(tenant string, changes []DepartmentDifference, review string) error {
+	if len(changes) == 0 {
+		return nil
+	}
+	h := sha256.New()
+	for _, d := range changes {
+		fmt.Fprintf(h, "%s %s %s %s %t\n", tenant, d.Employee, d.Period, d.Department, d.LegacyOnly)
+	}
+	if fmt.Sprintf("%x", h.Sum(nil)) != review {
+		return errors.New("department assignments differ from the reviewed set")
+	}
+	return nil
+}
+
+func (s ParticipationTransition) reconcileDepartments(ctx context.Context, t string, apply bool, summary *TransitionSummary) error {
+	changes, err := s.Work.DepartmentLinkDifferences(ctx, t)
+	if err != nil {
+		return err
+	}
+	if err = checkDepartmentReview(t, changes, s.ReviewedDepartments); err != nil {
+		return err
+	}
+	var departments []string
+	for _, d := range changes {
+		if _, err = s.Work.ActiveDepartmentPath(ctx, t, d.Department); err != nil {
+			return err
+		}
+		departments = append(departments, d.Department)
+		if d.LegacyOnly {
+			summary.RestoredAssignments++
+		} else {
+			summary.RestoredLinks++
+		}
+	}
+	if err = s.Access.CheckLegacyPermissions(ctx, t, departments); err != nil {
+		return err
+	}
+	if apply {
+		for _, d := range changes {
+			if err = s.Work.RestoreDepartmentLink(ctx, t, d); err != nil {
 				return err
 			}
 		}

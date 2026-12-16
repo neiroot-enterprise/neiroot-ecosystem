@@ -10,6 +10,8 @@ import (
 )
 
 type WorkspaceAssignmentRepository interface {
+	OpenPeriod(context.Context, string, string) (string, error)
+	SetDepartmentAssignment(context.Context, string, string, string, bool) error
 	StartEmployment(context.Context, string, string) (string, error)
 	Assignments(context.Context, string, string, string) (contracts.EnterpriseEmployeeAssignmentList, error)
 	DepartmentArchived(context.Context, string, string) (bool, error)
@@ -101,6 +103,10 @@ func (s WorkspaceAssignments) Apply(ctx context.Context, tenant, employee string
 	if input.Add == nil || input.Remove == nil {
 		return platform.Fail(422, "invalid_assignments", "Укажите добавляемые и снимаемые назначения.")
 	}
+	period, err := s.Repo.OpenPeriod(ctx, tenant, employee)
+	if err != nil {
+		return err
+	}
 	seen := map[string]bool{}
 	for _, change := range []struct {
 		targets []contracts.EnterpriseEmployeeAssignmentReference
@@ -122,6 +128,13 @@ func (s WorkspaceAssignments) Apply(ctx context.Context, tenant, employee string
 				}
 				if archived {
 					return platform.Fail(409, "department_archived", "Назначения архивного отдела доступны для просмотра.")
+				}
+			}
+			// Keep the directory entry and its period assignment in the same transaction.
+			// Position assignments in this department have their own lifecycle.
+			if period != "" && department != "" {
+				if err := s.Repo.SetDepartmentAssignment(ctx, tenant, period, department, change.add); err != nil {
+					return err
 				}
 			}
 			if err := s.Repo.Assign(ctx, tenant, employee, department, change.add); err != nil {

@@ -16,6 +16,45 @@ func (r WorkspaceEmployees) LockTransition(ctx context.Context) error {
 	return err
 }
 
+// Only compare direct department links for employees with an open period.
+// A position in the same department is an independent assignment.
+func (r WorkspaceEmployees) DepartmentLinkDifferences(ctx context.Context, tenant string) ([]app.DepartmentDifference, error) {
+	rows, err := r.DB.Q(ctx).Query(ctx, `WITH periods AS (
+ SELECT tenant_id,employee_id,id FROM ecosystem.employment_periods WHERE tenant_id=$1 AND is_open
+ ), links AS (
+ SELECT p.id,p.employee_id,l.department_id FROM periods p JOIN ecosystem.department_employee_assignments l USING(tenant_id,employee_id)
+ ), direct AS (
+ SELECT DISTINCT p.id,p.employee_id,w.department_id FROM periods p JOIN ecosystem.work_assignments w
+ ON w.tenant_id=p.tenant_id AND w.period_id=p.id
+ WHERE w.position_id IS NULL AND w.department_id IS NOT NULL AND w.state IN ('active','suspended')
+ )
+ SELECT employee_id::text,id::text,department_id::text,d.id IS NULL
+ FROM links l FULL JOIN direct d USING(id,employee_id,department_id)
+ WHERE d.id IS NULL OR l.id IS NULL ORDER BY 1,2,3`, tenant)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var result []app.DepartmentDifference
+	for rows.Next() {
+		var diff app.DepartmentDifference
+		if err := rows.Scan(&diff.Employee, &diff.Period, &diff.Department, &diff.LegacyOnly); err != nil {
+			return nil, err
+		}
+		result = append(result, diff)
+	}
+	return result, rows.Err()
+}
+
+func (r WorkspaceEmployees) RestoreDepartmentLink(ctx context.Context, t string, d app.DepartmentDifference) error {
+	if !d.LegacyOnly {
+		return r.Assign(ctx, t, d.Employee, d.Department, true)
+	}
+	_, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,department_id,state,started_at)
+ VALUES($1,gen_random_uuid(),$2,$3,'active',NULL)`, t, d.Period, d.Department)
+	return err
+}
+
 func (r WorkspaceEmployees) TransitionFacts(ctx context.Context, t string, m app.ParticipationMember) (app.ParticipationFacts, error) {
 	var f app.ParticipationFacts
 	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT e.access_state='active',

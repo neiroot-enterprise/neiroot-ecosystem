@@ -32,7 +32,7 @@
         <mxCell id="db" value="&lt;span style=&quot;white-space:nowrap&quot;&gt;2. Миграция рабочей базы&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeColor=#6D89A5;strokeWidth=2;fontSize=14;fontColor=#C9D7E5;labelBackgroundColor=#182331;whiteSpace=nowrap;exitX=0.84;exitY=1;exitPerimeter=1;entryX=0.50;entryY=0;entryPerimeter=1;labelPlacement=auto;" parent="1" source="migrate" target="workspace" edge="1">
           <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="footer" value="В рабочей базе хранятся периоды, назначения, история названий, права и переводы. Общая база хранит исходник фото и кадрирование в profile_photo_sources. Перенос ролей и назначений запускают отдельно." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=16;" vertex="1" parent="1">
+        <mxCell id="footer" value="В рабочей базе Core одной транзакцией меняет связь с отделом и назначение открытого периода. Снятие сохраняет историю и должности. Общая база хранит исходник фото и кадрирование в profile_photo_sources. Перенос ролей запускают отдельно." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=16;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="38" y="492" width="1024" height="40" />
         </mxCell>
         <mxCell id="sequence-title" value="&lt;b&gt;Подключение сотрудника и запись участия в кабинете&lt;/b&gt;" style="html=1;whiteSpace=wrap;fontFamily=Arial;fontSize=19;fontColor=#F1F5F9;text;strokeColor=none;fillColor=none;align=left;" vertex="1" parent="1">

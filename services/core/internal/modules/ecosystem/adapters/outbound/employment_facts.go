@@ -337,3 +337,16 @@ func (r WorkspaceEmployees) AddRehireDepartment(ctx context.Context, tenant, per
 	}
 	return err
 }
+
+func (r WorkspaceEmployees) SetDepartmentAssignment(ctx context.Context, tenant, period, department string, add bool) error {
+	q := r.DB.Q(ctx)
+	if add {
+		_, err := q.Exec(ctx, `INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,department_id,state)
+ VALUES ($1,gen_random_uuid(),$2,$3,'active')
+ ON CONFLICT (tenant_id,period_id,department_id,position_id) WHERE state='active' DO NOTHING`, tenant, period, department)
+		return err
+	}
+	_, err := q.Exec(ctx, `UPDATE ecosystem.work_assignments SET state='ended',ended_at=now()
+ WHERE tenant_id=$1 AND period_id=$2 AND department_id=$3 AND position_id IS NULL AND state='active'`, tenant, period, department)
+	return err
+}
