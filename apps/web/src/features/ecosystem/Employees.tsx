@@ -1,3 +1,4 @@
+import { RoleBadge } from "./employee-role-badge";
 import type { components } from "@/shared/api/schema.gen";
 import { employeeAPI, employeePage, enterpriseEmployeesPage, type EmployeeScope } from "./employee-scope";
 import { employeesQuery, listEmployeeDirectory, type EmployeeDirectory, type EmployeeDirectoryPage, type EmployeeRow } from "./employee-directory";
@@ -37,7 +38,6 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import {
   api,
   canManage,
-  roleNames,
   type CreateEmployeeResult,
 } from "@/shared/api/client";
 import { formatPhone, normalizePhone } from "@/shared/lib/phone";
@@ -223,15 +223,6 @@ function AccessState({ employee }: { employee: EmployeeRow }) {
   return (
     <Badge variant={variant} className={className}>
       {text}
-    </Badge>
-  );
-}
-
-function RoleBadge({ role }: { role: EmployeeRow["role"] }) {
-  if (!role) return null;
-  return (
-    <Badge variant="secondary" className="bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
-      {roleNames[role]}
     </Badge>
   );
 }
@@ -1219,7 +1210,7 @@ export function EmployeeCard({
   const query = useQuery({
     queryKey: ["employee", tenant.id, id],
     queryFn: () =>
-      api<EmployeeRow>(`${employeeAPI(tenant)}/${id}`),
+      api<EmployeeRow & { places?: components["schemas"]["WorkPlace"][] }>(`${employeeAPI(tenant)}/${id}`),
     refetchInterval: ({ state }) =>
       mayManage && tenant.version === "v2" && state.data?.accessState === "pending" &&
         (state.data.invitationState === "pending" || state.data.invitationState === "awaiting_source") ? 5_000 : false,
@@ -1314,12 +1305,12 @@ export function EmployeeCard({
           <EmployeePhotoPreview employee={employee} tenant={tenant} />
         }>
           <div className="flex flex-wrap items-center gap-2">
-            <RoleBadge role={employee.role} />
+            {tenant.version !== "v2" && <RoleBadge role={employee.role} />}
             <AccessState employee={employee} />
           </div>
         </PersonCardHeader>
         <EmployeePersonalData key={employee.id} employee={employee}
-          roleDirty={mayManage && employee.role !== "owner" && role !== employee.role}
+          roleDirty={tenant.version !== "v2" && mayManage && employee.role !== "owner" && role !== employee.role}
           saving={roleMutation.isPending}
           onSaveRole={() => roleMutation.mutateAsync()}
           onCancelRole={() => {
@@ -1327,32 +1318,36 @@ export function EmployeeCard({
             roleMutation.reset();
           }}
         >
-          {mayManage && employee.role !== "owner" ? (
-            <div className="flex flex-col items-start gap-2">
-              <Field className="w-full">
-                <EmployeeRolePicker
-                  id="employee-role"
-                  disabled={roleMutation.isPending}
-                  value={role}
-                  onValueChange={setRole}
-                />
-              </Field>
-            </div>
-          ) : employee.role === "owner" ? (
-            <Alert className="border-0 p-0">
-              <AlertTitle>Защищённая роль</AlertTitle>
-              <AlertDescription>
-                Роль владельца экосистемы нельзя изменить.
-              </AlertDescription>
-            </Alert>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              У вас нет прав для изменения роли сотрудника.
-            </p>
+          {tenant.version !== "v2" && (
+            <>
+              {mayManage && employee.role !== "owner" ? (
+                <div className="flex flex-col items-start gap-2">
+                  <Field className="w-full">
+                    <EmployeeRolePicker
+                      id="employee-role"
+                      disabled={roleMutation.isPending}
+                      value={role}
+                      onValueChange={setRole}
+                    />
+                  </Field>
+                </div>
+              ) : employee.role === "owner" ? (
+                <Alert className="border-0 p-0">
+                  <AlertTitle>Защищённая роль</AlertTitle>
+                  <AlertDescription>
+                    Роль владельца экосистемы нельзя изменить.
+                  </AlertDescription>
+                </Alert>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  У вас нет прав для изменения роли сотрудника.
+                </p>
+              )}
+              <ErrorMessage error={roleMutation.error} className="mt-2" />
+            </>
           )}
-          <ErrorMessage error={roleMutation.error} className="mt-2" />
         </EmployeePersonalData>
-        <EmployeeAssignments tenant={tenant} id={id} onDirty={onDirty} />
+        <EmployeeAssignments places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={onDirty} />
         {employee.accessState && <Card role="region" aria-labelledby="employee-connection-title" className="gap-2">
           <CardHeader>
             <CardTitle>

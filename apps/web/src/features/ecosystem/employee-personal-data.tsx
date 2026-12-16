@@ -98,7 +98,7 @@ export function EmployeePersonalData({
               </PersonalDataField>
             );
           })}
-          {fields === groups[1] && (
+          {fields === groups[1] && children && (
             <PersonalDataField label="Роль в экосистеме" htmlFor="employee-role">
               {children}
             </PersonalDataField>

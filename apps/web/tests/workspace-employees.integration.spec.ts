@@ -83,9 +83,9 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await expect(owner.getByText("Всего сотрудников: 1")).toBeVisible();
     const own = (await (await request(owner, "GET", aPath + "/employees/access")).json()).employeeId;
     await owner.getByRole("link", { name: "Тест Владелец", exact: true }).click();
-    const ownerAssignments = owner.getByRole("region", { name: "Предприятия и отделы" });
+    const ownerAssignments = owner.getByRole("region", { name: "Назначения" });
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская А", exact: true })).toBeVisible();
-    await expect(ownerAssignments.getByText("Без привязки к отделу", { exact: true })).toBeVisible();
+    await expect(ownerAssignments.getByText("Без отдела и должности", { exact: true })).toBeVisible();
     await owner.getByRole("link", { name: "Список сотрудников", exact: true }).click();
     const firstAssignment = await request(owner, "PUT", aPath + "/employees/owner/assignments", { departmentId: first.id });
     expect(firstAssignment.status(), await firstAssignment.text()).toBe(200);
@@ -125,7 +125,7 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await owner.getByRole("link", { name: "Карточка сотрудника", exact: true }).click();
     await expect(owner.getByRole("heading", { name: "Тест Приглашение", exact: true })).toBeVisible();
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская А", exact: true })).toBeVisible();
-    await expect(ownerAssignments.getByText("Без привязки к отделу", { exact: true })).toBeVisible();
+    await expect(ownerAssignments.getByText("Без отдела и должности", { exact: true })).toBeVisible();
     const invitationPath = aPath + `/employees/${invitation.employee.id}/invitation`;
     const refresh = await request(owner, "POST", invitationPath + "/refresh");
     expect(refresh.status()).toBe(200);
@@ -154,11 +154,34 @@ test("employees join an isolated enterprise using both identity flows", async ({
     expect((await request(employee, "GET", bPath + `/employees/${created.employee.id}`)).status()).toBe(404);
     expect((await request(employee, "PUT", aPath + "/employees/owner/assignments", { departmentId: null })).status()).toBe(403);
     expect((await request(employee, "POST", aPath + "/invitations/accept", { token })).status()).toBe(403);
-    const rolePath = aPath + `/employees/${created.employee.id}/role`;
-    expect((await request(owner, "PATCH", rolePath, { role: "admin" })).status()).toBe(204);
-    expect((await request(employee, "GET", aPath + "/employees")).status()).toBe(200);
-    expect((await request(owner, "PATCH", rolePath, { role: "user" })).status()).toBe(204);
-    expect((await request(employee, "GET", aPath + "/employees")).status()).toBe(403);
+    const employeePathA = aPath + `/employees/${created.employee.id}`;
+    const rolePath = employeePathA + "/role";
+    await expect(employee.getByRole("button", { name: /Изменить роль/ })).toHaveCount(0);
+    await owner.goto(base + employeesPath + "/" + created.employee.id);
+    const card = await (await request(owner, "GET", employeePathA)).json();
+    const periodId = card.places.find((place: { enterpriseId: string }) => place.enterpriseId === a.id).period.id;
+    const pencil = ownerAssignments.getByRole("button", { name: "Изменить роль в «Мастерская А»" });
+    const saveRole = ownerAssignments.getByRole("button", { name: /Сохранить роль/ });
+    async function selectRole(name: string) {
+      await pencil.press("Enter");
+      await expect(saveRole).toBeDisabled();
+      await ownerAssignments.getByRole("combobox").click();
+      await owner.getByRole("option", { name, exact: true }).click();
+    }
+    await selectRole("Администратор");
+    await ownerAssignments.getByRole("button", { name: /Отменить изменение роли/ }).click();
+    await expect(pencil).toBeFocused();
+    await expect(ownerAssignments.getByText("Пользователь", { exact: true })).toBeVisible();
+    for (const [label, role, status] of [["Администратор", "admin", 200], ["Пользователь", "user", 403]] as const) {
+      await selectRole(label);
+      const response = owner.waitForResponse(r => r.request().method() === "PATCH" && new URL(r.url()).pathname === rolePath);
+      await saveRole.click();
+      const saved = await response;
+      expect(saved.request().postDataJSON()).toEqual({ role, periodId });
+      expect(saved.status()).toBe(204);
+      await expect(ownerAssignments.getByText(label, { exact: true })).toBeVisible();
+      expect((await request(employee, "GET", aPath + "/employees")).status()).toBe(status);
+    }
 
     const assignmentsPath = aPath + `/employees/${created.employee.id}/assignments`;
     expect((await request(owner, "PATCH", assignmentsPath, { add: [{ departmentId: first.id }, { departmentId: foreign.id }], remove: [] })).status()).toBe(404);
@@ -167,7 +190,7 @@ test("employees join an isolated enterprise using both identity flows", async ({
     ]);
     expect((await request(owner, "PATCH", assignmentsPath, { add: [{}], remove: [] })).status()).toBe(422);
     await owner.goto(base + employeesPath + "/" + created.employee.id);
-    await owner.getByRole("region", { name: "Предприятия и отделы" }).getByRole("button", { name: "Изменить" }).click();
+    await owner.getByRole("region", { name: "Назначения" }).getByRole("button", { name: "Изменить" }).click();
     const editor = owner.getByRole("dialog", { name: "Предприятия и отделы сотрудника" });
     await editor.getByRole("button", { name: "Отделы предприятия «Мастерская А»" }).click();
     await editor.getByRole("checkbox", { name: "Первый отдел" }).check();
@@ -382,7 +405,7 @@ test("employees join an isolated enterprise using both identity flows", async ({
       await owner.keyboard.press("Escape");
       await expect(owner.getByRole("dialog")).toBeHidden();
       await expect(ownerAssignments.getByRole("listitem").filter({ has: owner.getByRole("link", { name, exact: true }) }))
-        .toContainText("Без привязки к отделу");
+        .toContainText("Без отдела и должности");
       const access = await request(worker, "GET", `/api/v2/enterprises/${targetId}/employees/access`);
       expect(access.status()).toBe(200);
       const targetEmployee = (await access.json()).employeeId;

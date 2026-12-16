@@ -15,9 +15,10 @@ const roleOptions = [
 ];
 
 export function EmployeeRolePicker({
-  id, value, onValueChange, disabled, onBlur, inputRef,
+  id, label = "Роль в экосистеме", value, onValueChange, disabled, onBlur, inputRef,
 }: {
   id: string;
+  label?: string;
   value: "user" | "admin";
   onValueChange: (value: "user" | "admin") => void;
   disabled?: boolean;
@@ -44,7 +45,7 @@ export function EmployeeRolePicker({
         id={id}
         ref={inputRef}
         onBlur={onBlur}
-        aria-label="Роль в экосистеме"
+        aria-label={label}
         placeholder="Выберите роль"
         className="w-full [&_input]:font-medium [&_input]:text-foreground has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring/50"
       />

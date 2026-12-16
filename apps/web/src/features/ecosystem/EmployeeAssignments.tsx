@@ -1,8 +1,9 @@
+import { WorkplaceRole, type Workplace } from "./workplace-role";
 import { EmployeeAssignmentOperation } from "./EmployeeAssignmentOperation";
 import { employeeAPI, enterpriseEmployeesPage, type EmployeeScope } from "./employee-scope";
 import { refreshEmployeeAssignmentViews, workspaceAssignmentKey } from "./employee-assignment-queries";
 import "./employee-assignments.css";
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import "@fontsource-variable/geist";
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -103,10 +104,12 @@ function AssignmentTree({ items }: { items: AssignedDepartment[] }) {
 }
 
 export function EmployeeAssignments({
+  places,
   tenant,
   id,
   onDirty,
 }: {
+  places?: Workplace[];
   tenant: EmployeeScope;
   id: string;
   onDirty: Dirty;
@@ -141,11 +144,30 @@ export function EmployeeAssignments({
     enabled: workspace && query.isSuccess,
   });
   const [editing, setEditing] = useState<Assignment[]>();
+  const [assignmentDirty, setAssignmentDirty] = useState(false);
+  const [dirtyRoles, setDirtyRoles] = useState<string[]>([]);
+  const reportRole = useCallback((enterprise: string, dirty: boolean) => {
+    setDirtyRoles(previous => {
+      if (previous.includes(enterprise) === dirty) return previous;
+      return dirty ? [...previous, enterprise] : previous.filter(id => id !== enterprise);
+    });
+  }, []);
+  const dirty = assignmentDirty || dirtyRoles.length > 0;
+  useEffect(() => {
+    onDirty(dirty);
+    return () => onDirty(false);
+  }, [dirty, onDirty]);
   const editButton = useRef<HTMLButtonElement>(null);
   const groups = new Map<
     string,
     { membership?: Assignment; departments: Assignment[] }
   >();
+  const byEnterprise = new Map(places?.map(place => [place.enterpriseId, place]));
+  for (const place of byEnterprise.values()) {
+    if (place.displayStatus !== "dismissed" && place.period?.state !== "closed") {
+      groups.set(place.enterpriseId, { departments: [] });
+    }
+  }
   const otherItems: Assignment[] = query.isSuccess && otherAssignments.isSuccess
     ? otherAssignments.data.items.flatMap(enterprise => enterprise.assignments.map(item => ({
       ...item,
@@ -158,6 +180,8 @@ export function EmployeeAssignments({
     })))
     : [];
   for (const assignment of [...(query.data?.items ?? []), ...otherItems]) {
+    const place = byEnterprise.get(assignment.businessId);
+    if (place?.displayStatus === "dismissed" || place?.period?.state === "closed") continue;
     const group = groups.get(assignment.businessId) || { departments: [] };
     if (assignment.departmentId) group.departments.push(assignment);
     else group.membership = assignment;
@@ -182,7 +206,7 @@ export function EmployeeAssignments({
     >
       <CardHeader>
         <CardTitle>
-          <h2 id="employee-assignments-title">Предприятия и отделы</h2>
+          <h2 id="employee-assignments-title">{workspace ? "Назначения" : "Предприятия и отделы"}</h2>
         </CardTitle>
         {canManage(tenant.role) && !tenant.archived && (
           <CardAction className="row-span-1 flex h-0 items-center gap-2 self-center">
@@ -215,6 +239,7 @@ export function EmployeeAssignments({
         ) : (
           <ul role="list" className="space-y-2">
             {[...groups].map(([businessId, group], groupIndex) => {
+              const place = byEnterprise.get(businessId);
               const membership = group.membership || group.departments[0];
               const catalog = workspace && businessId !== tenant.id
                 ? []
@@ -253,26 +278,33 @@ export function EmployeeAssignments({
                 else roots.push(node);
               }
               return (
-                <li key={businessId}>
+                <li key={businessId} className={workspace ? "not-first:border-t not-first:pt-2" : undefined}>
                   <ItemRow className="border-0 p-0">
                     <ItemContent className="min-w-0 gap-0">
-                      <ItemTitle className="line-clamp-none w-auto min-w-0 leading-5">
+                      <ItemTitle className="line-clamp-none flex w-auto min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 leading-5">
                         <Link
                           className="-mx-1 min-w-0 rounded-sm px-1 text-primary no-underline [overflow-wrap:anywhere] hover:bg-accent hover:text-accent-foreground hover:no-underline focus-visible:bg-accent focus-visible:outline-ring"
                           to={workspace && businessId !== tenant.id ? enterpriseEmployeesPage(businessId) :
                             workspace && tenant.role !== "owner" ? "/ecosystem/employees" : `/ecosystem/businesses/${businessId}`}
                         >
-                          {membership.businessName}
+                          {place?.name ?? membership.businessName}
                         </Link>
+                        {place?.role && <WorkplaceRole place={place} subject={tenant.subject} onDirty={reportRole} />}
                         {group.membership?.archived && (
                           <Badge variant="secondary">Архив</Badge>
                         )}
                       </ItemTitle>
                       {group.departments.length ? (
                         <AssignmentTree items={roots} />
-                      ) : (
+                      ) : !workspace ? (
                         <p className="employee-assignment-empty text-sm text-muted-foreground">Без привязки к отделу</p>
-                      )}
+                      ) : place?.assignments?.every(item => !item.department && !item.position) ? (
+                        <p className="text-sm text-muted-foreground">Без отдела и должности</p>
+                      ) : place?.assignments?.map(item => (
+                        <p key={item.id} className="text-sm">
+                          {[item.department?.name, item.position?.name].filter(Boolean).join(" · ")}
+                        </p>
+                      ))}
                     </ItemContent>
                   </ItemRow>
                 </li>
@@ -287,7 +319,7 @@ export function EmployeeAssignments({
             employeeId={id}
             initial={editing || []}
             returnFocus={editButton}
-            onDirty={onDirty}
+            onDirty={setAssignmentDirty}
             onClose={() => setEditing(undefined)}
             onSaved={() => {
               setEditing(undefined);
