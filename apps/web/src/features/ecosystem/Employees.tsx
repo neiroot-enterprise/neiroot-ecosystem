@@ -1,3 +1,4 @@
+import {policyPath} from "./work-permissions";
 import { RoleBadge } from "./employee-role-badge";
 import type { components } from "@/shared/api/schema.gen";
 import { employeeAPI, employeePage, enterpriseEmployeesPage, type EmployeeScope } from "./employee-scope";
@@ -474,13 +475,15 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
               : "Сотрудники доступных вам предприятий."}
           </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        {(directoryCreate.length>0 || tenant?.version==="v2" && canCreate) && <Link className={buttonVariants({variant:"outline"})} to={policyPath(tenant?.id ?? directoryCreate.find(e=>e.id===selected?.id)?.id ?? directoryCreate[0]?.id, "positions")}>Должности</Link>}
         {canCreate && (
           <Link className={buttonVariants()} to={`${page}/new`}>
             <UserPlus />
             Добавить сотрудника
           </Link>
         )}
-        {directoryCreate.length > 0 && <AddDirectoryEmployee enterprises={directoryCreate} selectedId={selected?.id} />}
+        {directoryCreate.length > 0 && <AddDirectoryEmployee enterprises={directoryCreate} selectedId={selected?.id} />}</div>
       </div>
       <Card size="sm" className="gap-0 overflow-visible pt-0">
         <div className="sticky top-0 z-20 rounded-t-xl bg-card pt-(--card-spacing)">

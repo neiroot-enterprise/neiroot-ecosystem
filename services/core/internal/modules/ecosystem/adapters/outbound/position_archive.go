@@ -89,3 +89,35 @@ func (r *Repository) SaveEmploymentCommand(ctx context.Context, tenant, actor, k
  SELECT $1,$2,$3,$4,id,$5 FROM operation`, tenant, actor, key, fingerprint, result, kind)
 	return err
 }
+
+func (r *Repository) GetPosition(ctx context.Context, tenant, id string) (app.Position, error) {
+	var p app.Position
+	err := r.DB.Q(ctx).QueryRow(ctx, "SELECT id,name,archived FROM ecosystem.positions WHERE tenant_id=$1 AND id=$2", tenant, id).Scan(&p.ID, &p.Name, &p.Archived)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = platform.Fail(404, "position_not_found", "Должность не найдена.")
+	}
+	return p, err
+}
+
+func (r *Repository) ListPositions(ctx context.Context, q app.CatalogCommand) (app.PositionPage, error) {
+	page := app.PositionPage{Items: []app.Position{}, Limit: q.Limit, Offset: q.Offset}
+	db := r.DB.Q(ctx)
+	const category = ` FROM ecosystem.positions WHERE tenant_id=$1 AND ($2='all' OR archived=($2='archived'))`
+	const match = `strpos(lower(name),lower($3))>0`
+	if err := db.QueryRow(ctx, "SELECT count(*), count(*) FILTER(WHERE "+match+")"+category, q.Tenant, q.Status, q.Search).Scan(&page.CategoryTotal, &page.Total); err != nil {
+		return page, err
+	}
+	rows, err := db.Query(ctx, "SELECT id,name,archived"+category+" AND "+match+" ORDER BY lower(name),id LIMIT $4 OFFSET $5", q.Tenant, q.Status, q.Search, q.Limit, q.Offset)
+	if err != nil {
+		return page, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p app.Position
+		if err := rows.Scan(&p.ID, &p.Name, &p.Archived); err != nil {
+			return page, err
+		}
+		page.Items = append(page.Items, p)
+	}
+	return page, rows.Err()
+}

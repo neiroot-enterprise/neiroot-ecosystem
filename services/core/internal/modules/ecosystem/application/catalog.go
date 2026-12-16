@@ -139,7 +139,14 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 		}
 		if q.Kind == "positions" {
 			var err error
-			result, err = s.changePosition(ctx, q)
+			switch q.Action {
+			case "list":
+				result, err = s.Positions.ListPositions(ctx, q)
+			case "get":
+				result, err = s.Positions.GetPosition(ctx, q.Tenant, q.ID)
+			default:
+				result, err = s.changePosition(ctx, q)
+			}
 			return err
 		}
 		c, err := s.Repo.CatalogLoad(ctx, q.Tenant)

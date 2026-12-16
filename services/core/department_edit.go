@@ -28,6 +28,25 @@ func (c departmentEditor) Authorize(ctx context.Context, tenant, subject string,
 		return err
 	}
 	members := settings.WorkspaceRepository{Repository: settings.Repository{DB: c.db}, Issuer: c.issuer, OpenPeriod: repo.OpenPeriod, IsOwner: repo.Owns}
+	if !write && c.command.Kind == "positions" {
+		rights, err := (access.WorkAccess{Membership: members, Participation: repo}).ForSubject(ctx, tenant, subject)
+		if err != nil {
+			return err
+		}
+		if rights.PeriodOpen && !rights.Suspended {
+			if rights.Role == domain.Admin {
+				return nil
+			}
+			if c.command.Action == "list" && (c.command.Status == "" || c.command.Status == "active") {
+				for _, b := range rights.Bases {
+					if b.Permission == "assign_enterprise" || b.Permission == "hire" || b.Permission == "assign_branch" && b.Department != "" {
+						return nil
+					}
+				}
+			}
+		}
+		return platform.Fail(403, "forbidden", "Нет доступа к справочнику должностей.")
+	}
 	if !write {
 		_, employee, err := members.Membership(ctx, tenant, subject)
 		if err != nil {

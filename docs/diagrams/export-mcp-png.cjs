@@ -52,8 +52,8 @@ async function exportPng(result, viewerHtml) {
       document.body.appendChild(frame);
     }, { result, viewerUrl });
     const viewer = page.frameLocator('iframe');
-    await viewer.getByRole('button', { name: 'More ways to download' }).click();
-    await viewer.getByText('Download PNG', { exact: true }).click();
+    await viewer.getByRole('button', { name: /More ways to (download|export)/ }).click();
+    await viewer.getByText(/^(Download|Export as) PNG$/).click();
     await page.waitForFunction(() => Boolean(window.exportedPng), null, { timeout: 45000 });
     return Buffer.from(await page.evaluate(() => window.exportedPng), 'base64');
   } finally {

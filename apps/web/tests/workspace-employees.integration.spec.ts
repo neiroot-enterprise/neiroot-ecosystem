@@ -74,6 +74,28 @@ test("employees join an isolated enterprise using both identity flows", async ({
     const second = await create(owner, aPath + "/departments", { name: "Второй отдел" });
     const foreign = await create(owner, bPath + "/departments", { name: "Чужой отдел" });
 
+    await owner.goto(base + "/settings/access?enterprise=" + a.id + "&kind=positions");
+    const action = (name: string) => owner.getByRole("button", { name, exact: true });
+    await action("Создать должность").click();
+    await owner.getByLabel("Название должности").fill("Координатор");
+    await action("Создать").click();
+    await expect(action("Координатор")).toHaveAttribute("aria-pressed", "true");
+    const hire = owner.getByRole("checkbox", { name: "Создание и приглашение сотрудников" });
+    await hire.press("Space");
+    await action("Далее").click();
+    await expect(owner.getByRole("heading", { name: "Сохранить изменения полномочий?" })).toBeVisible();
+    await action("Назад").click();
+    await expect(hire).toBeChecked();
+    await action("Далее").click();
+    await action("Сохранить").click();
+    await expect(owner.getByText("Полномочия сохранены")).toBeVisible();
+    await owner.reload();
+    await action("Координатор").click();
+    await expect(hire).toBeChecked();
+    await action("Переместить в архив").click();
+    await action("В архив").click();
+    await expect(action("Координатор · Архив")).toBeVisible();
+
     await owner.goto(base + `/ecosystem/businesses/${a.id}`);
     await owner.getByRole("tab", { name: "Сотрудники" }).click();
     await expect(owner).toHaveURL(base + employeesPath);

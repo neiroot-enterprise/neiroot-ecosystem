@@ -824,6 +824,27 @@ func (e ListEnterpriseOrganizationsV2ParamsStatus) Valid() bool {
 	}
 }
 
+// Defines values for WorkGetEnterprisesEnterpriseidPositionsParamsStatus.
+const (
+	WorkGetEnterprisesEnterpriseidPositionsParamsStatusActive   WorkGetEnterprisesEnterpriseidPositionsParamsStatus = "active"
+	WorkGetEnterprisesEnterpriseidPositionsParamsStatusAll      WorkGetEnterprisesEnterpriseidPositionsParamsStatus = "all"
+	WorkGetEnterprisesEnterpriseidPositionsParamsStatusArchived WorkGetEnterprisesEnterpriseidPositionsParamsStatus = "archived"
+)
+
+// Valid indicates whether the value is a known member of the WorkGetEnterprisesEnterpriseidPositionsParamsStatus enum.
+func (e WorkGetEnterprisesEnterpriseidPositionsParamsStatus) Valid() bool {
+	switch e {
+	case WorkGetEnterprisesEnterpriseidPositionsParamsStatusActive:
+		return true
+	case WorkGetEnterprisesEnterpriseidPositionsParamsStatusAll:
+		return true
+	case WorkGetEnterprisesEnterpriseidPositionsParamsStatusArchived:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SetAccountNavigationSectionsParamsModuleId.
 const (
 	SetAccountNavigationSectionsParamsModuleIdEcosystem SetAccountNavigationSectionsParamsModuleId = "ecosystem"
@@ -2139,6 +2160,14 @@ type CreateDepartmentV2Params struct {
 	IdempotencyKey string `json:"Idempotency-Key"`
 }
 
+// WorkPutEnterprisesEnterpriseidDepartmentsDepartmentidPermissionsParams defines parameters for WorkPutEnterprisesEnterpriseidDepartmentsDepartmentidPermissions.
+type WorkPutEnterprisesEnterpriseidDepartmentsDepartmentidPermissionsParams struct {
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
 // WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestoreParams defines parameters for WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestore.
 type WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestoreParams struct {
 	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
@@ -2298,6 +2327,63 @@ type ListEnterpriseOrganizationsV2Params struct {
 
 // ListEnterpriseOrganizationsV2ParamsStatus defines parameters for ListEnterpriseOrganizationsV2.
 type ListEnterpriseOrganizationsV2ParamsStatus string
+
+// WorkPostEnterprisesEnterpriseidPermissionPreviewParams defines parameters for WorkPostEnterprisesEnterpriseidPermissionPreview.
+type WorkPostEnterprisesEnterpriseidPermissionPreviewParams struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
+// WorkGetEnterprisesEnterpriseidPositionsParams defines parameters for WorkGetEnterprisesEnterpriseidPositions.
+type WorkGetEnterprisesEnterpriseidPositionsParams struct {
+	Limit  *WorkQuerylimit                                      `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *WorkQueryoffset                                     `form:"offset,omitempty" json:"offset,omitempty"`
+	Search *WorkQuerysearch                                     `form:"search,omitempty" json:"search,omitempty"`
+	Status *WorkGetEnterprisesEnterpriseidPositionsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// WorkGetEnterprisesEnterpriseidPositionsParamsStatus defines parameters for WorkGetEnterprisesEnterpriseidPositions.
+type WorkGetEnterprisesEnterpriseidPositionsParamsStatus string
+
+// WorkPostEnterprisesEnterpriseidPositionsParams defines parameters for WorkPostEnterprisesEnterpriseidPositions.
+type WorkPostEnterprisesEnterpriseidPositionsParams struct {
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
+// WorkPatchEnterprisesEnterpriseidPositionsPositionidParams defines parameters for WorkPatchEnterprisesEnterpriseidPositionsPositionid.
+type WorkPatchEnterprisesEnterpriseidPositionsPositionidParams struct {
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
+// WorkPostEnterprisesEnterpriseidPositionsPositionidArchiveParams defines parameters for WorkPostEnterprisesEnterpriseidPositionsPositionidArchive.
+type WorkPostEnterprisesEnterpriseidPositionsPositionidArchiveParams struct {
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
+// WorkPutEnterprisesEnterpriseidPositionsPositionidPermissionsParams defines parameters for WorkPutEnterprisesEnterpriseidPositionsPositionidPermissions.
+type WorkPutEnterprisesEnterpriseidPositionsPositionidPermissionsParams struct {
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
+// WorkPostEnterprisesEnterpriseidPositionsPositionidRestoreParams defines parameters for WorkPostEnterprisesEnterpriseidPositionsPositionidRestore.
+type WorkPostEnterprisesEnterpriseidPositionsPositionidRestoreParams struct {
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
 
 // SetPersonalEcosystemNameParams defines parameters for SetPersonalEcosystemName.
 type SetPersonalEcosystemNameParams struct {
@@ -2464,6 +2550,9 @@ type RenameDepartmentV2JSONRequestBody = CatalogNameInput
 // MoveDepartmentV2JSONRequestBody defines body for MoveDepartmentV2 for application/json ContentType.
 type MoveDepartmentV2JSONRequestBody = MoveDepartmentInput
 
+// WorkPutEnterprisesEnterpriseidDepartmentsDepartmentidPermissionsJSONRequestBody defines body for WorkPutEnterprisesEnterpriseidDepartmentsDepartmentidPermissions for application/json ContentType.
+type WorkPutEnterprisesEnterpriseidDepartmentsDepartmentidPermissionsJSONRequestBody = WorkPermissionChange
+
 // WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestoreJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestore for application/json ContentType.
 type WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestoreJSONRequestBody = WorkDepartmentRestore
 
@@ -2496,6 +2585,18 @@ type RegisterEnterpriseInviteeV2JSONRequestBody = EnterpriseInvitationRegistrati
 
 // ResolveEnterpriseInvitationV2JSONRequestBody defines body for ResolveEnterpriseInvitationV2 for application/json ContentType.
 type ResolveEnterpriseInvitationV2JSONRequestBody = TokenInput
+
+// WorkPostEnterprisesEnterpriseidPermissionPreviewJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidPermissionPreview for application/json ContentType.
+type WorkPostEnterprisesEnterpriseidPermissionPreviewJSONRequestBody = WorkPreviewInput
+
+// WorkPostEnterprisesEnterpriseidPositionsJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidPositions for application/json ContentType.
+type WorkPostEnterprisesEnterpriseidPositionsJSONRequestBody = WorkName
+
+// WorkPatchEnterprisesEnterpriseidPositionsPositionidJSONRequestBody defines body for WorkPatchEnterprisesEnterpriseidPositionsPositionid for application/json ContentType.
+type WorkPatchEnterprisesEnterpriseidPositionsPositionidJSONRequestBody = WorkName
+
+// WorkPutEnterprisesEnterpriseidPositionsPositionidPermissionsJSONRequestBody defines body for WorkPutEnterprisesEnterpriseidPositionsPositionidPermissions for application/json ContentType.
+type WorkPutEnterprisesEnterpriseidPositionsPositionidPermissionsJSONRequestBody = WorkPermissionChange
 
 // RestoreEnterpriseV2JSONRequestBody defines body for RestoreEnterpriseV2 for application/json ContentType.
 type RestoreEnterpriseV2JSONRequestBody = RestoreCatalogInput

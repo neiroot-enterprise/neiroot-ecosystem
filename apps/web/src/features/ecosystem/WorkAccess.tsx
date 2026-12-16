@@ -1,0 +1,351 @@
+import { useState, type CSSProperties } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeft, ChevronDown, ChevronRight, Search } from "lucide-react";
+import { api, canManage } from "@/shared/api/client";
+import type { components } from "@/shared/api/schema.gen";
+import { Button } from "@/shared/ui/button";
+import { Busy, ErrorMessage } from "@/shared/ui/components";
+import { Input } from "@/shared/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { ArchiveFilter, departmentRows } from "./Catalog";
+import { PositionActions } from "./position-actions";
+import { PolicyEditor } from "./policy-editor";
+import type { CatalogObject, Kind, ReturnCard } from "./work-permissions";
+type Enterprise = components["schemas"]["PersonalEnterprise"];
+type Department = components["schemas"]["CatalogItem"];
+
+export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
+  const managed = enterprises.filter((e) => canManage(e.role));
+  const location = useLocation();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const origin = location.state?.returnCard as ReturnCard | undefined;
+  const [enterpriseId, setEnterprise] = useState(params.get("enterprise") ?? managed[0]?.id);
+  const [kind, setKind] = useState<Kind>(params.get("kind") === "positions" ? "positions" : "departments");
+  const [initial, setInitial] = useState(params.get("object") ?? "");
+  const [locked, setLocked] = useState(false);
+  const enterprise = managed.find((e) => e.id === enterpriseId);
+  function back(saved = false) {
+    if (origin)
+      navigate(origin.path, {
+        replace: true,
+        state: { directorySearch: origin.directorySearch, restore: { ...origin, saved } },
+      });
+  }
+  if (!managed.length) return <p>Настраивать полномочия могут владелец и администратор предприятия.</p>;
+  return (
+    <div className="space-y-4">
+      {origin && (
+        <Button variant="ghost" onClick={() => back()}>
+          <ArrowLeft />К карточке сотрудника
+        </Button>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Права доступа</h1>
+        <div className="flex min-w-0 items-center gap-1 text-sm">
+          <span className="text-muted-foreground">Предприятие:</span>
+          {managed.length === 1 && enterprise ? (
+            <span className="wrap-anywhere">{enterprise.name}</span>
+          ) : (
+            <Select
+              items={managed.map((e) => ({ label: e.name, value: e.id }))}
+              disabled={locked || !!origin}
+              value={enterprise?.id ?? null}
+              onValueChange={(id) => {
+                if (id) {
+                  setEnterprise(id);
+                  setInitial("");
+                }
+              }}
+            >
+              <SelectTrigger
+                aria-label="Предприятие"
+                className="min-w-0 border-transparent bg-transparent px-1 shadow-none"
+              >
+                <SelectValue placeholder="Выберите предприятие" />
+              </SelectTrigger>
+              <SelectContent>
+                {managed.map((e) => (
+                  <SelectItem key={e.id} value={e.id}>
+                    {e.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+      </div>
+      {enterprise ? (
+        <Tabs
+          value={kind}
+          onValueChange={(v) => {
+            setKind(v as Kind);
+            setInitial("");
+          }}
+        >
+          <TabsList aria-label="Источник полномочий">
+            {(["departments", "positions"] as const).map((v) => (
+              <TabsTrigger key={v} disabled={(locked || !!origin) && kind !== v} value={v}>
+                {v === "positions" ? "Должности" : "Отделы"}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <Catalog
+            key={enterprise.id + kind}
+            enterprise={enterprise}
+            kind={kind}
+            initial={initial}
+            locked={locked}
+            onLock={setLocked}
+            back={back}
+            fromCard={!!origin}
+          />
+        </Tabs>
+      ) : (
+        <p role="alert">Предприятие недоступно.</p>
+      )}
+    </div>
+  );
+}
+
+function Catalog({
+  enterprise,
+  kind,
+  initial,
+  locked,
+  onLock,
+  back,
+  fromCard,
+}: {
+  enterprise: Enterprise;
+  kind: Kind;
+  initial: string;
+  locked: boolean;
+  onLock: (v: boolean) => void;
+  back: (saved?: boolean) => void;
+  fromCard: boolean;
+}) {
+  const job = kind === "positions";
+  const [selected, select] = useState(initial);
+  const [search, find] = useState("");
+  const [status, filter] = useState("active");
+  const [offset, page] = useState(0);
+  const [folded, fold] = useState(new Set<string>());
+  const root = "/api/v2/enterprises/" + enterprise.id + "/" + kind;
+  const args = new URLSearchParams({ status, search, limit: "25", offset: String(offset) });
+  const list = useQuery({
+    queryKey: ["positions", enterprise.id, status, search, offset],
+    queryFn: ({ signal }) => api<components["schemas"]["WorkPositionPage"]>(root + "?" + args, { signal }),
+    enabled: job,
+  });
+  const tree = useQuery({
+    queryKey: ["catalog", enterprise.id, root],
+    queryFn: ({ signal }) => api<components["schemas"]["CatalogList"]>(root + "?status=all", { signal }),
+    enabled: !job,
+  });
+  const all = tree.data?.items ?? [];
+  const allowed = (d: Department) => status === "all" || d.effectiveArchived === (status === "archived");
+  const current = job ? list : tree;
+  const byId = new Map(all.map((d) => [d.id, d]));
+  const visible = new Set<string>();
+  if (search)
+    for (const d of all) {
+      if (!allowed(d) || !d.name.toLocaleLowerCase().includes(search.toLocaleLowerCase())) continue;
+      let it: Department | undefined = d;
+      while (it && !visible.has(it.id)) {
+        visible.add(it.id);
+        it = it.parentId ? byId.get(it.parentId) : undefined;
+      }
+    }
+  const rows = departmentRows(
+    search ? all.filter((d) => visible.has(d.id)) : all,
+    status,
+    search ? new Set() : folded,
+  ).rows;
+  const detail = useQuery({
+    queryKey: ["positions", enterprise.id, "detail", selected],
+    queryFn: ({ signal }) => api<CatalogObject>(root + "/" + selected, { signal }),
+    enabled: job && !!selected && !list.data?.items.some((o) => o.id === selected),
+  });
+  const department = selected ? byId.get(selected) : rows[0]?.item;
+  const position = selected
+    ? (list.data?.items.find((i) => i.id === selected) ?? detail.data)
+    : list.data?.items[0];
+  const item = job ? position : department && { ...department, archived: department.effectiveArchived };
+  const fixed = locked || fromCard;
+  function done(p: CatalogObject) {
+    select(p.id);
+    find("");
+    page(0);
+    filter(p.archived ? "archived" : "active");
+  }
+  function option(o: CatalogObject) {
+    return (
+      <button
+        type="button"
+        disabled={fixed}
+        aria-pressed={item?.id === o.id}
+        onClick={() => select(o.id)}
+        className="min-w-0 flex-1 cursor-pointer rounded-md px-2 py-2 text-left text-sm font-medium wrap-anywhere hover:bg-accent aria-pressed:bg-accent aria-pressed:text-primary disabled:cursor-default"
+      >
+        {o.name}
+        {o.archived && " · Архив"}
+      </button>
+    );
+  }
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-[315px_minmax(0,1fr)]">
+      <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-semibold">{job ? "Справочник должностей" : "Отделы"}</h2>
+          {job && <PositionActions disabled={fixed} enterprise={enterprise.id} done={done} />}
+        </div>
+        <fieldset className="min-w-0 space-y-2" disabled={fixed}>
+          <div className="relative">
+            <Search className="absolute top-2.5 left-2 size-4 text-muted-foreground" />
+            <Input
+              className="pl-8"
+              type="search"
+              aria-label={job ? "Поиск должностей" : "Поиск отделов"}
+              placeholder={job ? "Поиск должностей" : "Поиск отделов"}
+              value={search}
+              onChange={(e) => {
+                find(e.target.value);
+                page(0);
+                select("");
+              }}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted-foreground">Состояние:</span>
+            <ArchiveFilter
+              variant="default"
+              disabled={fixed}
+              value={status}
+              onChange={(v) => {
+                filter(v);
+                select("");
+                page(0);
+              }}
+            />
+          </div>
+        </fieldset>
+        <div className="enterprise-ui max-h-60 overflow-auto lg:max-h-[60vh]">
+          {current.isPending ? (
+            <Busy />
+          ) : current.error ? (
+            <>
+              <ErrorMessage error={current.error} />
+              <Button onClick={() => current.refetch()}>Повторить</Button>
+            </>
+          ) : job ? (
+            list.data?.items.map((o) => (
+              <div key={o.id} className="flex">
+                {option(o)}
+              </div>
+            ))
+          ) : (
+            <div className="department-tree">
+              {rows.map(({ item: d, depth, last, guides, hasChildren, hiddenParentPath }) => (
+                <div key={d.id} className="department-node" style={{ "--depth": depth } as CSSProperties}>
+                  {guides.map((level) => (
+                    <span
+                      key={level}
+                      className="department-guide"
+                      style={{ "--guide-level": level } as CSSProperties}
+                    />
+                  ))}
+                  {depth > 0 && <span className={"department-branch" + (last ? " last" : "")} />}
+                  {hasChildren && (!!search || !folded.has(d.id)) && <span className="department-stem" />}
+                  <div className="department-row flex items-center p-0!">
+                    {hasChildren ? (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        disabled={fixed || !!search}
+                        aria-label={(folded.has(d.id) ? "Развернуть " : "Свернуть ") + d.name}
+                        aria-expanded={!!search || !folded.has(d.id)}
+                        onClick={() => {
+                          const n = new Set(folded);
+                          if (!n.delete(d.id)) n.add(d.id);
+                          fold(n);
+                        }}
+                      >
+                        {folded.has(d.id) && !search ? <ChevronRight /> : <ChevronDown />}
+                      </Button>
+                    ) : (
+                      <span className="w-8" />
+                    )}
+                    {option({
+                      ...d,
+                      archived: d.effectiveArchived,
+                      name: hiddenParentPath ? d.name + " · " + hiddenParentPath : d.name,
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {current.isSuccess && !(job ? list.data?.items.length : rows.length) && (
+            <p className="text-sm text-muted-foreground">
+              {search
+                ? "Ничего не найдено"
+                : status === "archived"
+                  ? "Архив пуст"
+                  : job
+                    ? "Должностей пока нет"
+                    : "Отделов пока нет"}
+            </p>
+          )}
+        </div>
+        {job && list.data && list.data.total > 25 && (
+          <div className="flex justify-between">
+            <Button
+              size="sm"
+              disabled={fixed || !offset}
+              onClick={() => {
+                page(offset - 25);
+                select("");
+              }}
+            >
+              Назад
+            </Button>
+            <Button
+              size="sm"
+              disabled={fixed || offset + 25 >= list.data.total}
+              onClick={() => {
+                page(offset + 25);
+                select("");
+              }}
+            >
+              Далее
+            </Button>
+          </div>
+        )}
+      </section>
+      <section className="min-w-0 rounded-xl border bg-card p-4 text-sm">
+        {item ? (
+          <PolicyEditor
+            key={item.id}
+            kind={kind}
+            item={item}
+            enterprise={enterprise}
+            onLock={(active) => {
+              if (active) select(item.id);
+              onLock(active);
+            }}
+            onPosition={done}
+            onSaved={() => back(true)}
+            onCancel={() => back()}
+          />
+        ) : detail.error ? (
+          <ErrorMessage error={detail.error} />
+        ) : (
+          <p className="text-muted-foreground">{job ? "Выберите должность" : "Выберите отдел"}</p>
+        )}
+      </section>
+    </div>
+  );
+}

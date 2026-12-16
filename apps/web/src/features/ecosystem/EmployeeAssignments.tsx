@@ -1,3 +1,4 @@
+import { WorkplaceDetails } from "./employee-rights";
 import { WorkplaceRole, type Workplace } from "./workplace-role";
 import { EmployeeAssignmentOperation } from "./EmployeeAssignmentOperation";
 import { employeeAPI, enterpriseEmployeesPage, type EmployeeScope } from "./employee-scope";
@@ -294,17 +295,13 @@ export function EmployeeAssignments({
                           <Badge variant="secondary">Архив</Badge>
                         )}
                       </ItemTitle>
-                      {group.departments.length ? (
+                      {workspace && place ? (
+                        <WorkplaceDetails place={place} subject={tenant.subject} />
+                      ) : group.departments.length ? (
                         <AssignmentTree items={roots} />
-                      ) : !workspace ? (
+                      ) : (
                         <p className="employee-assignment-empty text-sm text-muted-foreground">Без привязки к отделу</p>
-                      ) : place?.assignments?.every(item => !item.department && !item.position) ? (
-                        <p className="text-sm text-muted-foreground">Без отдела и должности</p>
-                      ) : place?.assignments?.map(item => (
-                        <p key={item.id} className="text-sm">
-                          {[item.department?.name, item.position?.name].filter(Boolean).join(" · ")}
-                        </p>
-                      ))}
+                      )}
                     </ItemContent>
                   </ItemRow>
                 </li>

@@ -11,7 +11,17 @@ type Position struct {
 	Archived bool   `json:"archived"`
 }
 
+type PositionPage struct {
+	Items         []Position `json:"items"`
+	CategoryTotal int        `json:"categoryTotal"`
+	Total         int        `json:"total"`
+	Limit         int        `json:"limit"`
+	Offset        int        `json:"offset"`
+}
+
 type PositionCatalogRepository interface {
+	ListPositions(context.Context, CatalogCommand) (PositionPage, error)
+	GetPosition(context.Context, string, string) (Position, error)
 	ReadEmploymentCommand(context.Context, string, string, string, string, any) (bool, error)
 	SaveEmploymentCommand(context.Context, string, string, string, string, string, any) error
 	PositionForArchive(context.Context, string, string) (Position, bool, error)

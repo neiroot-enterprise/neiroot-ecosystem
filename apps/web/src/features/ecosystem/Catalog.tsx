@@ -109,11 +109,11 @@ function CatalogStatusBadge({ archived, className = "", label }: { archived: boo
 }
 
 function Pages({total,offset,onChange}:{total:number;offset:number;onChange:(n:number)=>void}){return <div className="pagination"><span>Всего: {total}</span><div><CatalogButton className="button" disabled={!offset} onClick={()=>onChange(Math.max(0,offset-25))}>Назад</CatalogButton><span>{Math.floor(offset/25)+1}</span><CatalogButton className="button" disabled={offset+25>=total} onClick={()=>onChange(offset+25)}>Далее</CatalogButton></div></div>}
-function ArchiveFilter({value,onChange,variant='compact'}:{value:string;onChange:(s:string)=>void;variant?:'compact'|'default'}){
+export function ArchiveFilter({value,onChange,disabled,variant='compact'}:{value:string;onChange:(s:string)=>void;disabled?:boolean;variant?:'compact'|'default'}){
  const items=[{value:'active',label:'Действующие'},{value:'archived',label:'Архив'},{value:'all',label:'Все'}];
  const standard=variant==='default';
  const options=items.map(item=><SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>);
- const select=<Select items={items} value={value} onValueChange={next=>{if(next)onChange(next)}}>
+ const select=<Select disabled={disabled} items={items} value={value} onValueChange={next=>{if(next)onChange(next)}}>
   <SelectTrigger size={standard?'default':'sm'} className={standard?'w-fit data-[size=default]:h-8 aria-expanded:opacity-0':'w-40'} aria-label="Состояние">{standard?<span className="grid"><SelectValue className="col-start-1 row-start-1"/>{items.map(item=><span key={item.value} aria-hidden="true" className="invisible col-start-1 row-start-1">{item.label}</span>)}</span>:<SelectValue/>}</SelectTrigger>
   <SelectContent align="start" alignItemWithTrigger={standard?true:undefined}>{standard?<SelectGroup><SelectLabel>Состояние</SelectLabel>{options}</SelectGroup>:options}</SelectContent>
  </Select>;
@@ -227,7 +227,7 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
   );
 }
 
-function departmentRows(all:Item[],status:string,collapsed:Set<string>){
+export function departmentRows(all:Item[],status:string,collapsed:Set<string>){
  const byId=new Map(all.map(d=>[d.id,d])),children=new Map<string|null,Item[]>();
  for(const item of all){const parent=item.parentId||null,list=children.get(parent)||[];list.push(item);children.set(parent,list)}
  for(const list of children.values())list.sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id));

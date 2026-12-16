@@ -42,7 +42,7 @@ const (
 
 func (s *EnterpriseCatalogs) WithinWorkspace(ctx context.Context, issuer string, command app.CatalogCommand, allowRegistryFallback bool, use func(app.CatalogService) error) error {
 	owner := workspaceOwner{issuer: issuer, subject: command.Subject, enterpriseID: command.BusinessID}
-	delegated := (command.EditsWorkspaceCatalog() || allowRegistryFallback) && s.DepartmentEditor != nil
+	delegated := (command.EditsWorkspaceCatalog() || command.Kind == "positions" || allowRegistryFallback) && s.DepartmentEditor != nil
 	route, known := s.knownRoute(owner)
 	lookupCtx := ctx
 	cancel := func() {}

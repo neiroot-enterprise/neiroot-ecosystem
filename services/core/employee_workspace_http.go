@@ -328,6 +328,7 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 		r.Post("/employees/contact-matches", h.action(200, false, false, h.workspaceDirectory))
 		r.Get("/employees/filter-options", h.action(200, false, false, h.workspaceDirectory))
 		r.Post("/employees", h.action(201, false, true, h.createWorkspaceEmployee))
+		r.Get(employeePath+"/permissions", h.action(200, false, false, employeePermissions))
 		r.Get(employeePath+"/history", h.action(200, false, false, employeeHistory))
 		r.Get(employeePath, h.action(200, false, false, h.workspaceDirectory))
 		r.Patch(employeePath, h.action(200, false, false, h.correctPendingName))

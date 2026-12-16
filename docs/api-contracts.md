@@ -30,6 +30,9 @@
 | `GET /employees/{employeeId}` | Действующий сотрудник видит рабочие данные коллег. Для бывших нужны права приёма или управления назначениями предприятия. При `localOnly=true` читается только выбранное предприятие. Для недоступной и отсутствующей карточки используется одинаковый 404. |
 | `GET /employees/{employeeId}/history` | Периоды, назначения и интервалы названий. Местное право ограничивает историю текущей ветвью и действующими коллегами. |
 | `POST /employees/contact-matches` | При праве приёма проверяет доступные контакты. Результат `none`, `single` либо `ambiguous`. При неоднозначности подробностей нет. |
+| `GET/POST /positions`, `GET/PATCH /positions/{positionId}`, `POST /positions/{positionId}/archive` и `/restore` | Список с поиском, состоянием и страницами, создание, чтение, переименование, архив и восстановление должности в предприятии. |
+| `GET/PUT /departments/{departmentId}/permissions`, `GET/PUT /positions/{positionId}/permissions`, `POST /permission-preview` | Владелец и администратор проверяют последствия и передают версию при сохранении. При изменении оснований ответ 409 `preview_changed` требует новой проверки. |
+| `GET /employees/{employeeId}/permissions` | Итоговые права с областью и основаниями для собственной карточки или управляющего предприятием. |
 | `PATCH /employees/{employeeId}/role` | Только владелец назначает `admin` или `user`. Роль владельца защищена. |
 | `GET/POST/DELETE /employees/{employeeId}/invitation`, `POST /employees/{employeeId}/invitation/refresh` | Чтение ссылки, перевыпуск, отмена и обновление истёкшей ссылки по действующим правилам. |
 | `POST /invitations/resolve` | Публичная проверка ссылки и чтение ФИО, телефона, email и состояния регистрации. ID определяет рабочую базу, секрет передаётся в JSON. Ответ запрещено кешировать. |

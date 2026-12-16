@@ -94,3 +94,47 @@ func policyAction(kind string) employeeAction {
 		return result, err
 	}
 }
+
+func employeePermissions(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+	var result []contracts.WorkRight
+	err := s.workspace.DB.Within(r.Context(), s.tenant, func(ctx context.Context) error {
+		if err := s.repo.CatalogLock(ctx, s.tenant, "", false); err != nil {
+			return err
+		}
+		if err := s.repo.LockEmploymentFacts(ctx); err != nil {
+			return err
+		}
+		if err := s.members.LockWorkAccess(ctx); err != nil {
+			return err
+		}
+		role, self, err := s.members.Membership(ctx, s.tenant, s.actor.Subject)
+		if err != nil {
+			return err
+		}
+		if !role.CanManage() && self != s.employee {
+			return platform.Fail(404, "employee_not_found", "Сотрудник не найден.")
+		}
+		issuer, subject, err := s.repo.OwnerIdentity(ctx, s.tenant)
+		if err != nil {
+			return err
+		}
+		owner, err := s.members.EmployeeForIdentity(ctx, s.tenant, issuer, subject)
+		if err != nil {
+			return err
+		}
+		facts, err := s.repo.EmploymentFacts(ctx, s.tenant, s.employee)
+		if err != nil {
+			return err
+		}
+		if facts.Period == "" {
+			return platform.Fail(404, "employee_not_found", "Сотрудник не найден.")
+		}
+		access, err := s.members.PeriodAccess(ctx, s.tenant, s.employee, facts, domain.AssignmentAccess{Enterprise: s.tenant, Owner: s.employee == owner})
+		if err != nil {
+			return err
+		}
+		result, err = settings.EffectiveRights(access, func(id string) ([]string, error) { return s.repo.ActiveDepartmentPath(ctx, s.tenant, id) })
+		return err
+	})
+	return result, err
+}
