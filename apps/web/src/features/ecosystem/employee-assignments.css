@@ -1,4 +1,10 @@
 @layer components {
+  /* Reveal each workplace together with its role actions, in list order. */
+  .employee-assignments li:has([data-access-pending]),
+  .employee-assignments li:has([data-access-pending]) ~ li {
+    visibility: hidden;
+  }
+
   .employee-assignments {
     --employee-tree-line: color-mix(in srgb, var(--border) 88%, var(--foreground));
   }
@@ -54,22 +60,41 @@
   gap: 0.25rem;
 }
 
-html:has(.employee-profile) {
+main[data-employee-card] {
+  height: 100dvh;
+}
+
+main[data-employee-card] > header {
+  flex-shrink: 0;
+}
+
+/* Keep the scroll track below the header and the content within 1440px. */
+main[data-employee-card] > header + div {
+  min-height: 0;
+  max-width: none;
+  padding-inline: max(1rem, (100% - 1440px) / 2 + 1rem);
+  overflow-y: auto;
+}
+
+:is(main[data-employee-card] > header + div, html:has(.employee-profile):not(:has(main[data-employee-card]))) {
   scrollbar-gutter: stable;
-  scrollbar-width: thin;
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+  }
 }
 
-html:has(.employee-profile)::-webkit-scrollbar {
-  width: 8px;
+:is(main[data-employee-card] > header + div, html:has(.employee-profile):not(:has(main[data-employee-card])))::-webkit-scrollbar {
+  width: 6px;
 }
 
-html:has(.employee-profile)::-webkit-scrollbar-thumb {
+:is(main[data-employee-card] > header + div, html:has(.employee-profile):not(:has(main[data-employee-card])))::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
   border-radius: 8px;
-  background: var(--muted-foreground);
+  background: color-mix(in srgb, var(--muted-foreground) 52%, transparent) padding-box;
 }
 
 @supports not (scrollbar-gutter: stable) {
-  html:has(.employee-profile) {
+  :is(main[data-employee-card] > header + div, html:has(.employee-profile):not(:has(main[data-employee-card]))) {
     overflow-y: scroll;
   }
 }
