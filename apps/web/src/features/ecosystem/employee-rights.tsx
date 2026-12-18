@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Dialog, DialogContent, DialogTitle } from "@/shared/ui/dialog";
+import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
+import { employeeSheetContentClassName } from "./employee-card-ui";
 import { PolicyEditor } from "./policy-editor";
 import { useQuery } from "@tanstack/react-query";
 import { EmployeeTooltip } from "./employee-tooltip";
@@ -51,7 +52,9 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
   const { enterpriseId, employeeId, assignments } = place;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<{ kind: Kind; id: string; name: string }>();
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const editTrigger = useRef<HTMLButtonElement | null>(null);
   const anchor = useRef<HTMLButtonElement>(null);
   const root = "/api/v2/enterprises/" + enterpriseId + "/employees";
   const access = useQuery({
@@ -77,7 +80,7 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
     return () => window.clearTimeout(timer);
   }, [showSaved]);
   function closeEditor(saved = false) {
-    setEditing(undefined);
+    setSheetOpen(false);
     setDirty(false);
     setShowSaved(saved);
   }
@@ -154,9 +157,11 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
                                 edit + " «" + (names.get(source.objectId) ?? "Название недоступно") + "»"
                               }
                               className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-primary hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                              onClick={() => {
+                              onClick={(event) => {
                                 if (!source.objectId) return;
+                                editTrigger.current = event.currentTarget;
                                 setShowSaved(false);
+                                setSheetOpen(true);
                                 setEditing({
                                   kind: job ? "positions" : "departments",
                                   id: source.objectId,
@@ -184,23 +189,30 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
           )}
         </div>
       )}
-      {visible && canEdit && editing && (
-        <Dialog
-          open
+      {visible && canEdit && (
+        <Sheet
+          open={sheetOpen}
+          onOpenChangeComplete={(next) => {
+            if (!next) setEditing(undefined);
+          }}
           onOpenChange={(next) => {
             if (!next && !dirty) closeEditor();
           }}
         >
-          <DialogContent
-            showCloseButton={false}
-            finalFocus={anchor}
-            className="sm:max-w-[640px] max-h-[90dvh] overflow-y-auto gap-1"
-          >
-            <DialogTitle className="sr-only">
-              Полномочия {editing.kind === "positions" ? "должности" : "отдела"} «{editing.name}»
-            </DialogTitle>
-            <p className="text-muted-foreground wrap-anywhere">Предприятие: {place.name}</p>
-            <div className="min-w-0">
+          {editing && (
+            <SheetContent
+              side="right"
+              showCloseButton={false}
+              finalFocus={(interaction) => {
+                if (interaction !== "keyboard") return false;
+                return editTrigger.current?.isConnected ? editTrigger.current : anchor.current;
+              }}
+              className={employeeSheetContentClassName + " overflow-hidden gap-0"}
+            >
+              <SheetTitle className="sr-only">
+                Полномочия {editing.kind === "positions" ? "должности" : "отдела"} «{editing.name}»
+              </SheetTitle>
+              <p className="mx-4 mt-4 mb-1 text-muted-foreground wrap-anywhere">Предприятие: {place.name}</p>
               <PolicyEditor
                 enterprise={{ id: enterpriseId, name: place.name }}
                 kind={editing.kind}
@@ -209,9 +221,9 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
                 onCancel={() => closeEditor()}
                 onSaved={() => closeEditor(true)}
               />
-            </div>
-          </DialogContent>
-        </Dialog>
+            </SheetContent>
+          )}
+        </Sheet>
       )}
     </>
   );

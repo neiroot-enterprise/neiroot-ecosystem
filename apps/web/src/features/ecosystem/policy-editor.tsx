@@ -5,6 +5,8 @@ import { Minus, Plus, TriangleAlert } from "lucide-react";
 import { api, APIError } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { Button } from "@/shared/ui/button";
+import { SheetFooter } from "@/shared/ui/sheet";
+import { employeeSheetFooterClassName } from "./employee-card-ui";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
 import { EmployeeConfirmationSheet } from "./employee-confirmation-sheet";
@@ -124,7 +126,47 @@ export function PolicyEditor({
         <Button onClick={() => policy.refetch()}>Повторить</Button>
       </>
     );
-  return (
+  const inSheet = !onPosition;
+  const actions = (
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={mutation.isPending}
+        onClick={() => {
+          if (preview) {
+            setPreview(undefined);
+            if (!conflict) mutation.reset();
+          } else reset();
+        }}
+      >
+        {preview ? "Назад" : "Отмена"}
+      </Button>
+      {conflict ? (
+        <Button
+          size="sm"
+          onClick={() => {
+            setDraft(undefined);
+            setPreview(undefined);
+            onLock(false);
+            mutation.reset();
+            void policy.refetch();
+          }}
+        >
+          Сбросить и обновить
+        </Button>
+      ) : (
+        <Button
+          size="sm"
+          disabled={!draft || mutation.isPending || (!!preview && !preview.allowedActions.includes("save"))}
+          onClick={() => mutation.mutate()}
+        >
+          {preview ? "Сохранить" : "Далее"}
+        </Button>
+      )}
+    </>
+  );
+  const content = (
     <>
       {preview && draft ? (
         <div className="space-y-3">
@@ -221,7 +263,7 @@ export function PolicyEditor({
                   <span>
                     {permissions[p]}
                     {draft && draft.original.permissions.includes(p) !== values.includes(p) && (
-                      <span className="ml-2 text-xs text-amber-800 dark:text-amber-300">
+                      <span className="ml-2 whitespace-nowrap text-xs text-amber-800 dark:text-amber-300">
                         {values.includes(p) ? "Добавится" : "Будет снято"}
                       </span>
                     )}
@@ -233,14 +275,29 @@ export function PolicyEditor({
         </>
       )}
       <ErrorMessage className="mt-3" error={mutation.error} />
-      <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t pt-3">
+    </>
+  );
+  return (
+    <>
+      {inSheet ? (
+        <div key={preview ? "preview" : "edit"} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+          {content}
+        </div>
+      ) : (
+        content
+      )}
+      <div
+        className={
+          inSheet ? "shrink-0 border-t" : "mt-3 flex flex-wrap items-center justify-end gap-2 border-t pt-3"
+        }
+      >
         {draft && !preview && !conflict && (
           <p
             role="status"
             className={
               onPosition
                 ? "mr-auto text-amber-800 dark:text-amber-300"
-                : "mr-auto min-w-0 basis-full sm:flex-1 text-amber-800 dark:text-amber-300"
+                : "mx-4 mt-3 text-amber-800 dark:text-amber-300"
             }
           >
             Черновик · Изменения не сохранены. Обновление страницы сбросит их.
@@ -251,41 +308,7 @@ export function PolicyEditor({
             {message}
           </p>
         )}
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={mutation.isPending}
-          onClick={() => {
-            if (preview) {
-              setPreview(undefined);
-              if (!conflict) mutation.reset();
-            } else reset();
-          }}
-        >
-          {preview ? "Назад" : "Отмена"}
-        </Button>
-        {conflict ? (
-          <Button
-            size="sm"
-            onClick={() => {
-              setDraft(undefined);
-              setPreview(undefined);
-              onLock(false);
-              mutation.reset();
-              void policy.refetch();
-            }}
-          >
-            Сбросить и обновить
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            disabled={!draft || mutation.isPending || (!!preview && !preview.allowedActions.includes("save"))}
-            onClick={() => mutation.mutate()}
-          >
-            {preview ? "Сохранить" : "Далее"}
-          </Button>
-        )}
+        {inSheet ? <SheetFooter className={employeeSheetFooterClassName}>{actions}</SheetFooter> : actions}
       </div>
       <EmployeeConfirmationSheet
         open={blocker.state === "blocked"}
