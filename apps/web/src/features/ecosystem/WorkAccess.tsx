@@ -17,16 +17,16 @@ type Enterprise = components["schemas"]["PersonalEnterprise"];
 type Department = components["schemas"]["CatalogItem"];
 
 export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
-  const managed = enterprises.filter((e) => canManage(e.role));
+  const preferred = enterprises.find((e) => canManage(e.role)) ?? enterprises[0];
   const location = useLocation();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const origin = location.state?.returnCard as ReturnCard | undefined;
-  const [enterpriseId, setEnterprise] = useState(params.get("enterprise") ?? managed[0]?.id);
+  const [enterpriseId, setEnterprise] = useState(params.get("enterprise") ?? preferred?.id);
   const [kind, setKind] = useState<Kind>(params.get("kind") === "positions" ? "positions" : "departments");
   const [initial, setInitial] = useState(params.get("object") ?? "");
   const [locked, setLocked] = useState(false);
-  const enterprise = managed.find((e) => e.id === enterpriseId);
+  const enterprise = enterprises.find((e) => e.id === enterpriseId);
   function back(saved = false) {
     if (origin)
       navigate(origin.path, {
@@ -34,7 +34,7 @@ export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
         state: { directorySearch: origin.directorySearch, restore: { ...origin, saved } },
       });
   }
-  if (!managed.length) return <p>Настраивать полномочия могут владелец и администратор предприятия.</p>;
+  if (!enterprises.length) return <p>Нет доступных предприятий.</p>;
   return (
     <div className="space-y-4">
       {origin && (
@@ -46,15 +46,19 @@ export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Права доступа</h1>
         <div className="flex min-w-0 items-center gap-1 text-sm">
           <span className="text-muted-foreground">Предприятие:</span>
-          {managed.length === 1 && enterprise ? (
+          {enterprises.length === 1 && enterprise ? (
             <span className="wrap-anywhere">{enterprise.name}</span>
           ) : (
             <Select
-              items={managed.map((e) => ({ label: e.name, value: e.id }))}
+              items={enterprises.map((e) => ({ label: e.name, value: e.id }))}
               disabled={locked || !!origin}
               value={enterprise?.id ?? null}
               onValueChange={(id) => {
                 if (id) {
+                  if (!canManage(enterprises.find((e) => e.id === id)?.role)) {
+                    navigate({ search: new URLSearchParams({ enterprise: id, kind }).toString() }, { replace: true });
+                    return;
+                  }
                   setEnterprise(id);
                   setInitial("");
                 }
@@ -62,7 +66,7 @@ export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
             >
               <SelectTrigger
                 aria-label="Предприятие"
-                className="min-w-0 border-0 bg-transparent px-0 dark:bg-transparent dark:hover:bg-transparent data-[size=default]:h-8 disabled:opacity-100"
+                className="min-w-0 border-0 bg-transparent px-0 dark:bg-transparent dark:hover:bg-transparent data-[size=default]:h-8 disabled:cursor-default disabled:opacity-50 data-disabled:cursor-default data-disabled:opacity-50"
               >
                 <SelectValue placeholder="Выберите предприятие" />
               </SelectTrigger>
@@ -72,7 +76,7 @@ export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
                 collisionAvoidance={{ side: "none" }}
                 className="w-max max-w-[calc(100vw-2rem)] min-w-(--anchor-width)"
               >
-                {managed.map((e) => (
+                {enterprises.map((e) => (
                   <SelectItem
                     key={e.id}
                     value={e.id}
@@ -86,7 +90,14 @@ export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
           )}
         </div>
       </div>
-      {enterprise ? (
+      {enterprise && !canManage(enterprise.role) ? (
+        <section role="status" className="space-y-1 rounded-xl border bg-card p-4 text-sm">
+          <h2 className="font-semibold wrap-anywhere">Ваша роль в «{enterprise.name}» — Пользователь</h2>
+          <p className="text-muted-foreground">
+            Настраивать полномочия отделов и должностей могут только владелец и администратор предприятия.
+          </p>
+        </section>
+      ) : enterprise ? (
         <Tabs
           value={kind}
           onValueChange={(v) => {
@@ -263,7 +274,7 @@ function Catalog({
           if (branch && (folded.has(o.id) || item?.id === o.id)) toggleBranch(o.id);
           select(o.id);
         }}
-        className={`min-w-0 flex-1 select-none [-webkit-user-select:none] cursor-pointer min-h-8 rounded-md px-2 py-1 text-left text-sm font-medium wrap-anywhere aria-pressed:text-primary disabled:cursor-default ${job ? "hover:bg-accent aria-pressed:bg-accent" : ""}`}
+        className={`min-w-0 flex-1 select-none [-webkit-user-select:none] cursor-pointer min-h-8 rounded-md px-2 py-1 text-left text-sm font-medium wrap-anywhere aria-pressed:text-primary disabled:cursor-default disabled:opacity-50 ${job ? "enabled:hover:bg-accent aria-pressed:bg-accent" : ""}`}
       >
         {o.name}
         {o.archived && " · Архив"}
@@ -362,7 +373,7 @@ function Catalog({
                   ))}
                   {depth > 0 && <span className={"department-branch" + (last ? " last" : "")} />}
                   <div
-                    className="flex min-w-32 items-center rounded-md hover:bg-accent has-aria-pressed:bg-accent"
+                    className={`flex min-w-32 items-center rounded-md has-aria-pressed:bg-accent ${fixed ? "" : "hover:bg-accent"}`}
                     style={{ marginInlineStart: "calc(var(--depth) * var(--department-indent))" }}
                   >
                     {option(
