@@ -169,7 +169,7 @@ test("the employee card returns to the list it was opened from", async ({ page }
   await expect(page.locator('[data-slot="card"] [data-slot="avatar-fallback"]').first()).toHaveText("ПИ");
   await page.screenshot({ path: testInfo.outputPath("employee-desktop-light.png") });
   await page.getByRole("button", { name: "Действия", exact: true }).click();
-  await page.getByRole("button", { name: "Добавить назначение", exact: true }).click();
+  await page.getByRole("button", { name: "Добавить", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Добавить назначение" });
   const enterprise = panel.getByRole("combobox", { name: "Предприятие", exact: true });
   const department = panel.getByRole("combobox", { name: "Отдел", exact: true });

@@ -214,7 +214,28 @@ test("employees join an isolated enterprise using both identity flows", async ({
       await ownerAssignments.getByRole("combobox").click();
       await owner.getByRole("option", { name, exact: true }).click();
     }
+    const rolePicker = ownerAssignments.getByRole("combobox");
+    await pencil.click();
+    await expect(rolePicker).toBeFocused();
+    await ownerAssignments.getByText("Назначения", { exact: true }).click();
+    await expect(rolePicker).toHaveCount(0);
+    await expect(pencil).toBeVisible();
+    await pencil.click();
+    await owner.keyboard.press("Escape");
+    await expect(pencil).toBeVisible();
+    await expect(pencil).not.toBeFocused();
+    await pencil.press("Enter");
+    await expect(rolePicker).toBeFocused();
+    await rolePicker.press("Escape");
+    await expect(pencil).toBeFocused();
     await selectRole("Администратор");
+    await owner.keyboard.press("Escape");
+    await expect(pencil).toBeVisible();
+    await expect(pencil).not.toBeFocused();
+    await expect(ownerAssignments.getByText("Пользователь", { exact: true })).toBeVisible();
+    await selectRole("Администратор");
+    await ownerAssignments.getByText("Назначения", { exact: true }).click();
+    await expect(saveRole).toBeEnabled();
     await ownerAssignments.getByRole("button", { name: /Отменить изменение роли/ }).click();
     await expect(pencil).toBeFocused();
     await expect(ownerAssignments.getByText("Пользователь", { exact: true })).toBeVisible();
@@ -238,6 +259,9 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await owner.goto(base + employeesPath + "/" + created.employee.id);
     await owner.getByRole("region", { name: "Назначения" }).getByRole("button", { name: "Изменить" }).click();
     const editor = owner.getByRole("dialog", { name: "Предприятия и отделы сотрудника" });
+    await expect(editor.getByRole("heading", { name: "Предприятия и отделы сотрудника" })).toBeFocused();
+    await owner.keyboard.press("Tab");
+    await expect(editor.getByLabel("Поиск предприятий")).toBeFocused();
     await editor.getByRole("button", { name: "Отделы предприятия «Мастерская А»" }).click();
     await editor.getByRole("checkbox", { name: "Первый отдел" }).check();
     await editor.getByRole("button", { name: "Сохранить", exact: true }).click();
@@ -427,7 +451,7 @@ test("employees join an isolated enterprise using both identity flows", async ({
     const dialog = owner.getByRole("dialog", { name: "Добавить назначение" });
     const openAdd = async (target: string) => {
       await ownerAssignments.getByRole("button", { name: "Действия", exact: true }).click();
-      await owner.getByRole("button", { name: "Добавить назначение", exact: true }).click();
+      await owner.getByRole("button", { name: "Добавить", exact: true }).click();
       await dialog.getByRole("combobox", { name: "Предприятие", exact: true }).click();
       await owner.getByRole("option", { name: target, exact: true }).click();
     };

@@ -5,8 +5,7 @@ import { Minus, Plus, TriangleAlert } from "lucide-react";
 import { api, APIError } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { Button } from "@/shared/ui/button";
-import { SheetFooter } from "@/shared/ui/sheet";
-import { employeeSheetFooterClassName } from "./employee-card-ui";
+import { AssignmentFooter } from "./employee-card-ui";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
 import { EmployeeConfirmationSheet } from "./employee-confirmation-sheet";
@@ -50,6 +49,7 @@ export function PolicyEditor({
   });
   const [draft, setDraft] = useState<{ original: Policy; values: Permission[] }>();
   const [preview, setPreview] = useState<Preview>();
+  const [pointerInput, setPointerInput] = useState(false);
   const [message, setMessage] = useState("");
   const requestKey = useRef("");
   const leaving = useRef(false);
@@ -127,6 +127,16 @@ export function PolicyEditor({
       </>
     );
   const inSheet = !onPosition;
+  const notice =
+    draft && !preview && !conflict ? (
+      <p role="status" className="mr-auto text-amber-800 dark:text-amber-300">
+        Черновик · Изменения не сохранены. Обновление страницы сбросит их.
+      </p>
+    ) : message ? (
+      <p className="mr-auto text-primary" role="status">
+        {message}
+      </p>
+    ) : null;
   const actions = (
     <>
       <Button
@@ -245,7 +255,11 @@ export function PolicyEditor({
               {group.map((p) => (
                 <label key={p} className="flex items-start gap-2">
                   <Checkbox
-                    className="mt-0.5"
+                    className={
+                      pointerInput
+                        ? "mt-0.5 focus-visible:ring-0! focus-visible:not-data-checked:border-input!"
+                        : "mt-0.5"
+                    }
                     checked={values.includes(p)}
                     onCheckedChange={(checked) => {
                       const original = draft?.original ?? policy.data;
@@ -280,36 +294,30 @@ export function PolicyEditor({
   return (
     <>
       {inSheet ? (
-        <div key={preview ? "preview" : "edit"} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        <div
+          key={preview ? "preview" : "edit"}
+          className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+          onPointerDownCapture={() => setPointerInput(true)}
+          onFocusCapture={(event) => {
+            if (event.target.matches(":focus-visible")) setPointerInput(false);
+          }}
+          onKeyDownCapture={(event) => {
+            if (event.key !== "Escape") setPointerInput(false);
+          }}
+        >
           {content}
         </div>
       ) : (
         content
       )}
-      <div
-        className={
-          inSheet ? "shrink-0 border-t" : "mt-3 flex flex-wrap items-center justify-end gap-2 border-t pt-3"
-        }
-      >
-        {draft && !preview && !conflict && (
-          <p
-            role="status"
-            className={
-              onPosition
-                ? "mr-auto text-amber-800 dark:text-amber-300"
-                : "mx-4 mt-3 text-amber-800 dark:text-amber-300"
-            }
-          >
-            Черновик · Изменения не сохранены. Обновление страницы сбросит их.
-          </p>
-        )}
-        {message && (
-          <p className="mr-auto text-primary" role="status">
-            {message}
-          </p>
-        )}
-        {inSheet ? <SheetFooter className={employeeSheetFooterClassName}>{actions}</SheetFooter> : actions}
-      </div>
+      {inSheet ? (
+        <AssignmentFooter notice={notice}>{actions}</AssignmentFooter>
+      ) : (
+        <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t pt-3">
+          {notice}
+          {actions}
+        </div>
+      )}
       <EmployeeConfirmationSheet
         open={blocker.state === "blocked"}
         onOpenChange={(v) => {

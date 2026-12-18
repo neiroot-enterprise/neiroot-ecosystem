@@ -6,6 +6,7 @@ import { SelectField } from "@/shared/ui/select";
 import { Button } from "@/shared/ui/button";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/shared/ui/sheet";
+import { AssignmentFooter, employeeSheetContentClassName, EmployeeCardButton } from "./employee-card-ui";
 import { employeeAPI, type EmployeeScope } from "./employee-scope";
 import { refreshEmployeeAssignmentViews } from "./employee-assignment-queries";
 
@@ -81,7 +82,7 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
       }
     }}>
       <Button className="h-6 gap-1 px-2 text-xs" variant="outline" onClick={() => setOpen(true)}>Действия</Button>
-      <SheetContent side="right" className="overflow-y-auto">
+      <SheetContent side="right" className={employeeSheetContentClassName + " overflow-y-auto"}>
         <SheetHeader>
           <SheetTitle>{action === "add" ? "Добавить назначение" : action === "transfer" ? "Перевести сотрудника" : "Назначение сотрудника"}</SheetTitle>
           <SheetDescription>
@@ -91,13 +92,6 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
           </SheetDescription>
         </SheetHeader>
         <div className="space-y-4 px-4 pb-4">
-          {!action && <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setAction("add")}>Добавить назначение</Button>
-            <Button variant="outline" disabled={!sources.length} onClick={() => {
-              setSource(sources[0]?.departmentId ?? "");
-              setAction("transfer");
-            }}>Перевести</Button>
-          </div>}
           {personal.isPending && open && <Busy />}
           <ErrorMessage error={personal.error || departments.error || mutation.error} />
           {action && <>
@@ -147,6 +141,15 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
             )}
           </>}
         </div>
+        {!action && (
+          <AssignmentFooter>
+            <EmployeeCardButton variant="outline" disabled={!sources.length} onClick={() => {
+              setSource(sources[0]?.departmentId ?? "");
+              setAction("transfer");
+            }}>Перевести</EmployeeCardButton>
+            <EmployeeCardButton onClick={() => setAction("add")}>Добавить</EmployeeCardButton>
+          </AssignmentFooter>
+        )}
       </SheetContent>
     </Sheet>
   );

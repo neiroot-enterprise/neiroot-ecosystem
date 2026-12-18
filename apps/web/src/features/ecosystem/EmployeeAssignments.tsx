@@ -20,7 +20,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Badge } from "@/shared/ui/badge";
 import { ScrollArea } from "@/shared/ui/scroll-area";
 import { Item as ItemRow, ItemContent, ItemTitle } from "@/shared/ui/item";
-import { EmployeeCardButton as Button, employeeSheetContentClassName, employeeSheetFooterClassName } from "./employee-card-ui";
+import { EmployeeCardButton as Button, employeeSheetContentClassName, AssignmentFooter } from "./employee-card-ui";
 import { cn } from "@/shared/lib/utils";
 import { EmployeeConfirmationSheet } from "./employee-confirmation-sheet";
 import {
@@ -40,7 +40,6 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/shared/ui/sheet";
@@ -364,6 +363,7 @@ function AssignmentEditor({
   );
   const [selected, setSelected] = useState<Selection>(() => new Map(original));
   const [search, setSearch] = useState("");
+  const panelTitle = useRef<HTMLHeadingElement>(null);
   const scrollArea = useRef<HTMLDivElement>(null);
   const loadMore = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -518,9 +518,9 @@ function AssignmentEditor({
           if (!open) requestClose();
         }}
       >
-        <SheetContent showCloseButton={false} keepMounted side="right" finalFocus={returnFocus} className={cn(employeeSheetContentClassName, "overflow-hidden")}>
+        <SheetContent showCloseButton={false} keepMounted side="right" initialFocus={panelTitle} finalFocus={returnFocus} className={cn(employeeSheetContentClassName, "overflow-hidden")}>
           <SheetHeader className="shrink-0 gap-2 pb-0">
-            <SheetTitle className="text-center leading-6">Предприятия и отделы сотрудника</SheetTitle>
+            <SheetTitle ref={panelTitle} tabIndex={-1} className="text-center leading-6 outline-none">Предприятия и отделы сотрудника</SheetTitle>
             <SheetDescription>
               Отметьте предприятия и отделы. Выбор отдела автоматически
               добавляет сотрудника в предприятие.
@@ -546,7 +546,6 @@ function AssignmentEditor({
                   <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="assignment-search"
-                    autoFocus
                     className="h-8 py-1 pl-9 text-sm"
                     value={search}
                     onChange={(event) => {
@@ -639,10 +638,7 @@ function AssignmentEditor({
             />
             </ScrollArea>
             )}
-            <SheetFooter className={employeeSheetFooterClassName}>
-              <Button type="submit" disabled={!dirty || mutation.isPending}>
-                {mutation.isPending ? "Сохраняем…" : "Сохранить"}
-              </Button>
+            <AssignmentFooter>
               <Button
                 type="button"
                 variant="outline"
@@ -651,7 +647,10 @@ function AssignmentEditor({
               >
                 Отмена
               </Button>
-            </SheetFooter>
+              <Button type="submit" disabled={!dirty || mutation.isPending}>
+                {mutation.isPending ? "Сохраняем…" : "Сохранить"}
+              </Button>
+            </AssignmentFooter>
           </form>
         </SheetContent>
       </Sheet>

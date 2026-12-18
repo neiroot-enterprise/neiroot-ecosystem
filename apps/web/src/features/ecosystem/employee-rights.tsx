@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
-import { employeeSheetContentClassName } from "./employee-card-ui";
+import { assignmentPencilClassName, employeeSheetContentClassName } from "./employee-card-ui";
 import { PolicyEditor } from "./policy-editor";
 import { useQuery } from "@tanstack/react-query";
 import { EmployeeTooltip } from "./employee-tooltip";
@@ -54,6 +54,7 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
   const [editing, setEditing] = useState<{ kind: Kind; id: string; name: string }>();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const keyboardClose = useRef(false);
   const editTrigger = useRef<HTMLButtonElement | null>(null);
   const anchor = useRef<HTMLButtonElement>(null);
   const root = "/api/v2/enterprises/" + enterpriseId + "/employees";
@@ -115,9 +116,12 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
               ref={anchor}
               size="sm"
               variant="ghost"
-              className="-ml-2 max-w-full text-primary"
+              className="-ml-2 max-w-full text-primary aria-expanded:[&:not(:hover)]:bg-transparent aria-expanded:[&:not(:hover)]:text-primary"
               aria-expanded={open}
-              onClick={() => setOpen(!open)}
+              onClick={(event) => {
+                if (event.detail > 0) event.currentTarget.blur();
+                setOpen((expanded) => !expanded);
+              }}
             >
               <ChevronRight className={open ? "rotate-90" : ""} />
               Полномочия в предприятии <span className="text-muted-foreground">{rights.data?.length}</span>
@@ -151,14 +155,17 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
                         <span className="min-w-0 font-medium wrap-anywhere">{title}</span>
                         {canEdit && source.objectId && (job || source.kind === "department") && (
                           <EmployeeTooltip label={edit} side="bottom">
-                            <button
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="icon-sm"
                               aria-label={
                                 edit + " «" + (names.get(source.objectId) ?? "Название недоступно") + "»"
                               }
-                              className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-primary hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                              className={assignmentPencilClassName}
                               onClick={(event) => {
                                 if (!source.objectId) return;
+                                keyboardClose.current = event.detail === 0;
                                 editTrigger.current = event.currentTarget;
                                 setShowSaved(false);
                                 setSheetOpen(true);
@@ -169,8 +176,8 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
                                 });
                               }}
                             >
-                              <Pencil size={15} aria-hidden />
-                            </button>
+                              <Pencil aria-hidden />
+                            </Button>
                           </EmployeeTooltip>
                         )}
                       </div>
@@ -203,8 +210,14 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
             <SheetContent
               side="right"
               showCloseButton={false}
-              finalFocus={(interaction) => {
-                if (interaction !== "keyboard") return false;
+              onClickCapture={(event) => {
+                keyboardClose.current = event.detail === 0;
+              }}
+              onKeyDownCapture={(event) => {
+                if (event.key === "Tab") keyboardClose.current = true;
+              }}
+              finalFocus={() => {
+                if (!keyboardClose.current) return false;
                 return editTrigger.current?.isConnected ? editTrigger.current : anchor.current;
               }}
               className={employeeSheetContentClassName + " overflow-hidden gap-0"}

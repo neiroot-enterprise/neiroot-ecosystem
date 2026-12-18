@@ -6,6 +6,7 @@ import type { components } from "@/shared/api/schema.gen";
 import { Button } from "@/shared/ui/button";
 import { ErrorMessage } from "@/shared/ui/components";
 import { employeeAPI } from "./employee-scope";
+import { assignmentPencilClassName } from "./employee-card-ui";
 import { RoleBadge } from "./employee-role-badge";
 import { EmployeeRolePicker } from "./employee-role-picker";
 import { EmployeeTooltip } from "./employee-tooltip";
@@ -22,6 +23,7 @@ export function WorkplaceRole({ place, subject, onDirty }: {
   const path = employeeAPI({ id: enterpriseId, version: "v2" });
   const client = useQueryClient();
   const id = useId();
+  const keyboardEdit = useRef(false);
   const pencil = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<Draft>();
@@ -58,15 +60,28 @@ export function WorkplaceRole({ place, subject, onDirty }: {
   const conflict = stale || (save.error instanceof APIError && save.error.code === "period_changed");
   return (
     <div className="flex max-w-full flex-wrap items-center gap-1.5 max-[540px]:basis-full"
-      onKeyDown={event => {
-        if (event.key === "Escape" && draft && !event.defaultPrevented && !save.isPending) close();
+      onBlur={event => {
+        if (!draft || dirty || save.isPending || conflict || event.currentTarget.contains(event.relatedTarget)) return;
+        // Outside interaction owns the next focus. Do not send it back to the pencil.
+        setDraft(undefined);
+      }}
+      onPointerDownCapture={() => { keyboardEdit.current = false; }}
+      onKeyDownCapture={event => {
+        if (event.key !== "Escape") keyboardEdit.current = true;
+        if (event.key !== "Escape" || !draft || save.isPending || event.nativeEvent.isComposing) return;
+        // Handle cancellation before the combobox consumes Escape.
+        event.preventDefault();
+        event.stopPropagation();
+        if (keyboardEdit.current) close();
+        else setDraft(undefined);
       }}>
       {!draft ? <>
         <RoleBadge role={role} />
         {editable && <EmployeeTooltip label="Изменить роль" side="bottom">
-          <Button ref={pencil} size="icon-sm" variant="ghost" className="text-muted-foreground"
+          <Button ref={pencil} size="icon-sm" variant="ghost" className={assignmentPencilClassName}
             aria-label={`Изменить роль в «${name}»`} disabled={save.isPending}
-            onClick={() => {
+            onClick={event => {
+              keyboardEdit.current = event.detail === 0;
               save.reset();
               setDraft({ role, employeeId, periodId: period.id });
               requestAnimationFrame(() => input.current?.focus());
