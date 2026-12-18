@@ -20,9 +20,3 @@ export function policyPath(enterprise: string, kind: Kind, object?: string) {
   if (object) params.set("object", object);
   return "/settings/access?" + params;
 }
-export type ReturnCard = {
-  path: string;
-  enterprise: string;
-  scroll: number;
-  directorySearch?: string;
-};

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Dialog, DialogContent, DialogTitle } from "@/shared/ui/dialog";
+import { PolicyEditor } from "./policy-editor";
 import { useQuery } from "@tanstack/react-query";
 import { EmployeeTooltip } from "./employee-tooltip";
 import { ChevronRight, Pencil } from "lucide-react";
@@ -7,7 +8,7 @@ import { api } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { Button } from "@/shared/ui/button";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
-import { permissions, policyPath, type ReturnCard, type Permission } from "./work-permissions";
+import { permissions, type Kind, type Permission } from "./work-permissions";
 import type { Workplace } from "./workplace-role";
 
 type Source = components["schemas"]["WorkSource"];
@@ -48,10 +49,9 @@ function groupRights(rights: Right[], names: Map<string, string>) {
 
 export function WorkplaceDetails({ place, subject }: { place: Workplace; subject?: string }) {
   const { enterpriseId, employeeId, assignments } = place;
-  const location = useLocation();
-  const restore: (ReturnCard & { saved?: boolean }) | undefined = location.state?.restore;
-  const returning = restore?.enterprise === enterpriseId;
-  const [open, setOpen] = useState(returning);
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<{ kind: Kind; id: string; name: string }>();
+  const [dirty, setDirty] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   const root = "/api/v2/enterprises/" + enterpriseId + "/employees";
   const access = useQuery({
@@ -70,24 +70,17 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
     enabled: visible,
     staleTime: 0,
   });
-  const [showSaved, setShowSaved] = useState(returning && restore.saved);
+  const [showSaved, setShowSaved] = useState(false);
   useEffect(() => {
     if (!showSaved) return;
     const timer = window.setTimeout(() => setShowSaved(false), 10000);
     return () => window.clearTimeout(timer);
   }, [showSaved]);
-  const restored = useRef(false);
-  useEffect(() => {
-    if (!returning || !restore || restored.current || !rights.isSuccess || rights.isFetching) return;
-    const frame = requestAnimationFrame(() => {
-      restored.current = true;
-      anchor.current?.focus({ preventScroll: true });
-      window.scrollTo(0, restore.scroll);
-      if (anchor.current && anchor.current.getBoundingClientRect().top > window.innerHeight)
-        anchor.current.scrollIntoView({ block: "center" });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [returning, restore, rights.isSuccess, rights.isFetching]);
+  function closeEditor(saved = false) {
+    setEditing(undefined);
+    setDirty(false);
+    setShowSaved(saved);
+  }
   const names = new Map(
     assignments?.flatMap((a) =>
       [a.department, a.position].flatMap((o) => (o ? [[o.id, o.name] as const] : [])),
@@ -155,27 +148,24 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
                         <span className="min-w-0 font-medium wrap-anywhere">{title}</span>
                         {canEdit && source.objectId && (job || source.kind === "department") && (
                           <EmployeeTooltip label={edit} side="bottom">
-                            <Link
+                            <button
+                              type="button"
                               aria-label={
                                 edit + " «" + (names.get(source.objectId) ?? "Название недоступно") + "»"
                               }
                               className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-primary hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                              to={policyPath(
-                                enterpriseId,
-                                job ? "positions" : "departments",
-                                source.objectId,
-                              )}
-                              state={{
-                                returnCard: {
-                                  path: location.pathname + location.search,
-                                  enterprise: enterpriseId,
-                                  scroll: window.scrollY,
-                                  directorySearch: location.state?.directorySearch,
-                                } satisfies ReturnCard,
+                              onClick={() => {
+                                if (!source.objectId) return;
+                                setShowSaved(false);
+                                setEditing({
+                                  kind: job ? "positions" : "departments",
+                                  id: source.objectId,
+                                  name: names.get(source.objectId) ?? "Название недоступно",
+                                });
                               }}
                             >
                               <Pencil size={15} aria-hidden />
-                            </Link>
+                            </button>
                           </EmployeeTooltip>
                         )}
                       </div>
@@ -193,6 +183,35 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
             </div>
           )}
         </div>
+      )}
+      {visible && canEdit && editing && (
+        <Dialog
+          open
+          onOpenChange={(next) => {
+            if (!next && !dirty) closeEditor();
+          }}
+        >
+          <DialogContent
+            showCloseButton={false}
+            finalFocus={anchor}
+            className="sm:max-w-[640px] max-h-[90dvh] overflow-y-auto gap-1"
+          >
+            <DialogTitle className="sr-only">
+              Полномочия {editing.kind === "positions" ? "должности" : "отдела"} «{editing.name}»
+            </DialogTitle>
+            <p className="text-muted-foreground wrap-anywhere">Предприятие: {place.name}</p>
+            <div className="min-w-0">
+              <PolicyEditor
+                enterprise={{ id: enterpriseId, name: place.name }}
+                kind={editing.kind}
+                item={{ id: editing.id, name: editing.name, archived: false }}
+                onLock={setDirty}
+                onCancel={() => closeEditor()}
+                onSaved={() => closeEditor(true)}
+              />
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
     </>
   );

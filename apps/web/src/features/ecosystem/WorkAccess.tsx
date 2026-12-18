@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ChevronDown, ChevronRight, Search, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
 import { api, canManage } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { Button } from "@/shared/ui/button";
@@ -12,36 +12,22 @@ import { Tabs, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { ArchiveFilter, departmentRows } from "./Catalog";
 import { PositionActions } from "./position-actions";
 import { PolicyEditor } from "./policy-editor";
-import type { CatalogObject, Kind, ReturnCard } from "./work-permissions";
+import type { CatalogObject, Kind } from "./work-permissions";
 type Enterprise = components["schemas"]["PersonalEnterprise"];
 type Department = components["schemas"]["CatalogItem"];
 
 export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
   const preferred = enterprises.find((e) => canManage(e.role)) ?? enterprises[0];
-  const location = useLocation();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const origin = location.state?.returnCard as ReturnCard | undefined;
   const [enterpriseId, setEnterprise] = useState(params.get("enterprise") ?? preferred?.id);
   const [kind, setKind] = useState<Kind>(params.get("kind") === "positions" ? "positions" : "departments");
   const [initial, setInitial] = useState(params.get("object") ?? "");
   const [locked, setLocked] = useState(false);
   const enterprise = enterprises.find((e) => e.id === enterpriseId);
-  function back(saved = false) {
-    if (origin)
-      navigate(origin.path, {
-        replace: true,
-        state: { directorySearch: origin.directorySearch, restore: { ...origin, saved } },
-      });
-  }
   if (!enterprises.length) return <p>Нет доступных предприятий.</p>;
   return (
     <div className="space-y-4">
-      {origin && (
-        <Button variant="ghost" onClick={() => back()}>
-          <ArrowLeft />К карточке сотрудника
-        </Button>
-      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Права доступа</h1>
         <div className="flex min-w-0 items-center gap-1 text-sm">
@@ -51,12 +37,15 @@ export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
           ) : (
             <Select
               items={enterprises.map((e) => ({ label: e.name, value: e.id }))}
-              disabled={locked || !!origin}
+              disabled={locked}
               value={enterprise?.id ?? null}
               onValueChange={(id) => {
                 if (id) {
                   if (!canManage(enterprises.find((e) => e.id === id)?.role)) {
-                    navigate({ search: new URLSearchParams({ enterprise: id, kind }).toString() }, { replace: true });
+                    navigate(
+                      { search: new URLSearchParams({ enterprise: id, kind }).toString() },
+                      { replace: true },
+                    );
                     return;
                   }
                   setEnterprise(id);
@@ -107,7 +96,7 @@ export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
         >
           <TabsList aria-label="Источник полномочий">
             {(["departments", "positions"] as const).map((v) => (
-              <TabsTrigger key={v} disabled={(locked || !!origin) && kind !== v} value={v}>
+              <TabsTrigger key={v} disabled={locked && kind !== v} value={v}>
                 {v === "positions" ? "Должности" : "Отделы"}
               </TabsTrigger>
             ))}
@@ -119,8 +108,6 @@ export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
             initial={initial}
             locked={locked}
             onLock={setLocked}
-            back={back}
-            fromCard={!!origin}
           />
         </Tabs>
       ) : (
@@ -136,16 +123,12 @@ function Catalog({
   initial,
   locked,
   onLock,
-  back,
-  fromCard,
 }: {
   enterprise: Enterprise;
   kind: Kind;
   initial: string;
   locked: boolean;
   onLock: (v: boolean) => void;
-  back: (saved?: boolean) => void;
-  fromCard: boolean;
 }) {
   const job = kind === "positions";
   const [selected, select] = useState(initial);
@@ -164,7 +147,7 @@ function Catalog({
 
   // Replace this entry so reload keeps the editor without adding a Back step per click.
   useEffect(() => {
-    if (locked || fromCard) return;
+    if (locked) return;
     const next = new URLSearchParams({ enterprise: enterprise.id, kind });
     if (selected) next.set("object", selected);
     if (status !== "active") next.set("status", status);
@@ -188,7 +171,6 @@ function Catalog({
     offset,
     search,
     locked,
-    fromCard,
     params,
     setParams,
     location.key,
@@ -243,7 +225,6 @@ function Catalog({
     ? (list.data?.items.find((i) => i.id === selected) ?? detail.data)
     : list.data?.items[0];
   const item = job ? position : department && { ...department, archived: department.effectiveArchived };
-  const fixed = locked || fromCard;
   function done(p: CatalogObject) {
     const moved = item?.id === p.id && item.archived !== p.archived;
     const hidden = moved && status !== "all";
@@ -267,7 +248,7 @@ function Catalog({
     return (
       <button
         type="button"
-        disabled={fixed}
+        disabled={locked}
         aria-pressed={item?.id === o.id}
         onClick={() => {
           notify("");
@@ -286,9 +267,9 @@ function Catalog({
       <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold">{job ? "Справочник должностей" : "Отделы"}</h2>
-          {job && <PositionActions disabled={fixed} enterprise={enterprise.id} done={done} />}
+          {job && <PositionActions disabled={locked} enterprise={enterprise.id} done={done} />}
         </div>
-        <fieldset className="min-w-0 space-y-2" disabled={fixed}>
+        <fieldset className="min-w-0 space-y-2" disabled={locked}>
           <div className="relative">
             <Search className="absolute top-1/2 -translate-y-1/2 left-2 size-4 text-muted-foreground" />
             <Input
@@ -324,7 +305,7 @@ function Catalog({
             <span className="text-muted-foreground">Состояние:</span>
             <ArchiveFilter
               variant="inline"
-              disabled={fixed}
+              disabled={locked}
               value={status}
               onChange={(v) => {
                 filter(v);
@@ -373,7 +354,7 @@ function Catalog({
                   ))}
                   {depth > 0 && <span className={"department-branch" + (last ? " last" : "")} />}
                   <div
-                    className={`flex min-w-32 items-center rounded-md has-aria-pressed:bg-accent ${fixed ? "" : "hover:bg-accent"}`}
+                    className={`flex min-w-32 items-center rounded-md has-aria-pressed:bg-accent ${locked ? "" : "hover:bg-accent"}`}
                     style={{ marginInlineStart: "calc(var(--depth) * var(--department-indent))" }}
                   >
                     {option(
@@ -389,7 +370,7 @@ function Catalog({
                         variant="ghost"
                         size="icon-sm"
                         className={`hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent hover:text-primary ${item?.id === d.id ? "text-primary aria-expanded:text-primary" : ""}`}
-                        disabled={fixed}
+                        disabled={locked}
                         aria-label={(folded.has(d.id) ? "Развернуть " : "Свернуть ") + d.name}
                         aria-expanded={!folded.has(d.id)}
                         onClick={() => toggleBranch(d.id)}
@@ -418,7 +399,7 @@ function Catalog({
           <div className="flex justify-between">
             <Button
               size="sm"
-              disabled={fixed || !offset}
+              disabled={locked || !offset}
               onClick={() => {
                 page(offset - 25);
                 select("");
@@ -428,7 +409,7 @@ function Catalog({
             </Button>
             <Button
               size="sm"
-              disabled={fixed || offset + 25 >= list.data.total}
+              disabled={locked || offset + 25 >= list.data.total}
               onClick={() => {
                 page(offset + 25);
                 select("");
@@ -451,8 +432,6 @@ function Catalog({
               onLock(active);
             }}
             onPosition={done}
-            onSaved={() => back(true)}
-            onCancel={() => back()}
           />
         ) : detail.error ? (
           <ErrorMessage error={detail.error} />

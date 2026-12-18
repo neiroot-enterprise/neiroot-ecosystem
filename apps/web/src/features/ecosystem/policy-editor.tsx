@@ -25,9 +25,9 @@ export function PolicyEditor({
   kind: Kind;
   item: CatalogObject;
   onLock: (locked: boolean) => void;
-  onPosition: (item: CatalogObject) => void;
-  onSaved: () => void;
-  onCancel: () => void;
+  onPosition?: (item: CatalogObject) => void;
+  onSaved?: () => void;
+  onCancel?: () => void;
 }) {
   const job = kind === "positions";
   const scopeTitle = (i: number) =>
@@ -81,7 +81,7 @@ export function PolicyEditor({
       onLock(false);
       setMessage("Полномочия сохранены");
       leaving.current = true;
-      onSaved();
+      onSaved?.();
     },
   });
   const conflict = mutation.error instanceof APIError && mutation.error.code === "preview_changed";
@@ -92,12 +92,16 @@ export function PolicyEditor({
     onLock(false);
     setMessage("");
     leaving.current = true;
-    onCancel();
+    onCancel?.();
   }
   const title = (
     <header className="flex items-center justify-between gap-2">
-      <h2 className="text-lg font-semibold wrap-anywhere">{item.name}</h2>
-      {job && <PositionActions item={item} enterprise={enterprise.id} disabled={!!draft} done={onPosition} />}
+      <h2 className="text-lg font-semibold wrap-anywhere">
+        {onPosition ? item.name : (job ? "Должность" : "Отдел") + " «" + item.name + "»"}
+      </h2>
+      {job && onPosition && (
+        <PositionActions item={item} enterprise={enterprise.id} disabled={!!draft} done={onPosition} />
+      )}
     </header>
   );
   if (item.archived)
@@ -112,6 +116,11 @@ export function PolicyEditor({
     return (
       <>
         <ErrorMessage error={policy.error} />
+        {onCancel && (
+          <Button variant="outline" onClick={reset}>
+            Отмена
+          </Button>
+        )}
         <Button onClick={() => policy.refetch()}>Повторить</Button>
       </>
     );
@@ -226,7 +235,14 @@ export function PolicyEditor({
       <ErrorMessage className="mt-3" error={mutation.error} />
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t pt-3">
         {draft && !preview && !conflict && (
-          <p role="status" className="mr-auto text-amber-800 dark:text-amber-300">
+          <p
+            role="status"
+            className={
+              onPosition
+                ? "mr-auto text-amber-800 dark:text-amber-300"
+                : "mr-auto min-w-0 basis-full sm:flex-1 text-amber-800 dark:text-amber-300"
+            }
+          >
             Черновик · Изменения не сохранены. Обновление страницы сбросит их.
           </p>
         )}
