@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
 import { useBlocker } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Minus, Plus, TriangleAlert } from "lucide-react";
@@ -30,6 +30,12 @@ export function PolicyEditor({
   onCancel: () => void;
 }) {
   const job = kind === "positions";
+  const scopeTitle = (i: number) =>
+    i === 0
+      ? "Во всём предприятии"
+      : job
+        ? "В отделе назначения и его подотделах"
+        : "В отделе и его подотделах";
   const client = useQueryClient();
   const root = "/api/v2/enterprises/" + enterprise.id;
   const url = root + "/" + kind + "/" + item.id + "/permissions";
@@ -46,12 +52,6 @@ export function PolicyEditor({
   const requestKey = useRef("");
   const leaving = useRef(false);
   const blocker = useBlocker(() => !!draft && !leaving.current);
-  useEffect(() => {
-    if (!draft) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [draft]);
   const values = draft?.values ?? policy.data?.permissions ?? [];
   const mutation = useMutation({
     mutationFn: async () => {
@@ -120,7 +120,6 @@ export function PolicyEditor({
       {preview && draft ? (
         <div className="space-y-3">
           <h2 className="text-lg font-semibold">Сохранить изменения полномочий?</h2>
-          <p>Предприятие «{enterprise.name}»</p>
           <p className="font-medium">
             {job ? "Должность" : "Отдел"} «{item.name}»
           </p>
@@ -143,14 +142,25 @@ export function PolicyEditor({
                     {add ? <Plus size={16} /> : <Minus size={16} />}
                     {add ? "Добавятся полномочия" : "Будут сняты полномочия"}
                   </h3>
-                  {diff.map((p) => (
-                    <p key={p} className="ml-6">
-                      {permissions[p]}
-                    </p>
-                  ))}
+                  {groups.map((group, i) => {
+                    const changed = group.filter((p) => diff.includes(p));
+                    return (
+                      changed.length > 0 && (
+                        <div key={i} className="mt-1.5 ml-6">
+                          <h4 className="font-medium text-muted-foreground">{scopeTitle(i)}</h4>
+                          <ul className="list-disc pl-4">
+                            {changed.map((p) => (
+                              <li key={p}>{permissions[p]}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )
+                    );
+                  })}
                   {!add && (
                     <p className="mt-2 text-muted-foreground">
-                      Сотрудник сохранит снятое право, если его также даёт роль, другой отдел или должность.
+                      У сотрудника останутся права, которые он получает через роль,{" "}
+                      {job ? "отдел или другую должность" : "другой отдел или должность"}.
                     </p>
                   )}
                 </div>
@@ -166,20 +176,16 @@ export function PolicyEditor({
           {title}
           <p className="mt-1 text-muted-foreground">
             {job
-              ? "Выбранные полномочия получат все сотрудники на этой должности в предприятии «" +
-                enterprise.name +
-                "»."
+              ? "Выбранные полномочия получат все сотрудники на этой должности в выбранном предприятии."
               : "Выбранные полномочия получат все сотрудники, назначенные непосредственно в этот отдел."}
           </p>
           {groups.map((group, i) => (
-            <fieldset key={i} className="mt-4 grid min-w-0 gap-3" disabled={mutation.isPending || conflict}>
-              <legend className="mb-2 font-semibold">
-                {i === 0
-                  ? "Во всём предприятии"
-                  : job
-                    ? "В отделе назначения и его подотделах"
-                    : "В отделе и его подотделах"}
-              </legend>
+            <fieldset
+              key={i}
+              className="mt-2.5 grid min-w-0 gap-1.5"
+              disabled={mutation.isPending || conflict}
+            >
+              <legend className="mb-1.5 font-semibold">{scopeTitle(i)}</legend>
               {job && i === 1 && (
                 <p className="text-muted-foreground">
                   Без привязки должности к отделу эти права не действуют.
@@ -203,20 +209,32 @@ export function PolicyEditor({
                       setMessage("");
                     }}
                   />
-                  {permissions[p]}
+                  <span>
+                    {permissions[p]}
+                    {draft && draft.original.permissions.includes(p) !== values.includes(p) && (
+                      <span className="ml-2 text-xs text-amber-800 dark:text-amber-300">
+                        {values.includes(p) ? "Добавится" : "Будет снято"}
+                      </span>
+                    )}
+                  </span>
                 </label>
               ))}
             </fieldset>
           ))}
         </>
       )}
-      {message && (
-        <p className="mt-3 text-primary" role="status">
-          {message}
-        </p>
-      )}
       <ErrorMessage className="mt-3" error={mutation.error} />
-      <div className="mt-5 flex flex-wrap justify-end gap-2 border-t pt-4">
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t pt-3">
+        {draft && !preview && !conflict && (
+          <p role="status" className="mr-auto text-amber-800 dark:text-amber-300">
+            Черновик · Изменения не сохранены. Обновление страницы сбросит их.
+          </p>
+        )}
+        {message && (
+          <p className="mr-auto text-primary" role="status">
+            {message}
+          </p>
+        )}
         <Button
           size="sm"
           variant="outline"

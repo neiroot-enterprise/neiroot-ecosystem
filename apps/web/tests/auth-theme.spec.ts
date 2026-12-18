@@ -9,6 +9,37 @@ async function logout(page:Page){
  const response=await page.request.post(base+'/api/auth/logout',{headers:{Origin:base,'X-CSRF-Token':session.csrfToken}});
  expect(response.status()).toBe(204);
 }
+test('Auth theme: immediate phone prefix and numeric email on login',async({page})=>{
+ await page.goto(base+'/api/auth/login');
+ const login=page.locator('#username');
+ await login.clear();
+ for(const digit of '0123456789'){
+  await login.pressSequentially(digit);
+  await expect(login).toBeFocused();
+  await expect(login).toHaveValue('+7 ('+digit);
+  await login.press('Backspace');
+  await expect(login).toHaveValue('');
+ }
+ for(const prefix of ['7','8','+7']){
+  await login.pressSequentially(prefix+'9181234567');
+  await expect(login).toHaveValue('+7 (918) 123-45-67');
+  await login.clear();
+ }
+ for(const address of ['0test@example.test','7@example.test','89181234567@example.test']){
+  await login.pressSequentially(address);
+  await expect(login).toHaveValue(address);
+  await login.clear();
+ }
+ await login.pressSequentially('9181234567');
+ await expect(login).toHaveValue('+7 (918) 123-45-67');
+ await page.locator('#password').focus();
+ await expect(login).toHaveValue('+7 (918) 123-45-67');
+ await login.press('End');
+ for(let i=0;i<10;i++) await login.press('Backspace');
+ await expect(login).toHaveValue('');
+ await login.pressSequentially('9181234567@example.test');
+ await expect(login).toHaveValue('9181234567@example.test');
+});
 test('Auth theme: two steps, real registration and phone/email login',async({page})=>{
  test.setTimeout(90000);
  // Keep the realm-scoped provisioning token outside Playwright traces.

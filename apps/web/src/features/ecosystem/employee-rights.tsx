@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
+import { EmployeeTooltip } from "./employee-tooltip";
+import { ChevronRight, Pencil } from "lucide-react";
 import { api } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { Button } from "@/shared/ui/button";
@@ -9,13 +10,48 @@ import { Busy, ErrorMessage } from "@/shared/ui/components";
 import { permissions, policyPath, type ReturnCard, type Permission } from "./work-permissions";
 import type { Workplace } from "./workplace-role";
 
+type Source = components["schemas"]["WorkSource"];
+type Right = components["schemas"]["WorkRight"];
+
+function groupRights(rights: Right[], names: Map<string, string>) {
+  const groups = new Map<string, { title: string; source: Source; actions: Map<string, string> }>();
+  for (const right of rights) {
+    for (const source of right.sources) {
+      const { kind, objectId, scope } = source;
+      const key = [kind, objectId, source.contractRevisionId].join(":");
+      let group = groups.get(key);
+      if (!group) {
+        const name = names.get(objectId ?? "") ?? "Название недоступно";
+        const title = {
+          department: `Отдел «${name}»`,
+          position: `Должность «${name}»`,
+          ownership: "Владение предприятием",
+          role: "Роль администратора",
+          base: "Базовое право",
+          partner: "Партнёрский договор",
+        }[kind];
+        group = { title, source, actions: new Map() };
+        groups.set(key, group);
+      }
+      // A wider grant may cover a narrower source in the effective result.
+      const dept = scope.departmentId;
+      const action = dept && right.action === "assign_enterprise" ? "assign_branch" : right.action;
+      let label = permissions[action as Permission] ?? action;
+      if (dept && (kind !== "department" || dept !== objectId)) {
+        label += ` · Отдел «${names.get(dept) ?? "Название недоступно"}» и его подотделы`;
+      }
+      group.actions.set(action + ":" + dept, label);
+    }
+  }
+  return groups;
+}
+
 export function WorkplaceDetails({ place, subject }: { place: Workplace; subject?: string }) {
   const { enterpriseId, employeeId, assignments } = place;
   const location = useLocation();
   const restore: (ReturnCard & { saved?: boolean }) | undefined = location.state?.restore;
   const returning = restore?.enterprise === enterpriseId;
   const [open, setOpen] = useState(returning);
-  const [expanded, setExpanded] = useState<string[]>(returning ? restore.expanded : []);
   const anchor = useRef<HTMLButtonElement>(null);
   const root = "/api/v2/enterprises/" + enterpriseId + "/employees";
   const access = useQuery({
@@ -37,7 +73,7 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
   const [showSaved, setShowSaved] = useState(returning && restore.saved);
   useEffect(() => {
     if (!showSaved) return;
-    const timer = window.setTimeout(() => setShowSaved(false), 5000);
+    const timer = window.setTimeout(() => setShowSaved(false), 10000);
     return () => window.clearTimeout(timer);
   }, [showSaved]);
   const restored = useRef(false);
@@ -78,24 +114,26 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
       ))}
       {visible && (
         <div className="text-sm">
-          <Button
-            ref={anchor}
-            size="sm"
-            variant="ghost"
-            className="-ml-2 max-w-full text-primary"
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-          >
-            <ChevronRight className={open ? "rotate-90" : ""} />
-            Полномочия в предприятии <span className="text-muted-foreground">{rights.data?.length}</span>
-          </Button>
-          {showSaved && (
-            <p role="status" className="text-primary">
-              Полномочия сохранены
-            </p>
-          )}
+          <div className="flex items-center flex-wrap gap-x-2">
+            <Button
+              ref={anchor}
+              size="sm"
+              variant="ghost"
+              className="-ml-2 max-w-full text-primary"
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+            >
+              <ChevronRight className={open ? "rotate-90" : ""} />
+              Полномочия в предприятии <span className="text-muted-foreground">{rights.data?.length}</span>
+            </Button>
+            {showSaved && (
+              <span role="status" className="text-primary font-medium">
+                ✓ Полномочия сохранены
+              </span>
+            )}
+          </div>
           {open && (
-            <div className="ml-3 grid gap-1">
+            <div className="ml-3 grid">
               {rights.isPending ? (
                 <Busy />
               ) : rights.error ? (
@@ -108,73 +146,46 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
               ) : rights.data.length === 0 ? (
                 <p>Дополнительных полномочий нет.</p>
               ) : (
-                rights.data.map((r) => {
-                  const id = r.action + ":" + r.scope.departmentId,
-                    show = expanded.includes(id);
-                  const dep = r.scope.departmentId && names.get(r.scope.departmentId);
+                Array.from(groupRights(rights.data, names), ([key, { title, source, actions }]) => {
+                  const job = source.kind === "position";
+                  const edit = job ? "Изменить полномочия должности" : "Изменить полномочия отдела";
                   return (
-                    <div key={id} className="py-1">
-                      <button
-                        className="flex w-full cursor-pointer flex-wrap items-center gap-1 rounded-sm py-1 text-left font-medium hover:bg-accent"
-                        aria-expanded={show}
-                        onClick={() =>
-                          setExpanded(show ? expanded.filter((k) => k !== id) : [...expanded, id])
-                        }
-                      >
-                        <ChevronRight size={16} className={show ? "rotate-90" : ""} />
-                        {permissions[r.action as Permission] ?? r.action}
-                        {dep && " · " + dep}
-                        <span className="text-muted-foreground">({r.sources.length})</span>
-                      </button>
-                      {show &&
-                        r.sources.map((s, i) => {
-                          const job = s.kind === "position";
-                          const title =
-                            s.kind === "ownership"
-                              ? "Владение предприятием"
-                              : s.kind === "role"
-                                ? "Роль администратора"
-                                : s.kind === "base"
-                                  ? "Базовое право"
-                                  : s.kind === "partner"
-                                    ? "Партнёрский договор"
-                                    : (job ? "Должность" : "Отдел") +
-                                      " «" +
-                                      (names.get(s.objectId ?? "") ?? "Название недоступно") +
-                                      "»";
-                          return (
-                            <div
-                              className="ml-5 flex flex-wrap items-center justify-between gap-1 py-1"
-                              key={i}
-                            >
-                              <span>
-                                {title}
-                                {s.scope.departmentId &&
-                                  (job || s.scope.departmentId !== r.scope.departmentId) &&
-                                  " · Только отдел «" +
-                                    (names.get(s.scope.departmentId) ?? "Название недоступно") +
-                                    "» и его подотделы"}
-                              </span>
-                              {canEdit && s.objectId && (job || s.kind === "department") && (
-                                <Link
-                                  className="text-primary hover:underline"
-                                  to={policyPath(enterpriseId, job ? "positions" : "departments", s.objectId)}
-                                  state={{
-                                    returnCard: {
-                                      path: location.pathname + location.search,
-                                      enterprise: enterpriseId,
-                                      expanded,
-                                      scroll: window.scrollY,
-                                      directorySearch: location.state?.directorySearch,
-                                    } satisfies ReturnCard,
-                                  }}
-                                >
-                                  Изменить полномочия
-                                </Link>
+                    <div className="not-first:mt-1" key={key}>
+                      <div className="flex items-center gap-1 min-h-6">
+                        <span className="min-w-0 font-medium wrap-anywhere">{title}</span>
+                        {canEdit && source.objectId && (job || source.kind === "department") && (
+                          <EmployeeTooltip label={edit} side="bottom">
+                            <Link
+                              aria-label={
+                                edit + " «" + (names.get(source.objectId) ?? "Название недоступно") + "»"
+                              }
+                              className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-primary hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                              to={policyPath(
+                                enterpriseId,
+                                job ? "positions" : "departments",
+                                source.objectId,
                               )}
-                            </div>
-                          );
-                        })}
+                              state={{
+                                returnCard: {
+                                  path: location.pathname + location.search,
+                                  enterprise: enterpriseId,
+                                  scroll: window.scrollY,
+                                  directorySearch: location.state?.directorySearch,
+                                } satisfies ReturnCard,
+                              }}
+                            >
+                              <Pencil size={15} aria-hidden />
+                            </Link>
+                          </EmployeeTooltip>
+                        )}
+                      </div>
+                      <ul className="ml-3.5 space-y-1">
+                        {Array.from(actions, ([id, label]) => (
+                          <li className="wrap-anywhere" key={id}>
+                            {label}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   );
                 })

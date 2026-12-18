@@ -1303,7 +1303,7 @@ export function EmployeeCard({
         <ArrowLeft data-icon="inline-start" />
         Список сотрудников
       </Link>
-      <div className="space-y-5">
+      <div className="employee-profile space-y-3">
         <PersonCardHeader className="py-3" name={employee.fullName} avatar={
           <EmployeePhotoPreview employee={employee} tenant={tenant} />
         }>

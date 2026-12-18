@@ -64,7 +64,7 @@ export function EmployeePersonalData({
       </div>
     )}>
       {groups.map(fields => (
-        <dl key={fields[0][0]} className="min-w-0 space-y-2">
+        <dl key={fields[0][0]} className="min-w-0 space-y-1">
           {fields.map(([key, label]) => {
             const value = original(key);
             const id = `employee-personal-${key}`;

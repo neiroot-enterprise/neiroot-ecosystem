@@ -238,7 +238,7 @@ export function EmployeeAssignments({
             Сотрудник не назначен ни в одно предприятие.
           </p>
         ) : (
-          <ul role="list" className="space-y-2">
+          <ul role="list" className="space-y-1">
             {[...groups].map(([businessId, group], groupIndex) => {
               const place = byEnterprise.get(businessId);
               const membership = group.membership || group.departments[0];
@@ -279,7 +279,7 @@ export function EmployeeAssignments({
                 else roots.push(node);
               }
               return (
-                <li key={businessId} className={workspace ? "not-first:border-t not-first:pt-2" : undefined}>
+                <li key={businessId} className={workspace ? "not-first:border-t not-first:pt-1" : undefined}>
                   <ItemRow className="border-0 p-0">
                     <ItemContent className="min-w-0 gap-0">
                       <ItemTitle className="line-clamp-none flex w-auto min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 leading-5">

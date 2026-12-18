@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Dialog, type Page } from "@playwright/test";
 
 const password = "WorkspaceEmployeeSynthetic!42";
 const personal = "/api/v2/me/ecosystem";
@@ -80,20 +80,44 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await owner.getByLabel("Название должности").fill("Координатор");
     await action("Создать").click();
     await expect(action("Координатор")).toHaveAttribute("aria-pressed", "true");
+    const duplicate = await request(owner, "POST", aPath + "/positions", { name: "  кООРДИНАТОР " }, randomUUID());
+    expect(duplicate.status()).toBe(409);
+    expect((await duplicate.json()).code).toBe("position_name_taken");
+    await create(owner, bPath + "/positions", { name: "Координатор" });
     const hire = owner.getByRole("checkbox", { name: "Создание и приглашение сотрудников" });
     await hire.press("Space");
     await action("Далее").click();
     await expect(owner.getByRole("heading", { name: "Сохранить изменения полномочий?" })).toBeVisible();
     await action("Назад").click();
+    await expect(owner.getByText("Черновик · Изменения не сохранены")).toBeVisible();
     await expect(hire).toBeChecked();
+    const prompts: string[] = [];
+    const recordPrompt = async (dialog: Dialog) => {
+      prompts.push(dialog.type());
+      await dialog.accept();
+    };
+    owner.on("dialog", recordPrompt);
+    await owner.reload();
+    owner.off("dialog", recordPrompt);
+    expect(prompts).toEqual([]);
+    await expect(action("Координатор")).toHaveAttribute("aria-pressed", "true");
+    await expect(hire).not.toBeChecked();
+    await hire.press("Space");
     await action("Далее").click();
     await action("Сохранить").click();
     await expect(owner.getByText("Полномочия сохранены")).toBeVisible();
+    await expect(owner).toHaveURL(/object=/);
     await owner.reload();
-    await action("Координатор").click();
+    await expect(action("Координатор")).toHaveAttribute("aria-pressed", "true");
     await expect(hire).toBeChecked();
     await action("Переместить в архив").click();
     await action("В архив").click();
+    const stateFilter = owner.getByRole("combobox", { name: "Состояние" });
+    await expect(owner.getByText("Должность «Координатор» перемещена в архив")).toBeVisible();
+    await expect(stateFilter).toContainText("Действующие");
+    await expect(action("Координатор · Архив")).toHaveCount(0);
+    await stateFilter.click();
+    await owner.getByRole("option", {name: "Архив", exact: true}).click();
     await expect(action("Координатор · Архив")).toBeVisible();
 
     await owner.goto(base + `/ecosystem/businesses/${a.id}`);

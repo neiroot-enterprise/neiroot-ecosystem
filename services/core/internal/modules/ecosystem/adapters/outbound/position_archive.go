@@ -31,6 +31,17 @@ func (r *Repository) MarkPositionArchived(ctx context.Context, tenant, id string
 	return err
 }
 
+func (r *Repository) ActivePositionNameTaken(ctx context.Context, tenant, exceptID, name string) (bool, error) {
+	var taken bool
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM ecosystem.positions WHERE tenant_id=$1 AND NOT archived
+		AND id IS DISTINCT FROM NULLIF($2,'')::uuid
+		AND lower(trim(regexp_replace(name, '[[:space:]]+', ' ', 'g'))) =
+		    lower(trim(regexp_replace($3::text, '[[:space:]]+', ' ', 'g')))
+	)`, tenant, exceptID, name).Scan(&taken)
+	return taken, err
+}
+
 func (r *Repository) WritePosition(ctx context.Context, tenant, id, action, name string) (app.Position, error) {
 	var p app.Position
 	if r.workspaceBusiness.Archived {

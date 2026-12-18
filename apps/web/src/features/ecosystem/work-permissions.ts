@@ -24,6 +24,5 @@ export type ReturnCard = {
   path: string;
   enterprise: string;
   scroll: number;
-  expanded: string[];
   directorySearch?: string;
 };

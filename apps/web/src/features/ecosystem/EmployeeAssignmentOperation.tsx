@@ -80,7 +80,7 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
         selectTarget("");
       }
     }}>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>Действия</Button>
+      <Button className="h-6 gap-1 px-2 text-xs" variant="outline" onClick={() => setOpen(true)}>Действия</Button>
       <SheetContent side="right" className="overflow-y-auto">
         <SheetHeader>
           <SheetTitle>{action === "add" ? "Добавить назначение" : action === "transfer" ? "Перевести сотрудника" : "Назначение сотрудника"}</SheetTitle>

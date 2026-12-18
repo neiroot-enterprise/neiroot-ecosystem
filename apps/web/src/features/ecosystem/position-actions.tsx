@@ -101,9 +101,9 @@ export function PositionActions({
         }}
       >
         {mode && (
-          <DialogContent>
+          <DialogContent showCloseButton={editing}>
             <form
-              className="grid gap-4"
+              className={editing ? "grid gap-4" : "grid gap-3 text-center"}
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!mutation.isPending) mutation.mutate();
@@ -132,8 +132,15 @@ export function PositionActions({
                 />
               )}
               <ErrorMessage error={mutation.error} />
-              <DialogFooter>
+              <DialogFooter
+                className={
+                  editing
+                    ? "bg-transparent py-3 flex-row flex-wrap justify-end"
+                    : "bg-transparent py-3 grid grid-cols-1 sm:grid-cols-2"
+                }
+              >
                 <Button
+                  size="sm"
                   type="button"
                   variant="outline"
                   disabled={mutation.isPending}
@@ -142,6 +149,7 @@ export function PositionActions({
                   Отмена
                 </Button>
                 <Button
+                  size="sm"
                   type="submit"
                   disabled={mutation.isPending || (editing && (!name.trim() || name.trim() === item?.name))}
                 >

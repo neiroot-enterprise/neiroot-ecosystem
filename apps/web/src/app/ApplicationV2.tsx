@@ -255,7 +255,7 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
           <ErrorMessage error={logoutError} className="mb-4" />
           {path === profilePath ? <ProfilePage account={account} />
             : path === notificationsPath ? <NotificationsPage />
-             : path === "/settings/access" && personal ? <WorkAccess key={location.key} enterprises={personal.enterprises} />
+             : path === "/settings/access" && personal ? <WorkAccess key={location.state?.accessEditorKey ?? location.key} enterprises={personal.enterprises} />
             : path === ecosystemSettingsPath ? (
               <section className="max-w-lg space-y-4">
                 <h1 className="text-2xl font-semibold">Настройки экосистемы</h1>

@@ -307,7 +307,38 @@ document.addEventListener('DOMContentLoaded', () => {
       phone.value = '+7' + (n.length ? ' (' + n.slice(0, 3) : '') + (n.length >= 3 ? ')' : '') + (n.length > 3 ? ' ' + n.slice(3, 6) : '') + (n.length > 6 ? '-' + n.slice(6, 8) : '') + (n.length > 8 ? '-' + n.slice(8, 10) : '');
     };
     if (form) { phone.inputMode = 'tel'; if (!phone.value) phone.value = '+7'; }
-    phone.addEventListener('input', event => { if (!event.inputType?.startsWith('delete') && (form || phone.value.startsWith('+7'))) format(); });
+    // Keep typed digits separate from the mask: 7/8 may be a prefix or part of an email.
+    let masked = '';
+    let typed = '';
+    phone.addEventListener('input', event => {
+      if (form) {
+        if (!event.inputType?.startsWith('delete')) format();
+        return;
+      }
+      const value = phone.value;
+      let raw = value;
+      if (masked && value.startsWith(masked)) {
+        raw = typed + value.slice(masked.length);
+      } else if (masked && value.startsWith('+7 (')) {
+        const prefix = typed.length === 11 ? typed[0] : '';
+        raw = prefix + value.slice(4).replace(/[ ()-]/g, '');
+        // Backspace after a closing parenthesis must also remove a digit.
+        if (event.inputType === 'deleteContentBackward' && raw === typed && masked.startsWith(value)) {
+          raw = raw.slice(0, -1);
+        }
+      }
+      masked = '';
+      if (/^\d{1,10}$/.test(raw) || /^[78]\d{10}$/.test(raw)) {
+        typed = raw;
+        phone.value = '+7' + raw.slice(-10);
+        format();
+        masked = phone.value;
+      } else if (raw !== value) {
+        phone.value = raw;
+      } else if (value.startsWith('+7') && !event.inputType?.startsWith('delete')) {
+        format();
+      }
+    });
     phone.addEventListener('blur', () => { if (phone.value && !phone.value.includes('@')) format(); });
     phone.form?.addEventListener('submit', normalize);
   }

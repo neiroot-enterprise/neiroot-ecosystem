@@ -1,7 +1,7 @@
-import { useState, type CSSProperties } from "react";
+import { useState, useEffect, useRef, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ChevronDown, ChevronRight, Search } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, Search, X } from "lucide-react";
 import { api, canManage } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { Button } from "@/shared/ui/button";
@@ -62,13 +62,22 @@ export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
             >
               <SelectTrigger
                 aria-label="Предприятие"
-                className="min-w-0 border-transparent bg-transparent px-1 shadow-none"
+                className="min-w-0 border-0 bg-transparent px-0 dark:bg-transparent dark:hover:bg-transparent data-[size=default]:h-8 disabled:opacity-100"
               >
                 <SelectValue placeholder="Выберите предприятие" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent
+                align="end"
+                side="bottom"
+                collisionAvoidance={{ side: "none" }}
+                className="w-max max-w-[calc(100vw-2rem)] min-w-(--anchor-width)"
+              >
                 {managed.map((e) => (
-                  <SelectItem key={e.id} value={e.id}>
+                  <SelectItem
+                    key={e.id}
+                    value={e.id}
+                    className="[&>span:first-child]:min-w-0 [&>span:first-child]:whitespace-normal [&>span:first-child]:wrap-anywhere"
+                  >
                     {e.name}
                   </SelectItem>
                 ))}
@@ -129,10 +138,58 @@ function Catalog({
 }) {
   const job = kind === "positions";
   const [selected, select] = useState(initial);
-  const [search, find] = useState("");
-  const [status, filter] = useState("active");
-  const [offset, page] = useState(0);
-  const [folded, fold] = useState(new Set<string>());
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const sameList = params.get("enterprise") === enterprise.id && params.get("kind") === kind;
+  const [search, find] = useState<string>(sameList ? (location.state?.search ?? "") : "");
+  const [status, filter] = useState(
+    sameList && ["all", "archived"].includes(params.get("status") ?? "") ? params.get("status")! : "active",
+  );
+  const [offset, page] = useState(sameList ? Number(params.get("offset")) || 0 : 0);
+  const [collapsed, fold] = useState<Set<string>>();
+  const [searchFolded, foldSearch] = useState(new Set<string>());
+  const [notice, notify] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+
+  // Replace this entry so reload keeps the editor without adding a Back step per click.
+  useEffect(() => {
+    if (locked || fromCard) return;
+    const next = new URLSearchParams({ enterprise: enterprise.id, kind });
+    if (selected) next.set("object", selected);
+    if (status !== "active") next.set("status", status);
+    if (offset) next.set("offset", String(offset));
+    if (next.toString() !== params.toString() || search !== (location.state?.search ?? "")) {
+      setParams(next, {
+        replace: true,
+        state: {
+          ...location.state,
+          accessEditorKey: location.state?.accessEditorKey ?? location.key,
+          search,
+        },
+        preventScrollReset: true,
+      });
+    }
+  }, [
+    enterprise.id,
+    kind,
+    selected,
+    status,
+    offset,
+    search,
+    locked,
+    fromCard,
+    params,
+    setParams,
+    location.key,
+    location.state,
+  ]);
+  function searchFor(value: string) {
+    find(value);
+    foldSearch(new Set());
+    page(0);
+    select("");
+    notify("");
+  }
   const root = "/api/v2/enterprises/" + enterprise.id + "/" + kind;
   const args = new URLSearchParams({ status, search, limit: "25", offset: String(offset) });
   const list = useQuery({
@@ -159,11 +216,12 @@ function Catalog({
         it = it.parentId ? byId.get(it.parentId) : undefined;
       }
     }
-  const rows = departmentRows(
-    search ? all.filter((d) => visible.has(d.id)) : all,
-    status,
-    search ? new Set() : folded,
-  ).rows;
+  const folded = search ? searchFolded : (collapsed ?? new Set(all.map((d) => d.id)));
+  if (!search && !collapsed && selected) {
+    let parent = byId.get(selected)?.parentId;
+    while (parent && folded.delete(parent)) parent = byId.get(parent)?.parentId;
+  }
+  const rows = departmentRows(search ? all.filter((d) => visible.has(d.id)) : all, status, folded).rows;
   const detail = useQuery({
     queryKey: ["positions", enterprise.id, "detail", selected],
     queryFn: ({ signal }) => api<CatalogObject>(root + "/" + selected, { signal }),
@@ -176,19 +234,36 @@ function Catalog({
   const item = job ? position : department && { ...department, archived: department.effectiveArchived };
   const fixed = locked || fromCard;
   function done(p: CatalogObject) {
-    select(p.id);
-    find("");
-    page(0);
-    filter(p.archived ? "archived" : "active");
+    const moved = item?.id === p.id && item.archived !== p.archived;
+    const hidden = moved && status !== "all";
+    if (!moved) {
+      find("");
+      page(0);
+      if (status === "archived") filter("active");
+    } else if (hidden && offset && !list.data?.items.length) {
+      page(offset - 25);
+    }
+    select(hidden ? "" : p.id);
+    notify(moved ? `Должность «${p.name}» ${p.archived ? "перемещена в архив" : "восстановлена"}` : "");
   }
-  function option(o: CatalogObject) {
+  function toggleBranch(id: string) {
+    const next = new Set(folded);
+    if (!next.delete(id)) next.add(id);
+    if (search) foldSearch(next);
+    else fold(next);
+  }
+  function option(o: CatalogObject, branch = false) {
     return (
       <button
         type="button"
         disabled={fixed}
         aria-pressed={item?.id === o.id}
-        onClick={() => select(o.id)}
-        className="min-w-0 flex-1 cursor-pointer rounded-md px-2 py-2 text-left text-sm font-medium wrap-anywhere hover:bg-accent aria-pressed:bg-accent aria-pressed:text-primary disabled:cursor-default"
+        onClick={() => {
+          notify("");
+          if (branch && (folded.has(o.id) || item?.id === o.id)) toggleBranch(o.id);
+          select(o.id);
+        }}
+        className={`min-w-0 flex-1 select-none [-webkit-user-select:none] cursor-pointer min-h-8 rounded-md px-2 py-1 text-left text-sm font-medium wrap-anywhere aria-pressed:text-primary disabled:cursor-default ${job ? "hover:bg-accent aria-pressed:bg-accent" : ""}`}
       >
         {o.name}
         {o.archived && " · Архив"}
@@ -204,34 +279,58 @@ function Catalog({
         </div>
         <fieldset className="min-w-0 space-y-2" disabled={fixed}>
           <div className="relative">
-            <Search className="absolute top-2.5 left-2 size-4 text-muted-foreground" />
+            <Search className="absolute top-1/2 -translate-y-1/2 left-2 size-4 text-muted-foreground" />
             <Input
-              className="pl-8"
-              type="search"
+              ref={input}
+              className="h-8 py-1 px-8"
+              type="text"
+              role="searchbox"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") searchFor("");
+              }}
               aria-label={job ? "Поиск должностей" : "Поиск отделов"}
               placeholder={job ? "Поиск должностей" : "Поиск отделов"}
               value={search}
-              onChange={(e) => {
-                find(e.target.value);
-                page(0);
-                select("");
-              }}
+              onChange={(e) => searchFor(e.target.value)}
             />
+            {search && (
+              <Button
+                aria-label="Очистить поиск"
+                type="button"
+                className="absolute right-0 top-0 text-primary hover:bg-transparent dark:hover:bg-transparent hover:text-primary hover:[&_svg]:stroke-[2.5]"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => {
+                  searchFor("");
+                  input.current?.focus();
+                }}
+              >
+                <X />
+              </Button>
+            )}
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
+          <div className="flex flex-wrap items-center gap-1 text-sm">
             <span className="text-muted-foreground">Состояние:</span>
             <ArchiveFilter
-              variant="default"
+              variant="inline"
               disabled={fixed}
               value={status}
               onChange={(v) => {
                 filter(v);
+                notify("");
+                fold(undefined);
+                foldSearch(new Set());
                 select("");
                 page(0);
               }}
             />
           </div>
         </fieldset>
+        {notice && (
+          <p role="status" className="text-sm text-primary wrap-anywhere">
+            {notice}
+          </p>
+        )}
         <div className="enterprise-ui max-h-60 overflow-auto lg:max-h-[60vh]">
           {current.isPending ? (
             <Busy />
@@ -242,14 +341,18 @@ function Catalog({
             </>
           ) : job ? (
             list.data?.items.map((o) => (
-              <div key={o.id} className="flex">
+              <div key={o.id} className="flex not-last:pb-px">
                 {option(o)}
               </div>
             ))
           ) : (
             <div className="department-tree">
               {rows.map(({ item: d, depth, last, guides, hasChildren, hiddenParentPath }) => (
-                <div key={d.id} className="department-node" style={{ "--depth": depth } as CSSProperties}>
+                <div
+                  key={d.id}
+                  className="department-node pt-0! pb-px! last:pb-0!"
+                  style={{ "--depth": depth } as CSSProperties}
+                >
                   {guides.map((level) => (
                     <span
                       key={level}
@@ -258,31 +361,31 @@ function Catalog({
                     />
                   ))}
                   {depth > 0 && <span className={"department-branch" + (last ? " last" : "")} />}
-                  {hasChildren && (!!search || !folded.has(d.id)) && <span className="department-stem" />}
-                  <div className="department-row flex items-center p-0!">
+                  <div
+                    className="flex min-w-32 items-center rounded-md hover:bg-accent has-aria-pressed:bg-accent"
+                    style={{ marginInlineStart: "calc(var(--depth) * var(--department-indent))" }}
+                  >
+                    {option(
+                      {
+                        ...d,
+                        archived: d.effectiveArchived,
+                        name: hiddenParentPath ? d.name + " · " + hiddenParentPath : d.name,
+                      },
+                      hasChildren,
+                    )}
                     {hasChildren ? (
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        disabled={fixed || !!search}
+                        className={`hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent hover:text-primary ${item?.id === d.id ? "text-primary aria-expanded:text-primary" : ""}`}
+                        disabled={fixed}
                         aria-label={(folded.has(d.id) ? "Развернуть " : "Свернуть ") + d.name}
-                        aria-expanded={!!search || !folded.has(d.id)}
-                        onClick={() => {
-                          const n = new Set(folded);
-                          if (!n.delete(d.id)) n.add(d.id);
-                          fold(n);
-                        }}
+                        aria-expanded={!folded.has(d.id)}
+                        onClick={() => toggleBranch(d.id)}
                       >
-                        {folded.has(d.id) && !search ? <ChevronRight /> : <ChevronDown />}
+                        {folded.has(d.id) ? <ChevronRight /> : <ChevronDown />}
                       </Button>
-                    ) : (
-                      <span className="w-8" />
-                    )}
-                    {option({
-                      ...d,
-                      archived: d.effectiveArchived,
-                      name: hiddenParentPath ? d.name + " · " + hiddenParentPath : d.name,
-                    })}
+                    ) : null}
                   </div>
                 </div>
               ))}
@@ -325,7 +428,7 @@ function Catalog({
           </div>
         )}
       </section>
-      <section className="min-w-0 rounded-xl border bg-card p-4 text-sm">
+      <section className="min-w-0 rounded-xl border bg-card p-4 pb-3 text-sm">
         {item ? (
           <PolicyEditor
             key={item.id}
