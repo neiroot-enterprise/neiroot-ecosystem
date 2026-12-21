@@ -28,7 +28,10 @@ func (s employeeSession) authorizePositionChange(ctx context.Context, tenant, ac
 	var targets []eco.EmploymentPlacement
 	var sources []string
 	appendTarget := func(ref contracts.PeriodPositionAddition) {
-		target := eco.EmploymentPlacement{Position: ref.PositionId.String()}
+		var target eco.EmploymentPlacement
+		if ref.PositionId != nil {
+			target.Position = ref.PositionId.String()
+		}
 		if ref.DepartmentId != nil {
 			target.Department = ref.DepartmentId.String()
 		}

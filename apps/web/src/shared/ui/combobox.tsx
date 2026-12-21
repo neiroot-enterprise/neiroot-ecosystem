@@ -37,7 +37,7 @@ function ComboboxInput({
       <ComboboxPrimitive.Trigger
         aria-label="Показать варианты"
         data-slot="combobox-trigger"
-        className="mr-1.5 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+        className="mr-1.5 flex size-6 shrink-0 items-center justify-center rounded-md text-primary hover:bg-muted data-disabled:text-muted-foreground disabled:text-muted-foreground"
       >
         <ChevronDown aria-hidden="true" className="size-4" />
       </ComboboxPrimitive.Trigger>
@@ -83,14 +83,14 @@ function ComboboxItem({ children, className, ...props }: ComboboxPrimitive.Item.
   return (
     <ComboboxPrimitive.Item
       className={cn(
-        "relative flex w-full cursor-default items-center gap-2 rounded-md py-1 pr-8 pl-1.5 text-sm outline-none select-none data-highlighted:bg-muted",
+        "group/choice relative flex w-full cursor-default items-center gap-2 rounded-md py-1 pr-8 pl-1.5 text-sm outline-none select-none data-highlighted:bg-muted",
         className,
       )}
       {...props}
     >
       {children}
       <ComboboxPrimitive.ItemIndicator className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
-        <Check aria-hidden="true" className="size-4" />
+        <Check aria-hidden="true" className="size-4 text-primary group-data-disabled/choice:text-muted-foreground" />
       </ComboboxPrimitive.ItemIndicator>
     </ComboboxPrimitive.Item>
   );

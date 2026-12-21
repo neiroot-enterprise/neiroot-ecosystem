@@ -529,16 +529,23 @@ export function AppSidebar({
     .join("")
     .toUpperCase();
   const profileMark = initials || <UserRound className="size-3.5" />;
-  const { saved: { photo } } = useProfilePhoto();
+  const { saved: { photo }, loading: photoLoading } = useProfilePhoto();
   const profileAvatar = (
     <Avatar
       aria-hidden="true"
       className="in-data-[slot=sidebar-footer]:size-[34px]"
     >
       {photo && <AvatarImage src={photo} alt="" />}
-      <AvatarFallback className="bg-primary/10 text-primary">
-        {profileMark}
-      </AvatarFallback>
+      {!photoLoading && (
+        <AvatarFallback
+          className="bg-primary/10 text-primary"
+          render={(props, state) =>
+            !photo || state.imageLoadingStatus === "error" ? <span {...props} /> : <span hidden />
+          }
+        >
+          {profileMark}
+        </AvatarFallback>
+      )}
     </Avatar>
   );
   const follow = (path: string) => {
