@@ -2,7 +2,7 @@ import { WorkplaceDetails } from "./employee-rights";
 import { WorkplaceRole, type Workplace } from "./workplace-role";
 import { EmployeeAssignmentOperation } from "./EmployeeAssignmentOperation";
 import { employeeAPI, enterpriseEmployeesPage, type EmployeeScope } from "./employee-scope";
-import { refreshEmployeeAssignmentViews, workspaceAssignmentKey } from "./employee-assignment-queries";
+import { workspaceAssignmentKey } from "./employee-assignment-queries";
 import "./employee-assignments.css";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import "@fontsource-variable/geist";
@@ -105,11 +105,13 @@ function AssignmentTree({ items }: { items: AssignedDepartment[] }) {
 
 export function EmployeeAssignments({
   places,
+  name,
   tenant,
   id,
   onDirty,
 }: {
   places?: Workplace[];
+  name: string;
   tenant: EmployeeScope;
   id: string;
   onDirty: Dirty;
@@ -206,14 +208,14 @@ export function EmployeeAssignments({
     >
       <CardHeader>
         <CardTitle>
-          <h2 id="employee-assignments-title">{workspace ? "Назначения" : "Предприятия и отделы"}</h2>
+          <h2 id="employee-assignments-title">{workspace ? "Назначения и роли" : "Предприятия и отделы"}</h2>
         </CardTitle>
         {canManage(tenant.role) && !tenant.archived && (
           <CardAction className="row-span-1 flex h-0 items-center gap-2 self-center">
-            {tenant.version === "v2" && query.data && (
+            {tenant.version === "v2" && canManage(tenant.role) && query.data && (
               <EmployeeAssignmentOperation tenant={tenant} employee={id} assignments={query.data.items} />
             )}
-            <Button
+            {!workspace && <Button
               ref={editButton}
               variant="outline"
               className="h-6 gap-1 px-2 text-xs"
@@ -223,14 +225,14 @@ export function EmployeeAssignments({
               }}
             >
               Изменить
-            </Button>
+            </Button>}
           </CardAction>
         )}
       </CardHeader>
       <CardContent className="space-y-2">
         <RetryError error={query.error} retry={() => void query.refetch()} />
         {workspace && <RetryError error={otherAssignments.error} retry={() => void otherAssignments.refetch()} />}
-        {query.isPending || (workspace && query.isSuccess && otherAssignments.isPending && !groups.size) ? (
+        {!groups.size && (query.isPending || (workspace && query.isSuccess && otherAssignments.isPending)) ? (
           <Busy />
         ) : query.isSuccess && (!workspace || otherAssignments.isSuccess) && !groups.size ? (
           <p className="text-sm text-muted-foreground">
@@ -289,7 +291,7 @@ export function EmployeeAssignments({
                         >
                           {place?.name ?? membership.businessName}
                         </Link>
-                        {place?.role && <WorkplaceRole place={place} subject={tenant.subject} onDirty={reportRole} />}
+                        {place && <WorkplaceRole name={name} place={place} subject={tenant.subject} onDirty={reportRole} />}
                         {group.membership?.archived && (
                           <Badge variant="secondary">Архив</Badge>
                         )}
@@ -308,7 +310,7 @@ export function EmployeeAssignments({
             })}
           </ul>
         )}
-        {canManage(tenant.role) && !tenant.archived && (
+        {!workspace && canManage(tenant.role) && !tenant.archived && (
           <AssignmentEditor
             active={editing !== undefined}
             tenant={tenant}
@@ -372,13 +374,6 @@ function AssignmentEditor({
     queryKey: ["catalog", tenant.id, tenant.version, "employee-assignment-businesses", search],
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }): Promise<ItemList> => {
-      if (tenant.version === "v2") {
-        const items: Item[] = tenant.name.toLocaleLowerCase().includes(search.toLocaleLowerCase())
-          ? [{ id: tenant.id, name: tenant.name, parentId: null, archived: !!tenant.archived,
-              effectiveArchived: !!tenant.archived, position: 0, createdAt: "" }]
-          : [];
-        return Promise.resolve({ items, total: items.length, limit: 25, offset: 0 });
-      }
       return api<ItemList>(
         `${root(tenant)}/businesses?status=all&limit=25&offset=${pageParam}&search=${encodeURIComponent(search)}`,
         { signal },
@@ -425,15 +420,11 @@ function AssignmentEditor({
     mutationFn: () =>
       api<void>(`${employeeAPI(tenant)}/${employeeId}/assignments`, {
         method: "PATCH",
-        body: JSON.stringify(tenant.version === "v2" ? {
-          add: changes.add.map(({ departmentId }) => ({ departmentId })),
-          remove: changes.remove.map(({ departmentId }) => ({ departmentId })),
-        } : changes),
+        body: JSON.stringify(changes),
       }),
     onSuccess: async () => {
       onDirty(false);
-      if (tenant.version === "v2") await refreshEmployeeAssignmentViews(client, tenant.id);
-      else await client.invalidateQueries({ queryKey: ["catalog", tenant.id] });
+      await client.invalidateQueries({ queryKey: ["catalog", tenant.id] });
       saved.current = true;
       setOpen(false);
     },

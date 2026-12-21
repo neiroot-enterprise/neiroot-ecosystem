@@ -1005,7 +1005,7 @@ type CatalogNameInput struct {
 	Name string `json:"name"`
 }
 
-// ChangePeriodPositions Atomic changes to positions in the open employment period. Removal checks the source assignment. Replacement checks the source and the destination.
+// ChangePeriodPositions Atomic changes to departments, positions or their combinations in the open employment period. At least one of add, remove or replace is required. Only the owner may include a role change in the same transaction. Removal checks the source assignment. Replacement checks the source and the destination.
 type ChangePeriodPositions struct {
 	Add      *[]PeriodPositionAddition `json:"add,omitempty"`
 	PeriodId openapi_types.UUID        `json:"periodId"`
@@ -1014,6 +1014,7 @@ type ChangePeriodPositions struct {
 		AssignmentId openapi_types.UUID     `json:"assignmentId"`
 		Target       PeriodPositionAddition `json:"target"`
 	} `json:"replace,omitempty"`
+	Role *AssignableRole `json:"role,omitempty"`
 }
 
 // CreateDepartmentInput defines model for CreateDepartmentInput.
@@ -1306,7 +1307,7 @@ type PendingEmployeeNameCorrection struct {
 // PeriodPositionAddition defines model for PeriodPositionAddition.
 type PeriodPositionAddition struct {
 	DepartmentId *openapi_types.UUID `json:"departmentId,omitempty"`
-	PositionId   openapi_types.UUID  `json:"positionId"`
+	PositionId   *openapi_types.UUID `json:"positionId,omitempty"`
 }
 
 // PeriodPositionTarget defines model for PeriodPositionTarget.
@@ -2285,7 +2286,7 @@ type UpdateEnterpriseEmployeeAssignmentsV2Params struct {
 	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
 	XCSRFToken string `json:"X-CSRF-Token"`
 
-	// IdempotencyKey Required for period-scoped position changes.
+	// IdempotencyKey Required for period-scoped assignment changes.
 	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
 }
 

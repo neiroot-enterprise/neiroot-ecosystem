@@ -249,7 +249,8 @@ func (r WorkspaceEmployees) AddPositionAssignment(ctx context.Context, tenant, p
 		}
 	}
 	tag, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.work_assignments(tenant_id,id,period_id,position_id,department_id,state)
- SELECT tenant_id,$4,$2,id,nullif($5,'')::uuid,'active' FROM ecosystem.positions WHERE tenant_id=$1 AND id=$3 AND NOT archived`, tenant, period, position, id, department)
+ SELECT $1::uuid,$4,$2,nullif($3,'')::uuid,nullif($5,'')::uuid,'active'
+ WHERE $3='' OR EXISTS (SELECT FROM ecosystem.positions WHERE tenant_id=$1 AND id=nullif($3,'')::uuid AND NOT archived)`, tenant, period, position, id, department)
 	if storage.Conflict(err) {
 		return platform.Fail(409, "duplicate_assignment", "Такое назначение уже действует.")
 	}
@@ -262,24 +263,22 @@ func (r WorkspaceEmployees) AddPositionAssignment(ctx context.Context, tenant, p
 	return nil
 }
 
-func (r WorkspaceEmployees) EndPositionAssignment(ctx context.Context, tenant, period, id, successor string) error {
-	tag, err := r.DB.Q(ctx).Exec(ctx, `UPDATE ecosystem.work_assignments SET state='ended',ended_at=now(),successor_id=nullif($4,'')::uuid
- WHERE tenant_id=$1 AND period_id=$2 AND id=$3 AND state='active' AND position_id IS NOT NULL`, tenant, period, id, successor)
-	if err != nil {
-		return err
+func (r WorkspaceEmployees) EndPeriodAssignment(ctx context.Context, tenant, period, id, successor string) (string, error) {
+	var department string
+	err := r.DB.Q(ctx).QueryRow(ctx, `UPDATE ecosystem.work_assignments SET state='ended',ended_at=now(),successor_id=nullif($4,'')::uuid
+ WHERE tenant_id=$1 AND period_id=$2 AND id=$3 AND state='active'
+ RETURNING CASE WHEN position_id IS NULL THEN department_id::text ELSE '' END`, tenant, period, id, successor).Scan(&department)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = platform.Fail(409, "assignment_changed", "Обновите список действующих назначений этого периода.")
 	}
-	if tag.RowsAffected() != 1 {
-		return platform.Fail(409, "assignment_changed", "Обновите список действующих назначений этого периода.")
-	}
-	return nil
+	return department, err
 }
 
-// Include ended rows so a retry can recheck the original scope before reading its stored result.
 func (r WorkspaceEmployees) AssignmentPlacement(ctx context.Context, tenant, employee, period, id string) (app.EmploymentPlacement, error) {
 	var p app.EmploymentPlacement
-	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT coalesce(w.department_id::text,''),w.position_id::text FROM ecosystem.work_assignments w
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT coalesce(w.department_id::text,''),coalesce(w.position_id::text,'') FROM ecosystem.work_assignments w
  JOIN ecosystem.employment_periods e ON e.tenant_id=w.tenant_id AND e.id=w.period_id
- WHERE w.tenant_id=$1 AND e.employee_id=$2 AND e.id=$3 AND w.id=$4 AND w.position_id IS NOT NULL`, tenant, employee, period, id).Scan(&p.Department, &p.Position)
+ WHERE w.tenant_id=$1 AND e.employee_id=$2 AND e.id=$3 AND w.id=$4`, tenant, employee, period, id).Scan(&p.Department, &p.Position)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = platform.Fail(409, "assignment_changed", "Обновите список назначений этого периода.")
 	}

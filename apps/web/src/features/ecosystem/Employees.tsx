@@ -1380,7 +1380,7 @@ export function EmployeeCard({
           )}
         </EmployeePersonalData>
         <ErrorMessage error={correction.error}/>
-        <EmployeeAssignments places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={setAssignmentDirty} />
+        <EmployeeAssignments name={employee.fullName} places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={setAssignmentDirty} />
         {employee.accessState && <Card role="region" aria-labelledby="employee-connection-title" className="gap-2">
           <CardHeader>
             <CardTitle>

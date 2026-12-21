@@ -1140,7 +1140,7 @@ export interface paths {
         head?: never;
         /**
          * Update employee assignments
-         * @description Enterprise owner or administrator. Only assignments in the enterprise from the path may change. The change is atomic and does not change the employee role.
+         * @description Owner, administrator or authorized employee within their scope. Only assignments in the enterprise from the path may change. The change is atomic and does not change the employee role.
          */
         patch: operations["updateEnterpriseEmployeeAssignmentsV2"];
         trace?: never;
@@ -2468,10 +2468,11 @@ export interface components {
             email?: string;
             phone?: string;
         };
-        /** @description Atomic changes to positions in the open employment period. Removal checks the source assignment. Replacement checks the source and the destination. */
+        /** @description Atomic changes to departments, positions or their combinations in the open employment period. At least one of add, remove or replace is required. Only the owner may include a role change in the same transaction. Removal checks the source assignment. Replacement checks the source and the destination. */
         ChangePeriodPositions: {
             /** Format: uuid */
             periodId: string;
+            role?: components["schemas"]["AssignableRole"];
             add?: components["schemas"]["PeriodPositionAddition"][];
             remove?: string[];
             replace?: {
@@ -2486,7 +2487,7 @@ export interface components {
         };
         PeriodPositionAddition: {
             /** Format: uuid */
-            positionId: string;
+            positionId?: string;
             /** Format: uuid */
             departmentId?: string;
         };
@@ -8860,7 +8861,7 @@ export interface operations {
             header: {
                 /** @description The server session CSRF token. The BFF checks the request Origin. */
                 "X-CSRF-Token": string;
-                /** @description Required for period-scoped position changes. */
+                /** @description Required for period-scoped assignment changes. */
                 "Idempotency-Key"?: string;
             };
             path: {
