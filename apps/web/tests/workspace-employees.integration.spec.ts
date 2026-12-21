@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
-import { expect, test, type BrowserContext, type Dialog, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Dialog, type Page } from "@playwright/test";
 
 const password = "WorkspaceEmployeeSynthetic!42";
 const personal = "/api/v2/me/ecosystem";
@@ -51,9 +51,7 @@ function employeeRequests(base: string) {
   return {request, create};
 }
 
-test("employees join an isolated enterprise using both identity flows", async ({ browser, baseURL }) => {
-  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
-  test.setTimeout(230_000);
+function workspaceSession(browser: Browser, baseURL?: string) {
   const base = new URL(baseURL!).origin;
   const contexts: BrowserContext[] = [];
   const pageFor = async (mobile = false) => {
@@ -65,6 +63,13 @@ test("employees join an isolated enterprise using both identity flows", async ({
   };
   const {request, create} = employeeRequests(base);
 
+  return { base, contexts, pageFor, request, create };
+}
+
+test("employees join an isolated enterprise using both identity flows", async ({ browser, baseURL }) => {
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
+  test.setTimeout(230_000);
+  const { base, contexts, pageFor, request, create } = workspaceSession(browser, baseURL);
   try {
     const owner = await pageFor();
     await register(owner, person("Владелец"), base + "/");
@@ -134,7 +139,7 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await expect(owner.getByText("Всего сотрудников: 1")).toBeVisible();
     const own = (await (await request(owner, "GET", aPath + "/employees/access")).json()).employeeId;
     await owner.getByRole("link", { name: "Тест Владелец", exact: true }).click();
-    const ownerAssignments = owner.getByRole("region", { name: "Назначения" });
+    const ownerAssignments = owner.getByRole("region", { name: "Назначения и роли" });
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская А", exact: true })).toBeVisible();
     await expect(ownerAssignments.getByText("Без отдела и должности", { exact: true })).toBeVisible();
     await owner.getByRole("link", { name: "Список сотрудников", exact: true }).click();
@@ -212,38 +217,24 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await owner.goto(base + employeesPath + "/" + created.employee.id);
     const card = await (await request(owner, "GET", employeePathA)).json();
     const periodId = card.places.find((place: { enterpriseId: string }) => place.enterpriseId === a.id).period.id;
-    const pencil = ownerAssignments.getByRole("button", { name: "Изменить роль в «Мастерская А»" });
-    const saveRole = ownerAssignments.getByRole("button", { name: /Сохранить роль/ });
+    const pencil = ownerAssignments.getByRole("button", { name: "Изменить роль и назначения в «Мастерская А»" });
+    const roleDialog = owner.getByRole("dialog", { name: "Роль и назначения", exact: true });
+    const saveRole = roleDialog.getByRole("button", { name: "Сохранить", exact: true });
     async function selectRole(name: string) {
       await pencil.press("Enter");
       await expect(saveRole).toBeDisabled();
-      await ownerAssignments.getByRole("combobox").click();
+      await roleDialog.getByRole("combobox", { name: /Роль/ }).click();
       await owner.getByRole("option", { name, exact: true }).click();
     }
-    const rolePicker = ownerAssignments.getByRole("combobox");
     await pencil.click();
-    await expect(rolePicker).toBeFocused();
-    await ownerAssignments.getByText("Назначения", { exact: true }).click();
-    await expect(rolePicker).toHaveCount(0);
-    await expect(pencil).toBeVisible();
-    await pencil.click();
+    await expect(roleDialog).toBeVisible();
     await owner.keyboard.press("Escape");
-    await expect(pencil).toBeVisible();
-    await expect(pencil).not.toBeFocused();
-    await pencil.press("Enter");
-    await expect(rolePicker).toBeFocused();
-    await rolePicker.press("Escape");
-    await expect(pencil).toBeFocused();
+    await expect(roleDialog).toBeHidden();
     await selectRole("Администратор");
-    await owner.keyboard.press("Escape");
-    await expect(pencil).toBeVisible();
-    await expect(pencil).not.toBeFocused();
-    await expect(ownerAssignments.getByText("Пользователь", { exact: true })).toBeVisible();
-    await selectRole("Администратор");
-    await ownerAssignments.getByText("Назначения", { exact: true }).click();
     await expect(saveRole).toBeEnabled();
-    await ownerAssignments.getByRole("button", { name: /Отменить изменение роли/ }).click();
-    await expect(pencil).toBeFocused();
+    await roleDialog.getByRole("button", { name: "Отмена" }).click();
+    await owner.getByRole("button", { name: "Отменить", exact: true }).click();
+    await expect(roleDialog).toBeHidden();
     await expect(ownerAssignments.getByText("Пользователь", { exact: true })).toBeVisible();
     for (const [label, role, status] of [["Администратор", "admin", 200], ["Пользователь", "user", 403]] as const) {
       await selectRole(label);
@@ -263,13 +254,19 @@ test("employees join an isolated enterprise using both identity flows", async ({
     ]);
     expect((await request(owner, "PATCH", assignmentsPath, { add: [{}], remove: [] })).status()).toBe(422);
     await owner.goto(base + employeesPath + "/" + created.employee.id);
-    await owner.getByRole("region", { name: "Назначения" }).getByRole("button", { name: "Изменить" }).click();
-    const editor = owner.getByRole("dialog", { name: "Предприятия и отделы сотрудника" });
-    await expect(editor.getByRole("heading", { name: "Предприятия и отделы сотрудника" })).toBeFocused();
+    await pencil.click();
+    const editor = owner.getByRole("dialog", { name: "Роль и назначения", exact: true });
+    await expect(editor.getByRole("heading", { name: "Роль и назначения", exact: true })).toBeFocused();
+    const addAssignment = editor.getByRole("button", { name: "Добавить назначение" });
+    await expect(addAssignment).toBeVisible();
     await owner.keyboard.press("Tab");
-    await expect(editor.getByLabel("Поиск предприятий")).toBeFocused();
-    await editor.getByRole("button", { name: "Отделы предприятия «Мастерская А»" }).click();
-    await editor.getByRole("checkbox", { name: "Первый отдел" }).check();
+    await expect(editor.getByRole("combobox", { name: /Роль/ })).toBeFocused();
+    await owner.keyboard.press("Tab");
+    await expect(addAssignment).toBeFocused();
+    await addAssignment.press("Enter");
+    await editor.getByRole("combobox", { name: "Отдел" }).click();
+    await owner.getByRole("option", { name: "Первый отдел", exact: true }).click();
+    await expect(editor.getByRole("button", { name: "Добавить", exact: true })).toHaveCount(0);
     await editor.getByRole("button", { name: "Сохранить", exact: true }).click();
     await expect(editor).toBeHidden();
     await employee.reload();
@@ -595,6 +592,252 @@ test("employees join an isolated enterprise using both identity flows", async ({
   } finally {
     await Promise.all(contexts.map(context => context.close()));
   }
+});
+
+test("period assignments preserve access boundaries and independent grants", async ({ browser, baseURL }) => {
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
+  test.setTimeout(230_000);
+  const { base, contexts, pageFor, request, create } = workspaceSession(browser, baseURL);
+  try {
+    const owner = await pageFor();
+    await register(owner, person("Владелец"), base + "/");
+    await namePersonalEcosystem(owner, "Кабинет владельца");
+    await expect(owner).toHaveURL(base + "/ecosystem/structure");
+    const a = await create(owner, "/api/v2/enterprises", { name: "Мастерская А" });
+    const b = await create(owner, "/api/v2/enterprises", { name: "Мастерская Б" });
+    const aPath = `/api/v2/enterprises/${a.id}`;
+    const bPath = `/api/v2/enterprises/${b.id}`;
+    const employeesPath = `/ecosystem/businesses/${a.id}/employees`;
+    const first = await create(owner, aPath + "/departments", { name: "Первый отдел" });
+    const second = await create(owner, aPath + "/departments", { name: "Второй отдел" });
+    const foreign = await create(owner, bPath + "/departments", { name: "Чужой отдел" });
+
+    const job=await create(owner,aPath+"/positions",{name:"Менеджер"})
+    const other=await create(owner,aPath+"/positions",{name:"Наставник"})
+    const regular=person("Анна")
+    const {employee}=await create(owner,aPath+"/employees",{...regular,role:"user",mode:"password",password})
+    const path=aPath+"/employees/"+employee.id
+    const read=async()=> (await (await request(owner,"GET",path)).json()).places.find((p:{enterpriseId:string})=>p.enterpriseId===a.id)
+    const periodId=(await read()).period.id
+    const patch=async (data:object,status=204,actor=owner,key=randomUUID())=>{
+      const response=await request(actor,"PATCH",path+"/assignments",{periodId,...data},key)
+      expect(response.status(),await response.text()).toBe(status)
+    }
+    const policy=async(kind:string,id:string,permissions:string[])=>{
+      const url=aPath+"/"+kind+"/"+id+"/permissions"
+      const {version}=await (await request(owner,"GET",url)).json()
+      const response=await request(owner,"PUT",url,{permissions,previewVersion:version},randomUUID())
+      expect(response.ok(),await response.text()).toBeTruthy()
+    }
+    await policy("departments",first.id,["hire"])
+    await policy("positions",job.id,["hire"])
+    const rights=async()=> (await (await request(owner,"GET",path+"/permissions")).json()).filter((r:{action:string})=>r.action==="hire")
+    await owner.goto(base+employeesPath+"/"+employee.id)
+    const panel=owner.getByRole("dialog",{name:"Роль и назначения",exact:true})
+    const open=async()=>{await owner.getByRole("region",{name:"Назначения и роли"}).getByRole("button",{name:/^Изменить (роль и )?назначения в «Мастерская А»/}).click();await expect(panel.getByRole("heading",{name:"Роль и назначения"})).toBeFocused()}
+    const button=(name:string)=>panel.getByRole("button",{name,exact:true}).first()
+    const choose=async(label:string,name:string)=>{
+      await panel.getByRole("combobox",{name:label}).click()
+      await owner.getByRole("option",{name,exact:true}).click()
+    }
+    const add=async(dep?:string,pos?:string)=>{
+      await button("Добавить назначение").click()
+      if(dep)await choose("Отдел",dep)
+      if(pos)await choose("Должность",pos)
+      await expect(button("Добавить")).toHaveCount(0)
+    }
+    const save=async()=>{
+      const answer=owner.waitForResponse(r=>r.request().method()==="PATCH" && r.url().endsWith("/assignments"))
+      await button("Сохранить").click()
+      const res=await answer
+      expect(res.status(),await res.text()).toBe(204)
+      await expect(panel).toBeHidden()
+    }
+    const multi = await create(owner, aPath + "/employees", {
+      ...person("Елена"), firstName: "Елена", lastName: "Иванова",
+      role: "user", mode: "password", password, additionalEnterpriseIds: [b.id],
+    })
+    await owner.goto(base + employeesPath + "/" + multi.employee.id)
+    const secondPencil = owner.getByRole("button", { name: "Изменить роль и назначения в «Мастерская Б»" })
+    await secondPencil.click()
+    await expect(panel.getByText("Мастерская Б", { exact: true })).toBeVisible()
+    await choose("Роль", "Администратор")
+    const roleSaved = owner.waitForResponse(r => r.request().method() === "PATCH" &&
+      new URL(r.url()).pathname.startsWith(bPath + "/employees/") && r.url().endsWith("/role"))
+    await button("Сохранить").click()
+    expect((await roleSaved).status()).toBe(204)
+    await expect(panel).toBeHidden()
+    await owner.reload()
+    await open()
+    await expect(panel.getByRole("combobox", { name: /Роль/ })).toContainText("Пользователь")
+    await button("Отмена").click()
+    await secondPencil.click()
+    await expect(panel.getByRole("combobox", { name: /Роль/ })).toContainText("Администратор")
+    await button("Отмена").click()
+    await owner.goto(base + employeesPath + "/" + employee.id)
+    await open()
+    await choose("Роль","Администратор")
+    await add(first.name)
+    await save()
+    const combined=await read()
+    expect(combined.role).toBe("admin")
+    expect(combined.assignments).toHaveLength(1)
+    await open()
+    await choose("Роль","Пользователь")
+    await button("Снять назначение").click()
+    await save()
+    expect((await read()).role).toBe("user")
+    await open()
+    await expect(button("Добавить назначение")).toBeVisible()
+    await owner.keyboard.press("Tab")
+    await expect(panel.getByRole("combobox",{name:/Роль/})).toBeFocused()
+    await owner.keyboard.press("Tab")
+    await expect(button("Добавить назначение")).toBeFocused()
+    await button("Добавить назначение").press("Enter")
+    await expect(button("Сохранить")).toBeDisabled()
+    await choose("Отдел","Первый отдел")
+    await expect(button("Сохранить")).toBeEnabled()
+    await add(undefined,"Менеджер")
+    await add("Первый отдел","Наставник")
+    await add("Первый отдел","Менеджер")
+    await add("Первый отдел","Менеджер")
+    await expect(panel.getByText("Такое назначение уже есть.")).toBeVisible()
+    const disabledSave = button("Сохранить")
+    await expect(disabledSave).toBeDisabled()
+    // A real pointer click hits the container behind a disabled button.
+    const box = await disabledSave.boundingBox()
+    if (!box) throw new Error("Не видна кнопка сохранения")
+    await owner.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(panel.getByText("Такое назначение уже есть.")).toBeVisible()
+    await expect(panel.getByRole("combobox",{name:"Отдел"})).toContainText("Первый отдел")
+    await expect(panel.getByRole("combobox",{name:"Должность"})).toContainText("Менеджер")
+    await expect(disabledSave).toBeDisabled()
+    await button("Отменить добавление").click()
+    await save()
+    const assignments=(await read()).assignments
+    expect(assignments).toHaveLength(4)
+    const groups = owner.getByRole("region", { name: "Назначения и роли" }).locator("dl")
+    await expect(groups).toHaveCount(4)
+    await expect(groups.locator("dd")).toHaveCount(8)
+    expect(await groups.evaluateAll(nodes => {
+      const [first, second] = nodes.map(node => node.getBoundingClientRect())
+      const starts = nodes.flatMap(node => Array.from(node.querySelectorAll("dd"), el => el.getBoundingClientRect().left))
+      return new Set(starts).size === 1 && second.top - first.bottom === 12
+    })).toBe(true)
+    expect((await rights())[0].sources.length).toBeGreaterThan(1)
+    await patch({remove:[assignments[0].id],add:[{departmentId:foreign.id}]},404)
+    await patch({role:"admin",add:[{positionId:job.id}]},409)
+    expect((await read()).role).toBe("user")
+    await patch({periodId:randomUUID(),remove:[assignments[0].id]},409)
+    expect((await read()).assignments).toEqual(assignments)
+    await open()
+    await panel.evaluate(async el => {
+      await Promise.all(el.getAnimations().map(animation => animation.finished))
+    })
+    const geometry = (selector: string) => panel.locator(selector).evaluateAll(nodes =>
+      nodes.slice(0, 2).map(node => {
+        const { top, height, left } = node.getBoundingClientRect()
+        return { top, height, left }
+      }))
+    const beforeEdit = await geometry("dl dd")
+    await button("Изменить назначение").click()
+    await expect(button("Готово")).toHaveCount(0)
+    expect(await geometry("label:not(:text-is('Роль:')) + button")).toEqual(beforeEdit)
+    await expect(panel.locator("dl")).toHaveCount(3)
+    await expect(panel.getByRole("combobox",{name:"Отдел"})).toBeFocused()
+    await panel.screenshot({path:test.info().outputPath("edit.png"),animations:"disabled"})
+    await panel.getByRole("heading",{name:"Назначения",exact:true}).click()
+    await button("Снять назначение").click()
+    await expect(panel.getByRole("note")).toContainText("могут сохраниться")
+    await button("Отменить снятие назначения").click()
+    await expect(button("Сохранить")).toBeDisabled()
+    await owner.setViewportSize({width:390,height:844})
+    await owner.evaluate(()=>localStorage.setItem("neiroot-theme","dark"))
+    await owner.reload()
+    await open()
+    await button("Снять назначение").click()
+    await panel.screenshot({path:test.info().outputPath("remove.png"),animations:"disabled"})
+    expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().width<=innerWidth)).toBe(true)
+    await save()
+    expect(await rights()).toHaveLength(1)
+    await open()
+    for(let i=0;i<3;i++)await button("Снять назначение").click()
+    await expect(panel.getByRole("note")).toContainText("Выбранная роль сохранится")
+    await save()
+    expect(await rights()).toHaveLength(0)
+    expect(await read()).toMatchObject({assignments:[],period:{id:periodId,state:"open"},role:"user"})
+    await patch({add:[{departmentId:first.id},{positionId:job.id}]})
+    expect((await rights())[0].sources).toHaveLength(2)
+    const pair=(await read()).assignments
+    await patch({remove:[pair[0].id]})
+    expect((await rights())[0].sources).toHaveLength(1)
+    await patch({remove:[pair[1].id]})
+    expect(await rights()).toHaveLength(0)
+    const key=randomUUID()
+    await patch({add:[{departmentId:second.id}]},204,owner,key)
+    await patch({add:[{departmentId:second.id}]},204,owner,key)
+    const direct=(await read()).assignments
+    expect(direct).toHaveLength(1)
+    await owner.reload()
+    await open()
+    await button("Изменить назначение").click()
+    await choose("Отдел","Без отдела")
+    await choose("Должность","Наставник")
+    await expect(button("Сохранить")).toBeEnabled()
+    await panel.getByRole("heading",{name:"Назначения",exact:true}).click()
+    await owner.keyboard.press("Escape")
+    await owner.getByRole("button",{name:"Продолжить",exact:true}).click()
+    await expect(panel.getByText("Назначение будет изменено")).toBeVisible()
+    await save()
+    await owner.reload()
+    await expect(owner.getByText("Наставник",{exact:true})).toBeVisible()
+    expect((await read()).assignments).toMatchObject([{position:{id:other.id}}])
+    expect((await (await request(owner,"GET",path+"/assignments")).json()).items).toHaveLength(1)
+    const replacement=(await read()).assignments[0]
+    await patch({remove:[direct[0].id]},409)
+    expect((await read()).assignments).toEqual([replacement])
+    const operator=person("Руководитель")
+    const operatorId=(await create(owner,aPath+"/employees",{...operator,role:"user",mode:"password",password})).employee.id
+    const operatorPath=aPath+"/employees/"+operatorId
+    const operatorPeriod=(await (await request(owner,"GET",operatorPath)).json()).places[0].period.id
+    await policy("departments",second.id,["assign_branch"])
+    const operatorBody={periodId:operatorPeriod,add:[{departmentId:second.id}]}
+    expect((await request(owner,"PATCH",operatorPath+"/assignments",operatorBody,randomUUID())).status()).toBe(204)
+    const worker=await pageFor()
+    await worker.goto(base+"/")
+    await worker.locator("#username").fill(operator.email)
+    await worker.locator("#password").fill(password)
+    await worker.locator("#kc-login").click()
+    await namePersonalEcosystem(worker,"Кабинет руководителя")
+    await worker.goto(base+employeesPath+"/"+operatorId)
+    await expect(worker.getByRole("heading",{name:"Тест Руководитель"})).toBeVisible()
+    await expect(worker.getByRole("region",{name:"Назначения и роли"}).getByRole("button",{name:/^Изменить (роль и )?назначения в «Мастерская А»/})).toHaveCount(0)
+    expect((await request(worker,"PATCH",operatorPath+"/assignments",{periodId:operatorPeriod,add:[{departmentId:second.id,positionId:job.id}]},randomUUID())).status()).toBe(403)
+    await patch({add:[{departmentId:first.id}]},403,worker)
+    await patch({add:[{departmentId:second.id,positionId:job.id}]},403,worker)
+    await patch({add:[{positionId:other.id}]},403,worker)
+    await patch({replace:[{assignmentId:replacement.id,target:{departmentId:second.id}}]},403,worker)
+    expect((await read()).assignments).toEqual([replacement])
+    const child=await create(owner,aPath+"/departments",{name:"Подотдел",parentId:second.id})
+    await patch({role:"admin",add:[{departmentId:child.id}]},403,worker)
+    expect((await read()).role).toBe("user")
+    await patch({add:[{departmentId:child.id}]},204,worker)
+    const before=(await read()).assignments
+    expect(before).toHaveLength(2)
+    await worker.goto(base+employeesPath+"/"+employee.id)
+    const region=worker.getByRole("region",{name:"Назначения и роли"})
+    await region.getByRole("button",{name:/^Изменить (роль и )?назначения в «Мастерская А»/}).click()
+    const narrow=worker.getByRole("dialog",{name:/^(Роль и назначения|Назначения)$/})
+    await expect(narrow.getByRole("combobox",{name:/Роль/})).toHaveCount(0)
+    await expect(narrow.getByRole("button",{name:"Снять назначение"})).toHaveCount(1)
+    await narrow.getByRole("button",{name:"Снять назначение"}).click()
+    await policy("departments",second.id,[])
+    const refusal=worker.waitForResponse(r=>r.request().method()==="PATCH" && r.url().endsWith("/assignments"))
+    await narrow.getByRole("button",{name:"Сохранить"}).click()
+    expect((await refusal).status()).toBe(403)
+    await expect(narrow).toBeVisible()
+    expect((await read()).assignments).toEqual(before)
+  } finally { await Promise.all(contexts.map(context=>context.close())) }
 });
 
 test("employee lists isolate contacts, count people and match a single assignment", async ({page: owner, browser, baseURL}) => {

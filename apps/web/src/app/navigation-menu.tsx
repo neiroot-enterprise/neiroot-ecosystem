@@ -267,7 +267,12 @@ export function NavigationMenu({ subject, tenantId, personalNavigation, selected
       {error || "Не удалось загрузить личный порядок меню."}
       {query.isError && <Button variant="link" size="xs" onClick={() => void query.refetch()}>Повторить</Button>}
     </div>}
-    <SidebarMenu ref={menuRef} data-reordering={transfer ? "" : undefined} className="gap-px" aria-label="Модули">
+    <SidebarMenu
+      ref={menuRef}
+      data-reordering={transfer ? "" : undefined}
+      className={cn("gap-px", personalNavigation && query.isLoading && "invisible")}
+      aria-label="Модули"
+    >
       {order("modules").map(id => {
         const module = modules.find(module => module.id === id)!;
         const Icon = module.icon;

@@ -93,24 +93,23 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
   return (
     <>
       {assignments?.length === 0 && <p className="text-sm text-muted-foreground">Без отдела и должности</p>}
-      {assignments?.map((a) => (
-        <dl key={a.id} className="my-1 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
-          {a.department && (
-            <>
+      {!!assignments?.length && (
+        <div className="my-1 grid min-w-0 gap-3">
+          {assignments.map((a) => (
+            <dl key={a.id} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-sm">
               <dt className="text-muted-foreground">Отдел:</dt>
-              <dd className="wrap-anywhere">{a.department.name}</dd>
-            </>
-          )}
-          {a.position && (
-            <>
+              <dd className="wrap-anywhere">{a.department?.name ?? "Без отдела"}</dd>
               <dt className="text-muted-foreground">Должность:</dt>
-              <dd className="wrap-anywhere">{a.position.name}</dd>
-            </>
-          )}
-        </dl>
-      ))}
+              <dd className="wrap-anywhere">{a.position?.name ?? "Без должности"}</dd>
+            </dl>
+          ))}
+        </div>
+      )}
+      {access.isLoading && place.period?.state === "open" && (
+        <div data-access-pending="" aria-hidden="true" className="h-8" />
+      )}
       {visible && (
-        <div className="text-sm">
+        <div className={rights.isLoading ? "invisible text-sm" : "text-sm"}>
           <div className="flex items-center flex-wrap gap-x-2">
             <Button
               ref={anchor}

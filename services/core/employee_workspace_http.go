@@ -412,7 +412,12 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 				if err := platform.Decode(w, r, &input); err != nil {
 					return nil, err
 				}
-				command := ecosystemApp.PositionChange{Tx: s.workspace.DB, Repo: &s.repo, Authorize: s.authorizePositionChange}
+				command := ecosystemApp.PositionChange{
+					Tx: s.workspace.DB, Repo: &s.repo, Authorize: s.authorizePositionChange,
+					ChangeRole: func(ctx context.Context, tenant, employee, role, period string) error {
+						return s.settings.ChangePeriodRole(ctx, s.actor, tenant, employee, role, period)
+					},
+				}
 				return nil, command.Execute(r.Context(), s.tenant, s.actor.Subject, s.employee, r.Header.Get("Idempotency-Key"), input)
 			}
 			var input struct {

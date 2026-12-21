@@ -244,12 +244,14 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
   return (
     <SidebarProvider defaultOpen={sidebarOpen()} className="min-h-svh bg-background text-foreground">
       <AppSidebar personalNavigation me={account} selected={selected} sectionId={sectionId} onLogout={onLogout} />
-      <SidebarInset className="min-w-0 bg-background">
+      <SidebarInset data-employee-card={employees?.[2] && employees[2] !== "new" ? "" : undefined} className="min-w-0 bg-background">
         <AppHeader>
-          <Link to={ecosystemSettingsPath} aria-label="Настройки личной экосистемы" className={cn(buttonVariants({ variant: "ghost" }), "min-w-0 shrink")}>
-            <Network aria-hidden="true" />
-            {showHeaderName && <span className="truncate">{headerName ?? "Личная экосистема"}</span>}
-          </Link>
+          {showHeaderName && (
+            <Link to={ecosystemSettingsPath} aria-label="Настройки личной экосистемы" className={cn(buttonVariants({ variant: "ghost" }), "min-w-0 shrink")}>
+              <Network aria-hidden="true" />
+              <span className="truncate">{headerName ?? "Личная экосистема"}</span>
+            </Link>
+          )}
         </AppHeader>
         <div className={isEmployeeList ? "min-h-0 w-full flex-1" : "mx-auto w-full max-w-[1440px] flex-1 p-4"}>
           <ErrorMessage error={logoutError} className="mb-4" />

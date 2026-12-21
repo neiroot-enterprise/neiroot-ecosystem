@@ -293,6 +293,17 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 				return err
 			}
 		}
+		_, ownerSubject, err := s.repo.OwnerIdentity(ctx, tenant)
+		if err != nil {
+			return err
+		}
+		canAssign := len(rights.Sources("assign_enterprise", nil)) > 0
+		for _, basis := range rights.Bases {
+			if basis.Department != "" && len(rights.Sources("assign_enterprise", []string{basis.Department})) > 0 {
+				canAssign = true
+				break
+			}
+		}
 		var subjects []string
 		for _, g := range grants {
 			if g.Subject != "" && (!g.AccessRevoked || data.former) {
@@ -326,6 +337,14 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 			card.Project(profiles[g.Subject], own == row.ID, former, data.hire, manager, suspended[row.ID] != "", current, history)
 			if work[row.ID] != nil && !former {
 				card.Place.Period = work[row.ID].Period
+				// Advertise operations without exposing a hidden role. The write
+				// rechecks both the source and destination under the tenant lock.
+				if work[row.ID].Open && !s.workspace.Archived && canAssign && (rights.Owner || g.Subject != ownerSubject && (manager || own != row.ID)) {
+					card.Place.AllowedActions = append(card.Place.AllowedActions, "addAssignment")
+					if manager || g.Role != "admin" {
+						card.Place.AllowedActions = append(card.Place.AllowedActions, "changeAssignment")
+					}
+				}
 			}
 			if period := suspended[row.ID]; canDismiss && period != "" && !former {
 				e := s.authorizeDismissal(ctx, app.Dismissal{Tenant: tenant, Employee: row.ID, Period: period, Actor: subject})
