@@ -403,7 +403,33 @@ for (const mode of ["password", "invite"] as const) {
     await submit.press("Enter");
     if (mode === "invite") {
       const confirmation = page.getByRole("alertdialog", { name: "Сотрудник создан" });
-      await expect(confirmation).toBeVisible();
+      await expect(confirmation.getByRole("heading", { name: "Сотрудник создан" })).toBeFocused();
+      const copyHint = page.getByText("Копировать ссылку", { exact: true });
+      await expect(copyHint).toBeHidden();
+      await page.keyboard.press("Tab");
+      await expect(confirmation.getByRole("button", { name: "Копировать ссылку" })).toBeFocused();
+      await expect(copyHint).toBeVisible();
+      await page.keyboard.press("Tab");
+      await expect(copyHint).toBeHidden();
+      await page.evaluate(() => {
+        Object.defineProperty(navigator.clipboard, "writeText", {
+          value: async () => navigator.clipboard.dispatchEvent(new Event("clipboardchange")),
+        });
+        Object.defineProperty(navigator.clipboard, "readText", {
+          value: async () => { throw new DOMException("Access denied", "NotAllowedError"); },
+        });
+      });
+      const copy = confirmation.getByRole("button", { name: "Копировать ссылку" });
+      await copy.click();
+      const copied = confirmation.getByRole("button", { name: "Скопировано" });
+      await expect(copied).toBeVisible();
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event("blur"));
+        window.dispatchEvent(new Event("focus"));
+      });
+      await expect(copied).toBeVisible();
+      await page.evaluate(() => navigator.clipboard.dispatchEvent(new Event("clipboardchange")));
+      await expect(copy).toBeVisible();
       await confirmation.getByRole("link", { name: "Карточка сотрудника" }).press("Enter");
     }
     await expect(page).toHaveURL(url => url.pathname === `${path}/${employee.id}`);

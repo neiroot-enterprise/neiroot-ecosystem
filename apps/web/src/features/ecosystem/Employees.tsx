@@ -27,9 +27,9 @@ import { z } from "zod";
 import {
   ArrowLeft,
   ArrowRight,
-  CircleX,
   Copy,
-  CheckCircle2,
+  RefreshCw,
+  Check,
   Eye,
   EyeOff,
   Mail,
@@ -91,7 +91,7 @@ import { EmployeeRolePicker } from "./employee-role-picker";
 import { EmployeeAssignments } from "./EmployeeAssignments";
 import { refreshEmployeeAssignmentViews } from "./employee-assignment-queries";
 import { EmployeeConfirmationSheet } from "./employee-confirmation-sheet";
-import { EmployeeCardButton, employeeCardButtonSize } from "./employee-card-ui";
+import { EmployeeCardButton, employeeCardButtonSize, assignmentPencilClassName, employeeRemoveButtonClassName, EmployeeRemoveIcon } from "./employee-card-ui";
 
 const tableFeatureSet = tableFeatures({ rowPaginationFeature });
 const column = createColumnHelper<typeof tableFeatureSet, EmployeeRow>();
@@ -716,51 +716,73 @@ type EmployeeFields = z.infer<typeof employeeSchema>;
 function useInvitationCopy(url?: string) {
   const [linkCopied, setLinkCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
+  const revision = useRef(0);
+  const ownWrite = useRef(false);
+  const writeTimeout = useRef<number | undefined>(undefined);
   useEffect(() => {
     setLinkCopied(false);
     setCopyError(false);
-  }, [url]);
-  useEffect(() => {
     if (!url) return;
-    let disposed = false;
-    let checking = false;
-    async function checkClipboard() {
-      if (checking || !document.hasFocus()) return;
-      checking = true;
+    const clipboard = navigator.clipboard;
+    const supportsChange = clipboard && "onclipboardchange" in clipboard;
+    async function checkClipboard(changed: boolean) {
+      const current = revision.current;
+      let matches: boolean | undefined;
       try {
         const permission = await navigator.permissions.query({ name: "clipboard-read" as PermissionName });
-        const matches = permission.state === "granted" && await navigator.clipboard.readText() === url;
-        if (!disposed && document.hasFocus()) setLinkCopied(matches);
+        if (permission.state === "granted" && document.hasFocus()) {
+          matches = await clipboard.readText() === url;
+        }
       } catch {
-        if (!disposed) setLinkCopied(false);
-      } finally {
-        checking = false;
+        // Lack of read access does not invalidate a successful write.
       }
+      if (current !== revision.current) return;
+      if (matches !== undefined) setLinkCopied(matches);
+      else if (changed) setLinkCopied(false);
     }
-    const clear = () => setLinkCopied(false);
-    void checkClipboard();
-    const interval = window.setInterval(checkClipboard, 1000);
-    window.addEventListener("focus", checkClipboard);
-    window.addEventListener("blur", clear);
+    const check = () => void checkClipboard(false);
+    const changed = () => {
+      // Chrome also reports our own write, sometimes after writeText resolves.
+      if (ownWrite.current) {
+        ownWrite.current = false;
+        return;
+      }
+      revision.current++;
+      void checkClipboard(true);
+    };
+    check();
+    window.addEventListener("focus", check);
+    if (supportsChange) clipboard.addEventListener("clipboardchange", changed);
+    else {
+      document.addEventListener("copy", changed);
+      document.addEventListener("cut", changed);
+    }
+    const interval = supportsChange ? undefined : window.setInterval(check, 1000);
     return () => {
-      disposed = true;
+      revision.current++;
+      ownWrite.current = false;
+      window.clearTimeout(writeTimeout.current);
       window.clearInterval(interval);
-      window.removeEventListener("focus", checkClipboard);
-      window.removeEventListener("blur", clear);
+      window.removeEventListener("focus", check);
+      clipboard?.removeEventListener("clipboardchange", changed);
+      document.removeEventListener("copy", changed);
+      document.removeEventListener("cut", changed);
     };
   }, [url]);
   async function copyLink() {
     if (!url) return;
+    const current = ++revision.current;
+    window.clearTimeout(writeTimeout.current);
+    ownWrite.current = !!navigator.clipboard && "onclipboardchange" in navigator.clipboard;
     try {
       await navigator.clipboard.writeText(url);
+      if (current !== revision.current) return;
+      setLinkCopied(true);
       setCopyError(false);
-      try {
-        setLinkCopied(await navigator.clipboard.readText() === url);
-      } catch {
-        setLinkCopied(false);
-      }
+      writeTimeout.current = window.setTimeout(() => { ownWrite.current = false; }, 500);
     } catch {
-      setLinkCopied(false);
+      if (current !== revision.current) return;
+      ownWrite.current = false;
       setCopyError(true);
     }
   }
@@ -770,8 +792,8 @@ function useInvitationCopy(url?: string) {
 function InvitationCopyButton({ linkCopied, copyLink, tooltipSide }: ReturnType<typeof useInvitationCopy> & { tooltipSide?: "right" | "bottom" }) {
   const label = linkCopied ? "Скопировано" : "Копировать ссылку";
   return (
-    <EmployeeCardButton type="button" variant="ghost" className="size-6 px-0" aria-label={label} title={label} tooltipSide={tooltipSide} onClick={copyLink}>
-      {linkCopied ? <CheckCircle2 aria-hidden="true" /> : <Copy aria-hidden="true" />}
+    <EmployeeCardButton type="button" variant="ghost" className={assignmentPencilClassName + " px-0"} aria-label={label} title={label} tooltipSide={tooltipSide} onClick={copyLink}>
+      {linkCopied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
     </EmployeeCardButton>
   );
 }
@@ -799,6 +821,7 @@ export function CreateEmployee({
   const key = useRef(crypto.randomUUID());
   const [showPassword, setShowPassword] = useState(false);
   const [result, setResult] = useState<CreateEmployeeResult>();
+  const confirmationTitle = useRef<HTMLHeadingElement>(null);
   const invitationCopy = useInvitationCopy(result?.invitationUrl);
   const form = useForm<EmployeeFields>({
     resolver: zodResolver(employeeSchema),
@@ -1084,9 +1107,9 @@ export function CreateEmployee({
       </form>
       {result?.invitationUrl && (
         <AlertDialog open onOpenChange={(open) => { if (!open) navigate(back, { state: returnState }); }}>
-          <AlertDialogContent onBackdropClick={() => navigate(back, { state: returnState })} className="w-[calc(100%-2rem)] min-w-0 max-h-[calc(100dvh-2rem)] overflow-y-auto [&>*]:min-w-0">
+          <AlertDialogContent initialFocus={confirmationTitle} onBackdropClick={() => navigate(back, { state: returnState })} className="w-[calc(100%-2rem)] min-w-0 max-h-[calc(100dvh-2rem)] overflow-y-auto [&>*]:min-w-0">
             <div className="relative flex min-h-6 items-center justify-center px-7">
-              <AlertDialogTitle className="text-center leading-6">Сотрудник создан</AlertDialogTitle>
+              <AlertDialogTitle ref={confirmationTitle} tabIndex={-1} className="text-center leading-6 outline-none">Сотрудник создан</AlertDialogTitle>
               <div className="absolute right-0"><InvitationCopyButton {...invitationCopy} /></div>
             </div>
             <InvitationLink url={result.invitationUrl} variant="inline" hideActions />
@@ -1176,7 +1199,9 @@ export function EmployeeCard({
   }, [personalDirty, assignmentDirty, onDirty]);
   const client = useQueryClient();
   const [role, setRole] = useState<"user" | "admin">("user");
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<"renew" | "revoke" | null>(null);
+  const renewing = confirm === "renew";
+  const renewalKey = useRef("");
   const query = useQuery({
     queryKey: ["employee", tenant.id, id],
     queryFn: () =>
@@ -1254,14 +1279,15 @@ export function EmployeeCard({
     },
   });
   const invite = useMutation({
-    mutationFn: () =>
-      api<{ invitationUrl: string }>(
+    mutationFn: ({ key }: { key: string; renew: boolean }) =>
+      api<{ invitationUrl: string; expiresAt?: string }>(
         invitationPath + periodQuery,
-        { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } },
+        { method: "POST", headers: { "Idempotency-Key": key } },
       ),
-    onSuccess: async (data) => {
+    onSuccess: async (data, action) => {
+      await client.cancelQueries({ queryKey: invitationKey });
       client.setQueryData(invitationKey, data);
-      await client.invalidateQueries({ queryKey: ["employee-invitation", tenant.id, id] });
+      if (action.renew) setConfirm(null);
       await update();
     },
   });
@@ -1271,7 +1297,7 @@ export function EmployeeCard({
         method: "DELETE", headers: { "Idempotency-Key": crypto.randomUUID() },
       }),
     onSuccess: async () => {
-      setConfirm(false);
+      setConfirm(null);
       client.removeQueries({ queryKey: ["employee-invitation", tenant.id, id] });
       await update();
     },
@@ -1351,16 +1377,30 @@ export function EmployeeCard({
               <h2 id="employee-connection-title">Подключение сотрудника</h2>
             </CardTitle>
             {mayManage && employee.role !== "owner" && employee.accessState !== "active" && (employee.invitationState === "pending" || employee.invitationState === "expired") && (
-              <CardAction className="row-span-1 flex h-0 items-center self-center gap-0.5">
+              <CardAction className="row-span-1 flex h-0 items-center self-center gap-px">
                 {!invitation.error && invitation.data && <InvitationCopyButton {...invitationCopy} tooltipSide="bottom" />}
-                <EmployeeCardButton variant="ghost" className="size-6 px-0 text-destructive hover:text-destructive" aria-label="Отменить приглашение" title="Отменить приглашение" tooltipSide="bottom" onClick={() => setConfirm(true)}>
-                  <CircleX aria-hidden="true" />
+                {!invitation.error && invitation.data && (
+                  <EmployeeCardButton
+                    type="button" variant="ghost" className={assignmentPencilClassName + " px-0"}
+                    aria-label="Обновить ссылку" title="Обновить ссылку" tooltipSide="bottom"
+                    disabled={invite.isPending}
+                    onClick={() => {
+                      renewalKey.current = crypto.randomUUID();
+                      invite.reset();
+                      setConfirm("renew");
+                    }}
+                  >
+                    <RefreshCw aria-hidden="true" />
+                  </EmployeeCardButton>
+                )}
+                <EmployeeCardButton variant="ghost" className={employeeRemoveButtonClassName} aria-label="Отменить приглашение" title="Отменить приглашение" tooltipSide="bottom" onClick={() => { revoke.reset(); setConfirm("revoke"); }}>
+                  <EmployeeRemoveIcon />
                 </EmployeeCardButton>
               </CardAction>
             )}
             {mayManage && employee.role !== "owner" && employee.accessState !== "active" && employee.invitationState !== "pending" && employee.invitationState !== "expired" && employee.invitationState !== "awaiting_source" && (
               <CardAction className="row-span-1 flex h-0 items-center self-center">
-                <EmployeeCardButton variant="outline" className="h-6 gap-1 px-2 text-xs" disabled={invite.isPending} onClick={() => invite.mutate()}>
+                <EmployeeCardButton variant="outline" className="h-6 gap-1 px-2 text-xs" disabled={invite.isPending} onClick={() => invite.mutate({ key: crypto.randomUUID(), renew: false })}>
                   {invite.isPending ? "Готовим…" : "Пригласить"}
                 </EmployeeCardButton>
               </CardAction>
@@ -1403,12 +1443,19 @@ export function EmployeeCard({
                           : "Приглашение ещё не создано."}
                   </p>
                 )}
-                {correction.data?.invitationReplaced && correction.data.invitationUrl === invitation.data?.invitationUrl && !invitation.error && employee.invitationState==="pending" && (
-                  <Alert><AlertTitle>Ссылка-приглашение обновлена</AlertTitle>
-                    <AlertDescription>Прежняя ссылка недействительна. Отправьте сотруднику новую ссылку.</AlertDescription>
+                {!invitation.error && invitation.data && employee.invitationState === "pending" && (
+                  (correction.data?.invitationReplaced && correction.data.invitationUrl === invitation.data.invitationUrl) ||
+                  (invite.variables?.renew && invite.data?.invitationUrl === invitation.data.invitationUrl)
+                ) && (
+                  <Alert role="status" className="border-0 bg-[#fff3e5] px-3 py-2.5 text-[#a34409] dark:bg-[#382718] dark:text-[#ffb875]">
+                    <Check aria-hidden="true" />
+                    <AlertTitle className="font-semibold">Ссылка-приглашение обновлена</AlertTitle>
+                    <AlertDescription className="text-[#604b39] dark:text-[#ebd7c6]">
+                      Прежняя ссылка недействительна. Отправьте сотруднику новую ссылку.
+                    </AlertDescription>
                   </Alert>
                 )}
-                <ErrorMessage error={invite.error} />
+                {!invite.variables?.renew && <ErrorMessage error={invite.error} />}
                 {invitationCopy.copyError && <p className="text-sm text-destructive" role="alert">Выделите и скопируйте ссылку вручную.</p>}
               </>
             ) : employee.accessState === "active" ? (
@@ -1424,17 +1471,21 @@ export function EmployeeCard({
         </Card>}
       </div>
       <EmployeeConfirmationSheet
-        open={confirm}
-        onOpenChange={setConfirm}
-        title="Отменить приглашение?"
-        description="Сотрудник не сможет подключиться по выданной ссылке."
-        cancelLabel="Оставить"
-        confirmLabel="Отменить"
-        confirmVariant="outline"
-        pending={revoke.isPending}
-        onConfirm={() => revoke.mutate()}
+        open={confirm !== null}
+        onOpenChange={open => { if (!open) setConfirm(null); }}
+        title={renewing ? "Обновить ссылку приглашения?" : "Отменить приглашение?"}
+        description={renewing
+          ? "Старая ссылка перестанет действовать. Отправьте сотруднику новую ссылку. Она будет действовать 7 дней."
+          : "Ссылка перестанет действовать. Чтобы сотрудник смог подключиться, его нужно будет пригласить заново."}
+        cancelLabel={renewing ? "Отмена" : "Оставить"}
+        confirmLabel={renewing ? "Обновить" : "Отменить"}
+        destructive
+        pending={renewing ? invite.isPending : revoke.isPending}
+        onConfirm={() => renewing
+          ? invite.mutate({ key: renewalKey.current, renew: true })
+          : revoke.mutate()}
       >
-        <ErrorMessage error={revoke.error} />
+        <ErrorMessage error={renewing ? invite.error : revoke.error} />
       </EmployeeConfirmationSheet>
     </section>
   );

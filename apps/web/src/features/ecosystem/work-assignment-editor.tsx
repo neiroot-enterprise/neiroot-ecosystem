@@ -10,6 +10,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import {
   EmployeeCardButton as Button,
   AssignmentFooter,
+  EmployeeRemoveIcon,
+  employeeRemoveButtonClassName,
   assignmentPencilClassName,
   employeeSheetContentClassName,
 } from "./employee-card-ui";
@@ -88,13 +90,7 @@ function Action({
       title={label}
       aria-label={label}
       tooltipSide="bottom"
-      className={
-        assignmentPencilClassName +
-        " px-0" +
-        (remove
-          ? " text-muted-foreground hover:text-destructive hover:bg-destructive/10 dark:hover:bg-destructive/10"
-          : "")
-      }
+      className={remove ? employeeRemoveButtonClassName : assignmentPencilClassName + " px-0"}
       onClick={run}
     >
       {children}
@@ -501,10 +497,7 @@ export function WorkAssignmentEditor({ canEditRole, place, tenant, name, onDirty
                                   run={() => toggle(i)}
                                   remove
                                 >
-                                  <svg aria-hidden="true" className="size-4!" viewBox="0 0 16 16" fill="currentColor">
-                                    {/* A single silhouette avoids seams where two strokes overlap. */}
-                                    <path d="M4.7 3.3 8 6.6l3.3-3.3a1 1 0 0 1 1.4 1.4L9.4 8l3.3 3.3a1 1 0 0 1-1.4 1.4L8 9.4l-3.3 3.3a1 1 0 0 1-1.4-1.4L6.6 8 3.3 4.7a1 1 0 0 1 1.4-1.4Z" />
-                                  </svg>
+                                  <EmployeeRemoveIcon />
                                 </Action>
                               </>
                             ))}

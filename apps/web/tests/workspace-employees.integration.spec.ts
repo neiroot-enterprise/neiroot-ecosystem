@@ -975,10 +975,24 @@ test("pending contacts replace the invitation; old links remain invalid", async 
   await expect(page.getByText("Ссылка-приглашение обновлена",{exact:true})).toBeVisible();
   expect((await resolve(initial.invitationUrl)).ok()).toBe(false);
   expect((await (await resolve(replaced.invitationUrl)).json()).email).toBe(corrected.email);
+  const renew = page.getByRole("button", { name: "Обновить ссылку", exact: true });
+  const confirmation = page.getByRole("alertdialog", { name: "Обновить ссылку приглашения?" });
+  await renew.click();
+  await expect(confirmation.getByRole("button", { name: "Отмена" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  expect((await resolve(replaced.invitationUrl)).status()).toBe(200);
+  await renew.click();
+  const rotation = page.waitForResponse(r => r.request().method() === "POST" &&
+    new URL(r.url()).pathname.endsWith("/invitation"));
+  await confirmation.getByRole("button", { name: "Обновить" }).click();
+  const rotated = await (await rotation).json();
+  expect((await resolve(replaced.invitationUrl)).status()).toBe(410);
+  expect((await resolve(rotated.invitationUrl)).status()).toBe(200);
   await page.getByRole("button",{name:"Отменить приглашение"}).click();
+  await expect(page.getByRole("button", { name: "Оставить", exact: true })).toBeFocused();
   await page.getByRole("button",{name:"Отменить",exact:true}).click();
   await expect(page.getByRole("button",{name:"Пригласить",exact:true})).toBeVisible();
-  expect((await resolve(replaced.invitationUrl)).ok()).toBe(false);
+  expect((await resolve(rotated.invitationUrl)).status()).toBe(410);
   const issued = page.waitForResponse(r=>r.request().method()==="POST" && new URL(r.url()).pathname.endsWith("/invitation"));
   await page.getByRole("button",{name:"Пригласить",exact:true}).click();
   const renewed = await (await issued).json();
