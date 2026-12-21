@@ -251,7 +251,7 @@ func (h employeeWorkspaceHTTP) action(status int, public, publish bool, handle e
 			return
 		}
 		responseStatus := status
-		if op, ok := value.(contracts.WorkOperation); ok && op.WorkAccessSuspended != nil && *op.WorkAccessSuspended {
+		if op, ok := value.(contracts.WorkOperation); ok && r.Method == http.MethodPost && (op.State == "pending" || op.State == "target_assigned" || op.State == "awaiting_reconciliation" || op.State == "awaiting_decision") {
 			responseStatus = http.StatusAccepted
 		}
 		platform.JSON(w, responseStatus, value)
@@ -299,14 +299,41 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			r.Put(entry.path, handler)
 		}
 		r.Get("/employees/access", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			var role settingsDomain.Role
-			var employee string
+			access := contracts.EnterpriseEmployeeAccess{Name: s.workspace.Name, Archived: s.workspace.Archived}
 			err := s.workspace.DB.Within(r.Context(), s.tenant, func(ctx context.Context) error {
-				var err error
-				role, employee, err = s.members.Membership(ctx, s.tenant, s.actor.Subject)
-				return err
+				role, employee, err := s.members.Membership(ctx, s.tenant, s.actor.Subject)
+				if err != nil {
+					return err
+				}
+				access.Role, access.EmployeeID = contracts.Role(role), employee
+				if access.Archived {
+					return nil
+				}
+				rights, err := (settingsApp.WorkAccess{Membership: s.members, Participation: s.repo}).ForSubject(ctx, s.tenant, s.actor.Subject)
+				if err != nil {
+					return err
+				}
+				access.CanHire = len(rights.Sources("hire", nil)) > 0
+				if !access.CanHire && role == settingsDomain.Admin && !rights.Suspended && !rights.PeriodOpen {
+					history, err := s.repo.HasEmploymentHistory(ctx, s.tenant, employee)
+					if err != nil {
+						return err
+					}
+					access.CanHire = !history
+				}
+				access.CanAssign = len(rights.Sources("assign_enterprise", nil)) > 0
+				if !access.CanAssign {
+					for _, basis := range rights.Bases {
+						if basis.Permission == "assign_branch" && len(rights.Sources("assign_enterprise", []string{basis.Department})) > 0 {
+							access.CanAssign = true
+							access.RequiresDepartment = true
+							break
+						}
+					}
+				}
+				return nil
 			})
-			return contracts.EnterpriseEmployeeAccess{Role: contracts.Role(role), EmployeeID: employee, Name: s.workspace.Name, Archived: s.workspace.Archived}, err
+			return access, err
 		}))
 		r.Get("/employees/departments", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var departments contracts.CatalogList
@@ -386,6 +413,9 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			return contracts.PersonalEnterprise{Id: item.ID, Name: item.Name, Role: contracts.Role(item.Role)}, err
 		}))
 		decisionPath := "/employee-operations/{operationId}"
+		r.Get(employeePath+"/assignment-targets", h.action(200, false, false, h.assignmentTargets))
+		r.Get("/employee-operations", h.action(200, false, false, h.readTransfers))
+		r.Get(decisionPath, h.action(200, false, false, h.readTransfers))
 		r.Post(decisionPath+"/continue", h.action(200, false, true, h.continueTransfer))
 		r.Post(decisionPath+"/confirm", h.action(200, false, true, h.dismissalDecision("completed")))
 		r.Post(decisionPath+"/cancel", h.action(200, false, false, h.dismissalDecision("cancelled")))

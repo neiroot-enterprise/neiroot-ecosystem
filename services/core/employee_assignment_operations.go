@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"time"
 
@@ -18,10 +21,22 @@ import (
 type assignmentWorkspaces struct {
 	source, target employeeSession
 	invitation     string
-	hiredCard      *contracts.Employee
+	hiredCard      *additionalHire
 }
 
 func (h employeeWorkspaceHTTP) assignmentOperation(w http.ResponseWriter, r *http.Request, source employeeSession) (any, error) {
+	var raw json.RawMessage
+	if err := platform.Decode(w, r, &raw); err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, platform.Fail(400, "invalid_request", "Ожидается объект операции.")
+	}
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+	if _, ok := fields["kind"]; ok {
+		return h.workTransfer(w, r, source)
+	}
 	var input contracts.EnterpriseAssignmentOperationInput
 	if err := platform.Decode(w, r, &input); err != nil {
 		return nil, err
@@ -55,7 +70,7 @@ func (h employeeWorkspaceHTTP) assignmentOperation(w http.ResponseWriter, r *htt
 	return h.advanceAssignmentOperation(r.Context(), source, source.actor.Subject, transfer, nil)
 }
 
-func (h employeeWorkspaceHTTP) advanceAssignmentOperation(ctx context.Context, source employeeSession, actor string, transfer app.Transfer, hiredCard *contracts.Employee) (contracts.EnterpriseAssignmentOperationResult, error) {
+func (h employeeWorkspaceHTTP) advanceAssignmentOperation(ctx context.Context, source employeeSession, actor string, transfer app.Transfer, hiredCard *additionalHire) (contracts.EnterpriseAssignmentOperationResult, error) {
 	target, err := h.session(ctx, transfer.TargetEnterprise)
 	if err != nil {
 		return contracts.EnterpriseAssignmentOperationResult{}, err
@@ -146,6 +161,9 @@ func (s employeeSession) checkTransferSource(ctx context.Context, t app.Transfer
 	if err != nil {
 		return err
 	}
+	if t.SourcePeriod != "" {
+		return checkPeriod(facts.Period, t.SourcePeriod)
+	}
 	for _, placement := range facts.Placements {
 		if placement.Department == t.SourceDepartment {
 			return nil
@@ -180,7 +198,7 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 			if _, err := src.authorizeHire(ctx, actor, true); err != nil {
 				return err
 			}
-			person = *w.hiredCard
+			person = w.hiredCard.card
 		} else {
 			person, err = src.employees.TransferProfile(ctx, actor, src.tenant, transfer.SourceEmployee)
 			if err != nil {
@@ -211,11 +229,25 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 		if err != nil {
 			return err
 		}
-		if found && (op.Transfer != transfer || op.Actor != actor || op.Employee != "") {
+		if found && (!op.Transfer.Equal(transfer) || op.Actor != actor || op.Employee != "") {
 			return platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другой операции.")
 		}
 		if op.State == app.TransferStopped && op.RejectionCode == "" {
 			return stoppedTransferError(op.TargetPeriodClosed)
+		}
+		if transfer.SourcePeriod != "" && op.State != app.TransferCompleted && op.RejectionCode == "" {
+			if transfer.KeepSource {
+				if err := src.repo.Lock(ctx, src.tenant, "assign:"+transfer.SourceEmployee); err != nil {
+					return err
+				}
+			}
+			period, err := src.repo.OpenPeriod(ctx, src.tenant, transfer.SourceEmployee)
+			if err != nil {
+				return err
+			}
+			if err = checkPeriod(period, transfer.SourcePeriod); err != nil {
+				return err
+			}
 		}
 		if !transfer.KeepSource && op.State != app.TransferCompleted && op.RejectionCode == "" {
 			if err := src.protectTransferRecipient(ctx, actor, transfer.SourceEmployee); err != nil {
@@ -243,7 +275,7 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 	var state app.TransferState
 	var rejection *platform.Error
 	err := dst.workspace.DB.Within(ctx, dst.tenant, func(ctx context.Context) error {
-		if _, err := dst.authorizeHire(ctx, actor, true); err != nil {
+		if _, err := dst.authorizeHire(ctx, actor, transfer.SourcePeriod == ""); err != nil {
 			return err
 		}
 		if err := dst.repo.Lock(ctx, dst.tenant, "assignment-op:"+transfer.ID); err != nil {
@@ -253,7 +285,7 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 		if err != nil {
 			return err
 		}
-		if found && (op.Transfer != transfer || op.Actor != actor) {
+		if found && (!op.Transfer.Equal(transfer) || op.Actor != actor) {
 			return platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другой операции.")
 		}
 		if found && op.RejectionCode != "" {
@@ -305,6 +337,23 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 			if err != nil {
 				return err
 			}
+			if transfer.SourcePeriod != "" {
+				current, err := dst.repo.OpenPeriod(ctx, dst.tenant, op.Employee)
+				if err != nil {
+					return err
+				}
+				if err = checkPeriod(current, transfer.ExpectedTargetPeriod); err != nil {
+					return err
+				}
+				if err = dst.checkInitial(ctx, actor, op.Employee, initialEmployment{Placements: transfer.Placements}); err != nil {
+					return err
+				}
+			}
+			if w.hiredCard != nil {
+				if err := dst.checkInitial(ctx, actor, op.Employee, w.hiredCard.initialEmployment); err != nil {
+					return err
+				}
+			}
 			if transfer.TargetDepartment != "" {
 				archived, err := dst.repo.DepartmentArchived(ctx, dst.tenant, transfer.TargetDepartment)
 				if err != nil {
@@ -340,17 +389,25 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 			}
 			switch {
 			case transfer.KeepSource || grants[op.Employee].Subject == subject:
-				items, err := dst.repo.Assignments(ctx, dst.tenant, op.Employee, "active")
-				if err != nil {
-					return err
-				}
-				if hasTargetAssignment(items, transfer.TargetDepartment) {
-					return platform.Fail(409, "assignment_exists", "У сотрудника уже есть выбранное назначение.")
+				if transfer.SourcePeriod == "" {
+					items, err := dst.repo.Assignments(ctx, dst.tenant, op.Employee, "active")
+					if err != nil {
+						return err
+					}
+					if hasTargetAssignment(items, transfer.TargetDepartment) {
+						return platform.Fail(409, "assignment_exists", "У сотрудника уже есть выбранное назначение.")
+					}
 				}
 				if err := dst.repo.Assign(ctx, dst.tenant, op.Employee, transfer.TargetDepartment, true); err != nil {
 					return err
 				}
-				if !transfer.KeepSource {
+				if transfer.SourcePeriod != "" {
+					period, err := dst.applyTransferPlacements(ctx, op.Employee, transfer)
+					if err != nil {
+						return err
+					}
+					op.TargetPeriod = period
+				} else if !transfer.KeepSource {
 					period, err := dst.repo.StartTransferredEmployment(ctx, dst.tenant, op.Employee, transfer.TargetDepartment)
 					if err != nil {
 						return err
@@ -364,12 +421,25 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 					if err != nil {
 						return err
 					}
+					if period != "" && w.hiredCard != nil {
+						return platform.Fail(409, "assignment_exists", "Сотрудник уже работает в этом предприятии.")
+					}
 					if period == "" {
 						period, err = dst.repo.StartEmployment(ctx, dst.tenant, op.Employee)
 						if err != nil {
 							return err
 						}
 						if err := dst.members.StartUserPeriod(ctx, dst.tenant, period, op.Employee); err != nil {
+							return err
+						}
+					}
+					if hire := w.hiredCard; hire != nil {
+						if hire.Role == "admin" {
+							if err := dst.settings.ChangePeriodRole(ctx, dst.actor, dst.tenant, op.Employee, string(hire.Role), period); err != nil {
+								return err
+							}
+						}
+						if err := dst.addEmploymentPlacements(ctx, period, hire.Placements); err != nil {
 							return err
 						}
 					}
@@ -433,6 +503,11 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 		if err == nil {
 			return "", rejection
 		}
+	}
+	if err == nil && transfer.KeepSource && transfer.SourcePeriod != "" && state == app.TransferCompleted {
+		err = src.workspace.DB.Within(ctx, src.tenant, func(ctx context.Context) error {
+			return src.repo.SaveAssignmentOperation(ctx, src.tenant, ecosystemPG.AssignmentOperation{Actor: actor, Transfer: transfer, State: state})
+		})
 	}
 	return state, err
 }
@@ -506,7 +581,7 @@ func (w *assignmentWorkspaces) completeSource(ctx context.Context, actor string,
 		if err != nil {
 			return err
 		}
-		if !found || target.Transfer != transfer || target.Actor != actor || target.Employee == "" {
+		if !found || !target.Transfer.Equal(transfer) || target.Actor != actor || target.Employee == "" {
 			return platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другой операции.")
 		}
 		if target.State == app.TransferCompleted && command == nil {
@@ -543,7 +618,7 @@ func (w *assignmentWorkspaces) completeSource(ctx context.Context, actor string,
 			if err != nil {
 				return err
 			}
-			if !found || op.Transfer != transfer || op.Actor != actor {
+			if !found || !op.Transfer.Equal(transfer) || op.Actor != actor {
 				return platform.Fail(409, "idempotency_conflict", "Ключ уже использован для другой операции.")
 			}
 			if op.State == app.TransferCompleted {
@@ -630,7 +705,7 @@ func deliverCompletedTransfer(ctx context.Context, source employeeSession, targe
 	var targetClosed bool
 	err := source.workspace.DB.Within(ctx, source.tenant, func(ctx context.Context) error {
 		op, found, err := source.repo.AssignmentOperation(ctx, source.tenant, t.ID)
-		if err != nil || !found || op.Employee != "" || op.Actor != pending.Actor || op.Transfer != t {
+		if err != nil || !found || op.Employee != "" || op.Actor != pending.Actor || !op.Transfer.Equal(t) {
 			return err
 		}
 		if op.State == app.TransferCompleted || op.State == app.TransferStopped {
@@ -655,7 +730,7 @@ func deliverCompletedTransfer(ctx context.Context, source employeeSession, targe
 			return err
 		}
 		op, found, err := target.AssignmentOperation(ctx, tenant, t.ID)
-		if err != nil || !found || op.State != app.TransferTargetAssigned || op.Employee == "" || op.Actor != pending.Actor || op.Transfer != t {
+		if err != nil || !found || op.State != app.TransferTargetAssigned || op.Employee == "" || op.Actor != pending.Actor || !op.Transfer.Equal(t) {
 			return err
 		}
 		op.State, op.TargetPeriodClosed = outcome, targetClosed

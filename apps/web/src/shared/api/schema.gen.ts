@@ -1176,7 +1176,7 @@ export interface paths {
         put?: never;
         /**
          * Add or transfer an employee assignment between enterprises
-         * @description Adding an assignment saves it even while the employee is awaiting their initial connection. Once the source account connects, the target assignment uses the same account. A transfer can wait for an invitation when the account is not yet connected to the target.
+         * @description A connected employee can start another employment or transfer the entire source period. Use WorkTransfer with the expected periods. Legacy department requests remain supported.
          */
         post: operations["applyEnterpriseAssignmentOperation"];
         delete?: never;
@@ -1671,6 +1671,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/enterprises/{enterpriseId}/employee-operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Unfinished outgoing transfers visible to the current executor. Pagination follows access checks. */
+        get: operations["workGetEnterprisesEnterpriseidEmployeeOperations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employee-operations/{operationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workGetEnterprisesEnterpriseidEmployeeOperationsOperationid"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employee-operations/{operationId}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workPostEnterprisesEnterpriseidEmployeeOperationsOperationidContinue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/assignment-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAssignmentTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1749,7 +1814,9 @@ export interface components {
             middleName: string;
         };
         CreateEnterpriseEmployeeInput: components["schemas"]["CreateEmployeeInput"] & {
-            /** @description For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role. */
+            /** @description Password only. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently. */
+            additionalEmployments?: components["schemas"]["AdditionalEmployment"][];
+            /** @description For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. Hiring permission is required in each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role. */
             additionalEnterpriseIds?: string[];
             /** @description Initial assignments in the enterprise in the path. Hiring permission and permission for every placement are required. */
             placements?: components["schemas"]["WorkPlacement"][];
@@ -1966,6 +2033,12 @@ export interface components {
             name: string;
         };
         EnterpriseEmployeeAccess: {
+            /** @description Current permission to hire in this enterprise. */
+            canHire?: boolean;
+            /** @description Can assign in the whole enterprise or a permitted branch. Each placement is checked at creation. */
+            canAssign?: boolean;
+            /** @description Branch-only assignments require a department. */
+            requiresDepartment?: boolean;
             role: components["schemas"]["Role"];
             /** @description Empty until an owner explicitly creates their own employee card. */
             employeeId: string;
@@ -2094,6 +2167,12 @@ export interface components {
             state: "open" | "closed";
             dates?: components["schemas"]["WorkDates"];
         };
+        AdditionalEmployment: {
+            /** Format: uuid */
+            enterpriseId: string;
+            role: components["schemas"]["AssignableRole"];
+            placements?: components["schemas"]["WorkPlacement"][];
+        };
         /** @description Department, position or both. An empty set of placements represents working without assignments. */
         WorkPlacement: {
             /** Format: uuid */
@@ -2151,6 +2230,12 @@ export interface components {
             blockedReasons?: string[];
         };
         WorkContext: {
+            /** @description Current permission to hire in this enterprise. */
+            canHire?: boolean;
+            /** @description Can assign in the whole enterprise or a permitted branch. Each placement is checked at creation. */
+            canAssign?: boolean;
+            /** @description Branch-only assignments require a department. */
+            requiresDepartment?: boolean;
             /** Format: uuid */
             enterpriseId: string;
             name: string;
@@ -2247,15 +2332,7 @@ export interface components {
             allowedActions: string[];
             workAccessSuspended?: boolean;
             reason?: string;
-            places?: {
-                /** Format: uuid */
-                enterpriseId: string;
-                /** Format: uuid */
-                employeeId?: string;
-                /** Format: uuid */
-                periodId?: string;
-                state?: string;
-            }[];
+            places?: components["schemas"]["WorkOperationPlace"][];
         };
         WorkError: {
             code: string;
@@ -2432,6 +2509,8 @@ export interface components {
             lastName: string;
             firstName: string;
             middleName?: string;
+            /** @description Password only. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently. */
+            additionalEmployments?: components["schemas"]["AdditionalEmployment"][];
             additionalEnterpriseIds?: string[];
             placements?: components["schemas"]["WorkPlacement"][];
         };
@@ -2510,6 +2589,24 @@ export interface components {
             middleName?: string;
             employee?: components["schemas"]["VisibleEmployee"];
             enterprises?: components["schemas"]["EmployeeDirectoryEnterprise"][];
+        };
+        WorkOperationPlace: {
+            /** Format: uuid */
+            enterpriseId: string;
+            /** Format: uuid */
+            employeeId?: string;
+            /** Format: uuid */
+            periodId?: string;
+            state?: string;
+        };
+        WorkTransferTarget: {
+            /** Format: uuid */
+            enterpriseId: string;
+            name: string;
+            previouslyEmployed: boolean;
+            /** Format: uuid */
+            targetPeriodId?: string;
+            canTransfer: boolean;
         };
     };
     responses: {
@@ -8902,17 +8999,19 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "Idempotency-Key": string;
+                "Idempotency-Key": components["parameters"]["WorkHeaderIdempotencyKey"];
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
             };
             path: {
-                enterpriseId: string;
-                employeeId: string;
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                employeeId: components["parameters"]["WorkPathemployeeId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EnterpriseAssignmentOperationInput"];
+                "application/json": components["schemas"]["EnterpriseAssignmentOperationInput"] | components["schemas"]["WorkTransfer"];
             };
         };
         responses: {
@@ -8922,9 +9021,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EnterpriseAssignmentOperationResult"];
+                    "application/json": components["schemas"]["EnterpriseAssignmentOperationResult"] | components["schemas"]["WorkOperation"];
                 };
             };
+            /** @description Persisted operation, read its state before reporting completion */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOperation"];
+                };
+            };
+            400: components["responses"]["Work400"];
             /** @description Insufficient permission */
             403: {
                 headers: {
@@ -10258,6 +10367,144 @@ export interface operations {
             404: components["responses"]["Work404"];
             409: components["responses"]["Work409"];
             422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workGetEnterprisesEnterpriseidEmployeeOperations: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["WorkQuerylimit"];
+                offset?: components["parameters"]["WorkQueryoffset"];
+            };
+            header?: never;
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOperationPage"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workGetEnterprisesEnterpriseidEmployeeOperationsOperationid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                operationId: components["parameters"]["WorkPathoperationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOperation"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workPostEnterprisesEnterpriseidEmployeeOperationsOperationidContinue: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["WorkHeaderIdempotencyKey"];
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                operationId: components["parameters"]["WorkPathoperationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkDecision"];
+            };
+        };
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOperation"];
+                };
+            };
+            /** @description Persisted operation, read its state before reporting completion */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOperation"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    listAssignmentTargets: {
+        parameters: {
+            query?: {
+                kind?: "add" | "transfer";
+            };
+            header?: never;
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                employeeId: components["parameters"]["WorkPathemployeeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized destinations for a connected employee. Active employment permits additions only. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTransferTarget"][];
+                };
+            };
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
             503: components["responses"]["Work503"];
         };
     };

@@ -1,6 +1,9 @@
 package application
 
-import "context"
+import (
+	"context"
+	"reflect"
+)
 
 // Transfer identifies one operation across two workspaces. Reusing an operation
 // ID with different assignments must be rejected by the persistence adapter.
@@ -12,7 +15,13 @@ type Transfer struct {
 	SourceDepartment string
 	TargetEnterprise string
 	TargetDepartment string
+	// Empty SourcePeriod denotes a legacy department command.
+	SourcePeriod         string                `json:",omitempty"`
+	ExpectedTargetPeriod string                `json:",omitempty"`
+	Placements           []EmploymentPlacement `json:",omitempty"`
 }
+
+func (t Transfer) Equal(other Transfer) bool { return reflect.DeepEqual(t, other) }
 
 type TransferState string
 

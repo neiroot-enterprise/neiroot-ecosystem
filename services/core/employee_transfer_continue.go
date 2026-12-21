@@ -61,7 +61,7 @@ func (h employeeWorkspaceHTTP) continueTransfer(w http.ResponseWriter, r *http.R
 			return nil, err
 		}
 	}
-	return contracts.WorkOperation{Kind: contracts.WorkOperationKindTransfer, OperationId: id, State: contracts.WorkOperationStateCompleted, Version: command.Version + 1, AllowedActions: []string{}}, nil
+	return h.transferView(r.Context(), s, id.String())
 }
 
 func (s employeeSession) checkContinue(ctx context.Context, c app.ContinueTransfer, t app.Transfer) (bool, error) {

@@ -161,6 +161,7 @@ test("employees join an isolated enterprise using both identity flows", async ({
     expect((await request(owner, "POST", aPath + "/employees", { ...payload, role: "admin" }, key)).status()).toBe(409);
 
     const invitee = person("Приглашение");
+    await owner.goto(base + employeesPath);
     await owner.getByRole("link", { name: "Добавить сотрудника", exact: true }).click();
     await owner.locator("#lastName").fill(invitee.lastName);
     await owner.locator("#firstName").fill(invitee.firstName);
@@ -178,12 +179,15 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская А", exact: true })).toBeVisible();
     await expect(ownerAssignments.getByText("Без отдела и должности", { exact: true })).toBeVisible();
     const invitationPath = aPath + `/employees/${invitation.employee.id}/invitation`;
-    const refresh = await request(owner, "POST", invitationPath + "/refresh");
+    const pending = await (await request(owner, "GET", aPath + "/employees/" + invitation.employee.id)).json();
+    const expectedPeriod = pending.places.find((place:{enterpriseId:string})=>place.enterpriseId === a.id).period.id;
+    const periodQuery = "?periodId=" + expectedPeriod;
+    const refresh = await request(owner, "POST", invitationPath + "/refresh" + periodQuery, undefined, randomUUID());
     expect(refresh.status()).toBe(200);
     expect((await refresh.json()).invitationUrl).toBe(invitation.invitationUrl);
-    expect((await request(owner, "DELETE", invitationPath)).status()).toBe(204);
-    expect((await request(owner, "POST", invitationPath + "/refresh")).status()).toBe(410);
-    const issued = await create(owner, invitationPath, undefined);
+    expect((await request(owner, "DELETE", invitationPath + periodQuery, undefined, randomUUID())).status()).toBe(204);
+    expect((await request(owner, "POST", invitationPath + "/refresh" + periodQuery, undefined, randomUUID())).status()).toBe(410);
+    const issued = await create(owner, invitationPath + periodQuery, undefined);
     expect(issued.invitationUrl).not.toBe(invitation.invitationUrl);
     const invitationUrl = new URL(issued.invitationUrl);
     const token = new URLSearchParams(invitationUrl.hash.slice(1)).get("token");
@@ -200,8 +204,17 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await employee.getByRole("link", { name: "Мастерская А", exact: true }).click();
     await expect(employee).toHaveURL(base + employeesPath + "/" + created.employee.id);
     await expect(employee.getByRole("heading", { name: "Тест Пароль", exact: true })).toBeVisible();
-    expect((await request(employee, "GET", aPath + "/employees")).status()).toBe(403);
-    expect((await request(employee, "GET", aPath + `/employees/${own}`)).status()).toBe(404);
+    const visibleDirectory = await request(employee, "GET", aPath + "/employees");
+    expect(visibleDirectory.status()).toBe(200);
+    const colleague = (await visibleDirectory.json()).items.find((item:{id:string}) => item.id === own);
+    expect(colleague).toBeDefined();
+    for (const field of ["role","accessState","invitationState"]) expect(colleague).not.toHaveProperty(field);
+    const colleagueCard = await request(employee, "GET", aPath + `/employees/${own}`);
+    expect(colleagueCard.status()).toBe(200);
+    for (const place of (await colleagueCard.json()).places) {
+      for (const field of ["role","displayStatus","invitationState","connected"]) expect(place).not.toHaveProperty(field);
+    }
+    expect((await request(employee, "GET", aPath + "/employees?status=pending")).status()).toBe(403);
     expect((await request(employee, "GET", bPath + `/employees/${created.employee.id}`)).status()).toBe(404);
     expect((await request(employee, "PUT", aPath + "/employees/owner/assignments", { departmentId: null })).status()).toBe(403);
     expect((await request(employee, "POST", aPath + "/invitations/accept", { token })).status()).toBe(403);
@@ -238,7 +251,7 @@ test("employees join an isolated enterprise using both identity flows", async ({
       expect(saved.request().postDataJSON()).toEqual({ role, periodId });
       expect(saved.status()).toBe(204);
       await expect(ownerAssignments.getByText(label, { exact: true })).toBeVisible();
-      expect((await request(employee, "GET", aPath + "/employees")).status()).toBe(status);
+      expect((await request(employee, "GET", aPath + "/employees?status=pending")).status()).toBe(status);
     }
 
     const assignmentsPath = aPath + `/employees/${created.employee.id}/assignments`;
@@ -418,7 +431,7 @@ test("employees join an isolated enterprise using both identity flows", async ({
     const filter = owner.getByRole("combobox", { name: "Предприятие", exact: true });
     await filter.press("Space");
     await owner.getByRole("option", { name: "Мастерская Б", exact: true }).click();
-    await expect(owner.getByText("Всего сотрудников: 1")).toBeVisible();
+    await expect(owner.getByText("Найдено сотрудников: 1 из 1")).toBeVisible();
     await expect(directory.getByRole("row", { name: /Тест Пароль/ })).toHaveCount(0);
     await expect(directory.getByRole("link", { name: "Тест Существующий", exact: true })).toHaveAttribute(
       "href", `/ecosystem/businesses/${b.id}/employees/${existingInvitation.employee.id}`);
@@ -426,14 +439,14 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await filter.click();
     await owner.getByRole("option", { name: "Все предприятия", exact: true }).click();
     await owner.getByRole("textbox", { name: "Поиск сотрудников" }).fill("Пароль");
-    await expect(owner.getByText("Всего сотрудников: 1")).toBeVisible();
+    await expect(owner.getByText("Найдено сотрудников: 1 из 4")).toBeVisible();
     await expect(directory.getByRole("row", { name: /Тест Пароль/ })).toContainText("Мастерская А");
     await expect(directory.getByRole("row", { name: /Тест Существующий/ })).toHaveCount(0);
 
     await invited.getByRole("link", { name: "Список сотрудников", exact: true }).click();
     await expect(invited.getByText("Мастерская А", { exact: true }).filter({ visible: true }).last()).toBeVisible();
-    await expect(invited.getByText("Всего сотрудников: 1")).toBeVisible();
-    await expect(invited.getByText("Тест Пароль", { exact: true })).toHaveCount(0);
+    await expect(invited.getByText("Всего сотрудников: 3")).toBeVisible();
+    await expect(invited.getByText("Тест Пароль", { exact: true }).filter({visible:true})).toBeVisible();
     await expect(invited.getByRole("link", { name: "Добавить сотрудника", exact: true })).toHaveCount(0);
 
     const c = await create(owner, "/api/v2/enterprises", { name: "Мастерская без отделов" });
@@ -487,7 +500,7 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await owner.reload();
     await expect(owner.locator("html")).toHaveClass(/dark/);
     await addWithoutDepartment(c.id, "Мастерская без отделов");
-    expect(await owner.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    expect(await owner.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await owner.screenshot({ path: test.info().outputPath("assignments-mobile-dark.png"), fullPage: true, animations: "disabled" });
 
     await openAdd("Мастерская Б");
@@ -501,7 +514,7 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await expect(ownerAssignments.getByText("Первый отдел", { exact: true })).toBeVisible();
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская без отделов", exact: true })).toBeVisible();
 
-    expect((await request(owner, "PATCH", employeePath + "/role", { role: "admin" })).status()).toBe(204);
+    expect((await request(owner, "PATCH", employeePath + "/role", { role: "admin", periodId:expectedPeriod })).status()).toBe(204);
     const restrictedAssignments = await request(invited, "GET", assignmentsPath + "/other-enterprises");
     expect(restrictedAssignments.status()).toBe(200);
     expect(await restrictedAssignments.json()).toEqual({ items: [] });
@@ -518,6 +531,8 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await picker.getByRole("link", { name: "Продолжить", exact: true }).click();
     await expect(owner.getByRole("heading", { name: "Новый сотрудник" })).toBeVisible();
     await expect(owner.getByRole("listitem").filter({ hasText: /^Мастерская Б$/ })).toBeVisible();
+    await owner.getByText("Задать пароль", { exact: true }).click();
+    await owner.locator("#password").fill(password);
     const multiple = person("Несколько предприятий");
     await owner.locator("#lastName").fill(multiple.lastName);
     await owner.locator("#firstName").fill(multiple.firstName);
@@ -535,7 +550,7 @@ test("employees join an isolated enterprise using both identity flows", async ({
     const multiRetry = await create(owner, aPath + "/employees", multiBody, multiKey);
     expect(multiRetry.employee.id).toBe(multiCreated.employee.id);
     expect((await request(owner, "POST", aPath + "/employees", { ...multiBody, additionalEnterpriseIds: [c.id] }, multiKey)).status()).toBe(409);
-    await owner.getByRole("link", { name: "Карточка сотрудника", exact: true }).click();
+    expect(multiCreated.invitationUrl).toBeUndefined();
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская А", exact: true })).toBeVisible();
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская Б", exact: true })).toBeVisible();
     await openAdd("Мастерская без отделов");
@@ -554,24 +569,20 @@ test("employees join an isolated enterprise using both identity flows", async ({
       expect(response.status(), await response.text()).toBe(200);
       return response.json();
     };
-    const pendingDirectory = await batchDirectory(owner);
-    expect(pendingDirectory.total).toBe(1);
-    expect(pendingDirectory.items[0].employee.id).toBe(multiCreated.employee.id);
-    expect(pendingDirectory.items[0].enterprises).toEqual(expect.arrayContaining([
+    const multiDirectory = await batchDirectory(owner);
+    expect(multiDirectory.total).toBe(1);
+    expect(multiDirectory.items[0].employee.id).toBe(multiCreated.employee.id);
+    expect(multiDirectory.items[0].enterprises).toEqual(expect.arrayContaining([
       { id: a.id, name: a.name }, { id: b.id, name: b.name }, { id: c.id, name: c.name },
     ]));
     expect((await batchDirectory(owner, b.id)).items[0].enterprises).toEqual([{ id: b.id, name: b.name }]);
-    expect(await batchDirectory(invited, b.id)).toEqual({ items: [], total: 0 });
+    expect(await batchDirectory(invited, b.id)).toMatchObject({ items: [], total: 0 });
 
     await owner.goto(base + `/ecosystem/businesses/${b.id}/employees`);
     await owner.getByRole("link", { name: "Тест Несколько предприятий", exact: true }).click({ timeout: 10_000 });
-    await expect(owner.getByText("Сотрудник подключится по приглашению из исходной карточки.", { exact: true })).toBeVisible();
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская Б", exact: true })).toBeVisible();
     const batchInvite = await pageFor();
-    const batchToken = new URLSearchParams(new URL(multiCreated.invitationUrl).hash.slice(1)).get("token");
-    expect((await request(batchInvite, "POST", aPath + "/invitations/register", { ...multiple, middleName: "", password, token: batchToken })).status()).toBe(204);
-    await batchInvite.goto(multiCreated.invitationUrl);
-    await batchInvite.getByRole("button", { name: "Войти и продолжить" }).click({ timeout: 10_000 });
+    await batchInvite.goto(base + "/");
     await batchInvite.locator("#username").fill(multiple.email);
     await batchInvite.locator("#password").fill(password);
     await batchInvite.locator("#kc-login").click();
@@ -832,4 +843,176 @@ test("period assignments preserve access boundaries and independent grants", asy
     await expect(narrow).toBeVisible()
     expect((await read()).assignments).toEqual(before)
   } finally { await Promise.all(contexts.map(context=>context.close())) }
+});
+
+test("work transfers bind both periods, preserve independent work and replay safely", async ({ browser, baseURL }) => {
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
+  const { base, contexts, pageFor, request, create } = workspaceSession(browser, baseURL);
+  try {
+    const owner = await pageFor();
+    await register(owner, person("Владелец"), base + "/");
+    await namePersonalEcosystem(owner, "Кабинет владельца");
+    await expect(owner).toHaveURL(base + "/ecosystem/structure");
+    const company = async (name: string) => {
+      const { id } = await create(owner, "/api/v2/enterprises", { name });
+      return { id, url: "/api/v2/enterprises/" + id };
+    };
+    const a = await company("Исходное");
+    const b = await company("Второе");
+    const c = await company("Третье");
+    const get = async (url: string, page = owner) => {
+      const response = await request(page, "GET", url);
+      expect(response.status(), await response.text()).toBe(200);
+      return response.json();
+    };
+    const hire = async (mode: "password" | "invite") => {
+      const { employee } = await create(owner, a.url + "/employees", {
+        ...person("Анна"), role: "user", mode, ...(mode === "password" ? { password } : {}),
+      });
+      const url = a.url + "/employees/" + employee.id;
+      return { url, periodId: (await get(url)).places[0].period.id };
+    };
+    const pending = await hire("invite");
+    for (const kind of ["add", "transfer"]) {
+      const response = await request(owner, "POST", pending.url + "/assignment-operations",
+        { kind, periodId: pending.periodId, targetEnterpriseId: b.id }, randomUUID());
+      expect(response.status(), await response.text()).toBe(409);
+    }
+    const independent = person("Наталья");
+    const connected = await create(owner, a.url + "/employees", { ...independent, mode: "password", password, role: "user" });
+    const waiting = await create(owner, b.url + "/employees", { ...independent, mode: "invite", role: "user" });
+    const independentPath = a.url + "/employees/" + connected.employee.id;
+    const sourcePeriod = (await get(independentPath)).places[0].period.id;
+    for (const kind of ["add", "transfer"]) {
+      const result = await request(owner, "POST", independentPath + "/assignment-operations",
+        { kind, periodId: sourcePeriod, targetEnterpriseId: b.id }, randomUUID());
+      expect(result.status(), await result.text()).toBe(409);
+    }
+    const token = new URLSearchParams(new URL(waiting.invitationUrl).hash.slice(1)).get("token");
+    expect((await request(owner, "POST", b.url + "/invitations/resolve", { token })).status()).toBe(200);
+    expect((await get(independentPath)).places[0].period).toMatchObject({ id: sourcePeriod, state: "open" });
+    const { url, periodId } = await hire("password");
+    const operations = url + "/assignment-operations";
+    const targets = () => get(url + "/assignment-targets");
+    const dep = await create(owner, b.url + "/departments", { name: "Продажи" });
+    const pos = await create(owner, b.url + "/positions", { name: "Менеджер" });
+    const add = { kind: "add", periodId, targetEnterpriseId: b.id };
+    const reject = async (input: object, status: number, key = randomUUID()) => {
+      const response = await request(owner, "POST", operations, input, key);
+      expect(response.status(), await response.text()).toBe(status);
+    };
+    expect(await targets()).toContainEqual(expect.objectContaining({ enterpriseId: b.id, canTransfer: true, previouslyEmployed: false }));
+    await reject({ ...add, periodId: randomUUID() }, 409);
+    await reject({ ...add, placements: [{}, {}] }, 422);
+    const placements = [{ positionId: pos.id }, { departmentId: dep.id, positionId: pos.id }];
+    await reject({ ...add, placements: [placements[0], placements[0]] }, 422);
+    const key = randomUUID();
+    const first = await create(owner, operations, { ...add, placements }, key);
+    expect(first).toMatchObject({ kind: "add", state: "completed", allowedActions: [] });
+    expect(await create(owner, operations, { ...add, placements }, key)).toEqual(first);
+    await reject(add, 409, key);
+    const second = first.places.find((p: { enterpriseId: string }) => p.enterpriseId === b.id);
+    const bCard = b.url + "/employees/" + second.employeeId;
+    const activeB = async () => (await get(bCard)).places.find((p: { enterpriseId: string }) => p.enterpriseId === b.id);
+    expect((await activeB()).assignments).toHaveLength(2);
+    expect(await targets()).toContainEqual(expect.objectContaining({ enterpriseId: b.id, canTransfer: false, targetPeriodId: second.periodId }));
+    expect(await get(url + "/assignment-targets?kind=transfer")).not.toContainEqual(expect.objectContaining({ enterpriseId: b.id }));
+    const transfer = { ...add, kind: "transfer" };
+    const rejectedKey = randomUUID();
+    await reject(transfer, 409, rejectedKey);
+    const extra = { ...add, placements: [{ departmentId: dep.id }] };
+    await reject(extra, 409);
+    await reject({ ...extra, targetPeriodId: randomUUID() }, 409);
+    await create(owner, operations, { ...extra, targetPeriodId: second.periodId });
+    expect((await activeB()).assignments).toHaveLength(3);
+    await create(owner, operations, { ...add, targetEnterpriseId: c.id });
+    await create(owner, bCard + "/dismissals", { periodId: second.periodId });
+    expect(await targets()).toContainEqual(expect.objectContaining({ enterpriseId: b.id, previouslyEmployed: true, canTransfer: true }));
+    await reject(transfer, 409, rejectedKey);
+    await reject({ ...extra, targetPeriodId: second.periodId }, 409);
+    const moveKey = randomUUID();
+    const moved = await create(owner, operations, transfer, moveKey);
+    expect(moved).toMatchObject({ kind: "transfer", state: "completed", version: 2, allowedActions: [] });
+    expect(await create(owner, operations, transfer, moveKey)).toEqual(moved);
+    expect(await get(a.url + "/employee-operations/" + moved.operationId)).toEqual(moved);
+    expect((await get(a.url + "/employee-operations")).items).toEqual([]);
+    const localReceipt = await get(b.url + "/employee-operations/" + moved.operationId);
+    expect(localReceipt.places).toHaveLength(1);
+    expect(localReceipt.places[0].enterpriseId).toBe(b.id);
+    const current = await activeB();
+    expect(current.period.id).not.toBe(second.periodId);
+    expect(current.assignments).toHaveLength(0);
+    expect(current.role).toBe("user");
+    expect((await get(bCard)).places).toContainEqual(expect.objectContaining({ enterpriseId: c.id, period: expect.objectContaining({ state: "open" }) }));
+    await create(owner, url + "/rehire", { previousPeriodId: periodId });
+    const d = await company("Свободное предприятие");
+    await reject({ ...transfer, targetEnterpriseId: d.id }, 409);
+    const reopened = (await get(url)).places.find((p: { enterpriseId: string }) => p.enterpriseId === a.id);
+    expect(reopened.period.id).not.toBe(periodId);
+    expect(reopened.period.state).toBe("open");
+    expect(await targets()).toContainEqual(expect.objectContaining({ enterpriseId: d.id, canTransfer: true }));
+    await reject({ ...extra, periodId: reopened.period.id, targetPeriodId: second.periodId }, 409);
+    expect((await activeB()).period.id).toBe(current.period.id);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});
+
+test("delegated hiring is scoped and dismissal rights are checked independently", async ({ browser, baseURL }) => {
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
+  const { base, contexts, pageFor, request, create } = workspaceSession(browser, baseURL);
+  try {
+    const owner = await pageFor();
+    await register(owner, person("Владелец"), base + "/");
+    await namePersonalEcosystem(owner, "Кабинет владельца");
+    await expect(owner).toHaveURL(base + "/ecosystem/structure");
+    const a = await create(owner, "/api/v2/enterprises", { name: "Первое" });
+    const b = await create(owner, "/api/v2/enterprises", { name: "Второе" });
+    const src = "/api/v2/enterprises/" + a.id;
+    const dst = "/api/v2/enterprises/" + b.id;
+    const job = await create(owner, dst + "/positions", { name: "Кадровик" });
+    const department = await create(owner, dst + "/departments", { name: "Продажи" });
+    const operator = person("Кадровик");
+    const { employee: staff } = await create(owner, src + "/employees", {
+      ...operator, mode: "password", password, role: "user",
+      additionalEmployments: [{ enterpriseId: b.id, role: "user", placements: [{ positionId: job.id }] }],
+    });
+    const { employee } = await create(owner, src + "/employees", {
+      ...person("Анна"), mode: "password", password, role: "user",
+    });
+    const path = src + "/employees/" + employee.id;
+    const periodId = (await (await request(owner, "GET", path)).json()).places[0].period.id;
+    const actor = await pageFor();
+    await actor.goto(base + "/");
+    await actor.locator("#username").fill(operator.email);
+    await actor.locator("#password").fill(password);
+    await actor.locator("#kc-login").click();
+    await namePersonalEcosystem(actor, "Кабинет кадровика");
+    await expect(actor).toHaveURL(base + "/ecosystem/structure");
+    const targets = async () => (await request(actor, "GET", path + "/assignment-targets")).json();
+    const send = async (input: object, status: number) => {
+      const response = await request(actor, "POST", path + "/assignment-operations",
+        { kind: "add", periodId, targetEnterpriseId: b.id, ...input }, randomUUID());
+      expect(response.status(), await response.text()).toBe(status);
+      return response.json();
+    };
+    expect(await targets()).toEqual([]);
+    await send({}, 403);
+    const policy = dst + "/positions/" + job.id + "/permissions";
+    const { version } = await (await request(owner, "GET", policy)).json();
+    expect((await request(owner, "PUT", policy, { permissions: ["hire"], previewVersion: version }, randomUUID())).ok()).toBe(true);
+    expect(await targets()).toEqual([expect.objectContaining({ enterpriseId: b.id, canTransfer: false })]);
+    await send({ kind: "transfer" }, 403);
+    await send({ placements: [{ departmentId: department.id }] }, 403);
+    const result = await send({}, 200);
+    expect(result.state).toBe("completed");
+    expect((await targets())[0].targetPeriodId).toBeTruthy();
+    const own = src + "/employees/" + staff.id;
+    const ownPeriod = (await (await request(owner, "GET", own)).json()).places.find((p: { enterpriseId: string }) => p.enterpriseId === a.id).period.id;
+    expect((await request(actor, "POST", own + "/assignment-operations", {
+      kind: "transfer", periodId: ownPeriod, targetEnterpriseId: b.id,
+    }, randomUUID())).status()).toBe(403);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
 });

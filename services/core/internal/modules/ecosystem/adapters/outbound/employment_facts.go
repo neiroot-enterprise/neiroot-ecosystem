@@ -161,11 +161,14 @@ func (r WorkspaceEmployees) StartTransferredEmployment(ctx context.Context, tena
 
 // Bind the transfer to the open source period before requesting work in B.
 func (r WorkspaceEmployees) ReserveSourcePeriod(ctx context.Context, tenant, actor string, transfer app.Transfer) error {
-	_, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.employment_operations
+	tag, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.employment_operations
 		(tenant_id,id,kind,period_id,peer_enterprise_id,initiator,state)
 		SELECT tenant_id,$2,'transfer',id,$4,$5,'pending' FROM ecosystem.employment_periods
-		WHERE tenant_id=$1 AND employee_id=$3 AND is_open FOR UPDATE`,
-		tenant, transfer.ID, transfer.SourceEmployee, transfer.TargetEnterprise, actor)
+		WHERE tenant_id=$1 AND employee_id=$3 AND is_open AND ($6::text='' OR id::text=$6) FOR UPDATE`,
+		tenant, transfer.ID, transfer.SourceEmployee, transfer.TargetEnterprise, actor, transfer.SourcePeriod)
+	if err == nil && transfer.SourcePeriod != "" && tag.RowsAffected() != 1 {
+		return platform.Fail(409, "period_changed", "Период работы сотрудника изменился.")
+	}
 	return err
 }
 
