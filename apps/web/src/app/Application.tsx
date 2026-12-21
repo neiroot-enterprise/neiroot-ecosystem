@@ -928,6 +928,16 @@ export function Invite({
     acceptInvitation();
   }, [automaticAcceptance, isIdle, token, acceptInvitation]);
 
+  if (token && employeeInvitation && !session?.authenticated && !accountCreated && !query.error) {
+    return (
+      <FullPage>
+        <InvitationRegistration key={token} invitation={employeeInvitation} root={root} token={token}
+          onLogin={() => login.mutate()} loginPending={login.isPending} loginError={login.error}
+          onCreated={() => setRegisteredToken(token)} />
+      </FullPage>
+    );
+  }
+
   return (
     <FullPage>
       <Card className="w-full max-w-lg">
@@ -1015,9 +1025,8 @@ export function Invite({
               ) : employeeInvitation ? (
                 <>
                   <ErrorMessage error={login.error} />
-                  <InvitationRegistration key={token} invitation={employeeInvitation} root={root} token={token}
-                    onLogin={() => login.mutate()} loginPending={login.isPending}
-                    accountCreated={accountCreated} onCreated={() => setRegisteredToken(token)} />
+                  <FieldDescription>Аккаунт создан. Войдите со своим паролем, чтобы принять приглашение.</FieldDescription>
+                  <Button className="w-full" disabled={login.isPending} onClick={() => login.mutate()}>Войти и продолжить</Button>
                 </>
               ) : (
                 <>

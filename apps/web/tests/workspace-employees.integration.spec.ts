@@ -297,12 +297,14 @@ test("employees join an isolated enterprise using both identity flows", async ({
     const email = invited.getByRole("textbox", { name: "Email", exact: true });
     await expect(surname).toHaveValue(invitee.lastName);
     await expect(firstName).toHaveValue(invitee.firstName);
-    await expect(phone).toHaveValue(invitee.phone);
+    expect((await phone.inputValue()).replace(/[ ()-]/g, "")).toBe(invitee.phone);
+    await expect(invited.getByRole("button", { name: "У меня уже есть аккаунт" })).toBeVisible();
     await expect(email).toHaveValue(invitee.email);
     await expect(invited.getByText("Роль в экосистеме")).toHaveCount(0);
     expect(await invited.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await invited.setViewportSize({ width: 1280, height: 900 });
-    expect((await surname.boundingBox())?.y).toBe((await firstName.boundingBox())?.y);
+    expect((await surname.boundingBox())?.y).toBe((await phone.boundingBox())?.y);
+    await expect(invited.getByRole("button", { name: "Войти", exact: true })).toBeVisible();
     await invited.screenshot({ path: test.info().outputPath("invite-desktop-light.png") });
     await invited.setViewportSize({ width: 390, height: 844 });
     await invited.evaluate(() => localStorage.setItem("neiroot-theme", "dark"));
