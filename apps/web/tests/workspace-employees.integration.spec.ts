@@ -420,14 +420,11 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await expect(directory.getByRole("row", { name: /Тест Существующий/ })).toContainText("Мастерская Б");
     await expect(owner.getByText("Всего сотрудников: 4")).toBeVisible();
 
-    await owner.getByRole("button", { name: "Добавить сотрудника", exact: true }).click();
-    const picker = owner.getByRole("dialog", { name: "Выберите предприятия" });
-    await picker.getByRole("checkbox", { name: "Мастерская А", exact: true }).check();
-    await expect(picker.getByRole("link", { name: "Продолжить", exact: true })).toHaveAttribute("href", employeesPath + "/new");
-    await owner.screenshot({ path: test.info().outputPath("employee-enterprise-picker-desktop.png"), animations: "disabled" });
-    await owner.keyboard.press("Escape");
-    await expect(picker).toBeHidden();
-
+    await owner.getByRole("link", { name: "Добавить сотрудника", exact: true }).click();
+    await expect(owner.getByRole("combobox", {name: "Предприятие"})).toContainText("Выберите предприятие");
+    await owner.getByRole("link", {name: "Отмена", exact: true}).click();
+    await expect(owner).toHaveURL(base + "/ecosystem/employees");
+    await expect(owner.getByText("Всего сотрудников: 4")).toBeVisible();
     const filter = owner.getByRole("combobox", { name: "Предприятие", exact: true });
     await filter.press("Space");
     await owner.getByRole("option", { name: "Мастерская Б", exact: true }).click();
@@ -524,13 +521,14 @@ test("employees join an isolated enterprise using both identity flows", async ({
     expect(forbiddenAssignment.status()).toBe(403);
 
     await owner.goto(base + "/ecosystem/employees");
-    await owner.getByRole("button", { name: "Добавить сотрудника", exact: true }).click();
-    await picker.getByRole("checkbox", { name: "Мастерская А", exact: true }).press("Space");
-    await picker.getByRole("checkbox", { name: "Мастерская Б", exact: true }).check();
-    await owner.screenshot({ path: test.info().outputPath("employee-enterprise-picker-mobile.png"), animations: "disabled" });
-    await picker.getByRole("link", { name: "Продолжить", exact: true }).click();
+    await owner.getByRole("link", { name: "Добавить сотрудника", exact: true }).click();
+    await owner.getByRole("combobox", { name: "Предприятие" }).click();
+    await owner.getByRole("option", { name: "Мастерская А", exact: true }).click();
+    await owner.getByText("Задать пароль", {exact: true}).click();
+    await owner.getByRole("button", {name:"Добавить предприятие",exact:true}).click();
+    await owner.getByRole("button", {name:"Мастерская Б",exact:true}).click();
     await expect(owner.getByRole("heading", { name: "Новый сотрудник" })).toBeVisible();
-    await expect(owner.getByRole("heading", { name: "Мастерская Б", exact: true })).toBeVisible();
+    await expect(owner.getByRole("combobox", { name: "Предприятие", exact: true }).filter({ hasText: "Мастерская Б" })).toBeVisible();
     await owner.getByPlaceholder("Задайте пароль").fill(password);
     const multiple = person("Несколько предприятий");
     await owner.locator("#lastName").fill(multiple.lastName);
@@ -881,37 +879,39 @@ test("employee creation keeps independent roles and placements in two enterprise
   await page.locator("#phone").fill(candidate.phone);
   await page.locator("#email").fill(candidate.email);
   const button = (name:string) => page.getByRole("button",{name,exact:true});
-  await button("Добавить").click();
+  await button("Добавить предприятие").click();
   await button("Студия").click();
-  const pencil = button("Изменить роль в «Студия»");
-  await pencil.press("Enter");
-  await page.getByRole("combobox").press("ArrowDown");
-  await expect(page.getByRole("listbox")).toBeVisible();
+  const pencil = (name: string) => button(`Изменить роль и назначения в «${name}»`);
+  const sheet = page.getByRole("dialog", { name: "Роль и назначения" });
+  await pencil("Студия").press("Enter");
+  await expect(sheet.getByRole("button", {name: "Готово"})).toBeDisabled();
   await page.keyboard.press("Escape");
-  await expect(pencil).toBeFocused();
-  await pencil.click();
-  await page.getByRole("combobox").click();
-  await page.getByRole("option",{name:"Администратор"}).click();
-  await button("Применить роль").click();
-  const assign = async (department:string, position?:string) => {
-    await button("Добавить назначение").first().click();
-    const sheet=page.getByRole("dialog");
-    await sheet.getByRole("combobox").first().click();
-    await page.getByRole("option",{name:department,exact:true}).click();
-    if(position){
-      await sheet.getByRole("combobox").last().click();
-      await page.getByRole("option",{name:position,exact:true}).click();
-    }
-    await sheet.getByRole("button",{name:"Добавить",exact:true}).click();
-    await sheet.getByRole("button",{name:"Готово",exact:true}).click();
-    await expect(sheet).toBeHidden();
+  await expect(pencil("Студия")).toBeFocused();
+  const select = async (label: string, option: string) => {
+    await sheet.getByRole("combobox", { name: label }).click();
+    await page.getByRole("option", {name: option, exact: true}).click();
   };
-  await assign("Продажи");
-  await assign("Дизайн","Дизайнер");
+  async function assign(name: string, department: string, position?: string) {
+    await pencil(name).click();
+    if (position) await select("Роль", "Администратор");
+    await button("Добавить назначение").click();
+    await select("Отдел", department);
+    if (position) await select("Должность", position);
+    await button("Готово").click();
+    await expect(sheet).toBeHidden();
+  }
+  await assign("Мастерская", "Продажи");
+  await assign("Студия", "Дизайн", "Дизайнер");
+  await pencil("Студия").click();
+  await button("Снять назначение").click();
+  await button("Отменить снятие назначения").click();
+  await expect(button("Готово")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
   await page.setViewportSize({width:1280,height:1400});
   await page.locator("form").evaluate(node=>node.scrollIntoView({block:"center"}));
   await page.getByRole("button",{name:"Убрать «Мастерская»"}).hover();
-  const section = page.getByRole("heading",{name:"Предприятия",exact:true}).locator("../..");
+  const section = page.getByRole("heading",{name:"Места работы",exact:true}).locator("../..");
   await section.screenshot({path:test.info().outputPath("creation.png")});
   await page.getByRole("button",{name:"Включить тёмную тему"}).first().click();
   await page.setViewportSize({width:390,height:1400});

@@ -52,7 +52,6 @@ import { AlertDialog, AlertDialogContent, AlertDialogFooter, AlertDialogTitle } 
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button, buttonVariants } from "@/shared/ui/button";
-import { Checkbox } from "@/shared/ui/checkbox";
 import {
   Card,
   CardAction,
@@ -74,7 +73,6 @@ import {
   FieldTitle,
 } from "@/shared/ui/field";
 import { Input } from "@/shared/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
 import { ScrollArea } from "@/shared/ui/scroll-area";
@@ -333,7 +331,7 @@ type EmployeesProps = (
 export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   const page = tenant ? employeePage(tenant) : employeeDirectoryPage;
   const showEnterprise = !!directory;
-  const { state } = useLocation();
+  const { state, search: directorySearch } = useLocation();
   const savedQuery = showEnterprise && typeof state?.directoryQuery === "string" ? state.directoryQuery : "";
   const [search, setSearch] = useState(savedQuery);
   const [query, setQuery] = useState(savedQuery.trim());
@@ -420,6 +418,7 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   const hiringAccess = useHiringAccess(directory?.subject, directory?.enterprises ?? []);
   const canCreate = !!tenant && (tenant.version === "v2" ? !!tenant.canHire : canManage(tenant.role)) && !tenant.archived;
   const directoryCreate = directory?.enterprises.filter(enterprise => hiringAccess.available.has(enterprise.id)) ?? [];
+  const preferred = directoryCreate.find(item => item.id === selected?.id);
   const policyEnterprises = directory?.enterprises.filter(enterprise => canManage(enterprise.role)) ?? [];
   const tableActions = <div className="hidden md:block"><TableColumnMenu columns={employeeToggleColumns} {...columnSettings} /></div>;
   const filters = directory && (
@@ -487,7 +486,11 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
             Добавить сотрудника
           </Link>
         )}
-        {directoryCreate.length > 0 && <AddDirectoryEmployee enterprises={directoryCreate} selectedId={selected?.id} />}</div>
+        {!hiringAccess.loading && directoryCreate.length > 0 && <Link
+          className={buttonVariants()}
+          to={enterpriseEmployeesPage((preferred ?? directoryCreate[0]).id) + "/new"}
+          state={{ directorySearch, directoryQuery: search, chooseEnterprise: !preferred && directoryCreate.length > 1 }}
+        ><UserPlus /> Добавить сотрудника</Link>}</div>
       </div>
       <Card size="sm" className="gap-0 overflow-visible pt-0">
         <div className="sticky top-0 z-20 rounded-t-xl bg-card pt-(--card-spacing)">
@@ -569,43 +572,6 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
     </ScrollArea>
     </EmployeeDirectoryQuery.Provider>
   );
-}
-
-function AddDirectoryEmployee({ enterprises, selectedId }: {
-  enterprises: EmployeeDirectory["enterprises"];
-  selectedId?: string;
-}) {
-  const [picked, setPicked] = useState<string[]>([]);
-  const selection = picked.flatMap(id => enterprises.filter(enterprise => enterprise.id === id));
-  if (enterprises.length === 1) {
-    return <Link className={buttonVariants()} to={`${enterpriseEmployeesPage(enterprises[0].id)}/new`}>
-      <UserPlus /> Добавить сотрудника
-    </Link>;
-  }
-  return <Dialog onOpenChange={open => {
-    if (open) setPicked(selectedId && enterprises.some(enterprise => enterprise.id === selectedId) ? [selectedId] : []);
-  }}>
-    <DialogTrigger render={<Button />}><UserPlus /> Добавить сотрудника</DialogTrigger>
-    <DialogContent>
-      <DialogHeader><DialogTitle>Выберите предприятия</DialogTitle></DialogHeader>
-      <ul className="grid max-h-[50dvh] gap-2 overflow-auto">
-        {enterprises.map(({ id, name }) => <li key={id}>
-          <label className="flex min-h-10 items-center gap-3 rounded-lg border p-3">
-            <Checkbox aria-label={name} checked={picked.includes(id)} onCheckedChange={checked => {
-              setPicked(previous => checked === true ? [...previous, id] : previous.filter(item => item !== id));
-            }} />
-            <span className="min-w-0 break-words">{name}</span>
-          </label>
-        </li>)}
-      </ul>
-      <div className="flex justify-end">
-        {selection.length ? (
-          <Link className={buttonVariants()} to={`${enterpriseEmployeesPage(selection[0].id)}/new`}
-            state={{ creationEnterprises: selection }}>Продолжить</Link>
-        ) : <Button disabled>Продолжить</Button>}
-      </div>
-    </DialogContent>
-  </Dialog>;
 }
 
 function EmployeeListSkeleton() {
@@ -824,13 +790,11 @@ export function CreateEmployee({
   tenant: EmployeeScope;
   onDirty: (value: boolean) => void;
 }) {
-  const back = employeePage(tenant);
   const navigate = useNavigate();
   const { state } = useLocation();
-  const selectedEnterprises = tenant.version === "v2" && state?.creationEnterprises?.[0]?.id === tenant.id
-    ? state.creationEnterprises as EmployeeDirectory["enterprises"]
-    : [];
-  const extraEnterprises = selectedEnterprises.slice(1);
+  const fromDirectory = tenant.version === "v2" && typeof state?.directorySearch === "string";
+  const back = fromDirectory ? { pathname: employeeDirectoryPage, search: state.directorySearch } : employeePage(tenant);
+  const returnState = fromDirectory ? { directorySearch: state.directorySearch, directoryQuery: state.directoryQuery } : undefined;
   const client = useQueryClient();
   const key = useRef(crypto.randomUUID());
   const [showPassword, setShowPassword] = useState(false);
@@ -845,12 +809,12 @@ export function CreateEmployee({
       phone: "+7",
       email: "",
       role: "user",
-      mode: extraEnterprises.length ? "password" : "invite",
+      mode: "invite",
       password: "",
     },
   });
   const mode = form.watch("mode");
-  const hiring = useHiring(tenant, selectedEnterprises, mode === "invite");
+  const hiring = useHiring(tenant, fromDirectory && state.chooseEnterprise === true, mode === "invite");
   const page = employeePage(hiring.target);
   const dirty = form.formState.isDirty || hiring.dirty;
   useEffect(() => {
@@ -877,7 +841,7 @@ export function CreateEmployee({
         client.invalidateQueries({ queryKey: ["employees", "directory"] }),
       ]);
       if (data.invitationUrl) setResult(data);
-      else navigate(`${page}/${data.employee.id}`);
+      else navigate(`${page}/${data.employee.id}`, { state: returnState });
     },
   });
   if (tenant.version !== "v2" && (!canManage(tenant.role) || tenant.archived))
@@ -894,7 +858,7 @@ export function CreateEmployee({
       <div>
         <Link
           className={cn(buttonVariants({ variant: "ghost", size: "default" }), employeeCardButtonSize)}
-          to={back}
+          to={back} state={returnState}
         >
           <ArrowLeft data-icon="inline-start" />
           Список сотрудников
@@ -911,14 +875,14 @@ export function CreateEmployee({
         onSubmit={form.handleSubmit((values) => { if (!hiring.disabled && !mutation.isPending) mutation.mutate(values); })}
         noValidate
       >
-        <Card>
+        <Card className="gap-2">
           <CardHeader>
             <CardTitle>Способ подключения</CardTitle>
             <CardDescription>
               Пригласите сотрудника или создайте ему аккаунт с паролем.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-5">
+          <CardContent className="space-y-2">
             <Controller
               control={form.control}
               name="mode"
@@ -937,7 +901,7 @@ export function CreateEmployee({
                       hiring.switchMode(value === "invite");
                       field.onChange(value);
                     }}
-                    className="grid gap-3 sm:grid-cols-2"
+                    className="grid gap-x-4 gap-y-3 sm:grid-cols-2"
                   >
                     <ChoiceRadio
                       value="invite"
@@ -1103,13 +1067,13 @@ export function CreateEmployee({
         </Card>
         {tenant.version === "v2" && <>
           {hiring.valid && <EmployeeContactMatch tenant={hiring.target} phone={form.watch("phone")} email={form.watch("email")} />}
-          <HiringBlocks hiring={hiring}/>
+          <HiringBlocks hiring={hiring} name={form.watch(["lastName", "firstName", "middleName"]).filter(Boolean).join(" ")}/>
         </>}
         <ErrorMessage error={mutation.error} />
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Link
             className={cn(buttonVariants({ variant: "outline" }))}
-            to={back}
+            to={back} state={returnState}
           >
             Отмена
           </Link>
@@ -1119,8 +1083,8 @@ export function CreateEmployee({
         </div>
       </form>
       {result?.invitationUrl && (
-        <AlertDialog open onOpenChange={(open) => { if (!open) navigate(page); }}>
-          <AlertDialogContent onBackdropClick={() => navigate(page)} className="w-[calc(100%-2rem)] min-w-0 max-h-[calc(100dvh-2rem)] overflow-y-auto [&>*]:min-w-0">
+        <AlertDialog open onOpenChange={(open) => { if (!open) navigate(back, { state: returnState }); }}>
+          <AlertDialogContent onBackdropClick={() => navigate(back, { state: returnState })} className="w-[calc(100%-2rem)] min-w-0 max-h-[calc(100dvh-2rem)] overflow-y-auto [&>*]:min-w-0">
             <div className="relative flex min-h-6 items-center justify-center px-7">
               <AlertDialogTitle className="text-center leading-6">Сотрудник создан</AlertDialogTitle>
               <div className="absolute right-0"><InvitationCopyButton {...invitationCopy} /></div>
@@ -1128,10 +1092,10 @@ export function CreateEmployee({
             <InvitationLink url={result.invitationUrl} variant="inline" hideActions />
             {invitationCopy.copyError && <p className="text-sm text-destructive" role="alert">Выделите и скопируйте ссылку вручную.</p>}
             <AlertDialogFooter className="grid grid-cols-1 sm:grid-cols-2">
-              <Link className={cn(buttonVariants({ variant: "outline" }), employeeCardButtonSize, "h-auto min-h-8 min-w-0 whitespace-normal py-1 w-full")} to={`${page}/${result.employee.id}`}>
+              <Link className={cn(buttonVariants({ variant: "outline" }), employeeCardButtonSize, "h-auto min-h-8 min-w-0 whitespace-normal py-1 w-full")} to={`${page}/${result.employee.id}`} state={returnState}>
                 Карточка сотрудника
               </Link>
-              <Link className={cn(buttonVariants({ variant: "outline" }), employeeCardButtonSize, "h-auto min-h-8 min-w-0 whitespace-normal py-1 w-full")} to={page}>
+              <Link className={cn(buttonVariants({ variant: "outline" }), employeeCardButtonSize, "h-auto min-h-8 min-w-0 whitespace-normal py-1 w-full")} to={back} state={returnState}>
                 Список сотрудников
               </Link>
             </AlertDialogFooter>
