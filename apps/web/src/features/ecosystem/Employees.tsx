@@ -1,3 +1,5 @@
+import { EmployeeListFilters, useFilterOptions, type ListFilters } from "./employee-list-filters";
+import { WorkRows, workColumns } from "./employee-work-list";
 import {policyPath} from "./work-permissions";
 import { RoleBadge } from "./employee-role-badge";
 import type { components } from "@/shared/api/schema.gen";
@@ -242,7 +244,7 @@ function EmployeeListCardLink({ employee, page, ...props }: Omit<ComponentProps<
   const { search: directorySearch } = useLocation();
   const directoryQuery = useContext(EmployeeDirectoryQuery);
   return <Link {...props} to={employeeCardPath(employee, page)}
-    state={employee.cardEnterpriseId ? { directorySearch, directoryQuery } : undefined} />;
+    state={{ directorySearch, directoryQuery, fromDirectory: page === employeeDirectoryPage }} />;
 }
 
 function EmployeeEnterprises({ enterprises = [] }: { enterprises: EmployeeRow["enterprises"] }) {
@@ -332,15 +334,28 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   const page = tenant ? employeePage(tenant) : employeeDirectoryPage;
   const showEnterprise = !!directory;
   const { state } = useLocation();
-  const savedQuery = showEnterprise && typeof state?.directoryQuery === "string" ? state.directoryQuery : "";
+  const savedQuery = typeof state?.directoryQuery === "string" ? state.directoryQuery : "";
   const [search, setSearch] = useState(savedQuery);
   const [query, setQuery] = useState(savedQuery.trim());
   const [params, setParams] = useSearchParams();
   const selected = directory?.enterprises.find(enterprise => enterprise.id === params.get("enterprise"));
   const enterprises = selected ? [selected] : directory?.enterprises ?? [];
+  const work = !!directory || tenant?.version === "v2";
+  const status = work ? params.get("status") || "working" : "working";
+  const department = work ? params.get("departmentId") || "" : "";
+  const position = work ? params.get("positionId") || "" : "";
+  const criteria = new URLSearchParams();
+  if (status !== "working") criteria.set("status", status);
+  if (department) criteria.set("departmentId", department);
+  if (position) criteria.set("positionId", position);
+  const filtersKey = criteria.toString();
   const scope = directory
-    ? ["employees", "directory", directory.subject, selected?.id ?? "", JSON.stringify(enterprises)]
-    : ["employees", tenant.id];
+    ? ["employees", "directory", directory.subject, selected?.id ?? "", JSON.stringify(enterprises), filtersKey]
+    : ["employees", tenant.id, tenant.subject, filtersKey];
+  const source = { directory, path: directory ? "/api/v2/me/employees" : employeeAPI(tenant),
+    subject: directory?.subject ?? tenant?.subject };
+  const filterValues = {enterprise: selected?.id ?? "", departmentId: department, positionId: position, status};
+  const options = useFilterOptions(source, filterValues, work);
   const subject = directory?.subject ?? tenant?.id;
   const employeeTableColumns = useMemo(
     () => employeeColumns(page, showEnterprise),
@@ -384,14 +399,16 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
       previousQuery && scope.every((key, index) => previousQuery.queryKey[index] === key) &&
       previousQuery.queryKey.at(-1) === pagination.pageSize ? previous : undefined,
     queryFn: ({ signal }) => directory
-      ? listEmployeeDirectory(selected?.id, query, pagination.pageSize, offset, signal)
-      : employeesQuery(employeeAPI(tenant), query, pagination.pageSize, offset, signal),
+      ? listEmployeeDirectory(selected?.id, query, pagination.pageSize, offset, signal, filtersKey)
+      : employeesQuery(employeeAPI(tenant), query, pagination.pageSize, offset, signal, filtersKey),
   });
-  const changeEnterprise = (id: string | null) => {
+  const applyFilters = (values: ListFilters) => {
     setParams(previous => {
       const next = new URLSearchParams(previous);
-      if (id) next.set("enterprise", id);
-      else next.delete("enterprise");
+      for (const [key, value] of Object.entries(values)) {
+        if (value && !(key === "status" && value === "working")) next.set(key, value);
+        else next.delete(key);
+      }
       return next;
     }, { replace: true });
     paginationAtom.set(previous => ({ ...previous, pageIndex: 0 }));
@@ -412,31 +429,35 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
     manualPagination: true,
   });
   const total = result.data?.total ?? 0;
-  const count = (query || selected) && result.data?.categoryTotal != null
+  const count = (query || selected || filtersKey) && result.data?.categoryTotal != null
     ? `Найдено сотрудников: ${total} из ${result.data.categoryTotal}`
     : `Всего сотрудников: ${total}`;
   const canCreate = !!tenant && canManage(tenant.role) && !tenant.archived;
   const directoryCreate = directory?.enterprises.filter(enterprise => canManage(enterprise.role)) ?? [];
-  const tableActions = <div className="hidden md:block"><TableColumnMenu columns={employeeToggleColumns} {...columnSettings} /></div>;
-  const filters = directory && (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <Select value={selected?.id ?? ""} onValueChange={changeEnterprise}
-        items={[{ value: "", label: "Все предприятия" }, ...directory.enterprises.map(({ id, name }) => ({ value: id, label: name }))]}>
-        <SelectTrigger aria-label="Предприятие" size="sm" className="max-w-full sm:max-w-52">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="">Все предприятия</SelectItem>
-          {directory.enterprises.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
-        </SelectContent>
-      </Select>
-      {tableActions}
-    </div>
-  );
+  const available = workColumns.filter(({id}) => id !== "status" ||
+    options.data?.statuses.some(value => !["working", "all", "dismissed"].includes(value)) ||
+    items.some(item => item.places?.some(place => place.displayStatus)));
+  const hidden = [...columnSettings.hidden, ...workColumns.filter(c => !available.includes(c)).map(c => c.id)];
+  const visible = workColumns.filter(c => !hidden.includes(c.id));
+  const tableActions = <TableColumnMenu columns={work ? available : employeeToggleColumns} {...columnSettings} />;
+  const filters = work && <div className="flex flex-wrap items-center gap-2 border-b p-3">
+    <EmployeeListFilters source={source} value={filterValues} apply={applyFilters} />
+    <div className="ml-auto">{tableActions}</div>
+  </div>;
+  function workRow(employee: EmployeeRow, mobile = false) {
+    return <WorkRows key={employee.id} places={employee.places ?? []} hidden={hidden} mobile={mobile}
+      person={<EmployeeListCardLink employee={employee} page={page} className="flex items-center gap-3 whitespace-normal font-medium wrap-anywhere hover:text-primary">
+        <EmployeeAvatar employee={employee} />{employee.fullName}
+      </EmployeeListCardLink>}
+      open={<EmployeeListCardLink employee={employee} page={page} aria-label={"Открыть карточку " + employee.fullName}
+        className={buttonVariants({variant: mobile ? "outline" : "ghost", size: mobile ? "sm" : "icon-sm"})}>
+        {mobile && "Открыть карточку"}<ArrowRight />
+      </EmployeeListCardLink>} />;
+  }
   const pageCount = table.getPageCount();
   const headerScroll = useRef<HTMLDivElement>(null);
   const bodyScroll = useRef<HTMLDivElement>(null);
-  const columns = (
+  const columns = work ? <colgroup><col style={{width:"15%"}} />{visible.map(c => <col key={c.id} style={{width: c.id === "position" ? "11%" : c.id === "phone" ? "14%" : c.id === "enterprise" ? "15%" : c.id === "email" ? "15%" : c.id === "status" ? "16%" : undefined}} />)}<col className="w-12" /></colgroup> : (
     <colgroup>
       <col />
       {showEnterprise && <col className="w-[18%]" />}
@@ -446,7 +467,10 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
       <col className="w-12" />
     </colgroup>
   );
-  const headings = (hidden = false) => table.getHeaderGroups().map((group) => (
+  const headings = (hidden = false) => work ? <TableRow>
+    {["Сотрудник", ...visible.map(c => c.label), ""].map(label => <TableHead key={label} className="whitespace-normal">
+      <span className={hidden ? "sr-only" : undefined}>{label}</span></TableHead>)}
+  </TableRow> : table.getHeaderGroups().map((group) => (
     <TableRow key={group.id}>
       {group.headers.filter(header => isColumnVisible(header.column.id)).map((header) => (
         <TableHead key={header.id} className={header.id === "open" ? "text-right" : ""}>
@@ -491,13 +515,13 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
           description={result.data && (showEnterprise || tenant?.version === "v2" || total) ? count : "Поиск и управление командой"}
           search={search} searchLabel="Поиск сотрудников" placeholder="ФИО, email или телефон"
           onSearchChange={setSearch}
-          filters={filters || undefined}
-          tableActions={tableActions} />
+          tableActions={work ? undefined : tableActions} />
+        {filters}
         {items.length > 0 && (
           <div ref={headerScroll} onScroll={(event) => {
             if (bodyScroll.current) bodyScroll.current.scrollLeft = event.currentTarget.scrollLeft;
           }} className="hidden overflow-x-auto md:block [&>[data-slot=table-container]]:overflow-visible [scrollbar-width:none]">
-            <Table aria-hidden="true" className={cn("table-fixed", showEnterprise ? "min-w-[900px]" : "min-w-[800px]")}>
+            <Table aria-hidden="true" className={cn("table-fixed", work ? "min-w-[940px] [&_td]:px-1 [&_th]:px-1 2xl:[&_td]:px-2 2xl:[&_th]:px-2" : "min-w-[800px]")}>
               {columns}
               <TableHeader>{headings()}</TableHeader>
             </Table>
@@ -512,17 +536,17 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
           {result.isPending ? (
             <EmployeeListSkeleton />
           ) : items.length === 0 ? (
-            !result.error && <EmptyEmployees page={page} search={query} canCreate={canCreate} />
+            !result.error && <EmptyEmployees page={page} filtered={!!(selected || filtersKey)} search={query} canCreate={canCreate} />
           ) : (
             <>
               <div ref={bodyScroll} onScroll={(event) => {
                 if (headerScroll.current) headerScroll.current.scrollLeft = event.currentTarget.scrollLeft;
               }} className="hidden overflow-x-auto md:block [&>[data-slot=table-container]]:overflow-visible">
-                <Table className={cn("table-fixed", showEnterprise ? "min-w-[900px]" : "min-w-[800px]")}>
+                <Table className={cn("table-fixed", work ? "min-w-[940px] [&_td]:px-1 [&_th]:px-1 2xl:[&_td]:px-2 2xl:[&_th]:px-2" : "min-w-[800px]")}>
                   {columns}
                   <TableHeader className="h-0 [&_th]:h-0 [&_th]:p-0 [&_tr]:border-0">{headings(true)}</TableHeader>
                   <TableBody>
-                    {table.getRowModel().rows.map((row) => (
+                    {table.getRowModel().rows.map((row) => work && row.original.places?.length ? workRow(row.original) : (
                       <TableRow key={row.id} className="h-12">
                         {row.getAllCells().filter(cell => isColumnVisible(cell.column.id)).map((cell) => (
                           <TableCell
@@ -538,7 +562,7 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
                 </Table>
               </div>
               <div className="grid gap-3 p-(--card-spacing) md:hidden">
-                {items.map((employee) => (
+                {items.map((employee) => work && employee.places?.length ? workRow(employee, true) : (
                   <MobileEmployee
                     key={`${employee.cardEnterpriseId ?? ""}:${employee.id}`}
                     employee={employee}
@@ -625,12 +649,14 @@ function EmployeeListSkeleton() {
 }
 
 function EmptyEmployees({
+  filtered,
   page,
   search,
   canCreate,
 }: {
   page: string;
   search: string;
+  filtered: boolean;
   canCreate: boolean;
 }) {
   return (
@@ -639,14 +665,14 @@ function EmptyEmployees({
         <Users className="size-7 text-muted-foreground" />
       </span>
       <h3 className="font-medium">
-        {search ? "Ничего не найдено" : "Пока нет сотрудников"}
+        {filtered || search ? "Ничего не найдено" : "Пока нет сотрудников"}
       </h3>
       <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-        {search
+        {filtered ? "Измените или сбросьте фильтры." : search
           ? "Измените поисковый запрос или очистите поле."
           : "Добавьте первого сотрудника в вашу команду."}
       </p>
-      {!search && canCreate && (
+      {!filtered && !search && canCreate && (
         <Link
           className={buttonVariants({ className: "mt-5" })}
           to={`${page}/new`}
@@ -1204,7 +1230,7 @@ export function EmployeeCard({
   const directorySearch = state?.directorySearch;
   const defaultList = tenant.role === "user" && tenant.version === "v2" ? employeeDirectoryPage : employeePage(tenant);
   const listLocation = tenant.version === "v2" && typeof directorySearch === "string"
-    ? { pathname: employeeDirectoryPage, search: directorySearch }
+    ? { pathname: state.fromDirectory ? employeeDirectoryPage : employeePage(tenant), search: directorySearch }
     : defaultList;
   const mayManage = canManage(tenant.role) && !tenant.archived;
   const client = useQueryClient();
