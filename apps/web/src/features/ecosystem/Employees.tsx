@@ -1,3 +1,6 @@
+import { EmployeeContactMatch } from "./employee-contact-match";
+import { isLocalPreview } from "@/shared/lib/local-preview";
+import { HiringBlocks, useHiring, useHiringAccess } from "./employee-hiring";
 import {policyPath} from "./work-permissions";
 import { RoleBadge } from "./employee-role-badge";
 import type { components } from "@/shared/api/schema.gen";
@@ -74,7 +77,6 @@ import { Input } from "@/shared/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
-import { Separator } from "@/shared/ui/separator";
 import { ScrollArea } from "@/shared/ui/scroll-area";
 import { Skeleton } from "@/shared/ui/skeleton";
 import {
@@ -415,8 +417,10 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   const count = (query || selected) && result.data?.categoryTotal != null
     ? `Найдено сотрудников: ${total} из ${result.data.categoryTotal}`
     : `Всего сотрудников: ${total}`;
-  const canCreate = !!tenant && canManage(tenant.role) && !tenant.archived;
-  const directoryCreate = directory?.enterprises.filter(enterprise => canManage(enterprise.role)) ?? [];
+  const hiringAccess = useHiringAccess(directory?.subject, directory?.enterprises ?? []);
+  const canCreate = !!tenant && (tenant.version === "v2" ? !!tenant.canHire : canManage(tenant.role)) && !tenant.archived;
+  const directoryCreate = directory?.enterprises.filter(enterprise => hiringAccess.available.has(enterprise.id)) ?? [];
+  const policyEnterprises = directory?.enterprises.filter(enterprise => canManage(enterprise.role)) ?? [];
   const tableActions = <div className="hidden md:block"><TableColumnMenu columns={employeeToggleColumns} {...columnSettings} /></div>;
   const filters = directory && (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -476,7 +480,7 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-        {(directoryCreate.length>0 || tenant?.version==="v2" && canCreate) && <Link className={buttonVariants({variant:"outline"})} to={policyPath(tenant?.id ?? directoryCreate.find(e=>e.id===selected?.id)?.id ?? directoryCreate[0]?.id, "positions")}>Должности</Link>}
+        {(policyEnterprises.length>0 || tenant?.version==="v2" && canManage(tenant.role) && !tenant.archived) && <Link className={buttonVariants({variant:"outline"})} to={policyPath(tenant?.id ?? policyEnterprises.find(e=>e.id===selected?.id)?.id ?? policyEnterprises[0]?.id, "positions")}>Должности</Link>}
         {canCreate && (
           <Link className={buttonVariants()} to={`${page}/new`}>
             <UserPlus />
@@ -820,7 +824,7 @@ export function CreateEmployee({
   tenant: EmployeeScope;
   onDirty: (value: boolean) => void;
 }) {
-  const page = employeePage(tenant);
+  const back = employeePage(tenant);
   const navigate = useNavigate();
   const { state } = useLocation();
   const selectedEnterprises = tenant.version === "v2" && state?.creationEnterprises?.[0]?.id === tenant.id
@@ -841,29 +845,33 @@ export function CreateEmployee({
       phone: "+7",
       email: "",
       role: "user",
-      mode: "invite",
+      mode: extraEnterprises.length ? "password" : "invite",
       password: "",
     },
   });
+  const mode = form.watch("mode");
+  const hiring = useHiring(tenant, selectedEnterprises, mode === "invite");
+  const page = employeePage(hiring.target);
+  const dirty = form.formState.isDirty || hiring.dirty;
   useEffect(() => {
-    onDirty(form.formState.isDirty);
+    onDirty(dirty && !result);
     return () => onDirty(false);
-  }, [form.formState.isDirty, onDirty]);
+  }, [dirty, result, onDirty]);
   const mutation = useMutation({
     mutationFn: (input: EmployeeFields) =>
-      api<CreateEmployeeResult>(`${employeeAPI(tenant)}`, {
+      api<CreateEmployeeResult>(`${employeeAPI(hiring.target)}`, {
         method: "POST",
         headers: { "Idempotency-Key": key.current },
         body: JSON.stringify({
           ...input,
-          additionalEnterpriseIds: extraEnterprises.length ? extraEnterprises.map(item => item.id) : undefined,
+          ...hiring.payload,
           password: input.mode === "password" ? input.password : undefined,
         }),
       }),
     onSuccess: async (data) => {
       form.reset();
       onDirty(false);
-      if (tenant.version === "v2") await refreshEmployeeAssignmentViews(client, tenant.id, ...extraEnterprises.map(item => item.id));
+      if (tenant.version === "v2") await refreshEmployeeAssignmentViews(client, ...hiring.visible);
       else await Promise.all([
         client.invalidateQueries({ queryKey: ["employees", tenant.id] }),
         client.invalidateQueries({ queryKey: ["employees", "directory"] }),
@@ -872,7 +880,7 @@ export function CreateEmployee({
       else navigate(`${page}/${data.employee.id}`);
     },
   });
-  if (!canManage(tenant.role) || tenant.archived)
+  if (tenant.version !== "v2" && (!canManage(tenant.role) || tenant.archived))
     return (
       <ErrorMessage
         error={
@@ -880,14 +888,13 @@ export function CreateEmployee({
         }
       />
     );
-  const mode = form.watch("mode");
   const errors = form.formState.errors;
   return (
     <section className="mx-auto max-w-3xl space-y-4">
       <div>
         <Link
           className={cn(buttonVariants({ variant: "ghost", size: "default" }), employeeCardButtonSize)}
-          to={page}
+          to={back}
         >
           <ArrowLeft data-icon="inline-start" />
           Список сотрудников
@@ -901,19 +908,87 @@ export function CreateEmployee({
       </div>
       <form
         className="space-y-5"
-        onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
+        onSubmit={form.handleSubmit((values) => { if (!hiring.disabled && !mutation.isPending) mutation.mutate(values); })}
         noValidate
       >
-        {extraEnterprises.length > 0 && (
-          <Card className="gap-2">
-            <CardHeader><CardTitle>Предприятия</CardTitle></CardHeader>
-            <CardContent>
-              <ul className="space-y-1 break-words text-sm">
-                {selectedEnterprises.map(item => <li key={item.id}>{item.name}</li>)}
-              </ul>
-            </CardContent>
-          </Card>
-        )}
+        <Card>
+          <CardHeader>
+            <CardTitle>Способ подключения</CardTitle>
+            <CardDescription>
+              Пригласите сотрудника или создайте ему аккаунт с паролем.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <Controller
+              control={form.control}
+              name="mode"
+              render={({ field }) => (
+                <FieldSet>
+                  <FieldLegend className="sr-only">
+                    Способ подключения
+                  </FieldLegend>
+                  <RadioGroup
+                    value={field.value}
+                    onValueChange={(value) => {
+                      if (value === "invite") {
+                        form.resetField("password");
+                        setShowPassword(false);
+                      }
+                      hiring.switchMode(value === "invite");
+                      field.onChange(value);
+                    }}
+                    className="grid gap-3 sm:grid-cols-2"
+                  >
+                    <ChoiceRadio
+                      value="invite"
+                      title="Пригласить ссылкой"
+                      description="Сотрудник сам зарегистрируется или войдёт в существующий аккаунт."
+                    />
+                    <ChoiceRadio
+                      value="password"
+                      title="Задать пароль"
+                      description="Создать новый аккаунт и передать пароль сотруднику."
+                    />
+                  </RadioGroup>
+                </FieldSet>
+              )}
+            />
+            {mode === "password" && (
+              <FormField
+                label="Пароль *"
+                id="password"
+                error={errors.password?.message}
+                className="[&_[data-slot=field-label]]:sr-only [&_[data-slot=field-description]]:text-sm [&_[data-slot=field-description]]:leading-normal [&_[data-slot=field-description]]:font-normal [&_[data-slot=field-description]]:italic"
+                description="* Минимум 8 символов. Обязательной смены при первом входе нет."
+              >
+                <div className="relative">
+                  <Input
+                    id="password"
+                    placeholder="Задайте пароль"
+                    required
+                    className="h-8 px-2 py-0 pr-9 text-sm font-medium placeholder:font-normal placeholder:text-muted-foreground/80 focus-visible:ring-2"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    aria-invalid={!!errors.password}
+                    {...form.register("password")}
+                  />
+                  <EmployeeTooltip label={showPassword ? "Скрыть пароль" : "Показать пароль"}><Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="absolute top-1 right-1 size-6"
+                    aria-label={
+                      showPassword ? "Скрыть пароль" : "Показать пароль"
+                    }
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? <EyeOff /> : <Eye />}
+                  </Button></EmployeeTooltip>
+                </div>
+              </FormField>
+            )}
+          </CardContent>
+        </Card>
         <Card className="gap-2">
           <CardHeader className="flex min-h-6 items-center">
             <CardTitle>Личные данные</CardTitle>
@@ -1014,109 +1089,31 @@ export function CreateEmployee({
                   {...form.register("email")}
                 />
               </FormField>
-            <Controller
-              control={form.control}
-              name="role"
-              render={({ field }) => (
-                <Field className="sm:col-start-2 sm:row-start-3">
-                  <FieldLabel htmlFor="new-employee-role">
-                    {extraEnterprises.length ? `Роль в предприятии «${tenant.name}»` : "Роль в экосистеме"}
-                  </FieldLabel>
-                  <EmployeeRolePicker
-                    id="new-employee-role"
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    onBlur={field.onBlur}
-                    inputRef={field.ref}
-                  />
-                  {extraEnterprises.length > 0 && <FieldDescription>В остальных предприятиях сотрудник получит роль пользователя.</FieldDescription>}
-                </Field>
+              {tenant.version !== "v2" && (
+                <Controller control={form.control} name="role" render={({ field }) => (
+                  <Field className="sm:col-start-2 sm:row-start-3">
+                    <FieldLabel htmlFor="new-employee-role">Роль в экосистеме</FieldLabel>
+                    <EmployeeRolePicker id="new-employee-role" value={field.value} onValueChange={field.onChange}
+                      onBlur={field.onBlur} inputRef={field.ref} />
+                  </Field>
+                )} />
               )}
-            />
             </FieldGroup>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Способ подключения</CardTitle>
-            <CardDescription>
-              Пригласите сотрудника или создайте ему аккаунт с паролем.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <Controller
-              control={form.control}
-              name="mode"
-              render={({ field }) => (
-                <FieldSet>
-                  <FieldLegend className="sr-only">
-                    Способ подключения
-                  </FieldLegend>
-                  <RadioGroup
-                    value={field.value}
-                    onValueChange={(value) => field.onChange(value)}
-                    className="grid gap-3 sm:grid-cols-2"
-                  >
-                    <ChoiceRadio
-                      value="invite"
-                      title="Пригласить ссылкой"
-                      description="Сотрудник сам зарегистрируется или войдёт в существующий аккаунт."
-                    />
-                    <ChoiceRadio
-                      value="password"
-                      title="Задать пароль"
-                      description="Создать новый аккаунт и передать пароль сотруднику."
-                    />
-                  </RadioGroup>
-                </FieldSet>
-              )}
-            />
-            {mode === "password" && (
-              <>
-                <Separator />
-                <FormField
-                  label="Пароль *"
-                  id="password"
-                  error={errors.password?.message}
-                  className="[&_[data-slot=field-label]]:text-muted-foreground [&_[data-slot=field-description]]:text-sm [&_[data-slot=field-description]]:leading-normal [&_[data-slot=field-description]]:font-normal [&_[data-slot=field-description]]:italic"
-                  description="* Минимум 8 символов. Обязательной смены при первом входе нет."
-                >
-                  <div className="relative">
-                    <Input
-                      id="password"
-                      className="h-8 px-2 py-0 pr-9 text-sm font-medium focus-visible:ring-2"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      aria-invalid={!!errors.password}
-                      {...form.register("password")}
-                    />
-                    <EmployeeTooltip label={showPassword ? "Скрыть пароль" : "Показать пароль"}><Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="absolute top-1 right-1 size-6"
-                      aria-label={
-                        showPassword ? "Скрыть пароль" : "Показать пароль"
-                      }
-                      onClick={() => setShowPassword(!showPassword)}
-                    >
-                      {showPassword ? <EyeOff /> : <Eye />}
-                    </Button></EmployeeTooltip>
-                  </div>
-                </FormField>
-              </>
-            )}
-          </CardContent>
-        </Card>
+        {tenant.version === "v2" && <>
+          {hiring.valid && <EmployeeContactMatch tenant={hiring.target} phone={form.watch("phone")} email={form.watch("email")} />}
+          <HiringBlocks hiring={hiring}/>
+        </>}
         <ErrorMessage error={mutation.error} />
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Link
             className={cn(buttonVariants({ variant: "outline" }))}
-            to={page}
+            to={back}
           >
             Отмена
           </Link>
-          <Button disabled={mutation.isPending} type="submit">
+          <Button disabled={mutation.isPending || hiring.disabled} type="submit">
             {mutation.isPending ? "Создаём…" : "Создать сотрудника"}
           </Button>
         </div>
@@ -1206,7 +1203,13 @@ export function EmployeeCard({
   const listLocation = tenant.version === "v2" && typeof directorySearch === "string"
     ? { pathname: employeeDirectoryPage, search: directorySearch }
     : defaultList;
-  const mayManage = canManage(tenant.role) && !tenant.archived;
+  const mayManage = (tenant.version === "v2" ? !!tenant.canHire : canManage(tenant.role)) && !tenant.archived;
+  const [personalDirty, setPersonalDirty] = useState(false);
+  const [assignmentDirty, setAssignmentDirty] = useState(false);
+  useEffect(() => {
+    onDirty(personalDirty || assignmentDirty);
+    return () => onDirty(false);
+  }, [personalDirty, assignmentDirty, onDirty]);
   const client = useQueryClient();
   const [role, setRole] = useState<"user" | "admin">("user");
   const [confirm, setConfirm] = useState(false);
@@ -1218,11 +1221,16 @@ export function EmployeeCard({
       mayManage && tenant.version === "v2" && state.data?.accessState === "pending" &&
         (state.data.invitationState === "pending" || state.data.invitationState === "awaiting_source") ? 5_000 : false,
   });
+  const place = query.data?.places?.find(p => p.enterpriseId === tenant.id && p.employeeId === id);
+  const period = place?.period?.state === "open" ? place.period.id : undefined;
+  const periodQuery = period ? "?periodId=" + encodeURIComponent(period) : "";
+  const invitationPath = employeeAPI(tenant) + "/" + id + "/invitation";
+  const invitationKey = ["employee-invitation", tenant.id, id, period];
   const invitation = useQuery({
-    queryKey: ["employee-invitation", tenant.id, id],
+    queryKey: invitationKey,
     queryFn: () => api<{ invitationUrl: string; expiresAt?: string }>(
-      `${employeeAPI(tenant)}/${id}/invitation/refresh`,
-      { method: "POST" },
+      invitationPath + "/refresh" + periodQuery,
+      { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } },
     ),
     enabled: mayManage && query.data?.role !== "owner" &&
       query.data?.accessState !== "active" &&
@@ -1238,7 +1246,7 @@ export function EmployeeCard({
         : false;
     },
   });
-  const invitationCopy = useInvitationCopy(invitation.data?.invitationUrl);
+  const invitationCopy = useInvitationCopy(invitation.error ? undefined : invitation.data?.invitationUrl);
   useEffect(() => {
     if (invitation.data && query.data?.invitationState === "expired") {
       void client.invalidateQueries({ queryKey: ["employee", tenant.id, id] });
@@ -1257,6 +1265,20 @@ export function EmployeeCard({
       client.invalidateQueries({ queryKey: ["session"] }),
     ]);
   };
+  const correction = useMutation({
+    mutationFn: (changes: components["schemas"]["WorkCorrection"]) =>
+      api<components["schemas"]["WorkCorrected"]>(employeeAPI(tenant)+"/"+id, {
+        method:"PATCH", headers:{"Idempotency-Key":crypto.randomUUID()}, body:JSON.stringify(changes),
+      }),
+    onSuccess: async data => {
+      if(data.invitationReplaced) {
+        await client.cancelQueries({queryKey:invitationKey});
+        client.setQueryData(invitationKey,{invitationUrl:data.invitationUrl});
+        await client.invalidateQueries({queryKey:invitationKey});
+      }
+      await update();
+    },
+  });
   const roleMutation = useMutation({
     mutationFn: () =>
       api<void>(`${employeeAPI(tenant)}/${id}/role`, {
@@ -1270,19 +1292,19 @@ export function EmployeeCard({
   const invite = useMutation({
     mutationFn: () =>
       api<{ invitationUrl: string }>(
-        `${employeeAPI(tenant)}/${id}/invitation`,
-        { method: "POST" },
+        invitationPath + periodQuery,
+        { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } },
       ),
     onSuccess: async (data) => {
-      client.setQueryData(["employee-invitation", tenant.id, id], data);
+      client.setQueryData(invitationKey, data);
       await client.invalidateQueries({ queryKey: ["employee-invitation", tenant.id, id] });
       await update();
     },
   });
   const revoke = useMutation({
     mutationFn: () =>
-      api<void>(`${employeeAPI(tenant)}/${id}/invitation`, {
-        method: "DELETE",
+      api<void>(invitationPath + periodQuery, {
+        method: "DELETE", headers: { "Idempotency-Key": crypto.randomUUID() },
       }),
     onSuccess: async () => {
       setConfirm(false);
@@ -1312,13 +1334,20 @@ export function EmployeeCard({
             <AccessState employee={employee} />
           </div>
         </PersonCardHeader>
-        <EmployeePersonalData key={employee.id} employee={employee}
+        <EmployeePersonalData key={employee.id+":"+period+":"+employee.accessState} employee={employee}
+          preview={tenant.version !== "v2" && isLocalPreview}
+          onDirty={setPersonalDirty}
+          onCorrect={mayManage && period && employee.accessState==="pending" && employee.invitationState!=="awaiting_source" ?
+            async changes => {
+              await correction.mutateAsync({...changes,periodId:period,phone:changes.phone===undefined ? undefined : normalizePhone(changes.phone)});
+            } : undefined}
           roleDirty={tenant.version !== "v2" && mayManage && employee.role !== "owner" && role !== employee.role}
-          saving={roleMutation.isPending}
+          saving={roleMutation.isPending || correction.isPending}
           onSaveRole={() => roleMutation.mutateAsync()}
           onCancelRole={() => {
             if (employee.role && employee.role !== "owner") setRole(employee.role);
             roleMutation.reset();
+            correction.reset();
           }}
         >
           {tenant.version !== "v2" && (
@@ -1350,7 +1379,8 @@ export function EmployeeCard({
             </>
           )}
         </EmployeePersonalData>
-        <EmployeeAssignments places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={onDirty} />
+        <ErrorMessage error={correction.error}/>
+        <EmployeeAssignments places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={setAssignmentDirty} />
         {employee.accessState && <Card role="region" aria-labelledby="employee-connection-title" className="gap-2">
           <CardHeader>
             <CardTitle>
@@ -1358,7 +1388,7 @@ export function EmployeeCard({
             </CardTitle>
             {mayManage && employee.role !== "owner" && employee.accessState !== "active" && (employee.invitationState === "pending" || employee.invitationState === "expired") && (
               <CardAction className="row-span-1 flex h-0 items-center self-center gap-0.5">
-                {invitation.data && <InvitationCopyButton {...invitationCopy} tooltipSide="bottom" />}
+                {!invitation.error && invitation.data && <InvitationCopyButton {...invitationCopy} tooltipSide="bottom" />}
                 <EmployeeCardButton variant="ghost" className="size-6 px-0 text-destructive hover:text-destructive" aria-label="Отменить приглашение" title="Отменить приглашение" tooltipSide="bottom" onClick={() => setConfirm(true)}>
                   <CircleX aria-hidden="true" />
                 </EmployeeCardButton>
@@ -1408,6 +1438,11 @@ export function EmployeeCard({
                           ? "Сотрудник подключится по приглашению из исходной карточки."
                           : "Приглашение ещё не создано."}
                   </p>
+                )}
+                {correction.data?.invitationReplaced && correction.data.invitationUrl === invitation.data?.invitationUrl && !invitation.error && employee.invitationState==="pending" && (
+                  <Alert><AlertTitle>Ссылка-приглашение обновлена</AlertTitle>
+                    <AlertDescription>Прежняя ссылка недействительна. Отправьте сотруднику новую ссылку.</AlertDescription>
+                  </Alert>
                 )}
                 <ErrorMessage error={invite.error} />
                 {invitationCopy.copyError && <p className="text-sm text-destructive" role="alert">Выделите и скопируйте ссылку вручную.</p>}

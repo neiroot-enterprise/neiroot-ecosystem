@@ -1749,7 +1749,9 @@ export interface components {
             middleName: string;
         };
         CreateEnterpriseEmployeeInput: components["schemas"]["CreateEmployeeInput"] & {
-            /** @description For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role. */
+            /** @description Password only. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently. */
+            additionalEmployments?: components["schemas"]["AdditionalEmployment"][];
+            /** @description For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. Hiring permission is required in each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role. */
             additionalEnterpriseIds?: string[];
             /** @description Initial assignments in the enterprise in the path. Hiring permission and permission for every placement are required. */
             placements?: components["schemas"]["WorkPlacement"][];
@@ -1966,6 +1968,12 @@ export interface components {
             name: string;
         };
         EnterpriseEmployeeAccess: {
+            /** @description Current permission to hire in this enterprise. */
+            canHire?: boolean;
+            /** @description Can assign in the whole enterprise or a permitted branch. Each placement is checked at creation. */
+            canAssign?: boolean;
+            /** @description Branch-only assignments require a department. */
+            requiresDepartment?: boolean;
             role: components["schemas"]["Role"];
             /** @description Empty until an owner explicitly creates their own employee card. */
             employeeId: string;
@@ -2094,6 +2102,12 @@ export interface components {
             state: "open" | "closed";
             dates?: components["schemas"]["WorkDates"];
         };
+        AdditionalEmployment: {
+            /** Format: uuid */
+            enterpriseId: string;
+            role: components["schemas"]["AssignableRole"];
+            placements?: components["schemas"]["WorkPlacement"][];
+        };
         /** @description Department, position or both. An empty set of placements represents working without assignments. */
         WorkPlacement: {
             /** Format: uuid */
@@ -2151,6 +2165,12 @@ export interface components {
             blockedReasons?: string[];
         };
         WorkContext: {
+            /** @description Current permission to hire in this enterprise. */
+            canHire?: boolean;
+            /** @description Can assign in the whole enterprise or a permitted branch. Each placement is checked at creation. */
+            canAssign?: boolean;
+            /** @description Branch-only assignments require a department. */
+            requiresDepartment?: boolean;
             /** Format: uuid */
             enterpriseId: string;
             name: string;
@@ -2432,6 +2452,8 @@ export interface components {
             lastName: string;
             firstName: string;
             middleName?: string;
+            /** @description Password only. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently. */
+            additionalEmployments?: components["schemas"]["AdditionalEmployment"][];
             additionalEnterpriseIds?: string[];
             placements?: components["schemas"]["WorkPlacement"][];
         };

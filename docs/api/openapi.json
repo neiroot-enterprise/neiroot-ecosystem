@@ -12804,6 +12804,13 @@
           {
             "type": "object",
             "properties": {
+              "additionalEmployments": {
+                "type": "array",
+                "description": "Password only. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently.",
+                "items": {
+                  "$ref": "#/components/schemas/AdditionalEmployment"
+                }
+              },
               "additionalEnterpriseIds": {
                 "type": "array",
                 "uniqueItems": true,
@@ -12811,7 +12818,7 @@
                   "type": "string",
                   "format": "uuid"
                 },
-                "description": "For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role."
+                "description": "For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. Hiring permission is required in each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role."
               },
               "placements": {
                 "type": "array",
@@ -13697,6 +13704,21 @@
           "archived"
         ],
         "properties": {
+          "canHire": {
+            "type": "boolean",
+            "x-go-type-skip-optional-pointer": true,
+            "description": "Current permission to hire in this enterprise."
+          },
+          "canAssign": {
+            "type": "boolean",
+            "x-go-type-skip-optional-pointer": true,
+            "description": "Can assign in the whole enterprise or a permitted branch. Each placement is checked at creation."
+          },
+          "requiresDepartment": {
+            "type": "boolean",
+            "x-go-type-skip-optional-pointer": true,
+            "description": "Branch-only assignments require a department."
+          },
           "role": {
             "$ref": "#/components/schemas/Role"
           },
@@ -14249,6 +14271,27 @@
           "state"
         ]
       },
+      "AdditionalEmployment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["enterpriseId", "role"],
+        "properties": {
+          "enterpriseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "$ref": "#/components/schemas/AssignableRole"
+          },
+          "placements": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/WorkPlacement"
+            }
+          }
+        }
+      },
       "WorkPlacement": {
         "type": "object",
         "additionalProperties": false,
@@ -14480,6 +14523,21 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "canHire": {
+            "type": "boolean",
+            "x-go-type-skip-optional-pointer": true,
+            "description": "Current permission to hire in this enterprise."
+          },
+          "canAssign": {
+            "type": "boolean",
+            "x-go-type-skip-optional-pointer": true,
+            "description": "Can assign in the whole enterprise or a permitted branch. Each placement is checked at creation."
+          },
+          "requiresDepartment": {
+            "type": "boolean",
+            "x-go-type-skip-optional-pointer": true,
+            "description": "Branch-only assignments require a department."
+          },
           "enterpriseId": {
             "type": "string",
             "format": "uuid"
@@ -15620,6 +15678,13 @@
             "type": "string",
             "maxLength": 200,
             "x-go-type-skip-optional-pointer": true
+          },
+          "additionalEmployments": {
+            "type": "array",
+            "description": "Password only. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently.",
+            "items": {
+              "$ref": "#/components/schemas/AdditionalEmployment"
+            }
           },
           "additionalEnterpriseIds": {
             "type": "array",

@@ -18,7 +18,7 @@ import (
 type assignmentWorkspaces struct {
 	source, target employeeSession
 	invitation     string
-	hiredCard      *contracts.Employee
+	hiredCard      *additionalHire
 }
 
 func (h employeeWorkspaceHTTP) assignmentOperation(w http.ResponseWriter, r *http.Request, source employeeSession) (any, error) {
@@ -55,7 +55,7 @@ func (h employeeWorkspaceHTTP) assignmentOperation(w http.ResponseWriter, r *htt
 	return h.advanceAssignmentOperation(r.Context(), source, source.actor.Subject, transfer, nil)
 }
 
-func (h employeeWorkspaceHTTP) advanceAssignmentOperation(ctx context.Context, source employeeSession, actor string, transfer app.Transfer, hiredCard *contracts.Employee) (contracts.EnterpriseAssignmentOperationResult, error) {
+func (h employeeWorkspaceHTTP) advanceAssignmentOperation(ctx context.Context, source employeeSession, actor string, transfer app.Transfer, hiredCard *additionalHire) (contracts.EnterpriseAssignmentOperationResult, error) {
 	target, err := h.session(ctx, transfer.TargetEnterprise)
 	if err != nil {
 		return contracts.EnterpriseAssignmentOperationResult{}, err
@@ -180,7 +180,7 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 			if _, err := src.authorizeHire(ctx, actor, true); err != nil {
 				return err
 			}
-			person = *w.hiredCard
+			person = w.hiredCard.card
 		} else {
 			person, err = src.employees.TransferProfile(ctx, actor, src.tenant, transfer.SourceEmployee)
 			if err != nil {
@@ -305,6 +305,11 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 			if err != nil {
 				return err
 			}
+			if w.hiredCard != nil {
+				if err := dst.checkInitial(ctx, actor, op.Employee, w.hiredCard.initialEmployment); err != nil {
+					return err
+				}
+			}
 			if transfer.TargetDepartment != "" {
 				archived, err := dst.repo.DepartmentArchived(ctx, dst.tenant, transfer.TargetDepartment)
 				if err != nil {
@@ -364,12 +369,25 @@ func (w *assignmentWorkspaces) PrepareTarget(ctx context.Context, actor string, 
 					if err != nil {
 						return err
 					}
+					if period != "" && w.hiredCard != nil {
+						return platform.Fail(409, "assignment_exists", "Сотрудник уже работает в этом предприятии.")
+					}
 					if period == "" {
 						period, err = dst.repo.StartEmployment(ctx, dst.tenant, op.Employee)
 						if err != nil {
 							return err
 						}
 						if err := dst.members.StartUserPeriod(ctx, dst.tenant, period, op.Employee); err != nil {
+							return err
+						}
+					}
+					if hire := w.hiredCard; hire != nil {
+						if hire.Role == "admin" {
+							if err := dst.settings.ChangePeriodRole(ctx, dst.actor, dst.tenant, op.Employee, string(hire.Role), period); err != nil {
+								return err
+							}
+						}
+						if err := dst.addEmploymentPlacements(ctx, period, hire.Placements); err != nil {
 							return err
 						}
 					}

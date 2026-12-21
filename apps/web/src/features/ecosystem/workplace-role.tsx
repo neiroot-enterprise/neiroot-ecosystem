@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Save, X } from "lucide-react";
 import { api, APIError } from "@/shared/api/client";
@@ -27,6 +27,8 @@ export function WorkplaceRole({ place, subject, onDirty }: {
   const pencil = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<Draft>();
+  const editing = !!draft;
+  useLayoutEffect(() => { if (editing) input.current?.focus(); }, [editing]);
   const dirty = !!draft && draft.role !== role;
   useEffect(() => {
     onDirty(enterpriseId, dirty);
@@ -84,7 +86,6 @@ export function WorkplaceRole({ place, subject, onDirty }: {
               keyboardEdit.current = event.detail === 0;
               save.reset();
               setDraft({ role, employeeId, periodId: period.id });
-              requestAnimationFrame(() => input.current?.focus());
             }}>
             <Pencil aria-hidden />
           </Button>

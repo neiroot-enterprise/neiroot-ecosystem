@@ -918,6 +918,13 @@ type APIError struct {
 	RequestID string `json:"requestId"`
 }
 
+// AdditionalEmployment defines model for AdditionalEmployment.
+type AdditionalEmployment struct {
+	EnterpriseId openapi_types.UUID `json:"enterpriseId"`
+	Placements   *[]WorkPlacement   `json:"placements,omitempty"`
+	Role         AssignableRole     `json:"role"`
+}
+
 // AssignableRole defines model for AssignableRole.
 type AssignableRole string
 
@@ -1038,7 +1045,10 @@ type CreateEmployeeResult struct {
 
 // CreateEnterpriseEmployeeInput defines model for CreateEnterpriseEmployeeInput.
 type CreateEnterpriseEmployeeInput struct {
-	// AdditionalEnterpriseIds For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role.
+	// AdditionalEmployments Password only. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently.
+	AdditionalEmployments *[]AdditionalEmployment `json:"additionalEmployments,omitempty"`
+
+	// AdditionalEnterpriseIds For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. Hiring permission is required in each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role.
 	AdditionalEnterpriseIds *[]openapi_types.UUID             `json:"additionalEnterpriseIds,omitempty"`
 	Email                   string                            `json:"email"`
 	FirstName               string                            `json:"firstName"`
@@ -1138,10 +1148,19 @@ type EnterpriseAssignmentOperationResultState string
 type EnterpriseEmployeeAccess struct {
 	Archived bool `json:"archived"`
 
+	// CanAssign Can assign in the whole enterprise or a permitted branch. Each placement is checked at creation.
+	CanAssign bool `json:"canAssign,omitempty"`
+
+	// CanHire Current permission to hire in this enterprise.
+	CanHire bool `json:"canHire,omitempty"`
+
 	// EmployeeID Empty until an owner explicitly creates their own employee card.
 	EmployeeID string `json:"employeeId"`
 	Name       string `json:"name"`
-	Role       Role   `json:"role"`
+
+	// RequiresDepartment Branch-only assignments require a department.
+	RequiresDepartment bool `json:"requiresDepartment,omitempty"`
+	Role               Role `json:"role"`
 }
 
 // EnterpriseEmployeeAssignment A direct enterprise assignment has a null departmentId and an empty departmentName. Archived includes an archived ancestor.
@@ -1490,12 +1509,21 @@ type WorkContactVisibility string
 
 // WorkContext defines model for WorkContext.
 type WorkContext struct {
-	AllowedActions []string            `json:"allowedActions"`
-	Archived       bool                `json:"archived"`
-	EmployeeId     *openapi_types.UUID `json:"employeeId,omitempty"`
-	EnterpriseId   openapi_types.UUID  `json:"enterpriseId"`
-	Name           string              `json:"name"`
-	Role           *Role               `json:"role,omitempty"`
+	AllowedActions []string `json:"allowedActions"`
+	Archived       bool     `json:"archived"`
+
+	// CanAssign Can assign in the whole enterprise or a permitted branch. Each placement is checked at creation.
+	CanAssign bool `json:"canAssign,omitempty"`
+
+	// CanHire Current permission to hire in this enterprise.
+	CanHire      bool                `json:"canHire,omitempty"`
+	EmployeeId   *openapi_types.UUID `json:"employeeId,omitempty"`
+	EnterpriseId openapi_types.UUID  `json:"enterpriseId"`
+	Name         string              `json:"name"`
+
+	// RequiresDepartment Branch-only assignments require a department.
+	RequiresDepartment bool  `json:"requiresDepartment,omitempty"`
+	Role               *Role `json:"role,omitempty"`
 }
 
 // WorkCorrected defines model for WorkCorrected.
@@ -1715,16 +1743,18 @@ type WorkOwnerAssignments struct {
 
 // WorkPasswordCreate defines model for WorkPasswordCreate.
 type WorkPasswordCreate struct {
-	AdditionalEnterpriseIds *[]openapi_types.UUID  `json:"additionalEnterpriseIds,omitempty"`
-	Email                   string                 `json:"email"`
-	FirstName               string                 `json:"firstName"`
-	LastName                string                 `json:"lastName"`
-	MiddleName              string                 `json:"middleName,omitempty"`
-	Mode                    WorkPasswordCreateMode `json:"mode"`
-	Password                string                 `json:"password"`
-	Phone                   string                 `json:"phone"`
-	Placements              *[]WorkPlacement       `json:"placements,omitempty"`
-	Role                    AssignableRole         `json:"role"`
+	// AdditionalEmployments Password only. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently.
+	AdditionalEmployments   *[]AdditionalEmployment `json:"additionalEmployments,omitempty"`
+	AdditionalEnterpriseIds *[]openapi_types.UUID   `json:"additionalEnterpriseIds,omitempty"`
+	Email                   string                  `json:"email"`
+	FirstName               string                  `json:"firstName"`
+	LastName                string                  `json:"lastName"`
+	MiddleName              string                  `json:"middleName,omitempty"`
+	Mode                    WorkPasswordCreateMode  `json:"mode"`
+	Password                string                  `json:"password"`
+	Phone                   string                  `json:"phone"`
+	Placements              *[]WorkPlacement        `json:"placements,omitempty"`
+	Role                    AssignableRole          `json:"role"`
 }
 
 // WorkPasswordCreateMode defines model for WorkPasswordCreate.Mode.
