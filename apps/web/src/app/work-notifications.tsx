@@ -7,7 +7,7 @@ import type { components } from "@/shared/api/schema.gen";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
 import { EmployeeTooltip } from "@/features/ecosystem/employee-tooltip";
-import { enterpriseEmployeesPage } from "@/features/ecosystem/employee-scope";
+import { NotificationReview } from "@/features/ecosystem/dismissal-review";
 import { cn } from "@/shared/lib/utils";
 import { notificationsPath } from "./account-pages";
 
@@ -95,6 +95,8 @@ function HistoryItem({ item }: { item: Event }) {
 export function WorkNotifications({ subject }: { subject: string }) {
   const query = useFeed(subject);
   const client = useQueryClient();
+  const [selected, setSelected] = useState<Event>();
+  const [message, setMessage] = useState("");
   const [limit, setLimit] = useState(30);
   const read = useMutation({
     mutationFn: (input: components["schemas"]["ReadWorkNotifications"]) =>
@@ -112,6 +114,10 @@ export function WorkNotifications({ subject }: { subject: string }) {
       <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Уведомления</h1>
       <p className="mt-1 text-muted-foreground">События, связанные с вашей учётной записью</p>
     </div>
+    {selected && <NotificationReview key={selected.id} item={selected} subject={subject}
+      onClose={() => { setSelected(undefined); void query.refetch(); }}
+      onResult={result => setMessage(result.message)} />}
+    {message && <p role="status">{message}</p>}
     {query.isPending && <Busy />}
     <ErrorMessage error={query.error || read.error} />
     {(query.error || partial) && <div className="flex flex-wrap items-center gap-2">
@@ -125,10 +131,10 @@ export function WorkNotifications({ subject }: { subject: string }) {
           <div className="flex flex-wrap justify-between gap-x-2 text-xs"><span>{item.enterpriseName}</span><EventTime item={item} /></div>
           <h3 className="font-semibold">Требуется решение по увольнению</h3>
           <p className="text-[13px] leading-[18px]">{item.employeeName} · Рабочий доступ приостановлен до принятия решения.</p>
-          <Link className="inline-flex items-center gap-1 rounded-xs py-0.5 font-medium underline underline-offset-4 hover:text-orange-700 hover:[-webkit-text-stroke:0.3px] focus-visible:outline-2 dark:hover:text-orange-300"
-            to={enterpriseEmployeesPage(item.enterpriseId) + "/" + item.employeeId} state={{ reviewNotification: item.id }}>
+          <button type="button" className="inline-flex cursor-pointer items-center gap-1 rounded-xs py-0.5 font-medium underline underline-offset-4 hover:text-orange-700 hover:[-webkit-text-stroke:0.3px] focus-visible:outline-2 dark:hover:text-orange-300"
+            onClick={() => { setMessage(""); setSelected(item); }}>
             Рассмотреть запрос<ChevronRight className="size-4" aria-hidden="true" />
-          </Link>
+          </button>
         </li>)}
       </ul>
     </section>}

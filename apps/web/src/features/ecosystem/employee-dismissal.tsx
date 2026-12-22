@@ -93,7 +93,7 @@ export function EmployeeDismissal({ tenant, name, places, open, onClose, onResul
   </Sheet>;
 }
 
-export async function refreshDismissal(client: QueryClient, tenant: EmployeeScope, place: Workplace, completed: boolean) {
+export async function refreshDismissal(client: QueryClient, tenant: Pick<EmployeeScope, "id" | "subject">, place: Workplace, completed: boolean) {
   if (completed && place.enterpriseId === tenant.id) {
     // The current assignments endpoints no longer exist for this employee.
     const key = [...workspaceAssignmentKey, tenant.subject, tenant.id, place.employeeId];
