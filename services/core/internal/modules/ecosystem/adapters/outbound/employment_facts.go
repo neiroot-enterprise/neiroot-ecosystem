@@ -304,7 +304,7 @@ func (r WorkspaceEmployees) PolicyAssignments(ctx context.Context, tenant, kind,
 }
 
 func (r WorkspaceEmployees) RehirePeriod(ctx context.Context, tenant, employee, previous, period string) (bool, error) {
-	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT id::text,is_open FROM ecosystem.employment_periods WHERE tenant_id=$1 AND employee_id=$2 ORDER BY started_at DESC,id DESC LIMIT 2`, tenant, employee)
+	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT id::text,is_open FROM ecosystem.employment_periods WHERE tenant_id=$1 AND employee_id=$2 ORDER BY is_open DESC,ended_at DESC NULLS LAST,id DESC LIMIT 2`, tenant, employee)
 	if err != nil {
 		return false, err
 	}

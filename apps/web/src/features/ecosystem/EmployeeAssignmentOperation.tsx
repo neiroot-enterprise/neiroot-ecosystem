@@ -1,6 +1,7 @@
-import { ArrowRightLeft, ChevronDown, Plus, UserMinus } from "lucide-react";
+import { EmployeeRehire } from "./employee-rehire";
+import { ArrowRightLeft, ChevronDown, Plus, UserMinus, UserPlus } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuContent } from "@/shared/ui/dropdown-menu";
-import { EmployeeDismissal, type DismissalNotice } from "./employee-dismissal";
+import { EmployeeDismissal, type EmploymentNotice } from "./employee-dismissal";
 import type { Workplace } from "./workplace-role";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,14 +19,16 @@ type Assignment = components["schemas"]["AssignmentView"];
 type Action = "add" | "transfer";
 type Result = components["schemas"]["EnterpriseAssignmentOperationResult"];
 
-export function EmployeeAssignmentOperation({ tenant, employee, assignments, name, places, onResult }: {
+export function EmployeeAssignmentOperation({ tenant, employee, assignments, name, places, rehirePlaces, onResult }: {
   name: string;
   places: Workplace[];
-  onResult: (result: DismissalNotice) => void;
+  rehirePlaces: Workplace[];
+  onResult: (result: EmploymentNotice) => void;
   tenant: EmployeeScope;
   employee: string;
   assignments?: Assignment[];
 }) {
+  const [rehire, setRehire] = useState(false);
   const [dismiss, setDismiss] = useState(false);
   const [open, setOpen] = useState(false);
   const [action, setAction] = useState<Action>();
@@ -80,7 +83,7 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments, nam
     mutation.reset();
   };
   return <>
-    {(assignments || places.length > 0) && <DropdownMenu>
+    {(assignments || places.length > 0 || rehirePlaces.length > 0) && <DropdownMenu>
       <DropdownMenuTrigger render={<Button className="h-6 gap-1 px-2 text-xs" variant="outline" />}>
         Действия<ChevronDown />
       </DropdownMenuTrigger>
@@ -97,12 +100,17 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments, nam
           <ArrowRightLeft className="mt-1 text-primary" />
           <span>Перевести<span className="block text-xs text-muted-foreground">Перевести сотрудника в другое предприятие</span></span>
         </DropdownMenuItem>}
+        {rehirePlaces.length > 0 && <DropdownMenuItem className="items-start gap-3 p-2" onClick={() => setRehire(true)}>
+          <UserPlus className="mt-1 text-primary" />
+          <span>Принять повторно<span className="block text-xs text-muted-foreground">Начать новый период работы в прежнем предприятии</span></span>
+        </DropdownMenuItem>}
         {places.length > 0 && <DropdownMenuItem variant="destructive" className="items-start gap-3 p-2" onClick={() => setDismiss(true)}>
           <UserMinus className="mt-1 text-destructive" />
           <span>Уволить<span className="block text-xs text-muted-foreground">Завершить работу в выбранном предприятии</span></span>
         </DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>}
+    {rehire && <EmployeeRehire tenant={tenant} places={rehirePlaces} name={name} onClose={() => setRehire(false)} onResult={onResult} />}
     <EmployeeDismissal tenant={tenant} places={places} name={name} open={dismiss} onClose={() => setDismiss(false)} onResult={onResult} />
     <Sheet open={open} onOpenChange={next => {
       if (mutation.isPending) return;

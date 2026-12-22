@@ -14,8 +14,9 @@ export type EmployeeRow = components["schemas"]["VisibleEmployee"] & {
 
 export type EmployeeDirectoryPage = { items: EmployeeRow[]; total: number; categoryTotal?: number };
 
-export function employeesQuery(path: string, search: string, limit: number, offset: number, signal: AbortSignal) {
+export function employeesQuery(path: string, search: string, limit: number, offset: number, signal: AbortSignal, dismissed = false) {
   const params = new URLSearchParams({ search, limit: String(limit), offset: String(offset) });
+  if (dismissed) params.set("status", "dismissed");
   return api<EmployeeDirectoryPage>(`${path}?${params}`, { signal });
 }
 
@@ -25,8 +26,10 @@ export async function listEmployeeDirectory(
   limit: number,
   offset: number,
   signal: AbortSignal,
+  dismissed = false,
 ): Promise<EmployeeDirectoryPage> {
   const params = new URLSearchParams({ search, limit: String(limit), offset: String(offset) });
+  if (dismissed) params.set("status", "dismissed");
   if (enterpriseId) params.set("enterpriseId", enterpriseId);
   const page = await api<components["schemas"]["WorkDirectoryPage"]>(`/api/v2/me/employees?${params}`, { signal });
   return {

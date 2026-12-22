@@ -903,14 +903,38 @@ test("dismissal requires a fresh selection and closes only the chosen workplace"
     await expect(finished).toBeVisible();
     await expect(personalData).toHaveCount(0);
     await expect(owner.getByRole("heading", { name: "Тест Елена" })).toBeVisible();
-    await expect(actions).toHaveCount(0);
+    await expect(actions).toBeVisible();
     await owner.locator("summary").filter({ hasText: "Прежние места работы" }).click();
     await expect(owner.getByRole("button", { name: /История работы в/ })).toHaveCount(2);
     await owner.getByRole("button", { name: /К началу списка/ }).click();
     await expect(owner.getByRole("button", { name: /История работы в/ })).toHaveCount(0);
     const previous = (await card()).find((place: { enterpriseId: string }) => place.enterpriseId === a.id);
-    await create(owner, path + "/rehire", { previousPeriodId: previous.period.id });
-    await owner.reload();
+    await actions.click();
+    await expect(owner.getByRole("menuitem", { name: /^Уволить/ })).toHaveCount(0);
+    await owner.getByRole("menuitem", { name: /^Принять повторно/ }).click();
+    const rehire = owner.getByRole("dialog", { name: "Принять повторно" });
+    const accept = rehire.getByRole("button", { name: "Принять повторно", exact: true });
+    await expect(accept).toBeDisabled();
+    await rehire.getByRole("radio", { name: "Север" }).press("Space");
+    await rehire.getByRole("button", { name: "Добавить назначение" }).press("Enter");
+    await expect(rehire.getByRole("combobox").first()).toBeFocused();
+    await expect(accept).toBeEnabled();
+    const saved = owner.waitForResponse(response => response.url().endsWith("/rehire"));
+    await accept.click();
+    const response = await saved;
+    expect(response.status()).toBe(201);
+    expect(response.request().postDataJSON()).toEqual({ previousPeriodId: previous.period.id, placements: [] });
+    expect((await response.json()).invitationUrl).toBeUndefined();
+    await expect(rehire).toBeHidden();
+    const history = await (await request(owner, "GET", path + "/history")).json();
+    expect(history.total).toBe(2);
+    expect(history.items[0].period.state).toBe("open");
+    expect(history.items[0].assignments).toEqual([]);
+    expect(history.items[1].period.id).toBe(previous.period.id);
+    expect(await card()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ enterpriseId: a.id, role: "user", employeeId: employee.id }),
+      expect.objectContaining({ enterpriseId: b.id, displayStatus: "dismissed" }),
+    ]));
     await expect(personalData).toContainText(account.email);
     await expect(personalData).toContainText(phone);
     await expect(finished).toHaveCount(0);

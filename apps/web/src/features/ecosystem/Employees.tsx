@@ -1,4 +1,5 @@
-import type { DismissalNotice } from "./employee-dismissal";
+import { useInvitationCopy, InvitationCopyButton } from "./invitation-copy";
+import type { EmploymentNotice } from "./employee-dismissal";
 import { APIError } from "@/shared/api/client";
 import {policyPath} from "./work-permissions";
 import { RoleBadge } from "./employee-role-badge";
@@ -27,8 +28,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CircleX,
-  Copy,
-  CheckCircle2,
   Eye,
   EyeOff,
   Mail,
@@ -340,9 +339,20 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   const [params, setParams] = useSearchParams();
   const selected = directory?.enterprises.find(enterprise => enterprise.id === params.get("enterprise"));
   const enterprises = selected ? [selected] : directory?.enterprises ?? [];
+  const directoryPath = directory ? "/api/v2/me/employees" : employeeAPI(tenant);
+  const options = useQuery({
+    queryKey: ["employee-filter-options", directory?.subject ?? tenant?.subject, directoryPath, selected?.id],
+    enabled: !!directory || tenant?.version === "v2",
+    queryFn: ({ signal }) => api<components["schemas"]["WorkFilterOptions"]>(
+      directoryPath + "/filter-options" + (selected ? "?enterpriseId=" + selected.id : ""), { signal }),
+  });
+  const canListFormer = options.data?.statuses?.includes("dismissed");
+  const requestedFormer = params.get("status") === "dismissed" && (!!directory || tenant?.version === "v2");
+  const dismissed = requestedFormer && !!canListFormer;
   const scope = directory
     ? ["employees", "directory", directory.subject, selected?.id ?? "", JSON.stringify(enterprises)]
     : ["employees", tenant.id];
+  if (dismissed) scope.push("dismissed");
   const subject = directory?.subject ?? tenant?.id;
   const employeeTableColumns = useMemo(
     () => employeeColumns(page, showEnterprise),
@@ -381,17 +391,19 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   }
   const offset = pagination.pageIndex * pagination.pageSize;
   const result = useQuery<EmployeeDirectoryPage>({
+    enabled: !requestedFormer || !options.isPending,
     queryKey: [...scope, query, pagination.pageIndex, pagination.pageSize],
     placeholderData: (previous, previousQuery) =>
-      previousQuery && scope.every((key, index) => previousQuery.queryKey[index] === key) &&
+      previousQuery && previousQuery.queryKey.length === scope.length + 3 && scope.every((key, index) => previousQuery.queryKey[index] === key) &&
       previousQuery.queryKey.at(-1) === pagination.pageSize ? previous : undefined,
     queryFn: ({ signal }) => directory
-      ? listEmployeeDirectory(selected?.id, query, pagination.pageSize, offset, signal)
-      : employeesQuery(employeeAPI(tenant), query, pagination.pageSize, offset, signal),
+      ? listEmployeeDirectory(selected?.id, query, pagination.pageSize, offset, signal, dismissed)
+      : employeesQuery(employeeAPI(tenant), query, pagination.pageSize, offset, signal, dismissed),
   });
   const changeEnterprise = (id: string | null) => {
     setParams(previous => {
       const next = new URLSearchParams(previous);
+      next.delete("status");
       if (id) next.set("enterprise", id);
       else next.delete("enterprise");
       return next;
@@ -420,9 +432,10 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   const canCreate = !!tenant && canManage(tenant.role) && !tenant.archived;
   const directoryCreate = directory?.enterprises.filter(enterprise => canManage(enterprise.role)) ?? [];
   const tableActions = <div className="hidden md:block"><TableColumnMenu columns={employeeToggleColumns} {...columnSettings} /></div>;
-  const filters = directory && (
+  const statuses = [{ value: "working", label: "Работающие" }, { value: "dismissed", label: "Уволенные" }];
+  const filters = (directory || canListFormer) && (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <Select value={selected?.id ?? ""} onValueChange={changeEnterprise}
+      {directory && <Select value={selected?.id ?? ""} onValueChange={changeEnterprise}
         items={[{ value: "", label: "Все предприятия" }, ...directory.enterprises.map(({ id, name }) => ({ value: id, label: name }))]}>
         <SelectTrigger aria-label="Предприятие" size="sm" className="max-w-full sm:max-w-52">
           <SelectValue />
@@ -431,7 +444,20 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
           <SelectItem value="">Все предприятия</SelectItem>
           {directory.enterprises.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
         </SelectContent>
-      </Select>
+      </Select>}
+      {canListFormer && <Select items={statuses} value={dismissed ? "dismissed" : "working"} onValueChange={value => {
+        setParams(previous => {
+          const next = new URLSearchParams(previous);
+          if (value === "dismissed") next.set("status", value);
+          else next.delete("status");
+          return next;
+        }, { replace: true });
+        paginationAtom.set(previous => ({ ...previous, pageIndex: 0 }));
+        pendingScroll.current = 0;
+      }}>
+        <SelectTrigger aria-label="Статус" size="sm"><SelectValue /></SelectTrigger>
+        <SelectContent>{statuses.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+      </Select>}
       {tableActions}
     </div>
   );
@@ -744,69 +770,6 @@ const employeeSchema = z
       });
   });
 type EmployeeFields = z.infer<typeof employeeSchema>;
-
-function useInvitationCopy(url?: string) {
-  const [linkCopied, setLinkCopied] = useState(false);
-  const [copyError, setCopyError] = useState(false);
-  useEffect(() => {
-    setLinkCopied(false);
-    setCopyError(false);
-  }, [url]);
-  useEffect(() => {
-    if (!url) return;
-    let disposed = false;
-    let checking = false;
-    async function checkClipboard() {
-      if (checking || !document.hasFocus()) return;
-      checking = true;
-      try {
-        const permission = await navigator.permissions.query({ name: "clipboard-read" as PermissionName });
-        const matches = permission.state === "granted" && await navigator.clipboard.readText() === url;
-        if (!disposed && document.hasFocus()) setLinkCopied(matches);
-      } catch {
-        if (!disposed) setLinkCopied(false);
-      } finally {
-        checking = false;
-      }
-    }
-    const clear = () => setLinkCopied(false);
-    void checkClipboard();
-    const interval = window.setInterval(checkClipboard, 1000);
-    window.addEventListener("focus", checkClipboard);
-    window.addEventListener("blur", clear);
-    return () => {
-      disposed = true;
-      window.clearInterval(interval);
-      window.removeEventListener("focus", checkClipboard);
-      window.removeEventListener("blur", clear);
-    };
-  }, [url]);
-  async function copyLink() {
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopyError(false);
-      try {
-        setLinkCopied(await navigator.clipboard.readText() === url);
-      } catch {
-        setLinkCopied(false);
-      }
-    } catch {
-      setLinkCopied(false);
-      setCopyError(true);
-    }
-  }
-  return { linkCopied, copyError, copyLink };
-}
-
-function InvitationCopyButton({ linkCopied, copyLink, tooltipSide }: ReturnType<typeof useInvitationCopy> & { tooltipSide?: "right" | "bottom" }) {
-  const label = linkCopied ? "Скопировано" : "Копировать ссылку";
-  return (
-    <EmployeeCardButton type="button" variant="ghost" className="size-6 px-0" aria-label={label} title={label} tooltipSide={tooltipSide} onClick={copyLink}>
-      {linkCopied ? <CheckCircle2 aria-hidden="true" /> : <Copy aria-hidden="true" />}
-    </EmployeeCardButton>
-  );
-}
 
 function formatEmployeePhoneInput(value: string) {
   const digits = value.replace(/[^0-9]/g, "");
@@ -1203,9 +1166,9 @@ export function EmployeeCard({
   onDirty: (value: boolean) => void;
 }) {
   const { state } = useLocation();
-  const [dismissal, setDismissal] = useState<(DismissalNotice & { card: string })>();
+  const [resultNotice, setResultNotice] = useState<(EmploymentNotice & { card: string })>();
   const card = tenant.id + "/" + id;
-  const notice = dismissal?.card === card ? dismissal : undefined;
+  const notice = resultNotice?.card === card ? resultNotice : undefined;
   const directorySearch = state?.directorySearch;
   const defaultList = tenant.role === "user" && tenant.version === "v2" ? employeeDirectoryPage : employeePage(tenant);
   const listLocation = tenant.version === "v2" && typeof directorySearch === "string"
@@ -1296,7 +1259,7 @@ export function EmployeeCard({
     },
   });
   if (query.isPending) return <Busy />;
-  if (query.error instanceof APIError && query.error.status === 404 && notice?.completed && notice.enterprise === tenant.id) {
+  if (query.error instanceof APIError && query.error.status === 404 && notice?.kind === "dismissal" && notice.completed && notice.enterprise === tenant.id) {
     return <section className="mx-auto max-w-3xl space-y-4">
       <Link to={listLocation} className="text-primary">Список сотрудников</Link>
       <p role="status">{notice.message}</p>
@@ -1373,7 +1336,7 @@ export function EmployeeCard({
           )}
         </EmployeePersonalData>}
         {notice && !(former && notice.completed) && <p role="status" className={notice.completed ? "text-sm text-primary" : "text-sm text-foreground"}>{notice.message}</p>}
-        <EmployeeAssignments onDismissal={result => setDismissal({ ...result, card })} name={employee.fullName} places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={onDirty} />
+        <EmployeeAssignments onEmploymentResult={result => setResultNotice({ ...result, card })} name={employee.fullName} places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={onDirty} />
         {!former && employee.accessState && <Card role="region" aria-labelledby="employee-connection-title" className="gap-2">
           <CardHeader>
             <CardTitle>

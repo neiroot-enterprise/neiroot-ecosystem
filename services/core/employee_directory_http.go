@@ -359,6 +359,18 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 					card.Place.Period = w.Period
 				}
 			}
+			if former && data.hire && !s.workspace.Archived {
+				// A hire-only reader needs the optimistic concurrency key, not history.
+				if card.Place.Period == nil {
+					card.Place.Period = &contracts.WorkPeriod{Id: work[row.ID].Period.Id, State: "closed"}
+				}
+				connected := g.Subject != ""
+				card.Place.Connected = &connected
+				card.Place.AllowedActions = append(card.Place.AllowedActions, "rehire")
+				if canAssign {
+					card.Place.AllowedActions = append(card.Place.AllowedActions, "assignOnRehire")
+				}
+			}
 			if work[row.ID] != nil && !former {
 				card.Place.Period = work[row.ID].Period
 				// Advertise operations without exposing a hidden role. The write

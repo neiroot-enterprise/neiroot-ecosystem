@@ -1,4 +1,4 @@
-import type { DismissalNotice } from "./employee-dismissal";
+import type { EmploymentNotice } from "./employee-dismissal";
 import { RoleBadge } from "./employee-role-badge";
 import { HistoryButton } from "./work-history";
 import { WorkplaceDetails } from "./employee-rights";
@@ -108,14 +108,14 @@ function AssignmentTree({ items }: { items: AssignedDepartment[] }) {
 
 export function EmployeeAssignments({
   places,
-  onDismissal,
+  onEmploymentResult,
   name,
   tenant,
   id,
   onDirty,
 }: {
   places?: Workplace[];
-  onDismissal: (result: DismissalNotice) => void;
+  onEmploymentResult: (result: EmploymentNotice) => void;
   name: string;
   tenant: EmployeeScope;
   id: string;
@@ -245,7 +245,7 @@ export function EmployeeAssignments({
           <CardAction className="row-span-1 flex h-0 items-center gap-2 self-center">
             {workspace && <EmployeeAssignmentOperation key={id} tenant={tenant} employee={id} name={name}
               assignments={canManage(tenant.role) && !tenant.archived && !formerHere ? query.data?.items : undefined}
-              places={dismissible} onResult={onDismissal} />}
+              places={dismissible} rehirePlaces={former.filter(place => place.allowedActions?.includes("rehire"))} onResult={onEmploymentResult} />}
             {!workspace && <Button
               ref={editButton}
               variant="outline"

@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, APIError } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { ErrorMessage } from "@/shared/ui/components";
-import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
+import { EmploymentPlaceChoice } from "./employment-place-choice";
 import { ScrollArea } from "@/shared/ui/scroll-area";
 import { Sheet, SheetContent, SheetHeader, SheetDescription, SheetTitle } from "@/shared/ui/sheet";
 import { AssignmentFooter, EmployeeCardButton, employeeSheetContentClassName } from "./employee-card-ui";
@@ -12,7 +12,7 @@ import { employeeAPI, type EmployeeScope } from "./employee-scope";
 import type { Workplace } from "./workplace-role";
 
 type Operation = components["schemas"]["WorkOperation"];
-export type DismissalNotice = { enterprise: string; message: string; completed: boolean };
+export type EmploymentNotice = { kind: "dismissal" | "rehire"; enterprise: string; message: string; completed: boolean };
 
 export function EmployeeDismissal({ tenant, name, places, open, onClose, onResult }: {
   tenant: EmployeeScope;
@@ -20,7 +20,7 @@ export function EmployeeDismissal({ tenant, name, places, open, onClose, onResul
   places: Workplace[];
   open: boolean;
   onClose: () => void;
-  onResult: (result: DismissalNotice) => void;
+  onResult: (result: EmploymentNotice) => void;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
   const client = useQueryClient();
@@ -47,7 +47,7 @@ export function EmployeeDismissal({ tenant, name, places, open, onClose, onResul
         : result.state === "awaiting_reconciliation" ? "Рабочий доступ приостановлен. Увольнение ожидает сверки."
         : result.state === "awaiting_decision" ? "Требуется решение по увольнению. Рабочий доступ приостановлен."
         : "Увольнение не подтверждено. Проверьте состояние сотрудника.";
-      onResult({ enterprise: place.enterpriseId, message, completed });
+      onResult({ kind: "dismissal", enterprise: place.enterpriseId, message, completed });
       if (completed && place.enterpriseId === tenant.id) {
         // The current assignments endpoints no longer exist for this employee.
         const key = [...workspaceAssignmentKey, tenant.subject, tenant.id, place.employeeId];
@@ -80,18 +80,8 @@ export function EmployeeDismissal({ tenant, name, places, open, onClose, onResul
       </SheetHeader>
       <ScrollArea className="min-h-0 flex-1">
         <div className="space-y-4 px-4 pb-4">
-          <fieldset className="min-w-0">
-            <legend className="mb-2 font-medium">Выберите предприятие</legend>
-            <RadioGroup aria-label="Предприятие" value={period} disabled={save.isPending}
-              onValueChange={value => { setPeriod(String(value)); save.reset(); }}>
-              {places.map(place => <label key={place.period!.id}
-                className="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 hover:bg-accent has-[[data-checked]]:border-primary has-[[data-checked]]:bg-accent">
-                <RadioGroupItem value={place.period!.id} />
-                <span className="min-w-0 wrap-anywhere">{place.name}</span>
-              </label>)}
-            </RadioGroup>
-            {!places.length && <p className="text-muted-foreground">Нет доступных предприятий для увольнения.</p>}
-          </fieldset>
+          <EmploymentPlaceChoice places={places} period={period} disabled={save.isPending}
+            onSelect={value => { setPeriod(value); save.reset(); }} />
           <div className="space-y-2 rounded-lg bg-muted p-3 wrap-anywhere">
             <h3 className="font-medium">Что изменится</h3>
             <p>Все назначения {selected ? "на предприятии «" + selected.name + "»" : "в выбранном предприятии"} завершатся. Рабочий доступ прекратится.</p>

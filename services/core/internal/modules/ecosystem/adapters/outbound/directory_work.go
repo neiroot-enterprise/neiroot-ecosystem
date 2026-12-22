@@ -18,7 +18,7 @@ func (r WorkspaceEmployees) DirectoryWork(ctx context.Context, tenant string, hi
  AND ($2 OR (p.is_open AND w.state='active'))
  LEFT JOIN ecosystem.departments d ON d.tenant_id=w.tenant_id AND d.id=w.department_id
  LEFT JOIN ecosystem.positions j ON j.tenant_id=w.tenant_id AND j.id=w.position_id
- WHERE p.tenant_id=$1 ORDER BY p.id,w.id`, tenant, historical)
+ WHERE p.tenant_id=$1 ORDER BY p.employee_id,p.is_open DESC,p.ended_at DESC NULLS LAST,p.id DESC,w.id`, tenant, historical)
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +44,8 @@ func (r WorkspaceEmployees) DirectoryWork(ctx context.Context, tenant string, hi
 		work.Open = work.Open || open
 		if open {
 			work.Period = &contracts.WorkPeriod{Id: w.PeriodId, State: "open"}
-		} else if !work.Open && (work.Period == nil || work.Period.Dates.EndedAt == nil || dates.EndedAt != nil && dates.EndedAt.After(*work.Period.Dates.EndedAt)) {
+		} else if work.Period == nil {
+			// Same order as RehirePeriod, including legacy periods without a start date.
 			work.Period = &contracts.WorkPeriod{Id: w.PeriodId, State: "closed", Dates: &dates}
 		}
 		work.Closed = work.Closed || !open
