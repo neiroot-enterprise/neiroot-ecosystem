@@ -85,6 +85,9 @@ dialog{margin:auto;text-align:center;inset:0}
 .choices button:hover,.choices [aria-pressed=true]{background:var(--bg)}
 .choices button:last-child{border-top:1px solid var(--line);border-radius:0}
 .choices [aria-pressed=true]:after{content:"✓"}
+.controls{flex:none;display:flex;flex-direction:column;align-items:end}
+.controls .remove{font-size:12px;color:var(--sub);min-height:28px}
+.controls .remove:hover{text-decoration:underline}
 </style>
 <main>
 <div class="bar"><small>МАКЕТ · ШАГ 10</small><button id="theme">Сменить тему</button></div>
@@ -162,7 +165,7 @@ function addList(){
      const empty=area===-1
      const scopeChoices=options(scopes,area,k=>i===2?k!==4:i>=3?k===4:true)
      fields='<label>'+(empty?'Где действует':scopes[area])+'<select aria-label="Где действует" id="area">'+(empty?'<option value="-1" disabled selected>Где действует</option>':'')+scopeChoices+'</select></label>'
-     const label=current?words[current]:old?'По умолчанию':'Выбрать право'
+     const label=current?words[current]:'Выбрать право'
      const choices={allow:'Разрешить',deny:'Запретить'}
      if(old?.[3])fields+='<small>'+label+' · Только чтение</small>'
      else fields+='<label class="'+(current==='deny'?'forbid':'')+'">'+label+'<select aria-label="Право" id="effect" '+(empty?'disabled':'')+'>'+(current?'':'<option value="" selected disabled hidden>Выбрать право</option>')+Object.entries(choices).map(([v,t])=>'<option value="'+v+'" '+(v===current?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'
@@ -176,7 +179,7 @@ function editor(){
  return '<h3>'+actions[chosen]+'</h3>'+(chosen===1?'<p class="sub">Например, поменять местами «Розницу» и «Оптовые продажи» в списке отделов.</p>':'')+
  '<div class="box"><label>Где действует<select id="area">'+options(scopes,area,i=>chosen===2?i!==4:chosen>=3?i===4:true)+'</select></label><p class="sub">'+(area===4?'Действует во всём предприятии.':'Учитываются вложенные подотделы.')+'</p></div>'+
  '<h3>Индивидуальная настройка</h3>'+(locked?'<p class="sub">Установил владелец. Только просмотр.</p>':'')+
- '<div class="actions group">'+Object.entries({allow:'Разрешить',deny:'Запретить',none:'По умолчанию'}).map(([k,t])=>'<button data-value="'+k+'" aria-pressed="'+(v===k)+'" '+(locked?'disabled':'')+'>'+t+'</button>').join('')+'</div>'+
+ '<div class="actions group">'+Object.entries({allow:'Разрешить',deny:'Запретить'}).map(([k,t])=>'<button data-value="'+k+'" aria-pressed="'+(v===k)+'" '+(locked?'disabled':'')+'>'+t+'</button>').join('')+'</div>'+
  '<div class="item"><div class="row"><h3>Итоговый доступ'+(origin==='contract'&&chosen===2&&area===0?' · Продажи':'')+'</h3>'+pill(state)+'</div><p class="sub">'+source+'</p></div>'+
  (chosen===0&&area===0&&entries.some(e=>e[0]===0&&e[1]===2)?'<div class="item"><div class="row"><h3>Оптовые продажи</h3>'+pill(entries.find(e=>e[0]===0&&e[1]===2)[2])+'</div><p class="sub">Отдельная настройка подотдела</p></div>':'')+
  (origin==='contract'&&chosen===2&&area===0&&v==='deny'?'<div class="row"><h3>Розница</h3>'+pill('allow')+'</div><div class="notice"><b>Доступ сохранится</b>Сотрудник имеет это право по действующему партнёрскому контракту.<br>Индивидуальный запрет не отменяет полномочия по контракту.<br>Область действия — розница.</div>':'')
@@ -191,7 +194,7 @@ function list(){
    return '<div class="scope"><button class="scopeTitle" data-scope="'+scope+'" aria-expanded="'+(scope===expanded)+'" aria-controls="group'+scope+'">'+places[scope]+'<span aria-hidden="true">'+(scope===expanded?'−':'+')+'</span></button><div id="group'+scope+'" '+(scope===expanded?'':'hidden')+'>'+rows.map(([a,s,value,locked])=>{
      const exceptions=entries.filter(e=>s===0&&e[0]===a&&[1,2].includes(e[1])&&e[2]!==value).map(e=>'«'+places[e[1]]+'»')
      const id=a+','+s
-     const label=value==='none'?'По умолчанию':words[value]
+     const label=value==='none'?'Изменить':words[value]
      let note=exceptions.length&&value!=='none'?'<small>Кроме подотдела '+exceptions.join(', ')+'</small>':''
      if(locked)note+='<small>Только для чтения · Настроил владелец</small>'
      if(value==='none'){
@@ -202,9 +205,10 @@ function list(){
      const control=locked?'<span class="status '+value+'">'+label+'</span>':
        '<button class="status '+value+'" data-row="'+id+'" aria-label="'+label+' · '+actions[a]+'" aria-expanded="false" aria-controls="pick-'+a+'-'+s+'">'+label+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'
      const choices=locked?'':'<div class="choices" id="pick-'+a+'-'+s+'" hidden>'+
-       Object.entries({allow:'Разрешить',deny:'Запретить',none:value==='none'?'По общим правилам':value==='deny'?'Снять запрет':'Убрать разрешение'}).filter(([v])=>v!==value).map(([v,t])=>
+       Object.entries({allow:'Разрешить',deny:'Запретить'}).map(([v,t])=>
        '<button data-inline="'+id+'" data-value="'+v+'" aria-pressed="'+(value===v)+'">'+t+'</button>').join('')+'</div>'
-     return '<div class="setting"><span>'+actions[a]+note+'</span>'+control+'</div>'+choices
+     const remove=locked||value==='none'?'':'<button class="link remove" data-inline="'+id+'" data-value="none">'+(value==='allow'?'Убрать разрешение':'Снять запрет')+'</button>'
+     return '<div class="setting"><span>'+actions[a]+note+'</span><div class="controls">'+control+choices+remove+'</div></div>'
    }).join('')+'</div></div>'
  }).join('')
 }
