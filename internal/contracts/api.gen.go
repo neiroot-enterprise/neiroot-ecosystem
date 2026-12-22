@@ -218,6 +218,7 @@ func (e WorkDepartmentRestoreMode) Valid() bool {
 // Defines values for WorkDisplayStatus.
 const (
 	WorkDisplayStatusConnected WorkDisplayStatus = "connected"
+	WorkDisplayStatusDeclined  WorkDisplayStatus = "declined"
 	WorkDisplayStatusDismissed WorkDisplayStatus = "dismissed"
 	WorkDisplayStatusError     WorkDisplayStatus = "error"
 	WorkDisplayStatusExpired   WorkDisplayStatus = "expired"
@@ -230,6 +231,8 @@ const (
 func (e WorkDisplayStatus) Valid() bool {
 	switch e {
 	case WorkDisplayStatusConnected:
+		return true
+	case WorkDisplayStatusDeclined:
 		return true
 	case WorkDisplayStatusDismissed:
 		return true
@@ -270,6 +273,7 @@ func (e WorkEnterpriseRestoreMode) Valid() bool {
 const (
 	WorkFilterAll       WorkFilter = "all"
 	WorkFilterConnected WorkFilter = "connected"
+	WorkFilterDeclined  WorkFilter = "declined"
 	WorkFilterDismissed WorkFilter = "dismissed"
 	WorkFilterError     WorkFilter = "error"
 	WorkFilterExpired   WorkFilter = "expired"
@@ -285,6 +289,8 @@ func (e WorkFilter) Valid() bool {
 	case WorkFilterAll:
 		return true
 	case WorkFilterConnected:
+		return true
+	case WorkFilterDeclined:
 		return true
 	case WorkFilterDismissed:
 		return true
@@ -1302,6 +1308,14 @@ type PendingEmployeeNameCorrection struct {
 	MiddleName *string            `json:"middleName,omitempty"`
 	PeriodId   openapi_types.UUID `json:"periodId"`
 	Phone      *string            `json:"phone,omitempty"`
+}
+
+// PendingTeamInvitation defines model for PendingTeamInvitation.
+type PendingTeamInvitation struct {
+	EnterpriseId   string    `json:"enterpriseId"`
+	EnterpriseName string    `json:"enterpriseName"`
+	ExpiresAt      time.Time `json:"expiresAt"`
+	Id             string    `json:"id"`
 }
 
 // PeriodPositionAddition defines model for PeriodPositionAddition.
@@ -2344,6 +2358,18 @@ type ChangeEnterpriseEmployeeRoleV2Params struct {
 
 // AcceptEnterpriseInvitationV2Params defines parameters for AcceptEnterpriseInvitationV2.
 type AcceptEnterpriseInvitationV2Params struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
+// AcceptPendingTeamInvitationParams defines parameters for AcceptPendingTeamInvitation.
+type AcceptPendingTeamInvitationParams struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
+// DeclinePendingTeamInvitationParams defines parameters for DeclinePendingTeamInvitation.
+type DeclinePendingTeamInvitationParams struct {
 	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
 	XCSRFToken string `json:"X-CSRF-Token"`
 }

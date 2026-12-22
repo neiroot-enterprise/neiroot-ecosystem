@@ -1671,6 +1671,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/me/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active invitations registered by the signed-in account after onboarding */
+        get: operations["listPendingTeamInvitations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/invitations/{invitationId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a pending invitation from the personal ecosystem
+         * @description Requires completed onboarding and the subject and email recorded at registration for this exact active invitation. The identifier alone grants no access.
+         */
+        post: operations["acceptPendingTeamInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/invitations/{invitationId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a pending invitation from the personal ecosystem
+         * @description Requires completed onboarding and the subject and email recorded at registration for this exact active invitation. The identifier alone grants no access.
+         */
+        post: operations["declinePendingTeamInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2037,12 +2094,12 @@ export interface components {
             role: components["schemas"]["Role"];
         };
         /** @enum {string} */
-        WorkDisplayStatus: "connected" | "pending" | "expired" | "revoked" | "error" | "suspended" | "dismissed";
+        WorkDisplayStatus: "connected" | "pending" | "expired" | "revoked" | "declined" | "error" | "suspended" | "dismissed";
         /**
          * @default working
          * @enum {string}
          */
-        WorkFilter: "working" | "connected" | "pending" | "expired" | "revoked" | "error" | "suspended" | "dismissed" | "all";
+        WorkFilter: "working" | "connected" | "pending" | "expired" | "revoked" | "declined" | "error" | "suspended" | "dismissed" | "all";
         /** @enum {string} */
         WorkPermission: "hire" | "assign_enterprise" | "assign_branch" | "dismiss" | "edit_departments" | "move_departments";
         WorkOption: {
@@ -2532,6 +2589,13 @@ export interface components {
             middleName?: string;
             employee?: components["schemas"]["VisibleEmployee"];
             enterprises?: components["schemas"]["EmployeeDirectoryEnterprise"][];
+        };
+        PendingTeamInvitation: {
+            id: string;
+            enterpriseId: string;
+            enterpriseName: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
     };
     responses: {
@@ -10281,6 +10345,95 @@ export interface operations {
             409: components["responses"]["Work409"];
             422: components["responses"]["Work422"];
             503: components["responses"]["Work503"];
+        };
+    };
+    listPendingTeamInvitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingTeamInvitation"][];
+                };
+            };
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    acceptPendingTeamInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                enterpriseId: string;
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalEnterprise"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            410: components["responses"]["EnterpriseEmployeeOperationError"];
+            422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    declinePendingTeamInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                enterpriseId: string;
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitation declined, link invalidated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            410: components["responses"]["EnterpriseEmployeeOperationError"];
+            422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
         };
     };
 }

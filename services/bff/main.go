@@ -470,6 +470,7 @@ func main() {
 		r.Handle("/api/v2/enterprises/*", s.Proxy)
 		r.Handle("/api/v2/me/organizations", s.Proxy)
 		r.Handle("/api/v2/me/organizations/*", s.Proxy)
+		r.Get("/api/v2/me/invitations", s.Proxy.ServeHTTP)
 		r.Get("/api/v2/me/navigation", s.Proxy.ServeHTTP)
 		r.Put("/api/v2/me/navigation/modules", s.Proxy.ServeHTTP)
 		r.Put("/api/v2/me/navigation/modules/{moduleId}/sections", s.Proxy.ServeHTTP)

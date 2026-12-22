@@ -90,7 +90,7 @@ func (r WorkspaceRepository) Grants(ctx context.Context, tenant string, ids []st
 	}
 	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT m.employee_id::text,coalesce(m.subject,''),m.role,m.access_revoked,
 		coalesce((SELECT CASE WHEN i.accepted_by IS NOT NULL THEN 'accepted'
-			WHEN i.revoked_at IS NOT NULL THEN 'revoked' WHEN i.expires_at<=now() THEN 'expired' ELSE 'pending' END
+			WHEN i.declined_by IS NOT NULL THEN 'declined' WHEN i.revoked_at IS NOT NULL THEN 'revoked' WHEN i.expires_at<=now() THEN 'expired' ELSE 'pending' END
 		FROM settings.invitations i WHERE i.tenant_id=m.tenant_id AND i.employee_id=m.employee_id
 		ORDER BY i.created_at DESC,i.id DESC LIMIT 1),'') FROM settings.memberships m
 		WHERE m.tenant_id=$1 AND m.employee_id=ANY($2::uuid[])`, tenant, ids)

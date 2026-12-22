@@ -147,7 +147,7 @@ func (h employeeWorkspaceHTTP) directory(w http.ResponseWriter, r *http.Request,
 	if options {
 		data.options.Statuses = []contracts.WorkFilter{"working"}
 		if data.hire {
-			data.options.Statuses = append(data.options.Statuses, "connected", "pending", "expired", "revoked", "error", "suspended")
+			data.options.Statuses = append(data.options.Statuses, "connected", "pending", "expired", "revoked", "declined", "error", "suspended")
 		}
 		if data.former {
 			data.options.Statuses = append(data.options.Statuses, "dismissed", "all")

@@ -155,7 +155,7 @@ export function InvitationLink({
         {showTitle && <p className="font-medium">Ссылка приглашения</p>}
         <p className={cn("text-sm text-muted-foreground", showTitle && "mt-1")}>
           Передайте персональную ссылку сотруднику. {expiresAt
-            ? `Действует до ${new Date(expiresAt).toLocaleString("ru-RU")}.`
+            ? `Приглашение действует до ${new Date(expiresAt).toLocaleString("ru-RU")}.`
             : "Она действует 7 дней."}
         </p>
       </div>}
@@ -197,7 +197,7 @@ export function InvitationLink({
       </div>
       )}
       </div>
-      {hideActions && <p className="text-sm leading-normal font-normal italic text-muted-foreground">* {expiresAt ? `Действует до ${new Date(expiresAt).toLocaleString("ru-RU")}.` : "Действует 7 дней."}</p>}
+      {hideActions && <p className="text-sm leading-normal font-normal italic text-muted-foreground">* {expiresAt ? `Приглашение действует до ${new Date(expiresAt).toLocaleString("ru-RU")}.` : "Действует 7 дней."}</p>}
       {error && (
         <p className="text-sm text-destructive" role="alert">
           {error}

@@ -123,7 +123,7 @@ func (c *EmployeeDirectoryCard) Project(profile ProfileSettings, self, dismissed
 				status = "connected"
 			case e.AccessState == "error":
 				status = "error"
-			case e.InvitationState == "expired" || e.InvitationState == "revoked":
+			case e.InvitationState == "expired" || e.InvitationState == "revoked" || e.InvitationState == "declined":
 				status = contracts.WorkDisplayStatus(e.InvitationState)
 			}
 			place.DisplayStatus = &status

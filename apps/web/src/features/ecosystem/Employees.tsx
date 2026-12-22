@@ -212,8 +212,8 @@ function AccessState({ employee }: { employee: EmployeeRow }) {
     text = "Ссылка истекла";
     variant = "destructive";
     className = "";
-  } else if (employee.invitationState === "revoked") {
-    text = "Приглашение отменено";
+  } else if (employee.invitationState === "revoked" || employee.invitationState === "declined") {
+    text = employee.invitationState === "declined" ? "Приглашение отклонено" : "Приглашение отменено";
     variant = "secondary";
     className = "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300";
   } else if (employee.accessState === "error") {
@@ -1436,6 +1436,8 @@ export function EmployeeCard({
                   <p className="text-sm text-muted-foreground">
                     {employee.invitationState === "expired"
                       ? "Срок приглашения истёк."
+                      : employee.invitationState === "declined"
+                        ? "Сотрудник отклонил приглашение."
                       : employee.invitationState === "revoked"
                         ? "Приглашение отменено."
                         : employee.invitationState === "awaiting_source"

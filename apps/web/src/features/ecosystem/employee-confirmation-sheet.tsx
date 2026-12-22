@@ -1,3 +1,4 @@
+import { cn } from "@/shared/lib/utils";
 import { useRef, type ReactNode } from "react";
 import {
   AlertDialog,
@@ -30,7 +31,7 @@ export function EmployeeConfirmationSheet({
   confirmLabel: string;
   onConfirm: () => void;
   destructive?: boolean;
-  confirmVariant?: "outline";
+  confirmVariant?: "outline" | "danger";
   pending?: boolean;
   children?: ReactNode;
 }) {
@@ -64,8 +65,10 @@ export function EmployeeConfirmationSheet({
             {cancelLabel}
           </EmployeeCardButton>
           <EmployeeCardButton
-            className="h-auto min-h-8 min-w-0 whitespace-normal py-1"
-            variant={confirmVariant ?? (destructive ? "destructive" : "default")}
+            className={cn("h-auto min-h-8 min-w-0 whitespace-normal py-1",
+              confirmVariant === "danger" && "bg-destructive text-white hover:bg-destructive/90 dark:bg-destructive dark:text-background dark:hover:bg-destructive/90",
+            )}
+            variant={confirmVariant === "danger" ? "destructive" : confirmVariant ?? (destructive ? "destructive" : "default")}
             disabled={pending}
             onClick={onConfirm}
           >

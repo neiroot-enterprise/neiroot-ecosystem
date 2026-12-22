@@ -34,3 +34,52 @@ func (r WorkspaceRepository) ClearRegistration(ctx context.Context, tenant, empl
 	_, err := r.DB.Q(ctx).Exec(ctx, `DELETE FROM settings.invitation_registrations WHERE tenant_id=$1 AND employee_id=$2`, tenant, employee)
 	return err
 }
+
+// Bind a reminder to the exact invitation used for registration. A replacement
+// link must not silently restore a reminder from a different invitation.
+const pendingRegistration = ` FROM settings.invitation_registrations r
+ JOIN settings.invitations i ON i.id=r.operation_id AND i.tenant_id=r.tenant_id AND i.employee_id=r.employee_id
+ JOIN settings.memberships m ON m.tenant_id=i.tenant_id AND m.employee_id=i.employee_id
+ WHERE i.tenant_id=$1 AND r.subject IS NOT NULL AND m.subject IS NULL AND NOT m.access_revoked
+ AND i.accepted_by IS NULL AND i.revoked_at IS NULL AND i.expires_at>now() `
+
+func (r WorkspaceRepository) InvitationSubjects(ctx context.Context, tenant string) (subjects []string, err error) {
+	subjects = []string{}
+	err = r.DB.Within(ctx, tenant, func(ctx context.Context) error {
+		rows, e := r.DB.Q(ctx).Query(ctx, "SELECT DISTINCT r.subject"+pendingRegistration, tenant)
+		if e != nil {
+			return e
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var sub string
+			if e = rows.Scan(&sub); e != nil {
+				return e
+			}
+			subjects = append(subjects, sub)
+		}
+		return rows.Err()
+	})
+	return
+}
+func (r WorkspaceRepository) RegisteredInvitations(ctx context.Context, tenant, subject, email string) ([]app.Invitation, error) {
+	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT i.id::text,i.employee_id::text,i.token_hash,i.expires_at`+pendingRegistration+
+		` AND r.subject=$2 AND lower(r.email)=lower($3) ORDER BY i.expires_at,i.id`, tenant, subject, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []app.Invitation
+	for rows.Next() {
+		inv := app.Invitation{TenantID: tenant}
+		if err = rows.Scan(&inv.ID, &inv.EmployeeID, &inv.Hash, &inv.ExpiresAt); err != nil {
+			return nil, err
+		}
+		items = append(items, inv)
+	}
+	return items, rows.Err()
+}
+func (r WorkspaceRepository) Decline(ctx context.Context, id, subject string) error {
+	_, err := r.DB.Q(ctx).Exec(ctx, `UPDATE settings.invitations SET revoked_at=now(),declined_by=$2,token_ciphertext=NULL WHERE id=$1`, id, subject)
+	return err
+}

@@ -58,6 +58,7 @@ type Service struct {
 	AuthorizeInvitationAccess func(context.Context, string, string) error
 	EmployeeEmail             func(context.Context, string, string) (string, error)
 	Registrations             InvitationRegistrations
+	Inbox                     InvitationInbox
 	Profiles                  InvitationProfiles
 	Identity                  ecosystem.Identity
 }
@@ -403,28 +404,36 @@ func (s *Service) Accept(ctx context.Context, p security.Principal, token string
 		if err = s.valid(locked); err != nil {
 			return err
 		}
-		if s.Workspace {
-			if err := s.applyInviteeProfile(ctx, locked, p); err != nil {
-				return err
-			}
-		}
-		if err = s.Repo.Activate(ctx, inv.TenantID, inv.EmployeeID, p.Subject); err != nil {
-			return err
-		}
-		if err = s.Employees.Link(ctx, inv.TenantID, inv.EmployeeID, p.Subject); err != nil {
-			return err
-		}
-		if err = s.Repo.Accept(ctx, inv.ID, p.Subject); err != nil {
-			return err
-		}
-		items, err := s.Repo.Grants(ctx, inv.TenantID, []string{inv.EmployeeID})
-		if err != nil {
-			return err
-		}
-		name, err := s.Repo.TenantName(ctx, inv.TenantID)
-		tenant = domain.Tenant{ID: inv.TenantID, Name: name, Role: items[inv.EmployeeID].Role}
+		tenant, err = s.activateInvitation(ctx, p, locked)
 		return err
 	})
+	return tenant, err
+}
+
+// activateInvitation runs after validation under the membership and invitation locks.
+func (s *Service) activateInvitation(ctx context.Context, p security.Principal, inv Invitation) (domain.Tenant, error) {
+	var tenant domain.Tenant
+	var err error
+	if s.Workspace {
+		if err := s.applyInviteeProfile(ctx, inv, p); err != nil {
+			return tenant, err
+		}
+	}
+	if err = s.Repo.Activate(ctx, inv.TenantID, inv.EmployeeID, p.Subject); err != nil {
+		return tenant, err
+	}
+	if err = s.Employees.Link(ctx, inv.TenantID, inv.EmployeeID, p.Subject); err != nil {
+		return tenant, err
+	}
+	if err = s.Repo.Accept(ctx, inv.ID, p.Subject); err != nil {
+		return tenant, err
+	}
+	items, err := s.Repo.Grants(ctx, inv.TenantID, []string{inv.EmployeeID})
+	if err != nil {
+		return tenant, err
+	}
+	name, err := s.Repo.TenantName(ctx, inv.TenantID)
+	tenant = domain.Tenant{ID: inv.TenantID, Name: name, Role: items[inv.EmployeeID].Role}
 	return tenant, err
 }
 

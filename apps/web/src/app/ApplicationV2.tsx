@@ -7,6 +7,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Network } from "lucide-react";
 import { CatalogPage, NameDialog } from "@/features/ecosystem/Catalog";
 import { WorkspaceEmployees } from "@/features/ecosystem/WorkspaceEmployees";
+import { TeamInvitations } from "@/features/ecosystem/TeamInvitations";
 import { Employees } from "@/features/ecosystem/Employees";
 import { enterpriseEmployeesPage } from "@/features/ecosystem/employee-scope";
 import { api, roleNames, setCSRF } from "@/shared/api/client";
@@ -338,6 +339,7 @@ function Structure({ ecosystem, subject }: { ecosystem: PersonalEcosystem; subje
   return (
     <section className="space-y-4">
       <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Структура экосистемы</h1>
+      <TeamInvitations subject={subject} />
       <Card className="max-w-xl">
         <CardHeader className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>Мои предприятия</CardTitle>

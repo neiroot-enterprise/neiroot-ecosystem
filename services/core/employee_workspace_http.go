@@ -57,7 +57,7 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 		Issuer:     h.issuer, Name: workspace.Name, OpenPeriod: repo.OpenPeriod, IsOwner: repo.Owns,
 	}
 	settings := &settingsApp.Service{Repo: &members, Tx: workspace.DB, PublicURL: h.publicURL, Workspace: true,
-		Registrations: &members, Profiles: &repo, Identity: h.identity,
+		Inbox: &members, Registrations: &members, Profiles: &repo, Identity: h.identity,
 		CheckMutation: func() error {
 			if workspace.Archived {
 				return platform.Fail(409, "enterprise_archived", "Предприятие находится в архиве.")
@@ -279,11 +279,16 @@ func (h employeeWorkspaceHTTP) public(r chi.Router) {
 		if err := platform.Decode(w, r, &input); err != nil {
 			return nil, err
 		}
-		return nil, s.settings.RegisterInvitee(r.Context(), input)
+		if err := s.settings.RegisterInvitee(r.Context(), input); err != nil {
+			return nil, err
+		}
+		h.syncInvitationRoutes(r.Context(), s)
+		return nil, nil
 	}))
 }
 
 func (h employeeWorkspaceHTTP) protected(r chi.Router) {
+	r.Get("/api/v2/me/invitations", h.teamInvitations)
 	r.Get("/api/v2/me/employees", h.listEmployeeDirectory)
 	r.Get("/api/v2/me/employees/filter-options", h.listEmployeeDirectory)
 	r.Get("/api/v2/me/employment-history", h.personalHistory)
@@ -398,6 +403,8 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 		r.Delete(employeePath+"/invitation", h.action(204, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.revokeEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"), r.Header.Get("Idempotency-Key"))
 		}))
+		r.Post("/invitations/{invitationId}/accept", h.action(200, false, true, h.teamDecision(true)))
+		r.Post("/invitations/{invitationId}/decline", h.action(204, false, false, h.teamDecision(false)))
 		r.Post("/invitations/accept", h.action(200, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var input contracts.TokenInput
 			if err := platform.Decode(w, r, &input); err != nil {
@@ -540,6 +547,7 @@ func (h employeeWorkspaceHTTP) publishParticipations(ctx context.Context) {
 			continue
 		}
 		err = s.members.PublishPending(ctx, id, h.workspaces.PublishParticipation)
+		h.syncInvitationRoutes(ctx, s)
 		h.resumeAssignmentOperations(ctx, id, s.repo)
 		if !s.workspace.Archived {
 			var ids []uuid.UUID
