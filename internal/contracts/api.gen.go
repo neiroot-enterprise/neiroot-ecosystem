@@ -359,6 +359,36 @@ func (e WorkMatchState) Valid() bool {
 	}
 }
 
+// Defines values for WorkNotificationKind.
+const (
+	Cancelled WorkNotificationKind = "cancelled"
+	Decision  WorkNotificationKind = "decision"
+	Dismissed WorkNotificationKind = "dismissed"
+	Rehired   WorkNotificationKind = "rehired"
+	Resumed   WorkNotificationKind = "resumed"
+	Suspended WorkNotificationKind = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the WorkNotificationKind enum.
+func (e WorkNotificationKind) Valid() bool {
+	switch e {
+	case Cancelled:
+		return true
+	case Decision:
+		return true
+	case Dismissed:
+		return true
+	case Rehired:
+		return true
+	case Resumed:
+		return true
+	case Suspended:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkOperationKind.
 const (
 	WorkOperationKindAdd       WorkOperationKind = "add"
@@ -1376,6 +1406,11 @@ type ProfilePhotoSource struct {
 	MediaType string `json:"mediaType"`
 }
 
+// ReadWorkNotifications defines model for ReadWorkNotifications.
+type ReadWorkNotifications struct {
+	Ids []string `json:"ids"`
+}
+
 // RestoreCatalogInput defines model for RestoreCatalogInput.
 type RestoreCatalogInput struct {
 	Name *string `json:"name,omitempty"`
@@ -1700,6 +1735,28 @@ type WorkNameInterval struct {
 	EndedAt        *time.Time         `json:"endedAt"`
 	PositionName   *string            `json:"positionName,omitempty"`
 	StartedAt      *time.Time         `json:"startedAt"`
+}
+
+// WorkNotification defines model for WorkNotification.
+type WorkNotification struct {
+	EmployeeId     *openapi_types.UUID  `json:"employeeId,omitempty"`
+	EmployeeName   *string              `json:"employeeName,omitempty"`
+	EnterpriseId   openapi_types.UUID   `json:"enterpriseId"`
+	EnterpriseName string               `json:"enterpriseName"`
+	Id             string               `json:"id"`
+	Kind           WorkNotificationKind `json:"kind"`
+	OccurredAt     time.Time            `json:"occurredAt"`
+	Unread         bool                 `json:"unread"`
+}
+
+// WorkNotificationKind defines model for WorkNotification.Kind.
+type WorkNotificationKind string
+
+// WorkNotifications defines model for WorkNotifications.
+type WorkNotifications struct {
+	History  []WorkNotification `json:"history"`
+	Partial  bool               `json:"partial"`
+	Requests []WorkNotification `json:"requests"`
 }
 
 // WorkOperation Read the state even after a successful HTTP response. Pending operations are not completed.
@@ -2490,6 +2547,12 @@ type SetAccountNavigationSectionsParams struct {
 // SetAccountNavigationSectionsParamsModuleId defines parameters for SetAccountNavigationSections.
 type SetAccountNavigationSectionsParamsModuleId string
 
+// ReadWorkNotificationsParams defines parameters for ReadWorkNotifications.
+type ReadWorkNotificationsParams struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
 // ListOrganizationsV2Params defines parameters for ListOrganizationsV2.
 type ListOrganizationsV2Params struct {
 	Status *ListOrganizationsV2ParamsStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -2679,6 +2742,9 @@ type SetAccountNavigationModulesJSONRequestBody = NavigationOrder
 
 // SetAccountNavigationSectionsJSONRequestBody defines body for SetAccountNavigationSections for application/json ContentType.
 type SetAccountNavigationSectionsJSONRequestBody = NavigationOrder
+
+// ReadWorkNotificationsJSONRequestBody defines body for ReadWorkNotifications for application/json ContentType.
+type ReadWorkNotificationsJSONRequestBody = ReadWorkNotifications
 
 // CreateOrganizationV2JSONRequestBody defines body for CreateOrganizationV2 for application/json ContentType.
 type CreateOrganizationV2JSONRequestBody = OrganizationInput

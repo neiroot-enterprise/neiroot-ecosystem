@@ -106,6 +106,10 @@ func (s EmployeeWorkspaces) PublishParticipation(ctx context.Context, enterprise
 	}
 	return s.Registry.Within(storage.SeparateTransaction(ctx), ecosystem, func(ctx context.Context) error {
 		if revoked {
+			if _, err := s.Registry.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.former_notification_sources(ecosystem_id,enterprise_id)
+ VALUES($1,$2) ON CONFLICT DO NOTHING`, ecosystem, enterprise); err != nil {
+				return err
+			}
 			_, err := s.Registry.Q(ctx).Exec(ctx, `DELETE FROM ecosystem.enterprise_participations
 				WHERE ecosystem_id=$1 AND enterprise_id=$2`, ecosystem, enterprise)
 			return err

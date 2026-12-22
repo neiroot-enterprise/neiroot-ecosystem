@@ -54,7 +54,7 @@ func (r WorkspaceRepository) Membership(ctx context.Context, tenant, subject str
 				return "", "", err
 			}
 			if restricted {
-				return "", "", platform.Fail(403, "work_access_suspended", "Рабочий доступ приостановлен. Для получения разъяснений обратитесь на своё предприятие.")
+				return "", "", platform.Fail(403, "work_access_suspended", "Рабочий доступ приостановлен. За разъяснениями обратитесь к представителю предприятия «"+r.Name+"».")
 			}
 		}
 	}

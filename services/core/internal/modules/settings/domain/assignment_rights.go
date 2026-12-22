@@ -108,3 +108,13 @@ func (a AssignmentAccess) CanMoveDepartment(source, destination []string) bool {
 	}
 	return len(a.Sources("edit_departments", parent)) != 0 || len(a.Sources("edit_departments", destination)) == 0
 }
+
+// DismissalTarget is evaluated after checking the actor's current dismiss permission.
+type DismissalTarget struct {
+	Subject          string
+	Role, PeriodRole Role
+}
+
+func (t DismissalTarget) Permitted(actor string, actorOwner, targetOwner bool) bool {
+	return !targetOwner && t.Subject != actor && (actorOwner || t.Role != Admin && t.PeriodRole != Admin)
+}

@@ -22,7 +22,7 @@ function accessDetail(place: Workplace) {
   const label = place.dismissalRequest?.state === "awaiting_decision"
     ? manual ? "Два ограничения · Требуется решение по увольнению" : "Приостановлен до решения по увольнению"
     : place.suspensionReason
-    ? manual ? "Два ограничения · Увольнение ожидает сверки" : "Приостановлен до сверки увольнения"
+    ? manual ? "Два ограничения · Ожидаем результат перевода" : "Ожидаем результат перевода"
     : manual ? "Приостановлен вручную" : "Доступ действует";
   return <span className={"block text-xs " + (place.workAccessSuspended ? "text-amber-800 dark:text-amber-300" : "text-primary")}>{label}</span>;
 }

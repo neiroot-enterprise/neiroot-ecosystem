@@ -484,14 +484,14 @@ function TenantHeader({
   );
 }
 
-export function AppHeader({ children, dirty }: { children: ReactNode; dirty?: boolean }) {
+export function AppHeader({ children, dirty, compact }: { children: ReactNode; dirty?: boolean; compact?: boolean }) {
   return (
     <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-sidebar px-3 md:px-4">
       <SidebarTrigger className="md:hidden" />
       <Brand className="ml-1 md:hidden" />
-      <div className="ml-auto flex min-w-0 items-center gap-1.5">
+      <div className={compact ? "ml-auto flex min-w-0 items-center gap-px" : "ml-auto flex min-w-0 items-center gap-1.5"}>
         {children}
-        <ThemeToggle />
+        <ThemeToggle className={compact ? "relative size-8 after:absolute after:-inset-y-1 after:inset-x-0 pointer-coarse:w-10" : undefined} />
       </div>
       {dirty && (
         <span className="sr-only" role="status">

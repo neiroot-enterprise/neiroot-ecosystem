@@ -11,6 +11,7 @@ export async function refreshEmployeeAssignmentViews(client: QueryClient, ...ent
 
 export async function refreshEmployeeCards(client: QueryClient, ...enterpriseIds: string[]) {
   await Promise.all([
+    client.invalidateQueries({ queryKey: ["work-notifications"] }),
     client.invalidateQueries({ queryKey: ["work-history"] }),
     client.invalidateQueries({ queryKey: ["employee"] }),
     client.invalidateQueries({ queryKey: ["employees", "directory"] }),

@@ -460,6 +460,8 @@ func main() {
 		r.Get("/api/v2/me/profile/photo/source", s.Proxy.ServeHTTP)
 		r.Put("/api/v2/me/profile/photo", s.Proxy.ServeHTTP)
 		r.Get("/api/v2/me/employees", s.Proxy.ServeHTTP)
+		r.Get("/api/v2/me/notifications", s.Proxy.ServeHTTP)
+		r.Post("/api/v2/me/notifications/read", s.Proxy.ServeHTTP)
 		r.Get("/api/v2/me/employment-history", s.Proxy.ServeHTTP)
 		r.Get("/api/v2/me/profile", s.Proxy.ServeHTTP)
 		r.Patch("/api/v2/me/profile", s.Proxy.ServeHTTP)

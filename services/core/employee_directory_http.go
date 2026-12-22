@@ -406,11 +406,11 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 					if err != nil {
 						return err
 					}
-					reason := "Увольнение ожидает сверки."
+					reason := "Ожидаем результат перевода."
 					if pending.ID != uuid.Nil {
 						request := contracts.WorkOperation{Kind: contracts.WorkOperationKindDismissal, OperationId: pending.ID, State: contracts.WorkOperationState(pending.State), Version: pending.Version, AllowedActions: []string{}}
 						if request.State == contracts.WorkOperationStateAwaitingDecision {
-							reason = "Сверка завершена. Требуется решение по увольнению."
+							reason = "Требуется решение по увольнению."
 							if !s.workspace.Archived {
 								request.AllowedActions = []string{"cancel", "confirm"}
 							}

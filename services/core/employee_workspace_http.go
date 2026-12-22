@@ -286,6 +286,8 @@ func (h employeeWorkspaceHTTP) public(r chi.Router) {
 func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 	r.Get("/api/v2/me/employees", h.listEmployeeDirectory)
 	r.Get("/api/v2/me/employees/filter-options", h.listEmployeeDirectory)
+	r.Get("/api/v2/me/notifications", h.notifications)
+	r.Post("/api/v2/me/notifications/read", h.notifications)
 	r.Get("/api/v2/me/employment-history", h.personalHistory)
 	r.Get("/api/v2/me/profile", h.profile)
 	r.Patch("/api/v2/me/profile", h.profile)

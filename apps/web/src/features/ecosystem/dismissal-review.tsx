@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
@@ -24,7 +25,9 @@ export function DismissalReview({ tenant, place, name, request, onResult }: {
 }) {
   const title = useRef<HTMLHeadingElement>(null);
   const client = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const { state } = useLocation();
+  const [open, setOpen] = useState(() => request.state === "awaiting_decision" && request.allowedActions.length > 0 &&
+    state?.reviewNotification === place.enterpriseId + ":" + request.operationId + ":decision");
   const [decision, setDecision] = useState<Decision>();
   const ready = request.state === "awaiting_decision";
   const manual = place.allowedActions?.includes("resumeAccess");
@@ -63,8 +66,8 @@ export function DismissalReview({ tenant, place, name, request, onResult }: {
   });
   return <>
     <div className="my-2 space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
-      <p className="font-semibold">{ready ? "Требуется решение по увольнению" : "Увольнение ожидает сверки"}</p>
-      <p>{ready ? "Сверка завершена. Рабочий доступ пока приостановлен." : "Рабочий доступ приостановлен. Период работы и назначения сохраняются."}</p>
+      <p className="font-semibold">{ready ? "Требуется решение по увольнению" : "Ожидаем результат перевода"}</p>
+      <p>{ready ? "Рабочий доступ приостановлен до принятия решения." : "Рабочий доступ приостановлен. Период работы и назначения сохраняются."}</p>
       {manual && <p>Действует и ручная приостановка.</p>}
       {ready && request.allowedActions.length > 0 && <button type="button"
         className="inline-flex cursor-pointer items-center gap-1 rounded-xs py-1 font-medium underline underline-offset-4 hover:text-orange-700 hover:[-webkit-text-stroke:0.3px] hover:[&_svg]:stroke-[2.4] focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:text-orange-300"
@@ -82,7 +85,7 @@ export function DismissalReview({ tenant, place, name, request, onResult }: {
         <ScrollArea className="min-h-0 flex-1">
           <div className="space-y-4 px-4 pb-4">
             <p className="rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
-              Сверка завершена. На момент сверки у инициатора уже не было права на увольнение. Рабочий доступ приостановлен.
+              У сотрудника, оформившего запрос, больше нет полномочий на увольнение. Рабочий доступ приостановлен до принятия решения.
             </p>
             <fieldset className="min-w-0">
               <legend className="mb-2 font-medium">Как поступить с запросом?</legend>

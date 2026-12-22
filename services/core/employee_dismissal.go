@@ -104,7 +104,8 @@ func (s employeeSession) authorizeDismissal(ctx context.Context, d app.Dismissal
 	if err != nil {
 		return err
 	}
-	if owner || target.Subject == d.Actor || (!rights.Owner && (target.Role == domain.Admin || period.Role == domain.Admin)) {
+	recipient := domain.DismissalTarget{Subject: target.Subject, Role: target.Role, PeriodRole: period.Role}
+	if !recipient.Permitted(d.Actor, rights.Owner, owner) {
 		return platform.Fail(403, "dismiss_forbidden", "Нельзя уволить этого сотрудника.")
 	}
 	return nil
