@@ -23,13 +23,18 @@ function individualEffect({target, rules, period = 'p1', active = true}) {
   return matches[0]?.[4];
 }
 
+function workAllowed(facts) {
+  const {target, active = true, role = false, bases = []} = facts;
+  const effect = individualEffect(facts);
+  return active && (effect ? effect === 'allow' : role || bases.some(root => covers(root, target)));
+}
+
 function decision(facts) {
-  const {target, active = true, role = false, bases = [], contracts = []} = facts;
+  const {target, contracts = []} = facts;
   const applies = root => covers(root, target);
   const effect = individualEffect(facts);
   const independent = contracts.some(applies);
-  const work = active && (effect ? effect === 'allow' : role || bases.some(applies));
-  return { allowed: independent || work, warning: independent && effect === 'deny' };
+  return { allowed: independent || workAllowed(facts), warning: independent && effect === 'deny' };
 }
 
 for (const [i,c] of cases.entries()) {
@@ -47,9 +52,7 @@ test('D86: восстановление доступа по снятию зап�
   const parent = ['A','p1','manager','sales','allow'];
   const deny = ['A','p1','manager','sales/wholesale','deny'];
   function safe(before, after, editor) {
-    return paths.every(target =>
-      decision({target,rules:before}).allowed || !decision({target,rules:after}).allowed ||
-      decision({target,rules:editor}).allowed);
+    return !gainsOutsideEditor({rules:before}, after, {rules:editor}, paths).length;
   }
   assert(!safe([parent,deny],[parent],[parent,deny]));
   assert(safe([parent,deny],[parent],[parent]));
@@ -162,11 +165,11 @@ const salesPaths = ['sales', 'sales/retail', 'sales/retail/east', 'sales/wholesa
 
 // The caller has already checked D74–D76, D78 and scope visibility.
 // Compare the whole branch, including descendants with no explicit rule of their own.
-function gainsOutsideEditor(facts, after, editor) {
-  return salesPaths.filter(target =>
-    !decision({...facts, target}).allowed &&
-    decision({...facts, target, rules: after}).allowed &&
-    !decision({...editor, target}).allowed);
+function gainsOutsideEditor(facts, after, editor, targets = salesPaths) {
+  return targets.filter(target =>
+    !workAllowed({...facts, target}) &&
+    workAllowed({...facts, target, rules: after}) &&
+    !workAllowed({...editor, target}));
 }
 
 test('D90: снятие запрета возвращает только применимое право, D86 проверяет потомков', () => {
@@ -358,7 +361,7 @@ test('D81, D87: разрешённое вложенное исключение �
   assert(!blocked('buying'));
 });
 
-test('D77, D86: одинаковый итог сегодня может скрывать разный доступ после завершения контракта', () => {
+test('D77, D86, D95: контракт получателя не скрывает возврат рабочего доступа', () => {
   const target = 'sales/retail';
   const facts = {target, bases: [target], contracts: [target],
     rules: [['A', 'p1', 'admin', target, 'deny']]};
@@ -366,5 +369,105 @@ test('D77, D86: одинаковый итог сегодня может скры
   assert(decision(facts).allowed && decision(removed).allowed);
   assert(!decision({...facts, contracts: []}).allowed);
   assert(decision({...removed, contracts: []}).allowed);
-  // Only demonstrate the ambiguity. The approval policy is still open.
+  const editor = {rules: [], contracts: [target]};
+  assert.deepEqual(gainsOutsideEditor(facts, [], editor), [target, target + '/east']);
+  assert.deepEqual(resetPlan(facts, facts.rules, editor).removed, []);
+  assert.deepEqual(resetPlan(facts, facts.rules, {...editor, bases:[target]}).removed, facts.rules);
+  assert.deepEqual(resetPlan({...facts, bases:[]}, facts.rules, editor).removed, facts.rules);
+});
+
+// D94. One employee, one enterprise and one open period, already resolved by Core.
+// Missing confirmation is different from the owner's explicit empty selection.
+function promote(state, {actor, keep, version}) {
+  if (actor !== 'owner') throw Error('forbidden');
+  if (version !== state.version) throw Error('stale');
+  const review = state.rules.filter(r => r.effect === 'deny' && r.level !== 'owner');
+  if (review.length && !keep) throw Error('review required');
+  if (keep?.some(id => !review.some(r => r.id === id))) throw Error('unknown rule');
+  const events = [];
+  const rules = state.rules.flatMap(r => {
+    if (!review.includes(r)) return [r];
+    const retained = keep.includes(r.id);
+    events.push({kind:'role_change', id:r.id, previous:'deny', current:retained ? 'deny' : 'none',
+      previousLevel:r.level, level:actor});
+    return retained ? [{...r, level:actor}] : [];
+  });
+  return {role:'admin', version:state.version + 1, rules, events:[...state.events, ...events]};
+}
+
+const userBeforePromotion = {
+  role:'user', version:4, events:[{kind:'edit', id:1, author:'original'}],
+  rules:[
+    {id:1, level:'manager', effect:'deny'},
+    {id:2, level:'admin', effect:'deny'},
+    {id:3, level:'owner', effect:'deny'},
+    {id:4, level:'manager', effect:'allow'},
+  ],
+};
+
+test('D78, D80, D94: владелец подтверждает часть запретов, прежняя история остаётся', () => {
+  const before = structuredClone(userBeforePromotion);
+  const result = promote(before, {actor:'owner', keep:[1], version:4});
+  assert.equal(result.role, 'admin');
+  assert.deepEqual(result.rules, [{id:1, level:'owner', effect:'deny'}, ...before.rules.slice(2)]);
+  assert.deepEqual(result.events, [
+    ...before.events,
+    {kind:'role_change', id:1, previous:'deny', current:'deny', previousLevel:'manager', level:'owner'},
+    {kind:'role_change', id:2, previous:'deny', current:'none', previousLevel:'admin', level:'owner'},
+  ]);
+  assert.deepEqual(before, userBeforePromotion);
+  assert(draft.components.schemas.IndividualEvent.properties.kind.enum.includes('role_change'));
+});
+
+test('D94: нет подтверждения, чужой запрет или устаревший выбор не меняют роль', () => {
+  const before = structuredClone(userBeforePromotion);
+  const command = {actor:'owner', version:4};
+  assert.throws(() => promote(before, command), /review required/);
+  assert.throws(() => promote(before, {...command, keep:[9]}), /unknown rule/);
+  assert.throws(() => promote(before, {...command, keep:[1], version:3}), /stale/);
+  assert.throws(() => promote(before, {...command, keep:[], actor:'admin'}), /forbidden/);
+  assert.deepEqual(before, userBeforePromotion);
+  assert.deepEqual(promote(before, {...command, keep:[]}).rules, before.rules.slice(2));
+  assert.deepEqual(promote({...before, rules:before.rules.slice(2)}, command).events, before.events);
+});
+
+test('D86, D96: право действовать по контракту не позволяет выдать его в другой ветви', () => {
+  const editor = {rules:[], bases:['sales/retail'], contracts:['sales']};
+  const canGrant = (actor, root) => {
+    const targets = salesPaths.filter(t => covers(root, t));
+    return targets.length > 0 && targets.every(target => workAllowed({...actor, target}));
+  };
+  assert(decision({...editor, target:'sales/wholesale'}).allowed);
+  assert(!canGrant(editor, 'sales/wholesale'));
+  assert(!canGrant(editor, 'sales'));
+  assert(canGrant(editor, 'sales/retail'));
+  const limited = {...editor, role:true, rules:[['A','p1','owner','sales/retail/east','deny']]};
+  assert(!canGrant(limited, 'sales/retail'));
+  assert(canGrant(limited, 'sales/wholesale'));
+});
+
+test('D74, D89, D97: собственная карточка остаётся доступна для разрешённого чтения', () => {
+  // Identity is resolved from verified accounts, never from a client-supplied employee ID.
+  const access = (actor, target, authorized) => ({
+    ...authorized,
+    canEdit: authorized.canEdit && actor !== target,
+    canReset: authorized.canReset && actor !== target,
+    canApplyDraft: authorized.canApplyDraft && actor !== target,
+  });
+  // Preview and commit use the same guard, with independently refreshed facts.
+  function authorize(actor, target, rights, command) {
+    const allowed = access(actor, target, rights);
+    const field = {allow:'canEdit', deny:'canEdit', remove:'canEdit', reset:'canReset', rehire:'canApplyDraft'}[command];
+    if (!field || !allowed[field]) throw Error('forbidden');
+  }
+  const granted = {canEdit:true, canReset:true, canApplyDraft:true, canReadHistory:true};
+  for (const command of ['allow','deny','remove','reset','rehire']) {
+    assert.throws(() => authorize('anna','anna',granted,command), /forbidden/);
+    assert.doesNotThrow(() => authorize('anna','boris',granted,command));
+  }
+  assert.deepEqual(access('anna','anna',granted),
+    {canEdit:false, canReset:false, canApplyDraft:false, canReadHistory:true});
+  assert.deepEqual(access('anna','boris',granted), granted);
+  assert(!access('anna','boris',{...granted,canEdit:false}).canEdit);
+  assert(!access('anna','anna',{...granted,canReadHistory:false}).canReadHistory);
 });

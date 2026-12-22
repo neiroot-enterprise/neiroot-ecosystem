@@ -646,9 +646,10 @@
               "dismissal",
               "rehire",
               "assignment_end",
-              "restore_reset"
+              "restore_reset",
+              "role_change"
             ],
-            "description": "assignment_end includes loss of the last relevant placement without dismissal. For automatic revocation of delegation use delegate with actor system. restore_reset records termination of an individual rule during enterprise recovery (system, current none)."
+            "description": "assignment_end includes loss of the last relevant placement without dismissal. For automatic revocation of delegation use delegate with actor system. restore_reset records termination of an individual rule during enterprise recovery (system, current none). role_change records the owner retaining or ending a prior denial during promotion (person, previous deny, current deny or none)."
           },
           "action": {
             "$ref": "#/components/schemas/WorkPermission"
