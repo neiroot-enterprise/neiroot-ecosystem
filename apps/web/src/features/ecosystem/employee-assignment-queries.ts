@@ -4,8 +4,14 @@ export const workspaceAssignmentKey = ["workspace-employee-assignments"] as cons
 
 export async function refreshEmployeeAssignmentViews(client: QueryClient, ...enterpriseIds: string[]) {
   await Promise.all([
-    client.invalidateQueries({ queryKey: ["work-history"] }),
+    refreshEmployeeCards(client, ...enterpriseIds),
     client.invalidateQueries({ queryKey: workspaceAssignmentKey }),
+  ]);
+}
+
+export async function refreshEmployeeCards(client: QueryClient, ...enterpriseIds: string[]) {
+  await Promise.all([
+    client.invalidateQueries({ queryKey: ["work-history"] }),
     client.invalidateQueries({ queryKey: ["employee"] }),
     client.invalidateQueries({ queryKey: ["employees", "directory"] }),
     ...enterpriseIds.map(id => client.invalidateQueries({ queryKey: ["employees", id] })),

@@ -1,3 +1,5 @@
+import type { DismissalNotice } from "./employee-dismissal";
+import { APIError } from "@/shared/api/client";
 import {policyPath} from "./work-permissions";
 import { RoleBadge } from "./employee-role-badge";
 import type { components } from "@/shared/api/schema.gen";
@@ -1201,6 +1203,9 @@ export function EmployeeCard({
   onDirty: (value: boolean) => void;
 }) {
   const { state } = useLocation();
+  const [dismissal, setDismissal] = useState<(DismissalNotice & { card: string })>();
+  const card = tenant.id + "/" + id;
+  const notice = dismissal?.card === card ? dismissal : undefined;
   const directorySearch = state?.directorySearch;
   const defaultList = tenant.role === "user" && tenant.version === "v2" ? employeeDirectoryPage : employeePage(tenant);
   const listLocation = tenant.version === "v2" && typeof directorySearch === "string"
@@ -1291,6 +1296,12 @@ export function EmployeeCard({
     },
   });
   if (query.isPending) return <Busy />;
+  if (query.error instanceof APIError && query.error.status === 404 && notice?.completed && notice.enterprise === tenant.id) {
+    return <section className="mx-auto max-w-3xl space-y-4">
+      <Link to={listLocation} className="text-primary">Список сотрудников</Link>
+      <p role="status">{notice.message}</p>
+    </section>;
+  }
   if (query.error) return <ErrorMessage error={query.error} />;
   const employee = query.data!;
   return (
@@ -1350,7 +1361,8 @@ export function EmployeeCard({
             </>
           )}
         </EmployeePersonalData>
-        <EmployeeAssignments name={employee.fullName} places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={onDirty} />
+        {notice && <p role="status" className={notice.completed ? "text-sm text-primary" : "text-sm text-foreground"}>{notice.message}</p>}
+        <EmployeeAssignments onDismissal={result => setDismissal({ ...result, card })} name={employee.fullName} places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={onDirty} />
         {employee.accessState && <Card role="region" aria-labelledby="employee-connection-title" className="gap-2">
           <CardHeader>
             <CardTitle>

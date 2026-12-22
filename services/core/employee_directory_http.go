@@ -177,6 +177,16 @@ func (h employeeWorkspaceHTTP) directory(w http.ResponseWriter, r *http.Request,
 	for _, row := range page.Items {
 		value := directoryResponse(row, local == nil)
 		if link.EmployeeID != "" {
+			// Check only the selected card, never every employee in a directory.
+			for i := range value.Places {
+				place := &value.Places[i]
+				if place.Period == nil || place.Period.State != "open" || place.SuspensionReason != nil {
+					continue
+				}
+				if err := h.dismissalAction(ctx, *local, place); err != nil {
+					return nil, err
+				}
+			}
 			return value, nil
 		}
 		result.Items = append(result.Items, value)
@@ -379,4 +389,30 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 
 func (h employeeWorkspaceHTTP) photos(ctx context.Context, subjects []string) (map[string]string, error) {
 	return h.personal.Photos(ctx, h.issuer, subjects)
+}
+
+func (h employeeWorkspaceHTTP) dismissalAction(ctx context.Context, session employeeSession, place *contracts.WorkPlace) error {
+	tenant := place.EnterpriseId.String()
+	if tenant != session.tenant {
+		var err error
+		session, err = h.session(ctx, tenant)
+		if err != nil {
+			return err
+		}
+		defer session.workspace.DB.Pool.Close()
+	}
+	if session.workspace.Archived {
+		return nil
+	}
+	err := session.workspace.DB.Within(ctx, tenant, func(ctx context.Context) error {
+		return session.authorizeDismissal(ctx, app.Dismissal{Tenant: tenant, Employee: place.EmployeeId.String(), Period: place.Period.Id.String(), Actor: session.actor.Subject})
+	})
+	var denied *platform.Error
+	if errors.As(err, &denied) && (denied.Status == 403 || denied.Status == 404) {
+		return nil
+	}
+	if err == nil {
+		place.AllowedActions = append(place.AllowedActions, "dismiss")
+	}
+	return err
 }

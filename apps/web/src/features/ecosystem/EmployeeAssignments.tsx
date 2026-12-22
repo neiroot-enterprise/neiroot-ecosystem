@@ -1,3 +1,4 @@
+import type { DismissalNotice } from "./employee-dismissal";
 import { RoleBadge } from "./employee-role-badge";
 import { HistoryButton } from "./work-history";
 import { WorkplaceDetails } from "./employee-rights";
@@ -107,12 +108,14 @@ function AssignmentTree({ items }: { items: AssignedDepartment[] }) {
 
 export function EmployeeAssignments({
   places,
+  onDismissal,
   name,
   tenant,
   id,
   onDirty,
 }: {
   places?: Workplace[];
+  onDismissal: (result: DismissalNotice) => void;
   name: string;
   tenant: EmployeeScope;
   id: string;
@@ -120,7 +123,30 @@ export function EmployeeAssignments({
 }) {
   const workspace = tenant.version === "v2";
   const byEnterprise = new Map(places?.map(place => [place.enterpriseId, place]));
-  const former = [...byEnterprise.values()].filter(place => place.displayStatus === "dismissed" || place.period?.state === "closed");
+  const former = [...byEnterprise.values()]
+    .filter(place => place.displayStatus === "dismissed" || place.period?.state === "closed")
+    .sort((a, b) => (b.period?.dates?.endedAt ?? "").localeCompare(a.period?.dates?.endedAt ?? ""));
+  const formerGroup = useRef<HTMLDetailsElement>(null);
+  const listStart = useRef<HTMLHeadingElement>(null);
+  const [shortcut, setShortcut] = useState(false);
+  useEffect(() => {
+    const group = formerGroup.current;
+    const start = listStart.current;
+    if (!group || !start) return;
+    const measure = () => {
+      const distance = group.getBoundingClientRect().top - start.getBoundingClientRect().top;
+      setShortcut(distance > window.innerHeight - 140);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(group.parentElement!);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [former.length]);
+  const dismissible = [...byEnterprise.values()].filter(place =>
+    place.period?.state === "open" && place.allowedActions?.includes("dismiss"));
   const formerHere = workspace && former.some(place => place.enterpriseId === tenant.id);
   const key = [...workspaceAssignmentKey, tenant.subject, tenant.id, id];
   const query = useQuery({
@@ -175,7 +201,7 @@ export function EmployeeAssignments({
       groups.set(place.enterpriseId, { departments: [] });
     }
   }
-  const otherItems: Assignment[] = query.isSuccess && otherAssignments.isSuccess
+  const otherItems: Assignment[] = !formerHere && query.isSuccess && otherAssignments.isSuccess
     ? otherAssignments.data.items.flatMap(enterprise => enterprise.assignments.map(item => ({
       ...item,
       departmentId: item.departmentId ?? undefined,
@@ -186,7 +212,7 @@ export function EmployeeAssignments({
       archived: enterprise.archived || item.archived,
     })))
     : [];
-  for (const assignment of [...(query.data?.items ?? []), ...otherItems]) {
+  for (const assignment of [...(formerHere ? [] : query.data?.items ?? []), ...otherItems]) {
     const place = byEnterprise.get(assignment.businessId);
     if (place?.displayStatus === "dismissed" || place?.period?.state === "closed") continue;
     const group = groups.get(assignment.businessId) || { departments: [] };
@@ -213,13 +239,13 @@ export function EmployeeAssignments({
     >
       <CardHeader>
         <CardTitle>
-          <h2 id="employee-assignments-title">{workspace ? "Назначения и роли" : "Предприятия и отделы"}</h2>
+          <h2 ref={listStart} tabIndex={-1} className="scroll-mt-4" id="employee-assignments-title">{workspace ? "Назначения и роли" : "Предприятия и отделы"}</h2>
         </CardTitle>
-        {canManage(tenant.role) && !tenant.archived && (
+        {(workspace || (canManage(tenant.role) && !tenant.archived)) && (
           <CardAction className="row-span-1 flex h-0 items-center gap-2 self-center">
-            {tenant.version === "v2" && canManage(tenant.role) && query.data && (
-              <EmployeeAssignmentOperation tenant={tenant} employee={id} assignments={query.data.items} />
-            )}
+            {workspace && <EmployeeAssignmentOperation key={id} tenant={tenant} employee={id} name={name}
+              assignments={canManage(tenant.role) && !tenant.archived && !formerHere ? query.data?.items : undefined}
+              places={dismissible} onResult={onDismissal} />}
             {!workspace && <Button
               ref={editButton}
               variant="outline"
@@ -235,8 +261,15 @@ export function EmployeeAssignments({
         )}
       </CardHeader>
       <CardContent className="space-y-2">
-        <RetryError error={query.error} retry={() => void query.refetch()} />
-        {workspace && <RetryError error={otherAssignments.error} retry={() => void otherAssignments.refetch()} />}
+        {shortcut && former.length > 0 && <button className="text-sm font-medium text-primary hover:underline" onClick={() => {
+          const group = formerGroup.current;
+          if (!group) return;
+          group.open = true;
+          group.querySelector("summary")?.focus({ preventScroll: true });
+          group.scrollIntoView({ block: "start" });
+        }}>Прежние места работы · {former.length} ↓</button>}
+        {!formerHere && <RetryError error={query.error} retry={() => void query.refetch()} />}
+        {workspace && !formerHere && <RetryError error={otherAssignments.error} retry={() => void otherAssignments.refetch()} />}
         {!formerHere && !groups.size && (query.isPending || (workspace && query.isSuccess && otherAssignments.isPending)) ? (
           <Busy />
         ) : query.isSuccess && (!workspace || otherAssignments.isSuccess) && !groups.size && !former.length ? (
@@ -316,8 +349,11 @@ export function EmployeeAssignments({
             })}
           </ul>
         )}
-        {former.length > 0 && <details className="border-t pt-2 text-sm text-muted-foreground">
-          <summary className="cursor-pointer font-medium">Прежние места работы <Badge variant="secondary">{former.length}</Badge></summary>
+        {former.length > 0 && <details ref={formerGroup} className="group/former scroll-mt-4 border-t pt-2 text-sm text-muted-foreground">
+          <summary className="flex cursor-pointer list-none items-center gap-2 font-medium hover:text-primary">
+            Прежние места работы <Badge variant="secondary">{former.length}</Badge>
+            <ChevronDown aria-hidden className="ml-auto size-4 group-open/former:rotate-180" />
+          </summary>
           {former.map(place => <div key={place.enterpriseId} className="flex items-center gap-2 py-2 [&+div]:border-t">
             <span className="min-w-0 flex-1 wrap-anywhere">
               {place.name}
@@ -327,6 +363,11 @@ export function EmployeeAssignments({
             </span>
             <HistoryButton place={place} subject={tenant.subject} name={name} />
           </div>)}
+          <button className="py-2 font-medium text-primary hover:underline" onClick={() => {
+            if (formerGroup.current) formerGroup.current.open = false;
+            listStart.current?.focus({ preventScroll: true });
+            listStart.current?.scrollIntoView({ block: "start" });
+          }}>↑ К началу списка</button>
         </details>}
         {!workspace && canManage(tenant.role) && !tenant.archived && (
           <AssignmentEditor

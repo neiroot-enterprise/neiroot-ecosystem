@@ -1,3 +1,7 @@
+import { ArrowRightLeft, ChevronDown, Plus, UserMinus } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuContent } from "@/shared/ui/dropdown-menu";
+import { EmployeeDismissal, type DismissalNotice } from "./employee-dismissal";
+import type { Workplace } from "./workplace-role";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, canManage } from "@/shared/api/client";
@@ -6,7 +10,7 @@ import { SelectField } from "@/shared/ui/select";
 import { Button } from "@/shared/ui/button";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/shared/ui/sheet";
-import { AssignmentFooter, employeeSheetContentClassName, EmployeeCardButton } from "./employee-card-ui";
+import { employeeSheetContentClassName } from "./employee-card-ui";
 import { employeeAPI, type EmployeeScope } from "./employee-scope";
 import { refreshEmployeeAssignmentViews } from "./employee-assignment-queries";
 
@@ -14,11 +18,15 @@ type Assignment = components["schemas"]["AssignmentView"];
 type Action = "add" | "transfer";
 type Result = components["schemas"]["EnterpriseAssignmentOperationResult"];
 
-export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
+export function EmployeeAssignmentOperation({ tenant, employee, assignments, name, places, onResult }: {
+  name: string;
+  places: Workplace[];
+  onResult: (result: DismissalNotice) => void;
   tenant: EmployeeScope;
   employee: string;
-  assignments: Assignment[];
+  assignments?: Assignment[];
 }) {
+  const [dismiss, setDismiss] = useState(false);
   const [open, setOpen] = useState(false);
   const [action, setAction] = useState<Action>();
   const [source, setSource] = useState("");
@@ -38,7 +46,7 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
     queryFn: () => api<components["schemas"]["CatalogList"]>(`/api/v2/enterprises/${target}/employees/departments`),
     enabled: open && !!target,
   });
-  const active = assignments.filter(item => !item.archived);
+  const active = (assignments ?? []).filter(item => !item.archived);
   const sources = active.filter(item => item.departmentId || active.length === 1);
   const mutation = useMutation({
     mutationFn: async () => {
@@ -71,7 +79,31 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
     setResult(undefined);
     mutation.reset();
   };
-  return (
+  return <>
+    {(assignments || places.length > 0) && <DropdownMenu>
+      <DropdownMenuTrigger render={<Button className="h-6 gap-1 px-2 text-xs" variant="outline" />}>
+        Действия<ChevronDown />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72 max-w-[90vw]">
+        {assignments && <DropdownMenuItem className="items-start gap-3 p-2" onClick={() => {
+          setAction("add"); setOpen(true);
+        }}>
+          <Plus className="mt-1 text-primary" />
+          <span>Назначить<span className="block text-xs text-muted-foreground">Добавить место работы или назначение</span></span>
+        </DropdownMenuItem>}
+        {!!sources.length && <DropdownMenuItem className="items-start gap-3 p-2" onClick={() => {
+          setSource(sources[0].departmentId ?? ""); setAction("transfer"); setOpen(true);
+        }}>
+          <ArrowRightLeft className="mt-1 text-primary" />
+          <span>Перевести<span className="block text-xs text-muted-foreground">Перевести сотрудника в другое предприятие</span></span>
+        </DropdownMenuItem>}
+        {places.length > 0 && <DropdownMenuItem className="items-start gap-3 p-2" onClick={() => setDismiss(true)}>
+          <UserMinus className="mt-1 text-destructive" />
+          <span>Уволить<span className="block text-xs text-muted-foreground">Завершить работу в выбранном предприятии</span></span>
+        </DropdownMenuItem>}
+      </DropdownMenuContent>
+    </DropdownMenu>}
+    <EmployeeDismissal tenant={tenant} places={places} name={name} open={dismiss} onClose={() => setDismiss(false)} onResult={onResult} />
     <Sheet open={open} onOpenChange={next => {
       if (mutation.isPending) return;
       setOpen(next);
@@ -81,7 +113,6 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
         selectTarget("");
       }
     }}>
-      <Button className="h-6 gap-1 px-2 text-xs" variant="outline" onClick={() => setOpen(true)}>Действия</Button>
       <SheetContent side="right" className={employeeSheetContentClassName + " overflow-y-auto"}>
         <SheetHeader>
           <SheetTitle>{action === "add" ? "Добавить назначение" : action === "transfer" ? "Перевести сотрудника" : "Назначение сотрудника"}</SheetTitle>
@@ -141,16 +172,7 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments }: {
             )}
           </>}
         </div>
-        {!action && (
-          <AssignmentFooter>
-            <EmployeeCardButton variant="outline" disabled={!sources.length} onClick={() => {
-              setSource(sources[0]?.departmentId ?? "");
-              setAction("transfer");
-            }}>Перевести</EmployeeCardButton>
-            <EmployeeCardButton onClick={() => setAction("add")}>Добавить</EmployeeCardButton>
-          </AssignmentFooter>
-        )}
       </SheetContent>
     </Sheet>
-  );
+  </>;
 }
