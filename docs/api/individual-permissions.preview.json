@@ -438,6 +438,18 @@
           },
           "canReset": {
             "type": "boolean"
+          },
+          "canReadHistory": {
+            "type": "boolean",
+            "description": "May read a scoped history. Recheck each page."
+          },
+          "canEdit": {
+            "type": "boolean",
+            "description": "May open an editor. Each action and scope is independently checked."
+          },
+          "canDelegate": {
+            "type": "boolean",
+            "description": "May manage delegation for an eligible assignment."
           }
         },
         "required": [
@@ -446,7 +458,10 @@
           "entries",
           "decisions",
           "delegations",
-          "canReset"
+          "canReset",
+          "canReadHistory",
+          "canEdit",
+          "canDelegate"
         ],
         "description": "Only visible settings and scope boundaries. Never use as authorization for subsequent commands."
       },
@@ -629,8 +644,10 @@
               "delegate",
               "transfer",
               "dismissal",
-              "rehire"
-            ]
+              "rehire",
+              "assignment_end"
+            ],
+            "description": "assignment_end includes loss of the last relevant placement without dismissal. For automatic revocation of delegation use delegate with actor system."
           },
           "action": {
             "$ref": "#/components/schemas/WorkPermission"
@@ -655,6 +672,24 @@
           },
           "reason": {
             "type": "string"
+          },
+          "assignmentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Required for a delegation event. Identifies the management assignment at the time of the change."
+          },
+          "triggerOperationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Internal correlation with the personnel operation, returned only when visible to the reader."
+          },
+          "departmentName": {
+            "type": "string",
+            "description": "Visible label at the time of the event, never used to authorize reads."
+          },
+          "actorLabel": {
+            "type": "string",
+            "description": "Display name visible to this reader. Omit when hidden."
           }
         },
         "required": [
@@ -669,7 +704,7 @@
           "previous",
           "current"
         ],
-        "description": "For person, actorId is the initiator. For system, kind identifies the cause. Action is omitted for delegation."
+        "description": "One changed scope. For a person supply actorId. For a system event omit actorId. Delegation requires assignmentId and a branch, no action. Other kinds require action. Validate these invariants in Core."
       },
       "IndividualHistory": {
         "type": "object",
