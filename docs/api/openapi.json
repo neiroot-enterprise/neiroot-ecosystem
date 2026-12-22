@@ -14738,6 +14738,12 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "enterprises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkOption"
+            }
+          },
           "items": {
             "type": "array",
             "items": {

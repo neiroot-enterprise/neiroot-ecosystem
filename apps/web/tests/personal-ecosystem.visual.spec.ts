@@ -1301,3 +1301,40 @@ test("mobile profile opens the photo editor from the keyboard", async ({ page },
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
 });
+
+test("profile compares periods independently and filters across pages", async ({ page }) => {
+  await mockSession(page, () => "Кабинет");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/v2/me/employment-history?*", route => {
+    const params = new URL(route.request().url()).searchParams;
+    const offset = Number(params.get("offset"));
+    const limit = Number(params.get("limit"));
+    const enterprises = ["Север", "Вектор"].map((name, i) => ({ id: String(i), enterpriseId: String(i), name }))
+      .filter(c => !params.has("enterpriseId") || params.get("enterpriseId") === c.id);
+    const all = Array.from({ length: 11 }, (_, i) => ({
+      enterpriseId: i === 10 ? "1" : "0",
+      period: { id: String(i), state: "closed", dates: { startedAt: null, endedAt: "2026-01-01T10:00:00Z" } },
+      names: [], assignments: [],
+    })).filter(entry => enterprises.some(c => c.id === entry.enterpriseId));
+    return route.fulfill({ json: { enterprises, items: all.slice(offset, offset + limit), total: all.length,
+      categoryTotal: all.length, offset, limit } });
+  });
+  await page.goto("/account/profile");
+  await expect(page.getByRole("tab", { name: "Личные данные" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "История работы" }).click();
+  const periods = page.getByRole("button", { name: /Север.*Дата начала неизвестна/ });
+  await expect(periods).toHaveCount(10);
+  await expect(periods.first()).toHaveAttribute("aria-expanded", "false");
+  await periods.first().press("Enter");
+  await periods.nth(1).press("Space");
+  await expect(page.getByText("Без назначений")).toHaveCount(2);
+  await periods.first().click();
+  await expect(periods.nth(1)).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: "Следующая страница" }).click();
+  await expect(page.getByRole("button", { name: /Вектор.*Дата начала неизвестна/ })).toBeVisible();
+  await page.getByRole("combobox", { name: "Предприятие" }).click();
+  await page.getByRole("option", { name: "Север" }).click();
+  await expect(periods).toHaveCount(10);
+  await expect(page.getByText("Без назначений")).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Предприятие" })).toBeVisible();
+});

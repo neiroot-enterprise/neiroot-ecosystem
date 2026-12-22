@@ -255,7 +255,7 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
         </AppHeader>
         <div className={isEmployeeList ? "min-h-0 w-full flex-1" : "mx-auto w-full max-w-[1440px] flex-1 p-4"}>
           <ErrorMessage error={logoutError} className="mb-4" />
-          {path === profilePath ? <ProfilePage account={account} />
+          {path === profilePath ? <ProfilePage account={account} historySubject={account.subject} />
             : path === notificationsPath ? <NotificationsPage />
              : path === "/settings/access" && personal ? <WorkAccess key={location.state?.accessEditorKey ?? location.key} enterprises={personal.enterprises} />
             : path === ecosystemSettingsPath ? (

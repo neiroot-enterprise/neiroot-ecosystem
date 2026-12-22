@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { employeeAPI } from "./employee-scope";
-import { RoleBadge } from "./employee-role-badge";
+import { HistoryButton } from "./work-history";
 import { WorkAssignmentEditor } from "./work-assignment-editor";
 
 export type Workplace = components["schemas"]["WorkPlace"];
@@ -25,10 +25,9 @@ export function WorkplaceRole({ place, subject, name, onDirty }: {
   });
   const report = useCallback((dirty: boolean) => onDirty(enterpriseId, dirty), [enterpriseId, onDirty]);
   const actor = access.data;
-  if (!role && !actor) return null;
+  if (!actor && !place.allowedActions?.includes("viewHistory")) return null;
   return (
-    <div className="flex items-center gap-1">
-      {role && <RoleBadge role={role} />}
+    <div className="ml-auto flex shrink-0 items-center gap-px">
       {actor && <WorkAssignmentEditor
         key={employeeId}
         place={place}
@@ -38,6 +37,7 @@ export function WorkplaceRole({ place, subject, name, onDirty }: {
           (role === "admin" || role === "user")}
         onDirty={report}
       />}
+      <HistoryButton place={place} name={name} subject={subject} />
     </div>
   );
 }

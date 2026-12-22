@@ -298,10 +298,18 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 			return err
 		}
 		canAssign := len(rights.Sources("assign_enterprise", nil)) > 0
+		var roots []string
 		for _, basis := range rights.Bases {
 			if basis.Department != "" && len(rights.Sources("assign_enterprise", []string{basis.Department})) > 0 {
 				canAssign = true
-				break
+				roots = append(roots, basis.Department)
+			}
+		}
+		var visibleHistory map[string]bool
+		if !full && len(roots) > 0 {
+			visibleHistory, err = s.repo.BranchHistoryEmployees(ctx, tenant, roots)
+			if err != nil {
+				return err
 			}
 		}
 		var subjects []string
@@ -335,6 +343,12 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 			}
 			card := app.NewEmployeeDirectoryCard(row, app.Grant{Subject: g.Subject, Revoked: g.AccessRevoked, Role: string(g.Role), InvitationState: g.InvitationState}, enterprise, origin)
 			card.Project(profiles[g.Subject], own == row.ID, former, data.hire, manager, suspended[row.ID] != "", current, history)
+			if w := work[row.ID]; w != nil && (w.Open || w.Closed) && (full || own == row.ID || visibleHistory[row.ID]) {
+				card.Place.AllowedActions = append(card.Place.AllowedActions, "viewHistory")
+				if former {
+					card.Place.Period = w.Period
+				}
+			}
 			if work[row.ID] != nil && !former {
 				card.Place.Period = work[row.ID].Period
 				// Advertise operations without exposing a hidden role. The write

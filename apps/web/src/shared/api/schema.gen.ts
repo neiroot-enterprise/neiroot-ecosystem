@@ -2223,6 +2223,7 @@ export interface components {
             offset: number;
         };
         WorkHistoryPage: {
+            enterprises?: components["schemas"]["WorkOption"][];
             items: components["schemas"]["WorkHistory"][];
             total: number;
             categoryTotal: number;

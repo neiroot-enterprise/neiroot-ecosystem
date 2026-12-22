@@ -1,3 +1,5 @@
+import { RoleBadge } from "./employee-role-badge";
+import { HistoryButton } from "./work-history";
 import { WorkplaceDetails } from "./employee-rights";
 import { WorkplaceRole, type Workplace } from "./workplace-role";
 import { EmployeeAssignmentOperation } from "./EmployeeAssignmentOperation";
@@ -117,8 +119,12 @@ export function EmployeeAssignments({
   onDirty: Dirty;
 }) {
   const workspace = tenant.version === "v2";
+  const byEnterprise = new Map(places?.map(place => [place.enterpriseId, place]));
+  const former = [...byEnterprise.values()].filter(place => place.displayStatus === "dismissed" || place.period?.state === "closed");
+  const formerHere = workspace && former.some(place => place.enterpriseId === tenant.id);
   const key = [...workspaceAssignmentKey, tenant.subject, tenant.id, id];
   const query = useQuery({
+    enabled: !formerHere,
     queryKey: workspace ? key : ["catalog", tenant.id, employeeAPI(tenant), "assignments", id],
     staleTime: workspace ? 0 : undefined,
     queryFn: async ({ signal }) => {
@@ -143,7 +149,7 @@ export function EmployeeAssignments({
     queryFn: ({ signal }) => api<components["schemas"]["OtherEnterpriseEmployeeAssignmentList"]>(
       `${employeeAPI(tenant)}/${id}/assignments/other-enterprises`, { signal },
     ),
-    enabled: workspace && query.isSuccess,
+    enabled: workspace && !formerHere && query.isSuccess,
   });
   const [editing, setEditing] = useState<Assignment[]>();
   const [assignmentDirty, setAssignmentDirty] = useState(false);
@@ -164,7 +170,6 @@ export function EmployeeAssignments({
     string,
     { membership?: Assignment; departments: Assignment[] }
   >();
-  const byEnterprise = new Map(places?.map(place => [place.enterpriseId, place]));
   for (const place of byEnterprise.values()) {
     if (place.displayStatus !== "dismissed" && place.period?.state !== "closed") {
       groups.set(place.enterpriseId, { departments: [] });
@@ -232,9 +237,9 @@ export function EmployeeAssignments({
       <CardContent className="space-y-2">
         <RetryError error={query.error} retry={() => void query.refetch()} />
         {workspace && <RetryError error={otherAssignments.error} retry={() => void otherAssignments.refetch()} />}
-        {!groups.size && (query.isPending || (workspace && query.isSuccess && otherAssignments.isPending)) ? (
+        {!formerHere && !groups.size && (query.isPending || (workspace && query.isSuccess && otherAssignments.isPending)) ? (
           <Busy />
-        ) : query.isSuccess && (!workspace || otherAssignments.isSuccess) && !groups.size ? (
+        ) : query.isSuccess && (!workspace || otherAssignments.isSuccess) && !groups.size && !former.length ? (
           <p className="text-sm text-muted-foreground">
             Сотрудник не назначен ни в одно предприятие.
           </p>
@@ -291,10 +296,11 @@ export function EmployeeAssignments({
                         >
                           {place?.name ?? membership.businessName}
                         </Link>
-                        {place && <WorkplaceRole name={name} place={place} subject={tenant.subject} onDirty={reportRole} />}
+                        {place?.role && <RoleBadge role={place.role} />}
                         {group.membership?.archived && (
                           <Badge variant="secondary">Архив</Badge>
                         )}
+                        {place && <WorkplaceRole name={name} place={place} subject={tenant.subject} onDirty={reportRole} />}
                       </ItemTitle>
                       {workspace && place ? (
                         <WorkplaceDetails place={place} subject={tenant.subject} />
@@ -310,6 +316,18 @@ export function EmployeeAssignments({
             })}
           </ul>
         )}
+        {former.length > 0 && <details className="border-t pt-2 text-sm text-muted-foreground">
+          <summary className="cursor-pointer font-medium">Прежние места работы <Badge variant="secondary">{former.length}</Badge></summary>
+          {former.map(place => <div key={place.enterpriseId} className="flex items-center gap-2 py-2 [&+div]:border-t">
+            <span className="min-w-0 flex-1 wrap-anywhere">
+              {place.name}
+              {place.period?.dates?.endedAt && <span className="block text-[13px]">
+                По {new Date(place.period.dates.endedAt).toLocaleDateString("ru", { day: "numeric", month: "long", year: "numeric" })}
+              </span>}
+            </span>
+            <HistoryButton place={place} subject={tenant.subject} name={name} />
+          </div>)}
+        </details>}
         {!workspace && canManage(tenant.role) && !tenant.archived && (
           <AssignmentEditor
             active={editing !== undefined}

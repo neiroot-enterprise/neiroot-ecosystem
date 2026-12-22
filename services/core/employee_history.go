@@ -115,6 +115,7 @@ func (h employeeWorkspaceHTTP) personalHistory(w http.ResponseWriter, r *http.Re
 		platform.WriteError(w, r, err)
 		return
 	}
+	enterprises := []contracts.WorkOption{}
 	var items []contracts.WorkHistory
 	for _, id := range ids {
 		if selected != "" && id != selected {
@@ -131,7 +132,11 @@ func (h employeeWorkspaceHTTP) personalHistory(w http.ResponseWriter, r *http.Re
 			platform.WriteError(w, r, e)
 			return
 		}
-		items = append(items, rows...)
+		if len(rows) > 0 {
+			enterprise := rows[0].EnterpriseId
+			enterprises = append(enterprises, contracts.WorkOption{Id: enterprise, EnterpriseId: enterprise, Name: session.workspace.Name, Archived: &session.workspace.Archived})
+			items = append(items, rows...)
+		}
 	}
 	slices.SortStableFunc(items, func(a, b contracts.WorkHistory) int {
 		x, y := a.Period.Dates.StartedAt, b.Period.Dates.StartedAt
@@ -146,7 +151,9 @@ func (h employeeWorkspaceHTTP) personalHistory(w http.ResponseWriter, r *http.Re
 		}
 		return strings.Compare(a.Period.Id.String(), b.Period.Id.String())
 	})
-	platform.JSON(w, 200, historyPage(items, limit, offset))
+	page := historyPage(items, limit, offset)
+	page.Enterprises = &enterprises
+	platform.JSON(w, 200, page)
 }
 
 // Account subjects stay inside Core. Resolve people only within this workplace.
