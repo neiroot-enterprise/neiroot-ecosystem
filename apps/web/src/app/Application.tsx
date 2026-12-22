@@ -91,7 +91,7 @@ import {
   CreateEmployee,
   EmployeeCard,
 } from "@/features/ecosystem/Employees";
-import { InvitationRegistration } from "@/features/ecosystem/InvitationRegistration";
+import { InvalidInvitationCard, InvitationRegistration, isInvalidInvitation } from "@/features/ecosystem/InvitationRegistration";
 import { EmployeeConfirmationSheet } from "@/features/ecosystem/employee-confirmation-sheet";
 import { legacyWorkspaceLocation, modules, type Module } from "./navigation-model";
 import { NavigationMenu } from "./navigation-menu";
@@ -883,6 +883,7 @@ export function Invite({
     retry: false,
   });
   const accept = useMutation({
+    mutationKey: ["accept-invitation", root, token],
     mutationFn: () =>
       api<unknown>(`${root}/${query.data && "grouped" in query.data && query.data.grouped ? "claim" : "accept"}`, {
         method: "POST",
@@ -934,7 +935,7 @@ export function Invite({
   const employeeInvitation = query.data && "enterpriseName" in query.data ? query.data : undefined;
   const recipientMatches = session?.email?.toLowerCase() === query.data?.email.toLowerCase();
   const accountCreated = !!employeeInvitation && (employeeInvitation.accountCreated || registration?.token === token);
-  const automaticAcceptance = !!((accountCreated || employeeInvitation?.grouped) && session?.authenticated && recipientMatches && nameReady);
+  const automaticAcceptance = !!(!query.error && (accountCreated || employeeInvitation?.grouped) && session?.authenticated && recipientMatches && nameReady);
   const showInvitationDetails = !employeeInvitation ||
     (!session?.authenticated ? !accountCreated : !recipientMatches);
   const accountMismatch = !!employeeInvitation && !!session?.authenticated && !recipientMatches;
@@ -961,6 +962,10 @@ export function Invite({
     loginStarted.current = token;
     openLogin(createdLogin ?? undefined);
   }, [createdLogin, returningLogin, token, openLogin]);
+
+  if (workspace && token && (isInvalidInvitation(query.error) || isInvalidInvitation(accept.error))) {
+    return <FullPage><InvalidInvitationCard /></FullPage>;
+  }
 
   if (createdLogin || returningLogin) {
     return (

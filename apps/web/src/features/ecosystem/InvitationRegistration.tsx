@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
-import { api } from "@/shared/api/client";
+import { api, APIError } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
+import { Alert } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import { Eye, EyeOff } from "lucide-react";
 import { formatPhone, normalizePhone } from "@/shared/lib/phone";
@@ -11,6 +12,26 @@ import { Input } from "@/shared/ui/input";
 
 type Invitation = components["schemas"]["EnterpriseInvitation"];
 type Registration = components["schemas"]["EnterpriseInvitationRegistration"];
+
+export function isInvalidInvitation(error: unknown) {
+  return error instanceof APIError && [
+    "invitation_revoked", "invitation_expired", "invitation_not_found", "invitation_inactive",
+  ].includes(error.code);
+}
+
+export function InvalidInvitationCard() {
+  return (
+    <Card className="w-full max-w-lg items-center px-4 py-5 text-center">
+      <Brand />
+      <h1 className="text-xl leading-[26px] font-semibold tracking-tight text-balance">
+        Ссылка больше не действует
+      </h1>
+      <Alert className="rounded-[10px] border-0 bg-[#fff3e5] px-4 py-3 text-center leading-[21px] text-balance text-[#a34409] dark:bg-[#382718] dark:text-[#ffb875]">
+        Попросите отправителя приглашения прислать новую ссылку.
+      </Alert>
+    </Card>
+  );
+}
 
 function displayPhone(value: string) {
   return /^\+7\d{10}$/.test(normalizePhone(value)) ? formatPhone(value) : value;
@@ -67,6 +88,8 @@ export function InvitationRegistration({ invitation, token, root, onLogin, login
       setSubmitting(false);
     }
   };
+
+  if (isInvalidInvitation(registrationError)) return <InvalidInvitationCard />;
 
   return (
     <div className="w-full min-w-0 max-w-3xl">
