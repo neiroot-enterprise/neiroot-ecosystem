@@ -64,6 +64,10 @@ test("the default site uses the v2 session and opens the personal structure", as
   await page.goto("/");
   const input = page.getByRole("textbox", { name: "Название экосистемы" });
   await expect(input).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Назовите личную экосистему" })).toHaveCSS("text-align", "center");
+  await expect(page.getByRole("button", { name: /Включить (светлую|тёмную) тему/ })).toHaveCount(0);
+  await expect(input).toHaveValue("");
+  await expect(input).toHaveAttribute("placeholder", "Например, Моя экосистема");
   await expect(page.getByRole("button", { name: "Сохранить" })).toBeDisabled();
   await input.fill("Тестовая экосистема");
   await page.reload();

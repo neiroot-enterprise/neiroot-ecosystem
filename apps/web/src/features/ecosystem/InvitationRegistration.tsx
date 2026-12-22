@@ -31,7 +31,7 @@ export function InvitationRegistration({ invitation, token, root, onLogin, login
   onLogin: () => void;
   loginPending: boolean;
   loginError: unknown;
-  onCreated: () => void;
+  onCreated: (phone: string) => void;
 }) {
   const id = useId();
   const [passwordError, setPasswordError] = useState(false);
@@ -60,7 +60,7 @@ export function InvitationRegistration({ invitation, token, root, onLogin, login
     setSubmitting(true);
     try {
       await api<void>(`${root}/register`, { method: "POST", body: JSON.stringify(body) });
-      onCreated();
+      onCreated(body.phone);
     } catch (error) {
       setRegistrationError(error);
     } finally {

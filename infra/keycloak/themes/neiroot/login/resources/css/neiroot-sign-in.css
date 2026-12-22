@@ -159,6 +159,15 @@ body:has(:is(#kc-form-login, #kc-register-form)) {
     margin: 0 0 20px;
   }
 
+  & .neiroot-created-description {
+    margin: 8px 0 0;
+    color: var(--sign-in-muted);
+    font: 400 14px/21px var(--font-family);
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
   & #kc-page-title {
     color: var(--sign-in-foreground);
     text-align: center;

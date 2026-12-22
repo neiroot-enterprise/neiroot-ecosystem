@@ -25,6 +25,7 @@ import {
   type Tenant,
   type Invitation,
 } from "@/shared/api/client";
+import { Alert } from "@/shared/ui/alert";
 import { Brand, Busy, ErrorMessage } from "@/shared/ui/components";
 import { ProfilePhotoProvider, useProfilePhoto } from "@/shared/lib/profile-photo";
 import { ThemeToggle } from "@/shared/ui/theme-toggle";
@@ -699,6 +700,8 @@ export function EcosystemNameForm({
   saveName,
   onSaved,
   initialName = "",
+  placeholder = "Название вашей экосистемы",
+  label = "Название экосистемы",
   draftKey,
   autoFocus,
   submitLabel = "Сохранить",
@@ -707,6 +710,8 @@ export function EcosystemNameForm({
   saveName: (name: string) => Promise<unknown>;
   onSaved: () => void | Promise<void>;
   initialName?: string;
+  placeholder?: string;
+  label?: string;
   draftKey?: string;
   autoFocus?: boolean;
   submitLabel?: string;
@@ -714,7 +719,7 @@ export function EcosystemNameForm({
 }) {
   const [name, setName] = useState(() => {
     try {
-      return (draftKey && sessionStorage.getItem(draftKey)) || initialName;
+      return draftKey ? (sessionStorage.getItem(draftKey) ?? initialName) : initialName;
     } catch {
       return initialName;
     }
@@ -736,7 +741,7 @@ export function EcosystemNameForm({
       if (name.trim() && !mutation.isPending) mutation.mutate(name);
     }}>
       <Field>
-        <FieldLabel htmlFor="tenant-name">Название экосистемы</FieldLabel>
+        <FieldLabel htmlFor="tenant-name">{label}</FieldLabel>
         <Input
           id="tenant-name"
           autoFocus={autoFocus}
@@ -753,11 +758,11 @@ export function EcosystemNameForm({
               } catch {}
             }
           }}
-          placeholder="Название вашей экосистемы"
+          placeholder={placeholder}
         />
       </Field>
       <ErrorMessage error={mutation.error} />
-      <Button type="submit" className="w-full" disabled={mutation.isPending || !name.trim()}>
+      <Button type="submit" className="h-auto min-h-10 w-full whitespace-normal" disabled={mutation.isPending || !name.trim()}>
         {mutation.isPending ? savingLabel : submitLabel}
       </Button>
     </form>
@@ -825,12 +830,13 @@ export function Invite({
   session?: { authenticated: boolean; email?: string; firstName?: string; lastName?: string; fullName?: string };
   onAccepted: () => Promise<void>;
   workspace?: boolean;
-  onboarding?: React.ReactNode;
+  onboarding?: (enterpriseName?: string) => ReactNode;
   nameReady?: boolean;
 }) {
   const storageKey = workspace ? "neiroot-enterprise-invitation" : "neiroot-invitation";
   const navigate = useNavigate();
-  const [registeredToken, setRegisteredToken] = useState<string>();
+  const [registration, setRegistration] = useState<{ token: string; phone: string }>();
+  const loginStarted = useRef<string | null>(null);
   const autoStartedToken = useRef<string | undefined>(undefined);
   const location = useLocation();
   const [savedTarget, setSavedTarget] = useState<{ token: string; enterpriseId: string | null } | null>(() => {
@@ -888,7 +894,7 @@ export function Invite({
     },
   });
   const invitationLogin = "/api/auth/login?returnTo=/invite&switchAccount=1";
-  const startLogin = async () => {
+  const startLogin = async (created?: { phone: string; enterpriseName: string }) => {
     if (!enterpriseId || !token) {
       window.location.assign(invitationLogin);
       return;
@@ -897,6 +903,20 @@ export function Invite({
       method: "POST",
       body: JSON.stringify({ enterpriseId, token }),
     });
+    if (created) {
+      // Only the matching Keycloak navigation in this tab may use these display hints.
+      const url = new URL(result.authorizationUrl);
+      const state = url.searchParams.get("state");
+      if (state && url.origin === window.location.origin) {
+        try {
+          sessionStorage.setItem("neiroot-created-login", JSON.stringify({
+            ...created, state, expires: Date.now() + 10 * 60_000,
+          }));
+        } catch {
+          // The standard login form still works without storage.
+        }
+      }
+    }
     window.location.assign(result.authorizationUrl);
   };
   const login = useMutation({ mutationFn: startLogin });
@@ -913,10 +933,12 @@ export function Invite({
   });
   const employeeInvitation = query.data && "enterpriseName" in query.data ? query.data : undefined;
   const recipientMatches = session?.email?.toLowerCase() === query.data?.email.toLowerCase();
-  const accountCreated = !!employeeInvitation && (employeeInvitation.accountCreated || registeredToken === token);
+  const accountCreated = !!employeeInvitation && (employeeInvitation.accountCreated || registration?.token === token);
   const automaticAcceptance = !!(accountCreated && session?.authenticated && recipientMatches && nameReady);
   const showInvitationDetails = !employeeInvitation ||
     (!session?.authenticated ? !accountCreated : !recipientMatches);
+  const accountMismatch = !!employeeInvitation && !!session?.authenticated && !recipientMatches;
+  const namingInvitation = employeeInvitation && accountCreated && recipientMatches && !nameReady ? employeeInvitation.enterpriseName : undefined;
   const showConfirmationSummary = !!employeeInvitation && !!session?.authenticated && recipientMatches && !accountCreated;
   const displayName = [session?.lastName, session?.firstName].map(part => part?.trim()).filter(Boolean).join(" ") ||
     session?.fullName?.trim() || session?.email;
@@ -928,12 +950,44 @@ export function Invite({
     acceptInvitation();
   }, [automaticAcceptance, isIdle, token, acceptInvitation]);
 
+  const createdLogin = token && employeeInvitation && accountCreated && !session?.authenticated && !query.error
+    ? { phone: registration?.token === token ? registration.phone : employeeInvitation.phone,
+        enterpriseName: employeeInvitation.enterpriseName }
+    : null;
+  const { mutate: openLogin } = login;
+  useEffect(() => {
+    if (!createdLogin || !token || loginStarted.current === token) return;
+    loginStarted.current = token;
+    openLogin(createdLogin);
+  }, [createdLogin, token, openLogin]);
+
+  if (createdLogin) {
+    return (
+      <FullPage>
+        {login.isError ? (
+          <Card className="w-full max-w-lg text-center">
+            <CardHeader className="justify-items-center gap-3">
+              <Brand />
+              <CardTitle className="text-lg">Аккаунт создан</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Alert className="border-0 bg-[#fff3e5] py-3 text-center text-[#a34409] dark:bg-[#382718] dark:text-[#ffb875]">
+                <p>Не удалось открыть страницу входа.<br />Попробуйте ещё раз.</p>
+              </Alert>
+              <Button className="w-full" onClick={() => openLogin(createdLogin)}>Повторить вход</Button>
+            </CardContent>
+          </Card>
+        ) : <Busy text="Открываем страницу входа…" />}
+      </FullPage>
+    );
+  }
+
   if (token && employeeInvitation && !session?.authenticated && !accountCreated && !query.error) {
     return (
       <FullPage>
         <InvitationRegistration key={token} invitation={employeeInvitation} root={root} token={token}
           onLogin={() => login.mutate()} loginPending={login.isPending} loginError={login.error}
-          onCreated={() => setRegisteredToken(token)} />
+          onCreated={phone => setRegistration({ token, phone })} />
       </FullPage>
     );
   }
@@ -941,7 +995,7 @@ export function Invite({
   return (
     <FullPage>
       <Card className="w-full max-w-lg">
-        <CardHeader className={showConfirmationSummary ? "justify-items-center text-center" : undefined}>
+        <CardHeader className={showConfirmationSummary || accountMismatch || namingInvitation ? "justify-items-center wrap-anywhere text-center" : undefined}>
           <Brand className={showConfirmationSummary ? "mb-3" : undefined} />
           {showInvitationDetails && <CardTitle className="pt-5 text-2xl">Приглашение в команду</CardTitle>}
           {showConfirmationSummary && (
@@ -956,7 +1010,7 @@ export function Invite({
             </CardDescription>
           )}
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className={accountMismatch ? "space-y-4 wrap-anywhere text-center" : "space-y-4"}>
           {!token ? (
             <>
               <FieldDescription>Откройте исходную ссылку, которую вам отправили.</FieldDescription>
@@ -983,7 +1037,7 @@ export function Invite({
             <>
               {showInvitationDetails && <div className="rounded-xl bg-muted/50 p-4 text-sm">
                 <p>
-                  Приглашение для <strong>{query.data!.email}</strong>
+                  Приглашение для <strong className={accountMismatch ? "max-sm:block" : undefined}>{query.data!.email}</strong>
                 </p>
                 <p className="mt-1 text-muted-foreground">
                   Действует до{" "}
@@ -993,14 +1047,14 @@ export function Invite({
               {session?.authenticated ? (
                 <>
                   {!showConfirmationSummary && (
-                    <FieldDescription>
+                    <FieldDescription className={accountMismatch || namingInvitation ? "justify-center text-center" : undefined}>
                       Вы вошли как {employeeInvitation ? displayName : session.email}
                     </FieldDescription>
                   )}
                   {recipientMatches ? (
                     <>
                       <ErrorMessage error={accept.error} />
-                      {automaticAcceptance && !accept.isError ? <Busy text="Подключаем к предприятию…" /> : onboarding || <Button
+                      {automaticAcceptance && !accept.isError ? <Busy text="Подключаем к предприятию…" /> : onboarding?.(namingInvitation) || <Button
                         className="w-full"
                         disabled={accept.isPending}
                         onClick={() => accept.mutate()}
@@ -1010,7 +1064,12 @@ export function Invite({
                     </>
                   ) : (
                     <>
-                      <ErrorMessage error={switchAccount.error ?? new Error("Войдите с email, указанным в приглашении.")} />
+                      <ErrorMessage
+                        error={switchAccount.error ?? new Error("Войдите с email, указанным в приглашении.")}
+                        className={accountMismatch
+                          ? "flex items-center justify-center gap-2 text-center [&>div]:min-w-0 [&>div]:text-balance max-sm:[&>div]:max-w-[230px] [&>svg]:shrink-0 [&>svg]:translate-y-0"
+                          : undefined}
+                      />
                       <Button className="w-full" disabled={switchAccount.isPending} onClick={() => switchAccount.mutate(false)}>
                         {switchAccount.isPending ? "Переключаем аккаунт…" : "Войти другим аккаунтом"}
                       </Button>
@@ -1021,12 +1080,6 @@ export function Invite({
                       )}
                     </>
                   )}
-                </>
-              ) : employeeInvitation ? (
-                <>
-                  <ErrorMessage error={login.error} />
-                  <FieldDescription>Аккаунт создан. Войдите со своим паролем, чтобы принять приглашение.</FieldDescription>
-                  <Button className="w-full" disabled={login.isPending} onClick={() => login.mutate()}>Войти и продолжить</Button>
                 </>
               ) : (
                 <>
