@@ -115,3 +115,28 @@ func (s EmployeeWorkspaces) PublishParticipation(ctx context.Context, enterprise
 		return err
 	})
 }
+
+// SyncInvitationRoutes reconciles registration hints, including registrations
+// created before the upgrade. A stale hint can never authorize a decision.
+func (s EmployeeWorkspaces) SyncInvitationRoutes(ctx context.Context, tenant, issuer string, subjects []string) error {
+	return s.Registry.Within(ctx, tenant, func(ctx context.Context) error {
+		q := s.Registry.Q(ctx)
+		if _, err := q.Exec(ctx, `DELETE FROM ecosystem.invitation_routes WHERE enterprise_id=$1 AND issuer=$2 AND NOT(subject=ANY($3::text[]))`, tenant, issuer, subjects); err != nil {
+			return err
+		}
+		_, err := q.Exec(ctx, `INSERT INTO ecosystem.invitation_routes(enterprise_id,issuer,subject)
+ SELECT $1,$2,unnest($3::text[]) ON CONFLICT DO NOTHING`, tenant, issuer, subjects)
+		return err
+	})
+}
+func (s EmployeeWorkspaces) InvitationWorkspaces(ctx context.Context, issuer, subject string) (ids []string, err error) {
+	err = s.Registry.Within(s.Registry.ForSubject(ctx, subject), "", func(ctx context.Context) error {
+		rows, e := s.Registry.Q(ctx).Query(ctx, `SELECT enterprise_id::text FROM ecosystem.invitation_routes WHERE issuer=$1 AND subject=$2 ORDER BY enterprise_id`, issuer, subject)
+		if e != nil {
+			return e
+		}
+		ids, e = pgx.CollectRows(rows, pgx.RowTo[string])
+		return e
+	})
+	return
+}

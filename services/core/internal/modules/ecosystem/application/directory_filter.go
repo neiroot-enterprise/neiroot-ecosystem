@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/google/uuid"
 	"neiroot/internal/contracts"
 )
 
@@ -119,6 +120,21 @@ func MatchContacts(cards []EmployeeDirectoryCard, query contracts.WorkMatchQuery
 		row.CardEmployeeId = &matched.EmployeeId
 		actions := []string{"open"}
 		result = contracts.WorkMatch{State: "single", Basis: &basis, Card: &row.WorkCard, AllowedActions: &actions}
+	}
+	if result.State == "single" {
+		var conflicts []uuid.UUID
+		for _, c := range cards {
+			phone := query.Phone != nil && c.visibleLocalPhone != "" && phoneSearch(*query.Phone) == c.visibleLocalPhone
+			email := query.Email != nil && c.visibleLocalEmail != "" && strings.EqualFold(strings.TrimSpace(*query.Email), c.visibleLocalEmail)
+			if (phone || email) && slices.ContainsFunc(result.Card.Places, func(p contracts.WorkPlace) bool {
+				return p.EnterpriseId == c.Place.EnterpriseId && p.EmployeeId == c.Place.EmployeeId
+			}) {
+				conflicts = append(conflicts, c.Place.EnterpriseId)
+			}
+		}
+		if len(conflicts) > 0 {
+			result.ConflictingEnterpriseIds = &conflicts
+		}
 	}
 	return result
 }

@@ -74,7 +74,8 @@ func main() {
 		panic(err)
 	}
 	settings := &settingsApp.Service{Repo: &settingsPG.Repository{DB: db, InvitationCipher: invitationCipher}, Tx: db, PublicURL: platform.Env("PUBLIC_URL")}
-	ecosystem := &ecosystemApp.Service{Repo: &ecosystemPG.Repository{DB: db}, Access: settings, Tx: db, PublicURL: platform.Env("PUBLIC_URL"), Identity: &settingsPG.Keycloak{BaseURL: platform.Env("KEYCLOAK_INTERNAL_URL"), Realm: "neiroot", ClientID: "neiroot-provisioner", Secret: platform.Env("KEYCLOAK_PROVISIONER_SECRET"), HTTP: &http.Client{Timeout: 15 * time.Second}}}
+	ecosystem := &ecosystemApp.Service{Repo: &ecosystemPG.Repository{DB: db}, Access: settings, Tx: db, PublicURL: platform.Env("PUBLIC_URL")}
+	inviteIdentity := &settingsPG.Keycloak{BaseURL: platform.Env("KEYCLOAK_INTERNAL_URL"), Realm: "neiroot", ClientID: "neiroot-provisioner", Secret: platform.Env("KEYCLOAK_PROVISIONER_SECRET"), HTTP: &http.Client{Timeout: 15 * time.Second}}
 	settings.Employees = ecosystem
 	r := chi.NewRouter()
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) { platform.JSON(w, 200, map[string]bool{"ok": true}) })
@@ -102,7 +103,7 @@ func main() {
 	issuer := platform.Env("OIDC_ISSUER")
 	employeeWorkspaces := employeeWorkspaceHTTP{
 		workspaces: ecosystemPG.EmployeeWorkspaces{Registry: db, Node: node},
-		personal:   personalEcosystems, identity: ecosystem.Identity, cipher: invitationCipher, issuer: issuer,
+		personal:   personalEcosystems, identity: inviteIdentity, cipher: invitationCipher, issuer: issuer,
 		publicURL: ecosystem.PublicURL,
 	}
 	go employeeWorkspaces.runParticipationPublisher(ctx)

@@ -129,6 +129,52 @@ function addSignInThemeToggle(header) {
   header.append(button);
 }
 
+// Match the first redirect by OAuth state, then keep the heading for this
+// Keycloak tab on language changes and failed attempts. Never store the password.
+function showCreatedAccount(form) {
+  const key = 'neiroot-created-login';
+  const params = new URL(location.href).searchParams;
+  const tab = new URL(form.action).searchParams.get('tab_id');
+  let hint;
+  try {
+    hint = JSON.parse(sessionStorage.getItem(key));
+    if (!hint) return;
+    if (!tab || !(hint.expires > Date.now())) {
+      sessionStorage.removeItem(key);
+      return;
+    }
+    if (hint.tab ? hint.tab !== tab : !hint.state || hint.state !== params.get('state')) return;
+    sessionStorage.setItem(key, JSON.stringify({ tab, enterpriseName: hint.enterpriseName, expires: hint.expires }));
+  } catch {
+    return;
+  }
+  const title = document.querySelector('#kc-page-title');
+  const submit = form.querySelector('#kc-login');
+  if (!title || !submit) return;
+  const ru = document.documentElement.lang.startsWith('ru');
+  title.textContent = ru ? 'Аккаунт создан' : 'Account created';
+  const description = document.createElement('p');
+  description.className = 'neiroot-created-description';
+  description.textContent = ru
+    ? 'Войдите, чтобы продолжить подключение к предприятию «' + hint.enterpriseName + '».'
+    : 'Sign in to continue joining “' + hint.enterpriseName + '”.';
+  title.after(description);
+  const label = ru ? 'Войти и продолжить' : 'Sign in and continue';
+  if (submit instanceof HTMLInputElement) submit.value = label;
+  else submit.textContent = label;
+  document.querySelector('#kc-registration')?.closest('#kc-info')?.remove();
+  const phone = form.querySelector('input[name="username"]:not([type="hidden"])');
+  if (phone && hint.phone && !phone.value) {
+    phone.value = hint.phone;
+    phone.dispatchEvent(new Event('input'));
+    const password = form.querySelector('#password');
+    if (password) {
+      phone.removeAttribute('autofocus');
+      password.focus();
+    }
+  }
+}
+
 // Only the form deadline is retained across Keycloak language changes and failed attempts.
 // Credentials stay in the original inputs and are sent once by the browser to Keycloak.
 function enableLoginRenewal(form) {
@@ -354,6 +400,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     button.append(svg);
   });
+  if (login) showCreatedAccount(login);
   if (!form) document.body.classList.add('neiroot-login-page');
   if (!form) return;
   const names = ['lastName', 'firstName', 'middle_name'].map(name => form.elements.namedItem(name));

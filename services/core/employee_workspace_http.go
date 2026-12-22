@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -30,7 +31,7 @@ const employeePath = "/employees/{employeeId:[0-9a-f-]{36}}"
 type employeeWorkspaceHTTP struct {
 	workspaces        ecosystemPG.EmployeeWorkspaces
 	personal          ecosystemApp.PersonalEcosystemService
-	identity          ecosystemApp.Identity
+	identity          settingsApp.Identity
 	cipher            *settingsPG.InvitationCipher
 	issuer, publicURL string
 }
@@ -57,7 +58,7 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 		Issuer:     h.issuer, Name: workspace.Name, OpenPeriod: repo.OpenPeriod, IsOwner: repo.Owns,
 	}
 	settings := &settingsApp.Service{Repo: &members, Tx: workspace.DB, PublicURL: h.publicURL, Workspace: true,
-		Registrations: &members, Profiles: &repo, Identity: h.identity,
+		Owner: &repo, WorkspaceIssuer: h.issuer, Inbox: &members, Registrations: &members, Profiles: &repo, Identity: h.identity,
 		CheckMutation: func() error {
 			if workspace.Archived {
 				return platform.Fail(409, "enterprise_archived", "Предприятие находится в архиве.")
@@ -69,7 +70,7 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 			return record.Email, err
 		},
 	}
-	employees := &ecosystemApp.Service{Photos: h.photos, Repo: &repo, Tx: workspace.DB, Access: settings, Identity: h.identity,
+	employees := &ecosystemApp.Service{Photos: h.photos, Repo: &repo, Tx: workspace.DB, Access: settings,
 		PublicURL: h.publicURL, Workspace: true,
 		AuthorizeEmployee: func(ctx context.Context, tenant, subject, employee string) error {
 			_, _, err := members.Membership(ctx, tenant, subject)
@@ -231,6 +232,32 @@ func (h employeeWorkspaceHTTP) action(status int, public, publish bool, handle e
 			}
 		}
 		session.employee = employee
+		if employee != "" && (strings.HasSuffix(r.URL.Path, "/invitation") || strings.HasSuffix(r.URL.Path, "/invitation/refresh")) {
+			err := h.workspaces.WithinInvitationBatch(ctx, tenant, employee, "", nil, func(b *batch) error {
+				if b == nil {
+					return nil
+				}
+				for _, ref := range b.Routes {
+					if ref.Employee == employee {
+						return session.workspace.DB.Within(ctx, tenant, func(tx context.Context) error {
+							if _, err := session.authorizeHire(tx, session.actor.Subject, true); err != nil {
+								return err
+							}
+							period, err := session.repo.OpenPeriod(tx, tenant, employee)
+							if err == nil && period == ref.Period {
+								return platform.Fail(409, "group_invitation", "Откройте общую ссылку в карточке сотрудника.")
+							}
+							return err
+						})
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				platform.WriteError(w, r, err)
+				return
+			}
+		}
 		value, err := handle(w, r, session)
 		// Do not distinguish a missing card from an inaccessible workplace.
 		var failure *platform.Error
@@ -261,9 +288,6 @@ func (h employeeWorkspaceHTTP) action(status int, public, publish bool, handle e
 func (h employeeWorkspaceHTTP) public(r chi.Router) {
 	public := func(status int, handle employeeAction) http.HandlerFunc {
 		return h.action(status, true, false, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			if s.workspace.Archived {
-				return nil, platform.Fail(404, "invitation_not_found", "Приглашение не найдено.")
-			}
 			return handle(w, r, s)
 		})
 	}
@@ -272,6 +296,12 @@ func (h employeeWorkspaceHTTP) public(r chi.Router) {
 		if err := platform.Decode(w, r, &input); err != nil {
 			return nil, err
 		}
+		if result, found, err := h.deliverGroup(r.Context(), s, input.Token, nil, false); found || err != nil {
+			return result, err
+		}
+		if s.workspace.Archived {
+			return nil, platform.Fail(404, "invitation_not_found", "Приглашение не найдено.")
+		}
 		return s.settings.Resolve(r.Context(), input.Token)
 	}))
 	r.Post(employeeWorkspacePath+"/invitations/register", public(204, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
@@ -279,11 +309,22 @@ func (h employeeWorkspaceHTTP) public(r chi.Router) {
 		if err := platform.Decode(w, r, &input); err != nil {
 			return nil, err
 		}
-		return nil, s.settings.RegisterInvitee(r.Context(), input)
+		if _, found, err := h.deliverGroup(r.Context(), s, input.Token, &input, false); found || err != nil {
+			return nil, err
+		}
+		if s.workspace.Archived {
+			return nil, platform.Fail(404, "invitation_not_found", "Приглашение не найдено.")
+		}
+		if err := s.settings.RegisterInvitee(r.Context(), input); err != nil {
+			return nil, err
+		}
+		h.syncInvitationRoutes(r.Context(), s)
+		return nil, nil
 	}))
 }
 
 func (h employeeWorkspaceHTTP) protected(r chi.Router) {
+	r.Get("/api/v2/me/invitations", h.teamInvitations)
 	r.Get("/api/v2/me/employees", h.listEmployeeDirectory)
 	r.Get("/api/v2/me/employees/filter-options", h.listEmployeeDirectory)
 	r.Get("/api/v2/me/employment-history", h.personalHistory)
@@ -299,14 +340,41 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			r.Put(entry.path, handler)
 		}
 		r.Get("/employees/access", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			var role settingsDomain.Role
-			var employee string
+			access := contracts.EnterpriseEmployeeAccess{Name: s.workspace.Name, Archived: s.workspace.Archived}
 			err := s.workspace.DB.Within(r.Context(), s.tenant, func(ctx context.Context) error {
-				var err error
-				role, employee, err = s.members.Membership(ctx, s.tenant, s.actor.Subject)
-				return err
+				role, employee, err := s.members.Membership(ctx, s.tenant, s.actor.Subject)
+				if err != nil {
+					return err
+				}
+				access.Role, access.EmployeeID = contracts.Role(role), employee
+				if access.Archived {
+					return nil
+				}
+				rights, err := (settingsApp.WorkAccess{Membership: s.members, Participation: s.repo}).ForSubject(ctx, s.tenant, s.actor.Subject)
+				if err != nil {
+					return err
+				}
+				access.CanHire = len(rights.Sources("hire", nil)) > 0
+				if !access.CanHire && role == settingsDomain.Admin && !rights.Suspended && !rights.PeriodOpen {
+					history, err := s.repo.HasEmploymentHistory(ctx, s.tenant, employee)
+					if err != nil {
+						return err
+					}
+					access.CanHire = !history
+				}
+				access.CanAssign = len(rights.Sources("assign_enterprise", nil)) > 0
+				if !access.CanAssign {
+					for _, basis := range rights.Bases {
+						if basis.Permission == "assign_branch" && len(rights.Sources("assign_enterprise", []string{basis.Department})) > 0 {
+							access.CanAssign = true
+							access.RequiresDepartment = true
+							break
+						}
+					}
+				}
+				return nil
 			})
-			return contracts.EnterpriseEmployeeAccess{Role: contracts.Role(role), EmployeeID: employee, Name: s.workspace.Name, Archived: s.workspace.Archived}, err
+			return access, err
 		}))
 		r.Get("/employees/departments", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var departments contracts.CatalogList
@@ -353,6 +421,9 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			}
 			return nil, s.settings.ChangePeriodRole(r.Context(), s.actor, s.tenant, s.employee, string(input.Role), period)
 		}))
+		r.Get(employeePath+"/invitation-group", h.action(200, false, false, h.invitationGroup))
+		r.Post(employeePath+"/invitation-group", h.action(200, false, false, h.invitationGroup))
+		r.Post("/invitations/claim", h.action(204, false, false, h.claimGroup))
 		r.Get(employeePath+"/invitation", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.withInvitationPeriod(r.Context(), r.URL.Query().Get("periodId"), func(ctx context.Context) (any, error) {
 				return s.invitation(ctx, false)
@@ -366,11 +437,18 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			if len(key) < 16 || len(key) > 100 {
 				return nil, platform.Fail(400, "idempotency_required", "Необходим ключ повторной отправки.")
 			}
-			return s.reissueEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"), key)
+			result, err := s.reissueEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"), key)
+			if err == nil {
+				h.syncInvitationRoutes(r.Context(), s)
+			}
+			return result, err
 		}))
 		r.Delete(employeePath+"/invitation", h.action(204, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.revokeEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"), r.Header.Get("Idempotency-Key"))
 		}))
+		r.Get("/invitation-declines/{invitationId:[0-9a-f-]{36}}", h.action(200, false, false, h.invitationDecline))
+		r.Post("/invitations/{invitationId}/accept", h.action(200, false, true, h.teamDecision(true)))
+		r.Post("/invitations/{invitationId}/decline", h.action(204, false, false, h.teamDecision(false)))
 		r.Post("/invitations/accept", h.action(200, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			var input contracts.TokenInput
 			if err := platform.Decode(w, r, &input); err != nil {
@@ -513,6 +591,7 @@ func (h employeeWorkspaceHTTP) publishParticipations(ctx context.Context) {
 			continue
 		}
 		err = s.members.PublishPending(ctx, id, h.workspaces.PublishParticipation)
+		h.syncInvitationRoutes(ctx, s)
 		h.resumeAssignmentOperations(ctx, id, s.repo)
 		if !s.workspace.Archived {
 			var ids []uuid.UUID

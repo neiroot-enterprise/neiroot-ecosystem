@@ -4,7 +4,7 @@
     "title": "Neiroot Ecosystem stage one",
     "version": "1.1.0",
     "x-employment-design": "Stage 2 draft overrides in x-employment-paths are not live. See employee-access-design.md.",
-    "description": "Browser requests use a server session and X-CSRF-Token for mutations. Core receives a verified Bearer token independently and checks tenant membership. Public invitation tokens are capability secrets; never log them. Email confirmation and mail delivery are deferred. Identity creation password is required only in password mode. Owner is never assignable by employee creation."
+    "description": "Browser requests use a server session and X-CSRF-Token for mutations. Core receives a verified Bearer token independently and checks tenant membership. Public invitation tokens are capability secrets; never log them. Email confirmation and mail delivery are deferred. Owner is never assignable by employee creation."
   },
   "servers": [
     {
@@ -1404,7 +1404,7 @@
     "/api/v1/tenants/{tenantId}/employees/{employeeId}/invitation/refresh": {
       "post": {
         "operationId": "refreshInvitationLink",
-        "description": "Owner/admin, Origin and CSRF required. Return the same pending link until expiry; rotate an expired pending link atomically for seven days. Never recreate revoked, accepted or missing invitations. Concurrent calls return one current link.",
+        "description": "Compatibility read only. Expired invitations require an explicit new issue.",
         "parameters": [
           {
             "name": "tenantId",
@@ -7493,7 +7493,7 @@
       "post": {
         "operationId": "createEnterpriseEmployeeV2",
         "summary": "Create an enterprise employee",
-        "description": "Enterprise owner or administrator. Creates the card with a direct enterprise assignment. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.",
+        "description": "Requires hiring permission in each selected enterprise. Invite mode delivers independent invitations through a shared link. Only the invitee can set their password during registration. Repeat the same operation with the same Idempotency-Key to recover the same employee.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -7558,7 +7558,14 @@
             "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
           },
           "409": {
-            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+            "description": "Employee creation conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
           },
           "422": {
             "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
@@ -8010,7 +8017,7 @@
       "post": {
         "operationId": "refreshEnterpriseInvitationV2",
         "summary": "Refresh the invitation link",
-        "description": "Requires current hiring permission in the enterprise. Return the valid link or replace an expired pending invitation. A cancelled invitation remains revoked. A keyed retry after replacement returns 409 invitation_changed.",
+        "description": "Compatibility read only. Expired invitations require an explicit new issue.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -10842,6 +10849,391 @@
           }
         }
       }
+    },
+    "/api/v2/me/invitations": {
+      "get": {
+        "operationId": "listPendingTeamInvitations",
+        "summary": "Active registrations and personal re-invitations after onboarding",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PendingTeamInvitation"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/invitations/{invitationId}/accept": {
+      "post": {
+        "operationId": "acceptPendingTeamInvitation",
+        "summary": "Accept a pending invitation from the personal ecosystem",
+        "description": "Requires completed onboarding and the subject and email recorded at registration for this exact active invitation. The identifier alone grants no access.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The server session CSRF token. The BFF checks the request Origin."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalEnterprise"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "410": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/invitations/{invitationId}/decline": {
+      "post": {
+        "operationId": "declinePendingTeamInvitation",
+        "summary": "Decline a pending invitation from the personal ecosystem",
+        "description": "Requires completed onboarding and the subject and email recorded at registration for this exact active invitation. The identifier alone grants no access.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The server session CSRF token. The BFF checks the request Origin."
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "410": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "422": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "204": {
+            "description": "Invitation declined, link invalidated and invitation.declined queued for the enterprise owner in the same transaction"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/invitation-declines/{invitationId}": {
+      "get": {
+        "operationId": "getInvitationDeclineEvent",
+        "summary": "Resolve an invitation decline for its recipient",
+        "description": "The event identifier is the invitation ID, not a token. Only the original recipient with current ownership may open the target. No read marker or delivery acknowledgement.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Employee card target for this event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationDeclineEvent"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "description": "Event absent or no longer accessible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/invitation-group": {
+      "get": {
+        "operationId": "readInvitationGroup",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Invitation group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      },
+      "post": {
+        "operationId": "manageInvitationGroup",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Invitation group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationCommand"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/invitations/claim": {
+      "post": {
+        "operationId": "claimInvitationGroup",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Invitations available for independent decisions"
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenInput"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "x-employment-paths": {
@@ -12451,7 +12843,7 @@
       "delete": {
         "operationId": "workRevokeEnterpriseInvitationV2",
         "summary": "Cancel the employee invitation",
-        "description": "Requires hiring permission. Check the expected open period before returning or changing a link. Reject a stale period without affecting a new invitation. Cancellation also stops automatic link refresh.",
+        "description": "Requires hiring permission. Check the expected open period before returning or changing a link. Reject a stale period without affecting a new invitation. Cancellation never triggers a new invitation.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkPathenterpriseId"
@@ -12501,7 +12893,7 @@
       "post": {
         "operationId": "workRefreshEnterpriseInvitationV2",
         "summary": "Refresh the invitation link",
-        "description": "Requires hiring permission. Check the expected open period before returning or changing a link. Reject a stale period without affecting a new invitation. A valid link is returned unchanged. An expired pending link is replaced once. Cancellation and acceptance prevent rotation.",
+        "description": "Requires hiring permission. Check the expected open period before returning or changing a link. Reject a stale period without affecting a new invitation. A valid link is returned unchanged. Expired links return 410 and require explicit reissue.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkPathenterpriseId"
@@ -12804,14 +13196,12 @@
           {
             "type": "object",
             "properties": {
-              "additionalEnterpriseIds": {
+              "additionalEmployments": {
                 "type": "array",
-                "uniqueItems": true,
+                "description": "Independent invitations delivered by one link. Each enterprise checks hiring, role and placements independently.",
                 "items": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "description": "For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role."
+                  "$ref": "#/components/schemas/AdditionalEmployment"
+                }
               },
               "placements": {
                 "type": "array",
@@ -12852,15 +13242,8 @@
           "mode": {
             "type": "string",
             "enum": [
-              "invite",
-              "password"
+              "invite"
             ]
-          },
-          "password": {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 256,
-            "x-go-type-skip-optional-pointer": true
           },
           "lastName": {
             "type": "string",
@@ -13697,6 +14080,21 @@
           "archived"
         ],
         "properties": {
+          "canHire": {
+            "type": "boolean",
+            "x-go-type-skip-optional-pointer": true,
+            "description": "Current permission to hire in this enterprise."
+          },
+          "canAssign": {
+            "type": "boolean",
+            "x-go-type-skip-optional-pointer": true,
+            "description": "Can assign in the whole enterprise or a permitted branch. Each placement is checked at creation."
+          },
+          "requiresDepartment": {
+            "type": "boolean",
+            "x-go-type-skip-optional-pointer": true,
+            "description": "Branch-only assignments require a department."
+          },
           "role": {
             "$ref": "#/components/schemas/Role"
           },
@@ -13795,6 +14193,13 @@
           },
           "accountCreated": {
             "type": "boolean"
+          },
+          "loginRequired": {
+            "type": "boolean",
+            "description": "The previous recipient declined and has an account. Sign in, then ask for explicit acceptance. Never auto-accept."
+          },
+          "grouped": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -13805,7 +14210,8 @@
           "firstName",
           "middleName",
           "phone",
-          "accountCreated"
+          "accountCreated",
+          "loginRequired"
         ]
       },
       "EnterpriseEmployeeAssignmentReference": {
@@ -13957,6 +14363,7 @@
           "pending",
           "expired",
           "revoked",
+          "declined",
           "error",
           "suspended",
           "dismissed"
@@ -13966,6 +14373,7 @@
           "WorkDisplayStatusPending",
           "WorkDisplayStatusExpired",
           "WorkDisplayStatusRevoked",
+          "WorkDisplayStatusDeclined",
           "WorkDisplayStatusError",
           "WorkDisplayStatusSuspended",
           "WorkDisplayStatusDismissed"
@@ -13979,6 +14387,7 @@
           "pending",
           "expired",
           "revoked",
+          "declined",
           "error",
           "suspended",
           "dismissed",
@@ -13990,6 +14399,7 @@
           "WorkFilterPending",
           "WorkFilterExpired",
           "WorkFilterRevoked",
+          "WorkFilterDeclined",
           "WorkFilterError",
           "WorkFilterSuspended",
           "WorkFilterDismissed",
@@ -14249,6 +14659,30 @@
           "state"
         ]
       },
+      "AdditionalEmployment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enterpriseId",
+          "role"
+        ],
+        "properties": {
+          "enterpriseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "$ref": "#/components/schemas/AssignableRole"
+          },
+          "placements": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/WorkPlacement"
+            }
+          }
+        }
+      },
       "WorkPlacement": {
         "type": "object",
         "additionalProperties": false,
@@ -14480,6 +14914,21 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "canHire": {
+            "type": "boolean",
+            "x-go-type-skip-optional-pointer": true,
+            "description": "Current permission to hire in this enterprise."
+          },
+          "canAssign": {
+            "type": "boolean",
+            "x-go-type-skip-optional-pointer": true,
+            "description": "Can assign in the whole enterprise or a permitted branch. Each placement is checked at creation."
+          },
+          "requiresDepartment": {
+            "type": "boolean",
+            "x-go-type-skip-optional-pointer": true,
+            "description": "Branch-only assignments require a department."
+          },
           "enterpriseId": {
             "type": "string",
             "format": "uuid"
@@ -15216,6 +15665,14 @@
               "type": "string"
             }
           },
+          "conflictingEnterpriseIds": {
+            "description": "Only for a single visible match. Workplaces where a visible contact conflicts with the local employee record.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "card": {
             "$ref": "#/components/schemas/WorkCard"
           },
@@ -15499,152 +15956,7 @@
         ]
       },
       "WorkCreate": {
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/WorkInviteCreate"
-          },
-          {
-            "$ref": "#/components/schemas/WorkPasswordCreate"
-          }
-        ]
-      },
-      "WorkInviteCreate": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "phone": {
-            "type": "string",
-            "pattern": "^\\+[1-9][0-9]{7,14}$"
-          },
-          "email": {
-            "type": "string",
-            "format": "email",
-            "maxLength": 254,
-            "x-go-type": "string"
-          },
-          "role": {
-            "$ref": "#/components/schemas/AssignableRole"
-          },
-          "mode": {
-            "type": "string",
-            "enum": [
-              "invite"
-            ],
-            "x-enum-varnames": [
-              "WorkInviteCreateModeValue"
-            ]
-          },
-          "lastName": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1
-          },
-          "firstName": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1
-          },
-          "middleName": {
-            "type": "string",
-            "maxLength": 200,
-            "x-go-type-skip-optional-pointer": true
-          },
-          "additionalEnterpriseIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "uniqueItems": true,
-            "maxItems": 0
-          },
-          "placements": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/WorkPlacement"
-            }
-          }
-        },
-        "required": [
-          "phone",
-          "email",
-          "role",
-          "mode",
-          "lastName",
-          "firstName"
-        ]
-      },
-      "WorkPasswordCreate": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "phone": {
-            "type": "string",
-            "pattern": "^\\+[1-9][0-9]{7,14}$"
-          },
-          "email": {
-            "type": "string",
-            "format": "email",
-            "maxLength": 254,
-            "x-go-type": "string"
-          },
-          "role": {
-            "$ref": "#/components/schemas/AssignableRole"
-          },
-          "mode": {
-            "type": "string",
-            "enum": [
-              "password"
-            ],
-            "x-enum-varnames": [
-              "WorkPasswordCreateModeValue"
-            ]
-          },
-          "password": {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 256,
-            "x-go-type-skip-optional-pointer": true
-          },
-          "lastName": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1
-          },
-          "firstName": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1
-          },
-          "middleName": {
-            "type": "string",
-            "maxLength": 200,
-            "x-go-type-skip-optional-pointer": true
-          },
-          "additionalEnterpriseIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "uniqueItems": true
-          },
-          "placements": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/WorkPlacement"
-            }
-          }
-        },
-        "required": [
-          "phone",
-          "email",
-          "role",
-          "mode",
-          "lastName",
-          "firstName",
-          "password"
-        ]
+        "$ref": "#/components/schemas/CreateEnterpriseEmployeeInput"
       },
       "PendingEmployeeNameCorrection": {
         "type": "object",
@@ -15908,6 +16220,146 @@
           "places"
         ],
         "description": "Work card with transitional local fields. Directory links and contacts are scoped to the authorized workplace."
+      },
+      "PendingTeamInvitation": {
+        "type": "object",
+        "required": [
+          "id",
+          "enterpriseId",
+          "enterpriseName",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "enterpriseId": {
+            "type": "string"
+          },
+          "enterpriseName": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "InvitationDeclineEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "enterpriseId",
+          "employeeId",
+          "occurredAt",
+          "type"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "enterpriseId": {
+            "type": "string"
+          },
+          "employeeId": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "invitation.declined"
+            ],
+            "x-enum-varnames": [
+              "InvitationDeclined"
+            ]
+          }
+        }
+      },
+      "InvitationPlace": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enterpriseId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "enterpriseId",
+          "name",
+          "state",
+          "expiresAt"
+        ]
+      },
+      "InvitationGroup": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "grouped": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          },
+          "invitationUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvitationPlace"
+            }
+          }
+        },
+        "required": [
+          "grouped",
+          "places"
+        ]
+      },
+      "InvitationCommand": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "renew",
+              "cancel",
+              "repeat"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "enterpriseIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "action",
+          "version",
+          "enterpriseIds"
+        ]
       }
     },
     "securitySchemes": {

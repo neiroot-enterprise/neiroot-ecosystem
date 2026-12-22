@@ -1,3 +1,4 @@
+import { AssignmentSummary } from "./assignment-summary";
 import { useEffect, useRef, useState } from "react";
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
 import { assignmentPencilClassName, employeeSheetContentClassName } from "./employee-card-ui";
@@ -96,12 +97,7 @@ export function WorkplaceDetails({ place, subject }: { place: Workplace; subject
       {!!assignments?.length && (
         <div className="my-1 grid min-w-0 gap-3">
           {assignments.map((a) => (
-            <dl key={a.id} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-sm">
-              <dt className="text-muted-foreground">Отдел:</dt>
-              <dd className="wrap-anywhere">{a.department?.name ?? "Без отдела"}</dd>
-              <dt className="text-muted-foreground">Должность:</dt>
-              <dd className="wrap-anywhere">{a.position?.name ?? "Без должности"}</dd>
-            </dl>
+            <AssignmentSummary key={a.id} departmentName={a.department?.name} positionName={a.position?.name} />
           ))}
         </div>
       )}

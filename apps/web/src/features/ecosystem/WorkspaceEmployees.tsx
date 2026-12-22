@@ -44,8 +44,8 @@ export function WorkspaceEmployees({ enterpriseId, employeeId, subject }: { ente
     return <div className={!employeeId ? "space-y-3 p-4" : "space-y-3"}><ErrorMessage error={access.error} /><Button variant="outline" onClick={() => void access.refetch()}>Повторить</Button></div>;
   }
   const { name, role, archived, employeeId: own } = access.data;
-  const tenant: EmployeeScope = { ...scope, name, role, archived, subject };
-  if (role === "user" && !employeeId && own) return <Navigate to={`${page}/${own}`} replace />;
+  const tenant: EmployeeScope = { ...scope, name, role, archived, subject, canHire: access.data.canHire || role === "owner" };
+  if (role === "user" && !employeeId && own && !tenant.canHire) return <Navigate to={`${page}/${own}`} replace />;
   return (
     <>
       {employeeId === "new" ? <CreateEmployee tenant={tenant} onDirty={setDirty} />

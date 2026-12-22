@@ -64,6 +64,10 @@ test("the default site uses the v2 session and opens the personal structure", as
   await page.goto("/");
   const input = page.getByRole("textbox", { name: "Название экосистемы" });
   await expect(input).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Назовите личную экосистему" })).toHaveCSS("text-align", "center");
+  await expect(page.getByRole("button", { name: /Включить (светлую|тёмную) тему/ })).toHaveCount(0);
+  await expect(input).toHaveValue("");
+  await expect(input).toHaveAttribute("placeholder", "Например, Моя экосистема");
   await expect(page.getByRole("button", { name: "Сохранить" })).toBeDisabled();
   await input.fill("Тестовая экосистема");
   await page.reload();
@@ -241,14 +245,63 @@ test("the employee card returns to the list it was opened from", async ({ page }
   await expect(page.getByRole("link", { name: "Открыть карточку", exact: true })).toHaveCount(2);
 });
 
-for (const mode of ["password", "invite"] as const) {
-  test(`employee creation with ${mode} can leave the saved form without a warning`, async ({ page }) => {
+test("one invitation includes all selected workplaces", async ({ page }) => {
+  const enterprises = [
+    { id: "a0000000-0000-0000-0000-000000000001", name: "Мастерская", role: "admin" },
+    { id: "b0000000-0000-0000-0000-000000000002", name: "Студия", role: "owner" },
+  ];
+  await mockSession(page, () => "Тестовая экосистема");
+  await page.route("**/api/v2/me/ecosystem/name", route => route.fulfill({ json: { name: "Тестовая экосистема" } }));
+  await page.route("**/api/v2/me/ecosystem", route => route.fulfill({ json: {
+    id: "synthetic-ecosystem", name: "Тестовая экосистема", enterprises,
+  } }));
+  await page.route("**/api/v2/me/employees/filter-options?*", route => route.fulfill({ json: {
+    statuses: ["working"], departments: [], positions: [],
+    enterprises: enterprises.map(({ id, name }) => ({ id, enterpriseId: id, name })),
+  } }));
+  const endpoint = `/api/v2/enterprises/${enterprises[0].id}/employees`;
+  await page.route("**" + endpoint + "/access", route => route.fulfill({ json: {
+    ...enterprises[0], employeeId: "", archived: false, canHire: true,
+  } }));
+  await page.route("**/api/v2/enterprises/" + enterprises[1].id + "/employees/access", route => route.fulfill({ json: {
+    ...enterprises[1], employeeId: "", archived: false, canHire: true,
+  } }));
+  await page.route("**" + endpoint, route => route.fulfill({ status: 422, json: { message: "Проверьте данные." } }));
+  await page.goto("/ecosystem/employees");
+  const add = page.getByRole("link", { name: "Добавить сотрудника" }).first();
+  await add.click();
+  await expect(page.getByRole("combobox", { name: "Предприятие" })).toContainText("Выберите предприятие");
+  await expect(page.getByRole("button", { name: "Создать приглашение" })).toBeDisabled();
+  await page.getByRole("link", { name: "Отмена" }).click();
+  await expect(page).toHaveURL(/ecosystem\/employees$/);
+  await add.click();
+  await page.getByRole("combobox", { name: "Предприятие" }).click();
+  await page.getByRole("option", { name: "Мастерская", exact: true }).click();
+  await page.getByRole("button", { name: "Добавить предприятие", exact: true }).click();
+  await page.getByRole("button", { name: "Студия", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Предприятие", exact: true }).filter({ hasText: "Студия" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Изменить роль в «Мастерская»" })).toHaveCount(0);
+  await page.getByLabel("Фамилия *", { exact: true }).fill("Тестова");
+  await page.getByLabel("Имя *", { exact: true }).fill("Анна");
+  await page.getByLabel("Телефон *", { exact: true }).fill("+79990000001");
+  await page.getByLabel("Email *", { exact: true }).fill("employee@example.test");
+  const sent = page.waitForRequest(request => new URL(request.url()).pathname === endpoint && request.method() === "POST");
+  await page.getByRole("button", { name: "Создать приглашение" }).click();
+  const input = (await sent).postDataJSON();
+  expect(input).toMatchObject({ mode: "invite", role: "user" });
+  expect(input).not.toHaveProperty("additionalEnterpriseIds");
+  expect(input.additionalEmployments).toEqual([{enterpriseId:enterprises[1].id, role:"user"}]);
+  expect(input).not.toHaveProperty("password");
+});
+
+for (const mobile of [false, true]) {
+  test(`employee creation with invitation on ${mobile ? "mobile" : "desktop"} can leave the saved form without a warning`, async ({ page }) => {
     const enterpriseId = "a0000000-0000-0000-0000-000000000001";
     const employee = {
       id: "a0000000-0000-0000-0000-000000000002",
       firstName: "Анна", lastName: "Тестова", fullName: "Тестова Анна", middleName: "",
       email: "employee@example.test", phone: "+79990000001", role: "user",
-      accessState: mode === "password" ? "active" : "pending",
+      accessState: "pending",
       createdAt: "2026-12-01T10:00:00Z",
     };
     const path = `/ecosystem/businesses/${enterpriseId}/employees`;
@@ -262,19 +315,19 @@ for (const mode of ["password", "invite"] as const) {
     let attempts = 0;
     await page.route(apiPath, route => {
       expect(route.request().method()).toBe("POST");
-      expect(route.request().postDataJSON().mode).toBe(mode);
+      expect(route.request().postDataJSON().mode).toBe("invite");
       expect(route.request().postDataJSON().phone).toBe(employee.phone);
       if (++attempts === 1) {
         return route.fulfill({ status: 503, json: { message: "Не удалось создать сотрудника." } });
       }
-      const invitationUrl = mode === "invite" ? "https://example.test/invite#synthetic" : undefined;
+      const invitationUrl = "https://example.test/invite#synthetic";
       return route.fulfill({ status: 201, json: { employee, invitationUrl } });
     });
     await page.route(cardApi, route => route.fulfill({ json: employee }));
     await page.route(`${cardApi}/assignments?*`, route => route.fulfill({ json: { items: [] } }));
     await page.route(`${cardApi}/assignments/other-enterprises`, route => route.fulfill({ json: { items: [] } }));
 
-    const mobile = mode === "invite";
+
     await page.emulateMedia({ colorScheme: mobile ? "dark" : "light" });
     if (mobile) await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${path}/new`);
@@ -290,11 +343,8 @@ for (const mode of ["password", "invite"] as const) {
     await phone.press("Backspace");
     await expect(phone).toHaveAttribute("aria-invalid", "true");
     await page.getByLabel("Email *", { exact: true }).fill(employee.email);
-    if (mode === "password") {
-      await page.getByText("Задать пароль", { exact: true }).click();
-      await page.getByLabel("Пароль *", { exact: true }).fill("SyntheticPassword-42");
-    }
-    const submit = page.getByRole("button", { name: "Создать сотрудника" });
+    await expect(page.getByText("Задать пароль", {exact:true})).toHaveCount(0);
+    const submit = page.getByRole("button", { name: "Создать приглашение" });
     const hint = page.getByText("Формат номера: +7 (999) 000-00-00", { exact: true });
     await submit.press("Enter");
     await expect(phone).toHaveAttribute("aria-invalid", "true");
@@ -338,9 +388,35 @@ for (const mode of ["password", "invite"] as const) {
     await expect(surname).toHaveValue(employee.lastName);
 
     await submit.press("Enter");
-    if (mode === "invite") {
-      const confirmation = page.getByRole("alertdialog", { name: "Сотрудник создан" });
-      await expect(confirmation).toBeVisible();
+    {
+      const confirmation = page.getByRole("alertdialog", { name: "Приглашение создано" });
+      await expect(confirmation.getByRole("heading", { name: "Приглашение создано" })).toBeFocused();
+      const copyHint = page.getByText("Копировать ссылку", { exact: true });
+      await expect(copyHint).toBeHidden();
+      await page.keyboard.press("Tab");
+      await expect(confirmation.getByRole("button", { name: "Копировать ссылку" })).toBeFocused();
+      await expect(copyHint).toBeVisible();
+      await page.keyboard.press("Tab");
+      await expect(copyHint).toBeHidden();
+      await page.evaluate(() => {
+        Object.defineProperty(navigator.clipboard, "writeText", {
+          value: async () => navigator.clipboard.dispatchEvent(new Event("clipboardchange")),
+        });
+        Object.defineProperty(navigator.clipboard, "readText", {
+          value: async () => { throw new DOMException("Access denied", "NotAllowedError"); },
+        });
+      });
+      const copy = confirmation.getByRole("button", { name: "Копировать ссылку" });
+      await copy.click();
+      const copied = confirmation.getByRole("button", { name: "Скопировано" });
+      await expect(copied).toBeVisible();
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event("blur"));
+        window.dispatchEvent(new Event("focus"));
+      });
+      await expect(copied).toBeVisible();
+      await page.evaluate(() => navigator.clipboard.dispatchEvent(new Event("clipboardchange")));
+      await expect(copy).toBeVisible();
       await confirmation.getByRole("link", { name: "Карточка сотрудника" }).press("Enter");
     }
     await expect(page).toHaveURL(url => url.pathname === `${path}/${employee.id}`);

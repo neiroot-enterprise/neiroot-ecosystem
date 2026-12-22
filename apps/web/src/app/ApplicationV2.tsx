@@ -1,3 +1,4 @@
+import { suggestEcosystemName } from "@/features/ecosystem/suggestEcosystemName";
 import {WorkAccess} from "@/features/ecosystem/WorkAccess";
 import { ProfilePhotoProvider } from "@/shared/lib/profile-photo";
 import { useCallback, useEffect, useState } from "react";
@@ -6,6 +7,8 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Network } from "lucide-react";
 import { CatalogPage, NameDialog } from "@/features/ecosystem/Catalog";
 import { WorkspaceEmployees } from "@/features/ecosystem/WorkspaceEmployees";
+import { declineEventRoute, InvitationDeclineTarget } from "@/features/ecosystem/InvitationDeclineTarget";
+import { TeamInvitations } from "@/features/ecosystem/TeamInvitations";
 import { Employees } from "@/features/ecosystem/Employees";
 import { enterpriseEmployeesPage } from "@/features/ecosystem/employee-scope";
 import { api, roleNames, setCSRF } from "@/shared/api/client";
@@ -15,7 +18,6 @@ import { Button, buttonVariants } from "@/shared/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Brand, Busy, ErrorMessage } from "@/shared/ui/components";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
-import { ThemeToggle } from "@/shared/ui/theme-toggle";
 import { AppHeader, AppSidebar, EcosystemNameForm, FullPage, Invite, Login, Placeholder, subSections } from "./Application";
 import { NotificationsPage, ProfilePage, notificationsPath, profilePath } from "./account-pages";
 import { readSession, sessionKey, useSessionActivity, type BrowserSession } from "./session-activity";
@@ -134,7 +136,7 @@ export function ApplicationV2() {
   if (session.isPending) return <FullPage><Busy text="Загрузка Neiroot Ecosystem…" /></FullPage>;
   if (session.isError) return <LoadError error={session.error} retry={() => void session.refetch()} />;
   if (location.pathname === "/invite") return <WorkspaceInvite account={account} />;
-  if (!account) return <Login />;
+  if (!account) return <Login returnTo={declineEventRoute.test(location.pathname) ? location.pathname : undefined} />;
 
   return (
     <ProfilePhotoProvider key={account.subject} subject={account.subject}>
@@ -151,16 +153,39 @@ function WorkspaceInvite({ account }: { account?: Account }) {
     queryKey: ["personal-ecosystem", account?.subject, "name"],
     queryFn: ({ signal }) => api<PersonalEcosystemName>(ecosystemNamePath, { signal }),
   });
-  const onboarding = !account ? undefined
-    : name.isPending ? <Busy />
-    : name.isError ? <div className="space-y-2"><ErrorMessage error={name.error} /><Button variant="outline" onClick={() => void name.refetch()}>Повторить</Button></div>
-    : name.data.name === null ? (
-      <div className="space-y-2">
-        <h2 className="font-medium">Назовите личную экосистему</h2>
-        <EcosystemNameForm saveName={saveName} onSaved={async () => { await name.refetch(); }}
-          draftKey={`neiroot:invite-ecosystem-name:${account.subject}`} autoFocus />
+  function onboarding(enterpriseName?: string, grouped = false) {
+    if (!account) return null;
+    if (name.isPending) return <Busy />;
+    if (name.isError) return <div className="space-y-2"><ErrorMessage error={name.error} /><Button variant="outline" onClick={() => void name.refetch()}>Повторить</Button></div>;
+    if (name.data.name !== null) return null;
+
+    return (
+      <div className="space-y-3">
+        {enterpriseName ? (
+          <div className="space-y-2 text-center text-balance">
+            <h2 className="wrap-anywhere text-xl font-semibold">{grouped ? "Приглашения от" : "Вас приглашает"} «{enterpriseName}»</h2>
+            <p className="text-sm text-muted-foreground">
+              В личной экосистеме вы увидите все свои места работы. Дайте ей название. Его можно изменить в настройках.
+            </p>
+          </div>
+        ) : <h2 className="font-medium">Назовите личную экосистему</h2>}
+        <EcosystemNameForm
+          key={account.subject}
+          saveName={saveName}
+          onSaved={async () => { await name.refetch(); }}
+          draftKey={`neiroot:invite-ecosystem-name:${account.subject}`}
+          placeholder={`Например, ${suggestEcosystemName(account.firstName)}`}
+          label="Название моей экосистемы"
+          submitLabel={grouped ? "Сохранить и открыть приглашения" : enterpriseName ? "Сохранить и принять приглашение" : "Сохранить"}
+        />
+        {enterpriseName && (
+          <p className="wrap-anywhere text-center text-sm text-balance text-muted-foreground">
+            {grouped ? "В разделе «Структура экосистемы» вы сможете принять или отклонить каждое приглашение отдельно." : `Откроется раздел «Структура экосистемы». В нём появится предприятие «${enterpriseName}».`}
+          </p>
+        )}
       </div>
-    ) : undefined;
+    );
+  }
   return <Invite session={account} workspace onboarding={onboarding} nameReady={name.isSuccess && name.data.name !== null} onAccepted={async () => {
     await client.invalidateQueries({ queryKey: ["personal-ecosystem", account?.subject] });
     navigate(structurePath, { replace: true });
@@ -210,19 +235,23 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
   if (!isEnterpriseCard && personal?.name === null) {
     return (
       <FullPage>
-        <Card className="w-full max-w-lg">
-          <CardHeader>
-            <div className="flex items-center justify-between gap-3">
-              <Brand />
-              <ThemeToggle />
-            </div>
-            <h1 className="pt-5 text-2xl font-semibold">Назовите личную экосистему</h1>
+        <Card className="w-full max-w-lg pb-0.5">
+          <CardHeader className="justify-items-center text-center">
+            <Brand />
+            <h1 className="pt-3 text-[21px] leading-[1.3] font-semibold text-balance">Назовите личную экосистему</h1>
             <CardDescription>Название можно изменить в настройках.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <EcosystemNameForm saveName={saveName} onSaved={onNameSaved} draftKey={`neiroot:ecosystem-name:${personal.id}`} autoFocus />
+          <CardContent className={logoutError ? "space-y-4" : "space-y-1"}>
+            <EcosystemNameForm
+              key={personal.id}
+              saveName={saveName}
+              onSaved={onNameSaved}
+              placeholder={`Например, ${suggestEcosystemName(account.firstName)}`}
+              draftKey={`neiroot:ecosystem-name:${personal.id}`}
+              autoFocus
+            />
             <ErrorMessage error={logoutError} />
-            <Button type="button" variant="link" onClick={onLogout}>Выйти из аккаунта</Button>
+            <Button type="button" variant="link" className="mx-auto flex" onClick={onLogout}>Выйти из аккаунта</Button>
           </CardContent>
         </Card>
       </FullPage>
@@ -233,7 +262,8 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
   const sectionId = employees ? "employees" : pathSection;
   const selected = modules.find((module) => module.id === moduleId);
   const section = selected?.sections.find(([id]) => id === sectionId);
-  const isAccountPage = path === profilePath || path === notificationsPath;
+  const declineEvent = declineEventRoute.exec(path);
+  const isAccountPage = path === profilePath || path === notificationsPath || !!declineEvent;
   if (!selected && !isAccountPage) return <Navigate to={structurePath} replace />;
   if (selected && path !== ecosystemSettingsPath && !section) {
     return <Navigate to={{ pathname: `/${selected.id}/${selected.sections[0][0]}`, search: location.search, hash: location.hash }} replace />;
@@ -256,6 +286,7 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
         <div className={isEmployeeList ? "min-h-0 w-full flex-1" : "mx-auto w-full max-w-[1440px] flex-1 p-4"}>
           <ErrorMessage error={logoutError} className="mb-4" />
           {path === profilePath ? <ProfilePage account={account} />
+            : declineEvent ? <InvitationDeclineTarget enterpriseId={declineEvent[1]} id={declineEvent[2]} subject={account.subject} />
             : path === notificationsPath ? <NotificationsPage />
              : path === "/settings/access" && personal ? <WorkAccess key={location.state?.accessEditorKey ?? location.key} enterprises={personal.enterprises} />
             : path === ecosystemSettingsPath ? (
@@ -311,6 +342,7 @@ function Structure({ ecosystem, subject }: { ecosystem: PersonalEcosystem; subje
   return (
     <section className="space-y-4">
       <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Структура экосистемы</h1>
+      <TeamInvitations subject={subject} />
       <Card className="max-w-xl">
         <CardHeader className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>Мои предприятия</CardTitle>

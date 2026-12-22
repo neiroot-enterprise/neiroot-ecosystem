@@ -251,7 +251,7 @@ test("form validates input and preserves fields on API refusal", async ({
   await fixture(page);
   await page.goto("/ecosystem/employees/new");
   await page
-    .getByRole("button", { name: "Создать сотрудника", exact: true })
+    .getByRole("button", { name: "Создать приглашение", exact: true })
     .click();
   await expect(
     page.getByText("Укажите фамилию", { exact: true }),
@@ -269,7 +269,7 @@ test("form validates input and preserves fields on API refusal", async ({
   await page.getByLabel("Телефон *", { exact: true }).fill("+79990000003");
   await page.getByLabel("Email *", { exact: true }).fill("new@example.test");
   await page
-    .getByRole("button", { name: "Создать сотрудника", exact: true })
+    .getByRole("button", { name: "Создать приглашение", exact: true })
     .click();
   await expect(page.getByRole("alert")).toContainText("Действие запрещено");
   await expect(page.getByLabel("Фамилия *", { exact: true })).toHaveValue(
@@ -326,8 +326,8 @@ test("invitation success dialog copies the URL and opens either destination", as
     await page.getByLabel("Имя *", { exact: true }).fill(employee.firstName);
     await page.getByLabel("Телефон *", { exact: true }).fill(employee.phone);
     await page.getByLabel("Email *", { exact: true }).fill(employee.email);
-    await page.getByRole("button", { name: "Создать сотрудника" }).click();
-    const dialog = page.getByRole("alertdialog", { name: "Сотрудник создан" });
+    await page.getByRole("button", { name: "Создать приглашение" }).click();
+    const dialog = page.getByRole("alertdialog", { name: "Приглашение создано" });
     await expect(dialog.getByRole("textbox", { name: "Ссылка приглашения" })).toHaveValue(invitationUrl);
     expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await dialog.getByRole("button", { name: "Копировать ссылку" }).click();

@@ -5,6 +5,7 @@ import (
 	"context"
 	"github.com/google/uuid"
 	"slices"
+	"strings"
 
 	"neiroot/internal/contracts"
 	"neiroot/services/core/internal/modules/ecosystem/domain"
@@ -13,14 +14,15 @@ import (
 type EmployeeDirectoryCardRef struct{ EnterpriseID, EmployeeID string }
 
 type EmployeeDirectoryCard struct {
-	ref          EmployeeDirectoryCardRef
-	origin       EmployeeDirectoryCardRef
-	subject      string
-	photoSubject string
-	enterprise   contracts.EmployeeDirectoryEnterprise
-	employee     Employee
-	Place        contracts.WorkPlace
-	History      []contracts.WorkAssignment
+	visibleLocalPhone, visibleLocalEmail string
+	ref                                  EmployeeDirectoryCardRef
+	origin                               EmployeeDirectoryCardRef
+	subject                              string
+	photoSubject                         string
+	enterprise                           contracts.EmployeeDirectoryEnterprise
+	employee                             Employee
+	Place                                contracts.WorkPlace
+	History                              []contracts.WorkAssignment
 }
 
 func NewEmployeeDirectoryCard(employee domain.Employee, grant Grant, enterprise contracts.EmployeeDirectoryEnterprise, origin EmployeeDirectoryCardRef) EmployeeDirectoryCard {
@@ -71,6 +73,7 @@ type DirectoryPage struct {
 
 func (c *EmployeeDirectoryCard) Project(profile ProfileSettings, self, dismissed, canHire, canManage, suspended bool, placements, history []contracts.WorkAssignment) {
 	e := &c.employee
+	c.visibleLocalPhone, c.visibleLocalEmail = "", ""
 	id := uuid.MustParse(e.ID)
 	place := contracts.WorkPlace{EnterpriseId: c.enterprise.Id, EmployeeId: id, Name: c.enterprise.Name, AllowedActions: []string{}}
 	if profile.NameConfirmed {
@@ -93,6 +96,15 @@ func (c *EmployeeDirectoryCard) Project(profile ProfileSettings, self, dismissed
 	} else {
 		contacts := profile.VisibleContacts(place.EnterpriseId, id, e.Phone, e.Email, self)
 		place.Contacts = &contacts
+		// Additional profile contacts are hints, not local uniqueness constraints.
+		for _, v := range contacts {
+			if v.Kind == "phone" && phoneSearch(v.Value) == phoneSearch(e.Phone) {
+				c.visibleLocalPhone = phoneSearch(e.Phone)
+			}
+			if v.Kind == "email" && strings.EqualFold(v.Value, e.Email) {
+				c.visibleLocalEmail = e.Email
+			}
+		}
 		e.Phone = ""
 		e.Email = ""
 		for _, v := range contacts {
@@ -123,7 +135,7 @@ func (c *EmployeeDirectoryCard) Project(profile ProfileSettings, self, dismissed
 				status = "connected"
 			case e.AccessState == "error":
 				status = "error"
-			case e.InvitationState == "expired" || e.InvitationState == "revoked":
+			case e.InvitationState == "expired" || e.InvitationState == "revoked" || e.InvitationState == "declined":
 				status = contracts.WorkDisplayStatus(e.InvitationState)
 			}
 			place.DisplayStatus = &status
@@ -213,4 +225,37 @@ func (lookup PhotoLookup) AttachDirectory(ctx context.Context, cards []EmployeeD
 		subjects = append(subjects, byRef[EmployeeDirectoryCardRef{row.CardEnterpriseId.String(), row.Employee.ID}])
 	}
 	return lookup.attach(ctx, employees, subjects)
+}
+
+// LinkInvitedCards uses explicit delivery membership, never matching by contact.
+// A pending row may follow a visible confirmed member, never the reverse.
+func LinkInvitedCards(cards []EmployeeDirectoryCard, groups map[string]string) {
+	anchors := map[string]EmployeeDirectoryCard{}
+	conflicts := map[string]bool{}
+	for _, c := range cards {
+		if c.Place.Period == nil {
+			continue
+		}
+		id := groups[c.Place.Period.Id.String()]
+		if id == "" {
+			continue
+		}
+		a, ok := anchors[id]
+		if ok && a.subject != "" && c.subject != "" && a.subject != c.subject {
+			conflicts[id] = true
+		}
+		if !ok || (a.subject == "" && c.subject != "") {
+			anchors[id] = c
+		}
+	}
+	for i := range cards {
+		c := &cards[i]
+		if c.subject != "" || c.Place.Period == nil {
+			continue
+		}
+		id := groups[c.Place.Period.Id.String()]
+		if a, ok := anchors[id]; ok && !conflicts[id] && a.ref != c.ref {
+			c.origin = a.ref
+		}
+	}
 }

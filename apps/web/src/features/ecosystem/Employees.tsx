@@ -1,3 +1,7 @@
+import { InvitationGroupCard } from "./invitation-group";
+import { ContactWarning, useEmployeeContactMatch } from "./employee-contact-match";
+import { isLocalPreview } from "@/shared/lib/local-preview";
+import { HiringBlocks, useHiring, useHiringAccess } from "./employee-hiring";
 import {policyPath} from "./work-permissions";
 import { RoleBadge } from "./employee-role-badge";
 import type { components } from "@/shared/api/schema.gen";
@@ -22,11 +26,12 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
-  CircleX,
   Copy,
-  CheckCircle2,
+  RefreshCw,
+  Check,
   Eye,
   EyeOff,
   Mail,
@@ -37,7 +42,7 @@ import {
 } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  api,
+  api, APIError,
   canManage,
   type CreateEmployeeResult,
 } from "@/shared/api/client";
@@ -49,7 +54,6 @@ import { AlertDialog, AlertDialogContent, AlertDialogFooter, AlertDialogTitle } 
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button, buttonVariants } from "@/shared/ui/button";
-import { Checkbox } from "@/shared/ui/checkbox";
 import {
   Card,
   CardAction,
@@ -71,10 +75,8 @@ import {
   FieldTitle,
 } from "@/shared/ui/field";
 import { Input } from "@/shared/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
-import { Separator } from "@/shared/ui/separator";
 import { ScrollArea } from "@/shared/ui/scroll-area";
 import { Skeleton } from "@/shared/ui/skeleton";
 import {
@@ -91,7 +93,7 @@ import { EmployeeRolePicker } from "./employee-role-picker";
 import { EmployeeAssignments } from "./EmployeeAssignments";
 import { refreshEmployeeAssignmentViews } from "./employee-assignment-queries";
 import { EmployeeConfirmationSheet } from "./employee-confirmation-sheet";
-import { EmployeeCardButton, employeeCardButtonSize } from "./employee-card-ui";
+import { EmployeeCardButton, employeeCardButtonSize, assignmentPencilClassName, employeeRemoveButtonClassName, EmployeeRemoveIcon } from "./employee-card-ui";
 
 const tableFeatureSet = tableFeatures({ rowPaginationFeature });
 const column = createColumnHelper<typeof tableFeatureSet, EmployeeRow>();
@@ -198,6 +200,22 @@ function EmployeePhotoPreview({ employee, tenant }: { employee: EmployeeRow; ten
   );
 }
 
+function showEmployeeInvitations() {
+  const block = document.getElementById("employee-connection");
+  if (!block) return;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  block.focus({ preventScroll: true });
+  block.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "start" });
+  block.animate(
+    [
+      { outline: "2px solid var(--primary)", outlineOffset: "2px", offset: 0 },
+      { outline: "2px solid var(--primary)", outlineOffset: "2px", offset: 0.7 },
+      { outline: "2px solid transparent", outlineOffset: "2px" },
+    ],
+    reduced ? 1000 : 1500,
+  );
+}
+
 function AccessState({ employee }: { employee: EmployeeRow }) {
   if (!employee.accessState) return null;
   let text = "Ожидает подключения";
@@ -212,8 +230,8 @@ function AccessState({ employee }: { employee: EmployeeRow }) {
     text = "Ссылка истекла";
     variant = "destructive";
     className = "";
-  } else if (employee.invitationState === "revoked") {
-    text = "Приглашение отменено";
+  } else if (employee.invitationState === "revoked" || employee.invitationState === "declined") {
+    text = employee.invitationState === "declined" ? "Приглашение отклонено" : "Приглашение отменено";
     variant = "secondary";
     className = "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300";
   } else if (employee.accessState === "error") {
@@ -331,7 +349,7 @@ type EmployeesProps = (
 export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   const page = tenant ? employeePage(tenant) : employeeDirectoryPage;
   const showEnterprise = !!directory;
-  const { state } = useLocation();
+  const { state, search: directorySearch } = useLocation();
   const savedQuery = showEnterprise && typeof state?.directoryQuery === "string" ? state.directoryQuery : "";
   const [search, setSearch] = useState(savedQuery);
   const [query, setQuery] = useState(savedQuery.trim());
@@ -415,8 +433,11 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   const count = (query || selected) && result.data?.categoryTotal != null
     ? `Найдено сотрудников: ${total} из ${result.data.categoryTotal}`
     : `Всего сотрудников: ${total}`;
-  const canCreate = !!tenant && canManage(tenant.role) && !tenant.archived;
-  const directoryCreate = directory?.enterprises.filter(enterprise => canManage(enterprise.role)) ?? [];
+  const hiringAccess = useHiringAccess(directory?.subject, directory?.enterprises ?? []);
+  const canCreate = !!tenant && (tenant.version === "v2" ? !!tenant.canHire : canManage(tenant.role)) && !tenant.archived;
+  const directoryCreate = directory?.enterprises.filter(enterprise => hiringAccess.available.has(enterprise.id)) ?? [];
+  const preferred = directoryCreate.find(item => item.id === selected?.id);
+  const policyEnterprises = directory?.enterprises.filter(enterprise => canManage(enterprise.role)) ?? [];
   const tableActions = <div className="hidden md:block"><TableColumnMenu columns={employeeToggleColumns} {...columnSettings} /></div>;
   const filters = directory && (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -476,14 +497,18 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-        {(directoryCreate.length>0 || tenant?.version==="v2" && canCreate) && <Link className={buttonVariants({variant:"outline"})} to={policyPath(tenant?.id ?? directoryCreate.find(e=>e.id===selected?.id)?.id ?? directoryCreate[0]?.id, "positions")}>Должности</Link>}
+        {(policyEnterprises.length>0 || tenant?.version==="v2" && canManage(tenant.role) && !tenant.archived) && <Link className={buttonVariants({variant:"outline"})} to={policyPath(tenant?.id ?? policyEnterprises.find(e=>e.id===selected?.id)?.id ?? policyEnterprises[0]?.id, "positions")}>Должности</Link>}
         {canCreate && (
           <Link className={buttonVariants()} to={`${page}/new`}>
             <UserPlus />
             Добавить сотрудника
           </Link>
         )}
-        {directoryCreate.length > 0 && <AddDirectoryEmployee enterprises={directoryCreate} selectedId={selected?.id} />}</div>
+        {!hiringAccess.loading && directoryCreate.length > 0 && <Link
+          className={buttonVariants()}
+          to={enterpriseEmployeesPage((preferred ?? directoryCreate[0]).id) + "/new"}
+          state={{ directorySearch, directoryQuery: search, chooseEnterprise: !preferred && directoryCreate.length > 1 }}
+        ><UserPlus /> Добавить сотрудника</Link>}</div>
       </div>
       <Card size="sm" className="gap-0 overflow-visible pt-0">
         <div className="sticky top-0 z-20 rounded-t-xl bg-card pt-(--card-spacing)">
@@ -565,43 +590,6 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
     </ScrollArea>
     </EmployeeDirectoryQuery.Provider>
   );
-}
-
-function AddDirectoryEmployee({ enterprises, selectedId }: {
-  enterprises: EmployeeDirectory["enterprises"];
-  selectedId?: string;
-}) {
-  const [picked, setPicked] = useState<string[]>([]);
-  const selection = picked.flatMap(id => enterprises.filter(enterprise => enterprise.id === id));
-  if (enterprises.length === 1) {
-    return <Link className={buttonVariants()} to={`${enterpriseEmployeesPage(enterprises[0].id)}/new`}>
-      <UserPlus /> Добавить сотрудника
-    </Link>;
-  }
-  return <Dialog onOpenChange={open => {
-    if (open) setPicked(selectedId && enterprises.some(enterprise => enterprise.id === selectedId) ? [selectedId] : []);
-  }}>
-    <DialogTrigger render={<Button />}><UserPlus /> Добавить сотрудника</DialogTrigger>
-    <DialogContent>
-      <DialogHeader><DialogTitle>Выберите предприятия</DialogTitle></DialogHeader>
-      <ul className="grid max-h-[50dvh] gap-2 overflow-auto">
-        {enterprises.map(({ id, name }) => <li key={id}>
-          <label className="flex min-h-10 items-center gap-3 rounded-lg border p-3">
-            <Checkbox aria-label={name} checked={picked.includes(id)} onCheckedChange={checked => {
-              setPicked(previous => checked === true ? [...previous, id] : previous.filter(item => item !== id));
-            }} />
-            <span className="min-w-0 break-words">{name}</span>
-          </label>
-        </li>)}
-      </ul>
-      <div className="flex justify-end">
-        {selection.length ? (
-          <Link className={buttonVariants()} to={`${enterpriseEmployeesPage(selection[0].id)}/new`}
-            state={{ creationEnterprises: selection }}>Продолжить</Link>
-        ) : <Button disabled>Продолжить</Button>}
-      </div>
-    </DialogContent>
-  </Dialog>;
 }
 
 function EmployeeListSkeleton() {
@@ -730,67 +718,79 @@ const employeeSchema = z
       .pipe(z.string().regex(/^\+7\d{10}$/, "Формат номера: +7 (999) 000-00-00")),
     email: z.string().trim().email("Укажите корректный email").max(254),
     role: z.enum(["user", "admin"]),
-    mode: z.enum(["invite", "password"]),
-    password: z.string().max(256, "Не больше 256 символов"),
-  })
-  .superRefine((input, ctx) => {
-    if (input.mode === "password" && input.password.length < 8)
-      ctx.addIssue({
-        code: "custom",
-        path: ["password"],
-        message: "Не меньше 8 символов",
-      });
   });
 type EmployeeFields = z.infer<typeof employeeSchema>;
 
 function useInvitationCopy(url?: string) {
   const [linkCopied, setLinkCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
+  const revision = useRef(0);
+  const ownWrite = useRef(false);
+  const writeTimeout = useRef<number | undefined>(undefined);
   useEffect(() => {
     setLinkCopied(false);
     setCopyError(false);
-  }, [url]);
-  useEffect(() => {
     if (!url) return;
-    let disposed = false;
-    let checking = false;
-    async function checkClipboard() {
-      if (checking || !document.hasFocus()) return;
-      checking = true;
+    const clipboard = navigator.clipboard;
+    const supportsChange = clipboard && "onclipboardchange" in clipboard;
+    async function checkClipboard(changed: boolean) {
+      const current = revision.current;
+      let matches: boolean | undefined;
       try {
         const permission = await navigator.permissions.query({ name: "clipboard-read" as PermissionName });
-        const matches = permission.state === "granted" && await navigator.clipboard.readText() === url;
-        if (!disposed && document.hasFocus()) setLinkCopied(matches);
+        if (permission.state === "granted" && document.hasFocus()) {
+          matches = await clipboard.readText() === url;
+        }
       } catch {
-        if (!disposed) setLinkCopied(false);
-      } finally {
-        checking = false;
+        // Lack of read access does not invalidate a successful write.
       }
+      if (current !== revision.current) return;
+      if (matches !== undefined) setLinkCopied(matches);
+      else if (changed) setLinkCopied(false);
     }
-    const clear = () => setLinkCopied(false);
-    void checkClipboard();
-    const interval = window.setInterval(checkClipboard, 1000);
-    window.addEventListener("focus", checkClipboard);
-    window.addEventListener("blur", clear);
+    const check = () => void checkClipboard(false);
+    const changed = () => {
+      // Chrome also reports our own write, sometimes after writeText resolves.
+      if (ownWrite.current) {
+        ownWrite.current = false;
+        return;
+      }
+      revision.current++;
+      void checkClipboard(true);
+    };
+    check();
+    window.addEventListener("focus", check);
+    if (supportsChange) clipboard.addEventListener("clipboardchange", changed);
+    else {
+      document.addEventListener("copy", changed);
+      document.addEventListener("cut", changed);
+    }
+    const interval = supportsChange ? undefined : window.setInterval(check, 1000);
     return () => {
-      disposed = true;
+      revision.current++;
+      ownWrite.current = false;
+      window.clearTimeout(writeTimeout.current);
       window.clearInterval(interval);
-      window.removeEventListener("focus", checkClipboard);
-      window.removeEventListener("blur", clear);
+      window.removeEventListener("focus", check);
+      clipboard?.removeEventListener("clipboardchange", changed);
+      document.removeEventListener("copy", changed);
+      document.removeEventListener("cut", changed);
     };
   }, [url]);
   async function copyLink() {
     if (!url) return;
+    const current = ++revision.current;
+    window.clearTimeout(writeTimeout.current);
+    ownWrite.current = !!navigator.clipboard && "onclipboardchange" in navigator.clipboard;
     try {
       await navigator.clipboard.writeText(url);
+      if (current !== revision.current) return;
+      setLinkCopied(true);
       setCopyError(false);
-      try {
-        setLinkCopied(await navigator.clipboard.readText() === url);
-      } catch {
-        setLinkCopied(false);
-      }
+      writeTimeout.current = window.setTimeout(() => { ownWrite.current = false; }, 500);
     } catch {
-      setLinkCopied(false);
+      if (current !== revision.current) return;
+      ownWrite.current = false;
       setCopyError(true);
     }
   }
@@ -800,8 +800,8 @@ function useInvitationCopy(url?: string) {
 function InvitationCopyButton({ linkCopied, copyLink, tooltipSide }: ReturnType<typeof useInvitationCopy> & { tooltipSide?: "right" | "bottom" }) {
   const label = linkCopied ? "Скопировано" : "Копировать ссылку";
   return (
-    <EmployeeCardButton type="button" variant="ghost" className="size-6 px-0" aria-label={label} title={label} tooltipSide={tooltipSide} onClick={copyLink}>
-      {linkCopied ? <CheckCircle2 aria-hidden="true" /> : <Copy aria-hidden="true" />}
+    <EmployeeCardButton type="button" variant="ghost" className={assignmentPencilClassName + " px-0"} aria-label={label} title={label} tooltipSide={tooltipSide} onClick={copyLink}>
+      {linkCopied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
     </EmployeeCardButton>
   );
 }
@@ -820,17 +820,15 @@ export function CreateEmployee({
   tenant: EmployeeScope;
   onDirty: (value: boolean) => void;
 }) {
-  const page = employeePage(tenant);
   const navigate = useNavigate();
   const { state } = useLocation();
-  const selectedEnterprises = tenant.version === "v2" && state?.creationEnterprises?.[0]?.id === tenant.id
-    ? state.creationEnterprises as EmployeeDirectory["enterprises"]
-    : [];
-  const extraEnterprises = selectedEnterprises.slice(1);
+  const fromDirectory = tenant.version === "v2" && typeof state?.directorySearch === "string";
+  const back = fromDirectory ? { pathname: employeeDirectoryPage, search: state.directorySearch } : employeePage(tenant);
+  const returnState = fromDirectory ? { directorySearch: state.directorySearch, directoryQuery: state.directoryQuery } : undefined;
   const client = useQueryClient();
   const key = useRef(crypto.randomUUID());
-  const [showPassword, setShowPassword] = useState(false);
   const [result, setResult] = useState<CreateEmployeeResult>();
+  const confirmationTitle = useRef<HTMLHeadingElement>(null);
   const invitationCopy = useInvitationCopy(result?.invitationUrl);
   const form = useForm<EmployeeFields>({
     resolver: zodResolver(employeeSchema),
@@ -841,38 +839,44 @@ export function CreateEmployee({
       phone: "+7",
       email: "",
       role: "user",
-      mode: "invite",
-      password: "",
     },
   });
+  const hiring = useHiring(tenant, fromDirectory && state.chooseEnterprise === true);
+  const page = employeePage(hiring.target);
+  const [phone, email] = form.watch(["phone", "email"]);
+  const contactKey = JSON.stringify([hiring.visible, normalizePhone(phone), email.trim().toLowerCase()]);
+  const match = useEmployeeContactMatch(hiring.target, hiring.visible, phone, email,
+    tenant.version === "v2" && hiring.valid);
+  const dirty = form.formState.isDirty || hiring.dirty;
   useEffect(() => {
-    onDirty(form.formState.isDirty);
+    onDirty(dirty && !result);
     return () => onDirty(false);
-  }, [form.formState.isDirty, onDirty]);
+  }, [dirty, result, onDirty]);
   const mutation = useMutation({
+    onMutate: () => ({contactKey}),
     mutationFn: (input: EmployeeFields) =>
-      api<CreateEmployeeResult>(`${employeeAPI(tenant)}`, {
+      api<CreateEmployeeResult>(`${employeeAPI(hiring.target)}`, {
         method: "POST",
         headers: { "Idempotency-Key": key.current },
         body: JSON.stringify({
           ...input,
-          additionalEnterpriseIds: extraEnterprises.length ? extraEnterprises.map(item => item.id) : undefined,
-          password: input.mode === "password" ? input.password : undefined,
+          ...hiring.payload,
+          mode: "invite",
         }),
       }),
     onSuccess: async (data) => {
       form.reset();
       onDirty(false);
-      if (tenant.version === "v2") await refreshEmployeeAssignmentViews(client, tenant.id, ...extraEnterprises.map(item => item.id));
+      if (tenant.version === "v2") await refreshEmployeeAssignmentViews(client, ...hiring.visible);
       else await Promise.all([
         client.invalidateQueries({ queryKey: ["employees", tenant.id] }),
         client.invalidateQueries({ queryKey: ["employees", "directory"] }),
       ]);
       if (data.invitationUrl) setResult(data);
-      else navigate(`${page}/${data.employee.id}`);
+      else navigate(`${page}/${data.employee.id}`, { state: returnState });
     },
   });
-  if (!canManage(tenant.role) || tenant.archived)
+  if (tenant.version !== "v2" && (!canManage(tenant.role) || tenant.archived))
     return (
       <ErrorMessage
         error={
@@ -880,14 +884,16 @@ export function CreateEmployee({
         }
       />
     );
-  const mode = form.watch("mode");
+  const duplicate = tenant.version === "v2" && mutation.error instanceof APIError && mutation.error.code === "employee_exists";
+  const unresolved = duplicate && mutation.context?.contactKey === contactKey;
+  const disabled = mutation.isPending || hiring.disabled || !!match.blocked || unresolved;
   const errors = form.formState.errors;
   return (
     <section className="mx-auto max-w-3xl space-y-4">
       <div>
         <Link
           className={cn(buttonVariants({ variant: "ghost", size: "default" }), employeeCardButtonSize)}
-          to={page}
+          to={back} state={returnState}
         >
           <ArrowLeft data-icon="inline-start" />
           Список сотрудников
@@ -896,245 +902,164 @@ export function CreateEmployee({
           Новый сотрудник
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Добавьте человека в команду и выберите его доступ.
+          Укажите данные сотрудника. Каждое приглашение можно принять отдельно.
         </p>
       </div>
       <form
         className="space-y-5"
-        onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
+        inert={mutation.isPending}
+        onSubmit={form.handleSubmit((values) => { if (!disabled) mutation.mutate(values); })}
         noValidate
       >
-        {extraEnterprises.length > 0 && (
-          <Card className="gap-2">
-            <CardHeader><CardTitle>Предприятия</CardTitle></CardHeader>
-            <CardContent>
-              <ul className="space-y-1 break-words text-sm">
-                {selectedEnterprises.map(item => <li key={item.id}>{item.name}</li>)}
-              </ul>
-            </CardContent>
-          </Card>
-        )}
         <Card className="gap-2">
           <CardHeader className="flex min-h-6 items-center">
             <CardTitle>Личные данные</CardTitle>
           </CardHeader>
           <CardContent>
             <FieldGroup className="grid gap-x-4 gap-y-2 sm:grid-cols-2 [&>[data-slot=field]]:gap-1 [&_[data-slot=field-label]]:font-normal [&_[data-slot=field-label]]:leading-5 [&_[data-slot=field-label]]:text-muted-foreground">
-              <FormField
-                className="sm:col-start-1 sm:row-start-1"
-                label="Фамилия *"
-                id="lastName"
-                error={errors.lastName?.message}
-              >
-                <Input
+              <div className="grid min-w-0 content-start gap-2 [&>[data-slot=field]]:gap-1">
+                <FormField
+                  label="Фамилия *"
                   id="lastName"
-                  className="h-8 px-2 py-0 text-sm font-medium focus-visible:ring-2"
-                  autoComplete="family-name"
-                  aria-invalid={!!errors.lastName}
-                  {...form.register("lastName")}
-                />
-              </FormField>
-              <FormField
-                className="sm:col-start-1 sm:row-start-2"
-                label="Имя *"
-                id="firstName"
-                error={errors.firstName?.message}
-              >
-                <Input
-                  id="firstName"
-                  className="h-8 px-2 py-0 text-sm font-medium focus-visible:ring-2"
-                  autoComplete="given-name"
-                  aria-invalid={!!errors.firstName}
-                  {...form.register("firstName")}
-                />
-              </FormField>
-              <FormField
-                className="sm:col-start-1 sm:row-start-3"
-                label="Отчество (необязательно)"
-                id="middleName"
-                error={errors.middleName?.message}
-              >
-                <Input
-                  id="middleName"
-                  className="h-8 px-2 py-0 text-sm font-medium focus-visible:ring-2"
-                  autoComplete="additional-name"
-                  aria-invalid={!!errors.middleName}
-                  {...form.register("middleName")}
-                />
-              </FormField>
-              <FormField
-                className="sm:col-start-2 sm:row-start-1"
-                label="Телефон *"
-                id="phone"
-                error={errors.phone?.message}
-              >
-                <Input
-                  id="phone"
-                  className="h-8 px-2 py-0 text-sm font-medium focus-visible:ring-2"
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel"
-                  placeholder="+7"
-                  aria-invalid={!!errors.phone}
-                  {...form.register("phone", {
-                    onChange: (event) => {
-                      const input = event.nativeEvent as InputEvent;
-                      if (!input.inputType?.startsWith("delete") && event.target.value !== "+") {
-                        const inserted = input.data ?? "";
-                        const fullNumber = /^[78]\d{10}$/.test(inserted.replace(/\D/g, ""));
-                        form.setValue("phone", formatEmployeePhoneInput(fullNumber ? inserted : event.target.value), {
-                          shouldDirty: true,
-                        });
-                      }
-                      if (form.getFieldState("phone").isTouched || form.formState.isSubmitted) {
-                        void form.trigger("phone");
-                      }
-                    },
-                    onBlur: (event) =>
-                      form.setValue("phone", formatEmployeePhoneInput(event.target.value), {
-                        // При отправке проверяем всю форму сразу, чтобы подсказка не сдвинула кнопку во время клика.
-                        shouldValidate: !(event.relatedTarget instanceof HTMLButtonElement && event.relatedTarget.type === "submit"),
-                        shouldDirty: true,
-                      }),
-                  })}
-                />
-              </FormField>
-              <FormField
-                className="sm:col-start-2 sm:row-start-2"
-                label="Email *"
-                id="email"
-                error={errors.email?.message}
-              >
-                <Input
-                  id="email"
-                  className="h-8 px-2 py-0 text-sm font-medium focus-visible:ring-2"
-                  type="email"
-                  autoComplete="email"
-                  aria-invalid={!!errors.email}
-                  {...form.register("email")}
-                />
-              </FormField>
-            <Controller
-              control={form.control}
-              name="role"
-              render={({ field }) => (
-                <Field className="sm:col-start-2 sm:row-start-3">
-                  <FieldLabel htmlFor="new-employee-role">
-                    {extraEnterprises.length ? `Роль в предприятии «${tenant.name}»` : "Роль в экосистеме"}
-                  </FieldLabel>
-                  <EmployeeRolePicker
-                    id="new-employee-role"
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    onBlur={field.onBlur}
-                    inputRef={field.ref}
+                  error={errors.lastName?.message}
+                >
+                  <Input
+                    id="lastName"
+                    className="h-8 px-2 py-0 text-sm font-medium focus-visible:ring-2"
+                    autoComplete="family-name"
+                    aria-invalid={!!errors.lastName}
+                    {...form.register("lastName")}
                   />
-                  {extraEnterprises.length > 0 && <FieldDescription>В остальных предприятиях сотрудник получит роль пользователя.</FieldDescription>}
-                </Field>
+                </FormField>
+                <FormField
+                  label="Имя *"
+                  id="firstName"
+                  error={errors.firstName?.message}
+                >
+                  <Input
+                    id="firstName"
+                    className="h-8 px-2 py-0 text-sm font-medium focus-visible:ring-2"
+                    autoComplete="given-name"
+                    aria-invalid={!!errors.firstName}
+                    {...form.register("firstName")}
+                  />
+                </FormField>
+                <FormField
+                  label="Отчество (необязательно)"
+                  id="middleName"
+                  error={errors.middleName?.message}
+                >
+                  <Input
+                    id="middleName"
+                    className="h-8 px-2 py-0 text-sm font-medium focus-visible:ring-2"
+                    autoComplete="additional-name"
+                    aria-invalid={!!errors.middleName}
+                    {...form.register("middleName")}
+                  />
+                </FormField>
+              </div>
+              <div className="grid min-w-0 content-start gap-2 [&>[data-slot=field]]:gap-1">
+                <FormField
+                  label="Телефон *"
+                  id="phone"
+                  error={errors.phone?.message}
+                >
+                  <Input
+                    id="phone"
+                    aria-describedby={match.hasPhone ? "contact-match" : undefined}
+                    className={cn("h-8 px-2 py-0 text-sm font-medium focus-visible:ring-2", match.hasPhone && "border-orange-500 focus-visible:border-orange-500 focus-visible:ring-orange-400/30")}
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel"
+                    placeholder="+7"
+                    aria-invalid={!!errors.phone}
+                    {...form.register("phone", {
+                      onChange: (event) => {
+                        const input = event.nativeEvent as InputEvent;
+                        if (!input.inputType?.startsWith("delete") && event.target.value !== "+") {
+                          const inserted = input.data ?? "";
+                          const fullNumber = /^[78]\d{10}$/.test(inserted.replace(/\D/g, ""));
+                          form.setValue("phone", formatEmployeePhoneInput(fullNumber ? inserted : event.target.value), {
+                            shouldDirty: true,
+                          });
+                        }
+                        if (form.getFieldState("phone").isTouched || form.formState.isSubmitted) {
+                          void form.trigger("phone");
+                        }
+                      },
+                      onBlur: (event) =>
+                        form.setValue("phone", formatEmployeePhoneInput(event.target.value), {
+                          // При отправке проверяем всю форму сразу, чтобы подсказка не сдвинула кнопку во время клика.
+                          shouldValidate: !(event.relatedTarget instanceof HTMLButtonElement && event.relatedTarget.type === "submit"),
+                          shouldDirty: true,
+                        }),
+                    })}
+                  />
+                  {match.phone}
+                </FormField>
+                <FormField
+                  label="Email *"
+                  id="email"
+                  error={errors.email?.message}
+                >
+                  <Input
+                    id="email"
+                    aria-describedby={match.hasEmail ? "contact-match" : undefined}
+                    className={cn("h-8 px-2 py-0 text-sm font-medium focus-visible:ring-2", match.hasEmail && "border-orange-500 focus-visible:border-orange-500 focus-visible:ring-orange-400/30")}
+                    type="email"
+                    autoComplete="email"
+                    aria-invalid={!!errors.email}
+                    {...form.register("email")}
+                  />
+                  {match.email}
+                </FormField>
+                {match.general}
+                {unresolved && !match.general && !match.blocked && <ContactWarning>Сотрудник с таким email или телефоном уже существует.</ContactWarning>}
+              </div>
+              {tenant.version !== "v2" && (
+                <Controller control={form.control} name="role" render={({ field }) => (
+                  <Field className="sm:col-start-2">
+                    <FieldLabel htmlFor="new-employee-role">Роль в экосистеме</FieldLabel>
+                    <EmployeeRolePicker id="new-employee-role" value={field.value} onValueChange={field.onChange}
+                      onBlur={field.onBlur} inputRef={field.ref} />
+                  </Field>
+                )} />
               )}
-            />
             </FieldGroup>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Способ подключения</CardTitle>
-            <CardDescription>
-              Пригласите сотрудника или создайте ему аккаунт с паролем.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <Controller
-              control={form.control}
-              name="mode"
-              render={({ field }) => (
-                <FieldSet>
-                  <FieldLegend className="sr-only">
-                    Способ подключения
-                  </FieldLegend>
-                  <RadioGroup
-                    value={field.value}
-                    onValueChange={(value) => field.onChange(value)}
-                    className="grid gap-3 sm:grid-cols-2"
-                  >
-                    <ChoiceRadio
-                      value="invite"
-                      title="Пригласить ссылкой"
-                      description="Сотрудник сам зарегистрируется или войдёт в существующий аккаунт."
-                    />
-                    <ChoiceRadio
-                      value="password"
-                      title="Задать пароль"
-                      description="Создать новый аккаунт и передать пароль сотруднику."
-                    />
-                  </RadioGroup>
-                </FieldSet>
-              )}
-            />
-            {mode === "password" && (
-              <>
-                <Separator />
-                <FormField
-                  label="Пароль *"
-                  id="password"
-                  error={errors.password?.message}
-                  className="[&_[data-slot=field-label]]:text-muted-foreground [&_[data-slot=field-description]]:text-sm [&_[data-slot=field-description]]:leading-normal [&_[data-slot=field-description]]:font-normal [&_[data-slot=field-description]]:italic"
-                  description="* Минимум 8 символов. Обязательной смены при первом входе нет."
-                >
-                  <div className="relative">
-                    <Input
-                      id="password"
-                      className="h-8 px-2 py-0 pr-9 text-sm font-medium focus-visible:ring-2"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      aria-invalid={!!errors.password}
-                      {...form.register("password")}
-                    />
-                    <EmployeeTooltip label={showPassword ? "Скрыть пароль" : "Показать пароль"}><Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="absolute top-1 right-1 size-6"
-                      aria-label={
-                        showPassword ? "Скрыть пароль" : "Показать пароль"
-                      }
-                      onClick={() => setShowPassword(!showPassword)}
-                    >
-                      {showPassword ? <EyeOff /> : <Eye />}
-                    </Button></EmployeeTooltip>
-                  </div>
-                </FormField>
-              </>
-            )}
-          </CardContent>
-        </Card>
-        <ErrorMessage error={mutation.error} />
+        {tenant.version === "v2" && <>
+          <HiringBlocks hiring={hiring} name={form.watch(["lastName", "firstName", "middleName"]).filter(Boolean).join(" ")}/>
+        </>}
+        <ErrorMessage error={duplicate ? null : mutation.error instanceof APIError && mutation.error.code === "idempotency_conflict"
+          ? new Error("Проверьте список сотрудников. Возможно, карточка уже создана.") : mutation.error} />
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Link
             className={cn(buttonVariants({ variant: "outline" }))}
-            to={page}
+            to={back} state={returnState}
           >
             Отмена
           </Link>
-          <Button disabled={mutation.isPending} type="submit">
-            {mutation.isPending ? "Создаём…" : "Создать сотрудника"}
+          <Button disabled={disabled} type="submit">
+            {mutation.isPending ? "Создаём…" : "Создать приглашение"}
           </Button>
         </div>
       </form>
       {result?.invitationUrl && (
-        <AlertDialog open onOpenChange={(open) => { if (!open) navigate(page); }}>
-          <AlertDialogContent onBackdropClick={() => navigate(page)} className="w-[calc(100%-2rem)] min-w-0 max-h-[calc(100dvh-2rem)] overflow-y-auto [&>*]:min-w-0">
+        <AlertDialog open onOpenChange={(open) => { if (!open) navigate(back, { state: returnState }); }}>
+          <AlertDialogContent initialFocus={confirmationTitle} onBackdropClick={() => navigate(back, { state: returnState })} className="w-[calc(100%-2rem)] min-w-0 max-h-[calc(100dvh-2rem)] overflow-y-auto [&>*]:min-w-0">
             <div className="relative flex min-h-6 items-center justify-center px-7">
-              <AlertDialogTitle className="text-center leading-6">Сотрудник создан</AlertDialogTitle>
+              <AlertDialogTitle ref={confirmationTitle} tabIndex={-1} className="text-center leading-6 outline-none">{hiring.visible.length > 1 ? "Приглашения созданы" : "Приглашение создано"}</AlertDialogTitle>
               <div className="absolute right-0"><InvitationCopyButton {...invitationCopy} /></div>
             </div>
+            {hiring.visible.length > 1 && <p className="text-sm text-muted-foreground">Передайте сотруднику одну ссылку. Он сможет ответить на каждое приглашение отдельно.</p>}
             <InvitationLink url={result.invitationUrl} variant="inline" hideActions />
             {invitationCopy.copyError && <p className="text-sm text-destructive" role="alert">Выделите и скопируйте ссылку вручную.</p>}
             <AlertDialogFooter className="grid grid-cols-1 sm:grid-cols-2">
-              <Link className={cn(buttonVariants({ variant: "outline" }), employeeCardButtonSize, "h-auto min-h-8 min-w-0 whitespace-normal py-1 w-full")} to={`${page}/${result.employee.id}`}>
+              <Link className={cn(buttonVariants({ variant: "outline" }), employeeCardButtonSize, "h-auto min-h-8 min-w-0 whitespace-normal py-1 w-full")} to={`${page}/${result.employee.id}`} state={returnState}>
                 Карточка сотрудника
               </Link>
-              <Link className={cn(buttonVariants({ variant: "outline" }), employeeCardButtonSize, "h-auto min-h-8 min-w-0 whitespace-normal py-1 w-full")} to={page}>
+              <Link className={cn(buttonVariants({ variant: "outline" }), employeeCardButtonSize, "h-auto min-h-8 min-w-0 whitespace-normal py-1 w-full")} to={back} state={returnState}>
                 Список сотрудников
               </Link>
             </AlertDialogFooter>
@@ -1169,28 +1094,6 @@ function FormField({
     </Field>
   );
 }
-function ChoiceRadio({
-  value,
-  title,
-  description,
-}: {
-  value: string;
-  title: string;
-  description: string;
-}) {
-  return (
-    <FieldLabel>
-      <Field orientation="horizontal">
-        <RadioGroupItem value={value} />
-        <FieldContent>
-          <FieldTitle>{title}</FieldTitle>
-          <FieldDescription>{description}</FieldDescription>
-        </FieldContent>
-      </Field>
-    </FieldLabel>
-  );
-}
-
 export function EmployeeCard({
   tenant,
   id,
@@ -1206,46 +1109,59 @@ export function EmployeeCard({
   const listLocation = tenant.version === "v2" && typeof directorySearch === "string"
     ? { pathname: employeeDirectoryPage, search: directorySearch }
     : defaultList;
-  const mayManage = canManage(tenant.role) && !tenant.archived;
+  const mayManage = (tenant.version === "v2" ? !!tenant.canHire : canManage(tenant.role)) && !tenant.archived;
+  const [personalDirty, setPersonalDirty] = useState(false);
+  const [assignmentDirty, setAssignmentDirty] = useState(false);
+  useEffect(() => {
+    onDirty(personalDirty || assignmentDirty);
+    return () => onDirty(false);
+  }, [personalDirty, assignmentDirty, onDirty]);
   const client = useQueryClient();
   const [role, setRole] = useState<"user" | "admin">("user");
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<"renew" | "revoke" | null>(null);
+  const renewing = confirm === "renew";
+  const renewalKey = useRef("");
   const query = useQuery({
     queryKey: ["employee", tenant.id, id],
     queryFn: () =>
       api<EmployeeRow & { places?: components["schemas"]["WorkPlace"][] }>(`${employeeAPI(tenant)}/${id}`),
     refetchInterval: ({ state }) =>
-      mayManage && tenant.version === "v2" && state.data?.accessState === "pending" &&
+      mayManage && state.data?.accessState === "pending" &&
         (state.data.invitationState === "pending" || state.data.invitationState === "awaiting_source") ? 5_000 : false,
   });
+  const place = query.data?.places?.find(p => p.enterpriseId === tenant.id && p.employeeId === id);
+  const period = place?.period?.state === "open" ? place.period.id : undefined;
+  const periodQuery = period ? "?periodId=" + encodeURIComponent(period) : "";
+  const invitationPath = employeeAPI(tenant) + "/" + id + "/invitation";
+  const invitationKey = ["employee-invitation", tenant.id, id, period];
+  const groupPath = invitationPath + "-group";
+  const checkGroup = tenant.version === "v2" && mayManage && !!period && query.data?.role !== "owner";
+  const group = useQuery({
+    queryKey: ["invitation-group",tenant.id,id,period],
+    queryFn: () => api<components["schemas"]["InvitationGroup"]>(groupPath),
+    enabled: checkGroup, retry: false, gcTime: 0,
+    refetchInterval: q => q.state.data?.grouped ? 5000 : false,
+  });
+  const grouped = checkGroup && group.data?.grouped;
   const invitation = useQuery({
-    queryKey: ["employee-invitation", tenant.id, id],
-    queryFn: () => api<{ invitationUrl: string; expiresAt?: string }>(
-      `${employeeAPI(tenant)}/${id}/invitation/refresh`,
-      { method: "POST" },
-    ),
-    enabled: mayManage && query.data?.role !== "owner" &&
-      query.data?.accessState !== "active" &&
-      (query.data?.invitationState === "pending" || query.data?.invitationState === "expired"),
+    queryKey: invitationKey,
+    queryFn: () => api<components["schemas"]["InvitationLink"]>(invitationPath + periodQuery),
+    enabled: (!checkGroup || group.data?.grouped === false) && mayManage && query.data?.role !== "owner" &&
+      query.data?.accessState !== "active" && query.data?.invitationState === "pending",
     staleTime: 0,
     gcTime: 0,
     retry: false,
-    refetchInterval: (q) => {
-      if (q.state.error) return false;
-      const expiresAt = q.state.data?.expiresAt;
-      return expiresAt
-        ? Math.min(60_000, Math.max(1000, Date.parse(expiresAt) - Date.now() + 100))
-        : false;
-    },
+    refetchInterval: 60_000,
   });
-  const invitationCopy = useInvitationCopy(invitation.data?.invitationUrl);
+  const expiresAt = invitation.data?.expiresAt;
   useEffect(() => {
-    if (invitation.data && query.data?.invitationState === "expired") {
+    if (grouped || !expiresAt || query.data?.invitationState !== "pending") return;
+    const timer = window.setTimeout(() => {
       void client.invalidateQueries({ queryKey: ["employee", tenant.id, id] });
-      void client.invalidateQueries({ queryKey: ["employees", tenant.id] });
-      void client.invalidateQueries({ queryKey: ["employees", "directory"] });
-    }
-  }, [invitation.data, query.data?.invitationState, client, tenant.id, id]);
+    }, Math.max(0, Date.parse(expiresAt) - Date.now() + 100));
+    return () => window.clearTimeout(timer);
+  }, [client, tenant.id, id, grouped, expiresAt, query.data?.invitationState]);
+  const invitationCopy = useInvitationCopy(grouped ? group.data?.invitationUrl : invitation.error ? undefined : invitation.data?.invitationUrl);
   useEffect(() => {
     if (query.data?.role && query.data.role !== "owner") setRole(query.data.role);
   }, [query.data]);
@@ -1257,6 +1173,21 @@ export function EmployeeCard({
       client.invalidateQueries({ queryKey: ["session"] }),
     ]);
   };
+  const correction = useMutation({
+    mutationFn: (changes: components["schemas"]["WorkCorrection"]) =>
+      api<components["schemas"]["WorkCorrected"]>(employeeAPI(tenant)+"/"+id, {
+        method:"PATCH", headers:{"Idempotency-Key":crypto.randomUUID()}, body:JSON.stringify(changes),
+      }),
+    onSuccess: async data => {
+      if (grouped) await group.refetch();
+      else if(data.invitationReplaced) {
+        await client.cancelQueries({queryKey:invitationKey});
+        client.setQueryData(invitationKey,{invitationUrl:data.invitationUrl});
+        await client.invalidateQueries({queryKey:invitationKey});
+      }
+      await update();
+    },
+  });
   const roleMutation = useMutation({
     mutationFn: () =>
       api<void>(`${employeeAPI(tenant)}/${id}/role`, {
@@ -1268,24 +1199,25 @@ export function EmployeeCard({
     },
   });
   const invite = useMutation({
-    mutationFn: () =>
-      api<{ invitationUrl: string }>(
-        `${employeeAPI(tenant)}/${id}/invitation`,
-        { method: "POST" },
+    mutationFn: ({ key }: { key: string; renew: boolean }) =>
+      api<{ invitationUrl: string; expiresAt?: string }>(
+        invitationPath + periodQuery,
+        { method: "POST", headers: { "Idempotency-Key": key } },
       ),
-    onSuccess: async (data) => {
-      client.setQueryData(["employee-invitation", tenant.id, id], data);
-      await client.invalidateQueries({ queryKey: ["employee-invitation", tenant.id, id] });
+    onSuccess: async (data, action) => {
+      await client.cancelQueries({ queryKey: invitationKey });
+      client.setQueryData(invitationKey, data);
+      if (action.renew) setConfirm(null);
       await update();
     },
   });
   const revoke = useMutation({
     mutationFn: () =>
-      api<void>(`${employeeAPI(tenant)}/${id}/invitation`, {
-        method: "DELETE",
+      api<void>(invitationPath + periodQuery, {
+        method: "DELETE", headers: { "Idempotency-Key": crypto.randomUUID() },
       }),
     onSuccess: async () => {
-      setConfirm(false);
+      setConfirm(null);
       client.removeQueries({ queryKey: ["employee-invitation", tenant.id, id] });
       await update();
     },
@@ -1293,6 +1225,12 @@ export function EmployeeCard({
   if (query.isPending) return <Busy />;
   if (query.error) return <ErrorMessage error={query.error} />;
   const employee = query.data!;
+  const canShowInvitations = mayManage && employee.role !== "owner" &&
+    (!checkGroup || group.isSuccess);
+  const invitationCount = !canShowInvitations ? 0
+    : grouped && group.data ? group.data.places.filter(place => place.state !== "accepted").length
+    : employee.accessState && employee.accessState !== "active" &&
+      ["pending", "expired", "declined", "revoked"].includes(employee.invitationState ?? "") ? 1 : 0;
   return (
     <section className="mx-auto max-w-3xl space-y-4">
       <Link
@@ -1310,15 +1248,31 @@ export function EmployeeCard({
           <div className="flex flex-wrap items-center gap-2">
             {tenant.version !== "v2" && <RoleBadge role={employee.role} />}
             <AccessState employee={employee} />
+            {invitationCount > 0 && (
+              <Button type="button" variant="link" size="sm" aria-controls="employee-connection"
+                className="h-6 gap-1 px-0 hover:no-underline" onClick={showEmployeeInvitations}>
+                <Mail aria-hidden="true" />
+                <span className="group-hover/button:underline">Приглашения</span>
+                <Badge className="h-5 min-w-5 rounded-full bg-primary/10 px-1 text-primary tabular-nums">{invitationCount}</Badge>
+                <ArrowDown aria-hidden="true" />
+              </Button>
+            )}
           </div>
         </PersonCardHeader>
-        <EmployeePersonalData key={employee.id} employee={employee}
+        <EmployeePersonalData key={employee.id+":"+period+":"+employee.accessState} employee={employee}
+          preview={tenant.version !== "v2" && isLocalPreview}
+          onDirty={setPersonalDirty}
+          onCorrect={mayManage && period && employee.accessState==="pending" && employee.invitationState!=="awaiting_source" ?
+            async changes => {
+              await correction.mutateAsync({...changes,periodId:period,phone:changes.phone===undefined ? undefined : normalizePhone(changes.phone)});
+            } : undefined}
           roleDirty={tenant.version !== "v2" && mayManage && employee.role !== "owner" && role !== employee.role}
-          saving={roleMutation.isPending}
+          saving={roleMutation.isPending || correction.isPending}
           onSaveRole={() => roleMutation.mutateAsync()}
           onCancelRole={() => {
             if (employee.role && employee.role !== "owner") setRole(employee.role);
             roleMutation.reset();
+            correction.reset();
           }}
         >
           {tenant.version !== "v2" && (
@@ -1350,24 +1304,44 @@ export function EmployeeCard({
             </>
           )}
         </EmployeePersonalData>
-        <EmployeeAssignments name={employee.fullName} places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={onDirty} />
-        {employee.accessState && <Card role="region" aria-labelledby="employee-connection-title" className="gap-2">
+        <ErrorMessage error={correction.error}/>
+        <EmployeeAssignments name={employee.fullName} places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={setAssignmentDirty} />
+        {checkGroup && group.isPending ? <Busy /> : checkGroup && group.error ? <ErrorMessage error={group.error}/> :
+          grouped && group.data ? <InvitationGroupCard key={groupPath} copyError={!!invitationCopy.copyError} group={group.data} path={groupPath}
+            copy={<InvitationCopyButton {...invitationCopy} tooltipSide="bottom" />}
+            corrected={!!correction.data?.invitationReplaced && correction.data.invitationUrl===group.data.invitationUrl}
+            refresh={async()=>{await Promise.all([group.refetch(),update()]);}} /> :
+          employee.accessState && <Card id="employee-connection" role="region" aria-labelledby="employee-connection-title" tabIndex={-1} className="scroll-mt-3 gap-2 outline-none">
           <CardHeader>
             <CardTitle>
               <h2 id="employee-connection-title">Подключение сотрудника</h2>
             </CardTitle>
-            {mayManage && employee.role !== "owner" && employee.accessState !== "active" && (employee.invitationState === "pending" || employee.invitationState === "expired") && (
-              <CardAction className="row-span-1 flex h-0 items-center self-center gap-0.5">
-                {invitation.data && <InvitationCopyButton {...invitationCopy} tooltipSide="bottom" />}
-                <EmployeeCardButton variant="ghost" className="size-6 px-0 text-destructive hover:text-destructive" aria-label="Отменить приглашение" title="Отменить приглашение" tooltipSide="bottom" onClick={() => setConfirm(true)}>
-                  <CircleX aria-hidden="true" />
+            {mayManage && employee.role !== "owner" && employee.accessState !== "active" && employee.invitationState === "pending" && (
+              <CardAction className="row-span-1 flex h-0 items-center self-center gap-px">
+                {!invitation.error && invitation.data && <InvitationCopyButton {...invitationCopy} tooltipSide="bottom" />}
+                {!invitation.error && invitation.data && (
+                  <EmployeeCardButton
+                    type="button" variant="ghost" className={assignmentPencilClassName + " px-0"}
+                    aria-label="Обновить ссылку" title="Обновить ссылку" tooltipSide="bottom"
+                    disabled={invite.isPending}
+                    onClick={() => {
+                      renewalKey.current = crypto.randomUUID();
+                      invite.reset();
+                      setConfirm("renew");
+                    }}
+                  >
+                    <RefreshCw aria-hidden="true" />
+                  </EmployeeCardButton>
+                )}
+                <EmployeeCardButton variant="ghost" className={employeeRemoveButtonClassName} aria-label="Отменить приглашение" title="Отменить приглашение" tooltipSide="bottom" onClick={() => { revoke.reset(); setConfirm("revoke"); }}>
+                  <EmployeeRemoveIcon />
                 </EmployeeCardButton>
               </CardAction>
             )}
-            {mayManage && employee.role !== "owner" && employee.accessState !== "active" && employee.invitationState !== "pending" && employee.invitationState !== "expired" && employee.invitationState !== "awaiting_source" && (
+            {mayManage && employee.role !== "owner" && employee.accessState !== "active" && employee.invitationState !== "pending" && employee.invitationState !== "awaiting_source" && (
               <CardAction className="row-span-1 flex h-0 items-center self-center">
-                <EmployeeCardButton variant="outline" className="h-6 gap-1 px-2 text-xs" disabled={invite.isPending} onClick={() => invite.mutate()}>
-                  {invite.isPending ? "Готовим…" : "Пригласить"}
+                <EmployeeCardButton variant="outline" className="h-6 gap-1 px-2 text-xs" disabled={invite.isPending} onClick={() => invite.mutate({ key: crypto.randomUUID(), renew: false } )}>
+                  {invite.isPending ? "Готовим…" : employee.invitationState ? "Пригласить повторно" : "Пригласить"}
                 </EmployeeCardButton>
               </CardAction>
             )}
@@ -1377,7 +1351,7 @@ export function EmployeeCard({
             employee.role !== "owner" &&
             employee.accessState !== "active" ? (
               <>
-                {employee.invitationState === "pending" || employee.invitationState === "expired" ? (
+                {employee.invitationState === "pending" ? (
                   invitation.isPending ? (
                     <Busy text="Загрузка ссылки…" />
                   ) : invitation.error ? (
@@ -1398,10 +1372,12 @@ export function EmployeeCard({
                       hideActions
                     />
                   ) : null
+                ) : employee.invitationState === "expired" ? (
+                  <ContactWarning>Срок действия приглашения истёк. Вы можете пригласить сотрудника повторно.</ContactWarning>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    {employee.invitationState === "expired"
-                      ? "Срок приглашения истёк."
+                    {employee.invitationState === "declined"
+                        ? "Сотрудник отклонил приглашение."
                       : employee.invitationState === "revoked"
                         ? "Приглашение отменено."
                         : employee.invitationState === "awaiting_source"
@@ -1409,7 +1385,19 @@ export function EmployeeCard({
                           : "Приглашение ещё не создано."}
                   </p>
                 )}
-                <ErrorMessage error={invite.error} />
+                {!invitation.error && invitation.data && employee.invitationState === "pending" && (
+                  (correction.data?.invitationReplaced && correction.data.invitationUrl === invitation.data.invitationUrl) ||
+                  (invite.variables?.renew && invite.data?.invitationUrl === invitation.data.invitationUrl)
+                ) && (
+                  <Alert role="status" className="border-0 bg-[#fff3e5] px-3 py-2.5 text-[#a34409] dark:bg-[#382718] dark:text-[#ffb875]">
+                    <Check aria-hidden="true" />
+                    <AlertTitle className="font-semibold">Ссылка-приглашение обновлена</AlertTitle>
+                    <AlertDescription className="text-[#604b39] dark:text-[#ebd7c6]">
+                      Прежняя ссылка недействительна. Отправьте сотруднику новую ссылку.
+                    </AlertDescription>
+                  </Alert>
+                )}
+                {!invite.variables?.renew && <ErrorMessage error={invite.error} />}
                 {invitationCopy.copyError && <p className="text-sm text-destructive" role="alert">Выделите и скопируйте ссылку вручную.</p>}
               </>
             ) : employee.accessState === "active" ? (
@@ -1425,17 +1413,21 @@ export function EmployeeCard({
         </Card>}
       </div>
       <EmployeeConfirmationSheet
-        open={confirm}
-        onOpenChange={setConfirm}
-        title="Отменить приглашение?"
-        description="Сотрудник не сможет подключиться по выданной ссылке."
-        cancelLabel="Оставить"
-        confirmLabel="Отменить"
-        confirmVariant="outline"
-        pending={revoke.isPending}
-        onConfirm={() => revoke.mutate()}
+        open={confirm !== null}
+        onOpenChange={open => { if (!open) setConfirm(null); }}
+        title={renewing ? "Обновить ссылку приглашения?" : "Отменить приглашение?"}
+        description={renewing
+          ? "Старая ссылка перестанет действовать. Отправьте сотруднику новую ссылку. Она будет действовать 7 дней."
+          : "Ссылка перестанет действовать. Чтобы сотрудник смог подключиться, его нужно будет пригласить заново."}
+        cancelLabel={renewing ? "Отмена" : "Оставить"}
+        confirmLabel={renewing ? "Обновить" : "Отменить"}
+        destructive
+        pending={renewing ? invite.isPending : revoke.isPending}
+        onConfirm={() => renewing
+          ? invite.mutate({ key: renewalKey.current, renew: true })
+          : revoke.mutate()}
       >
-        <ErrorMessage error={revoke.error} />
+        <ErrorMessage error={renewing ? invite.error : revoke.error} />
       </EmployeeConfirmationSheet>
     </section>
   );

@@ -46,16 +46,13 @@ func (e AuthenticatedSessionAuthenticated) Valid() bool {
 
 // Defines values for CreateEmployeeInputMode.
 const (
-	CreateEmployeeInputModeInvite   CreateEmployeeInputMode = "invite"
-	CreateEmployeeInputModePassword CreateEmployeeInputMode = "password"
+	CreateEmployeeInputModeInvite CreateEmployeeInputMode = "invite"
 )
 
 // Valid indicates whether the value is a known member of the CreateEmployeeInputMode enum.
 func (e CreateEmployeeInputMode) Valid() bool {
 	switch e {
 	case CreateEmployeeInputModeInvite:
-		return true
-	case CreateEmployeeInputModePassword:
 		return true
 	default:
 		return false
@@ -64,16 +61,13 @@ func (e CreateEmployeeInputMode) Valid() bool {
 
 // Defines values for CreateEnterpriseEmployeeInputMode.
 const (
-	CreateEnterpriseEmployeeInputModeInvite   CreateEnterpriseEmployeeInputMode = "invite"
-	CreateEnterpriseEmployeeInputModePassword CreateEnterpriseEmployeeInputMode = "password"
+	CreateEnterpriseEmployeeInputModeInvite CreateEnterpriseEmployeeInputMode = "invite"
 )
 
 // Valid indicates whether the value is a known member of the CreateEnterpriseEmployeeInputMode enum.
 func (e CreateEnterpriseEmployeeInputMode) Valid() bool {
 	switch e {
 	case CreateEnterpriseEmployeeInputModeInvite:
-		return true
-	case CreateEnterpriseEmployeeInputModePassword:
 		return true
 	default:
 		return false
@@ -110,6 +104,42 @@ const (
 func (e GuestSessionAuthenticated) Valid() bool {
 	switch e {
 	case False:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvitationCommandAction.
+const (
+	Cancel InvitationCommandAction = "cancel"
+	Renew  InvitationCommandAction = "renew"
+	Repeat InvitationCommandAction = "repeat"
+)
+
+// Valid indicates whether the value is a known member of the InvitationCommandAction enum.
+func (e InvitationCommandAction) Valid() bool {
+	switch e {
+	case Cancel:
+		return true
+	case Renew:
+		return true
+	case Repeat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvitationDeclineEventType.
+const (
+	InvitationDeclined InvitationDeclineEventType = "invitation.declined"
+)
+
+// Valid indicates whether the value is a known member of the InvitationDeclineEventType enum.
+func (e InvitationDeclineEventType) Valid() bool {
+	switch e {
+	case InvitationDeclined:
 		return true
 	default:
 		return false
@@ -218,6 +248,7 @@ func (e WorkDepartmentRestoreMode) Valid() bool {
 // Defines values for WorkDisplayStatus.
 const (
 	WorkDisplayStatusConnected WorkDisplayStatus = "connected"
+	WorkDisplayStatusDeclined  WorkDisplayStatus = "declined"
 	WorkDisplayStatusDismissed WorkDisplayStatus = "dismissed"
 	WorkDisplayStatusError     WorkDisplayStatus = "error"
 	WorkDisplayStatusExpired   WorkDisplayStatus = "expired"
@@ -230,6 +261,8 @@ const (
 func (e WorkDisplayStatus) Valid() bool {
 	switch e {
 	case WorkDisplayStatusConnected:
+		return true
+	case WorkDisplayStatusDeclined:
 		return true
 	case WorkDisplayStatusDismissed:
 		return true
@@ -270,6 +303,7 @@ func (e WorkEnterpriseRestoreMode) Valid() bool {
 const (
 	WorkFilterAll       WorkFilter = "all"
 	WorkFilterConnected WorkFilter = "connected"
+	WorkFilterDeclined  WorkFilter = "declined"
 	WorkFilterDismissed WorkFilter = "dismissed"
 	WorkFilterError     WorkFilter = "error"
 	WorkFilterExpired   WorkFilter = "expired"
@@ -286,6 +320,8 @@ func (e WorkFilter) Valid() bool {
 		return true
 	case WorkFilterConnected:
 		return true
+	case WorkFilterDeclined:
+		return true
 	case WorkFilterDismissed:
 		return true
 	case WorkFilterError:
@@ -299,21 +335,6 @@ func (e WorkFilter) Valid() bool {
 	case WorkFilterSuspended:
 		return true
 	case WorkFilterWorking:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for WorkInviteCreateMode.
-const (
-	WorkInviteCreateModeValue WorkInviteCreateMode = "invite"
-)
-
-// Valid indicates whether the value is a known member of the WorkInviteCreateMode enum.
-func (e WorkInviteCreateMode) Valid() bool {
-	switch e {
-	case WorkInviteCreateModeValue:
 		return true
 	default:
 		return false
@@ -392,21 +413,6 @@ func (e WorkOperationState) Valid() bool {
 	case WorkOperationStateStopped:
 		return true
 	case WorkOperationStateTargetAssigned:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for WorkPasswordCreateMode.
-const (
-	WorkPasswordCreateModeValue WorkPasswordCreateMode = "password"
-)
-
-// Valid indicates whether the value is a known member of the WorkPasswordCreateMode enum.
-func (e WorkPasswordCreateMode) Valid() bool {
-	switch e {
-	case WorkPasswordCreateModeValue:
 		return true
 	default:
 		return false
@@ -918,6 +924,13 @@ type APIError struct {
 	RequestID string `json:"requestId"`
 }
 
+// AdditionalEmployment defines model for AdditionalEmployment.
+type AdditionalEmployment struct {
+	EnterpriseId openapi_types.UUID `json:"enterpriseId"`
+	Placements   *[]WorkPlacement   `json:"placements,omitempty"`
+	Role         AssignableRole     `json:"role"`
+}
+
 // AssignableRole defines model for AssignableRole.
 type AssignableRole string
 
@@ -1023,7 +1036,6 @@ type CreateEmployeeInput struct {
 	LastName   string                  `json:"lastName"`
 	MiddleName string                  `json:"middleName,omitempty"`
 	Mode       CreateEmployeeInputMode `json:"mode"`
-	Password   string                  `json:"password,omitempty"`
 	Phone      string                  `json:"phone"`
 	Role       AssignableRole          `json:"role"`
 }
@@ -1039,15 +1051,14 @@ type CreateEmployeeResult struct {
 
 // CreateEnterpriseEmployeeInput defines model for CreateEnterpriseEmployeeInput.
 type CreateEnterpriseEmployeeInput struct {
-	// AdditionalEnterpriseIds For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role.
-	AdditionalEnterpriseIds *[]openapi_types.UUID             `json:"additionalEnterpriseIds,omitempty"`
-	Email                   string                            `json:"email"`
-	FirstName               string                            `json:"firstName"`
-	LastName                string                            `json:"lastName"`
-	MiddleName              string                            `json:"middleName,omitempty"`
-	Mode                    CreateEnterpriseEmployeeInputMode `json:"mode"`
-	Password                string                            `json:"password,omitempty"`
-	Phone                   string                            `json:"phone"`
+	// AdditionalEmployments Independent invitations delivered by one link. Each enterprise checks hiring, role and placements independently.
+	AdditionalEmployments *[]AdditionalEmployment           `json:"additionalEmployments,omitempty"`
+	Email                 string                            `json:"email"`
+	FirstName             string                            `json:"firstName"`
+	LastName              string                            `json:"lastName"`
+	MiddleName            string                            `json:"middleName,omitempty"`
+	Mode                  CreateEnterpriseEmployeeInputMode `json:"mode"`
+	Phone                 string                            `json:"phone"`
 
 	// Placements Initial assignments in the enterprise in the path. Hiring permission and permission for every placement are required.
 	Placements *[]WorkPlacement `json:"placements,omitempty"`
@@ -1139,10 +1150,19 @@ type EnterpriseAssignmentOperationResultState string
 type EnterpriseEmployeeAccess struct {
 	Archived bool `json:"archived"`
 
+	// CanAssign Can assign in the whole enterprise or a permitted branch. Each placement is checked at creation.
+	CanAssign bool `json:"canAssign,omitempty"`
+
+	// CanHire Current permission to hire in this enterprise.
+	CanHire bool `json:"canHire,omitempty"`
+
 	// EmployeeID Empty until an owner explicitly creates their own employee card.
 	EmployeeID string `json:"employeeId"`
 	Name       string `json:"name"`
-	Role       Role   `json:"role"`
+
+	// RequiresDepartment Branch-only assignments require a department.
+	RequiresDepartment bool `json:"requiresDepartment,omitempty"`
+	Role               Role `json:"role"`
 }
 
 // EnterpriseEmployeeAssignment A direct enterprise assignment has a null departmentId and an empty departmentName. Archived includes an archived ancestor.
@@ -1169,9 +1189,13 @@ type EnterpriseInvitation struct {
 	EnterpriseName string    `json:"enterpriseName"`
 	ExpiresAt      time.Time `json:"expiresAt"`
 	FirstName      string    `json:"firstName"`
+	Grouped        *bool     `json:"grouped,omitempty"`
 	LastName       string    `json:"lastName"`
-	MiddleName     string    `json:"middleName"`
-	Phone          string    `json:"phone"`
+
+	// LoginRequired The previous recipient declined and has an account. Sign in, then ask for explicit acceptance. Never auto-accept.
+	LoginRequired bool   `json:"loginRequired"`
+	MiddleName    string `json:"middleName"`
+	Phone         string `json:"phone"`
 }
 
 // EnterpriseInvitationRegistration defines model for EnterpriseInvitationRegistration.
@@ -1200,6 +1224,37 @@ type Invitation struct {
 	TenantName string    `json:"tenantName"`
 }
 
+// InvitationCommand defines model for InvitationCommand.
+type InvitationCommand struct {
+	Action        InvitationCommandAction `json:"action"`
+	EnterpriseIds []string                `json:"enterpriseIds"`
+	Version       string                  `json:"version"`
+}
+
+// InvitationCommandAction defines model for InvitationCommand.Action.
+type InvitationCommandAction string
+
+// InvitationDeclineEvent defines model for InvitationDeclineEvent.
+type InvitationDeclineEvent struct {
+	EmployeeId   string                     `json:"employeeId"`
+	EnterpriseId string                     `json:"enterpriseId"`
+	Id           string                     `json:"id"`
+	OccurredAt   time.Time                  `json:"occurredAt"`
+	Type         InvitationDeclineEventType `json:"type"`
+}
+
+// InvitationDeclineEventType defines model for InvitationDeclineEvent.Type.
+type InvitationDeclineEventType string
+
+// InvitationGroup defines model for InvitationGroup.
+type InvitationGroup struct {
+	ExpiresAt     *time.Time        `json:"expiresAt,omitempty"`
+	Grouped       bool              `json:"grouped"`
+	InvitationUrl *string           `json:"invitationUrl,omitempty"`
+	Places        []InvitationPlace `json:"places"`
+	Version       *string           `json:"version,omitempty"`
+}
+
 // InvitationLink defines model for InvitationLink.
 type InvitationLink struct {
 	ExpiresAt     *time.Time `json:"expiresAt,omitempty"`
@@ -1215,6 +1270,14 @@ type InvitationLoginInput struct {
 // InvitationLoginRedirect defines model for InvitationLoginRedirect.
 type InvitationLoginRedirect struct {
 	AuthorizationURL string `json:"authorizationUrl"`
+}
+
+// InvitationPlace defines model for InvitationPlace.
+type InvitationPlace struct {
+	EnterpriseId string    `json:"enterpriseId"`
+	ExpiresAt    time.Time `json:"expiresAt"`
+	Name         string    `json:"name"`
+	State        string    `json:"state"`
 }
 
 // Me defines model for Me.
@@ -1283,6 +1346,14 @@ type PendingEmployeeNameCorrection struct {
 	MiddleName *string            `json:"middleName,omitempty"`
 	PeriodId   openapi_types.UUID `json:"periodId"`
 	Phone      *string            `json:"phone,omitempty"`
+}
+
+// PendingTeamInvitation defines model for PendingTeamInvitation.
+type PendingTeamInvitation struct {
+	EnterpriseId   string    `json:"enterpriseId"`
+	EnterpriseName string    `json:"enterpriseName"`
+	ExpiresAt      time.Time `json:"expiresAt"`
+	Id             string    `json:"id"`
 }
 
 // PeriodPositionAddition defines model for PeriodPositionAddition.
@@ -1491,12 +1562,21 @@ type WorkContactVisibility string
 
 // WorkContext defines model for WorkContext.
 type WorkContext struct {
-	AllowedActions []string            `json:"allowedActions"`
-	Archived       bool                `json:"archived"`
-	EmployeeId     *openapi_types.UUID `json:"employeeId,omitempty"`
-	EnterpriseId   openapi_types.UUID  `json:"enterpriseId"`
-	Name           string              `json:"name"`
-	Role           *Role               `json:"role,omitempty"`
+	AllowedActions []string `json:"allowedActions"`
+	Archived       bool     `json:"archived"`
+
+	// CanAssign Can assign in the whole enterprise or a permitted branch. Each placement is checked at creation.
+	CanAssign bool `json:"canAssign,omitempty"`
+
+	// CanHire Current permission to hire in this enterprise.
+	CanHire      bool                `json:"canHire,omitempty"`
+	EmployeeId   *openapi_types.UUID `json:"employeeId,omitempty"`
+	EnterpriseId openapi_types.UUID  `json:"enterpriseId"`
+	Name         string              `json:"name"`
+
+	// RequiresDepartment Branch-only assignments require a department.
+	RequiresDepartment bool  `json:"requiresDepartment,omitempty"`
+	Role               *Role `json:"role,omitempty"`
 }
 
 // WorkCorrected defines model for WorkCorrected.
@@ -1517,9 +1597,7 @@ type WorkCorrection struct {
 }
 
 // WorkCreate defines model for WorkCreate.
-type WorkCreate struct {
-	union json.RawMessage
-}
+type WorkCreate = CreateEnterpriseEmployeeInput
 
 // WorkCreated defines model for WorkCreated.
 type WorkCreated struct {
@@ -1621,28 +1699,15 @@ type WorkHistoryPage struct {
 	Total         int           `json:"total"`
 }
 
-// WorkInviteCreate defines model for WorkInviteCreate.
-type WorkInviteCreate struct {
-	AdditionalEnterpriseIds *[]openapi_types.UUID `json:"additionalEnterpriseIds,omitempty"`
-	Email                   string                `json:"email"`
-	FirstName               string                `json:"firstName"`
-	LastName                string                `json:"lastName"`
-	MiddleName              string                `json:"middleName,omitempty"`
-	Mode                    WorkInviteCreateMode  `json:"mode"`
-	Phone                   string                `json:"phone"`
-	Placements              *[]WorkPlacement      `json:"placements,omitempty"`
-	Role                    AssignableRole        `json:"role"`
-}
-
-// WorkInviteCreateMode defines model for WorkInviteCreate.Mode.
-type WorkInviteCreateMode string
-
 // WorkMatch defines model for WorkMatch.
 type WorkMatch struct {
-	AllowedActions *[]string      `json:"allowedActions,omitempty"`
-	Basis          *[]string      `json:"basis,omitempty"`
-	Card           *WorkCard      `json:"card,omitempty"`
-	State          WorkMatchState `json:"state"`
+	AllowedActions *[]string `json:"allowedActions,omitempty"`
+	Basis          *[]string `json:"basis,omitempty"`
+	Card           *WorkCard `json:"card,omitempty"`
+
+	// ConflictingEnterpriseIds Only for a single visible match. Workplaces where a visible contact conflicts with the local employee record.
+	ConflictingEnterpriseIds *[]openapi_types.UUID `json:"conflictingEnterpriseIds,omitempty"`
+	State                    WorkMatchState        `json:"state"`
 }
 
 // WorkMatchState defines model for WorkMatch.State.
@@ -1713,23 +1778,6 @@ type WorkOwnerAssignments struct {
 	PeriodId   *openapi_types.UUID `json:"periodId,omitempty"`
 	Placements []WorkPlacement     `json:"placements"`
 }
-
-// WorkPasswordCreate defines model for WorkPasswordCreate.
-type WorkPasswordCreate struct {
-	AdditionalEnterpriseIds *[]openapi_types.UUID  `json:"additionalEnterpriseIds,omitempty"`
-	Email                   string                 `json:"email"`
-	FirstName               string                 `json:"firstName"`
-	LastName                string                 `json:"lastName"`
-	MiddleName              string                 `json:"middleName,omitempty"`
-	Mode                    WorkPasswordCreateMode `json:"mode"`
-	Password                string                 `json:"password"`
-	Phone                   string                 `json:"phone"`
-	Placements              *[]WorkPlacement       `json:"placements,omitempty"`
-	Role                    AssignableRole         `json:"role"`
-}
-
-// WorkPasswordCreateMode defines model for WorkPasswordCreate.Mode.
-type WorkPasswordCreateMode string
 
 // WorkPeriod defines model for WorkPeriod.
 type WorkPeriod struct {
@@ -2294,6 +2342,13 @@ type ReissueEnterpriseInvitationV2Params struct {
 	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
 }
 
+// ManageInvitationGroupParams defines parameters for ManageInvitationGroup.
+type ManageInvitationGroupParams struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken     WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+	IdempotencyKey string               `json:"Idempotency-Key"`
+}
+
 // RefreshEnterpriseInvitationV2Params defines parameters for RefreshEnterpriseInvitationV2.
 type RefreshEnterpriseInvitationV2Params struct {
 	// PeriodId Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed.
@@ -2314,6 +2369,24 @@ type ChangeEnterpriseEmployeeRoleV2Params struct {
 
 // AcceptEnterpriseInvitationV2Params defines parameters for AcceptEnterpriseInvitationV2.
 type AcceptEnterpriseInvitationV2Params struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
+// ClaimInvitationGroupParams defines parameters for ClaimInvitationGroup.
+type ClaimInvitationGroupParams struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
+// AcceptPendingTeamInvitationParams defines parameters for AcceptPendingTeamInvitation.
+type AcceptPendingTeamInvitationParams struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken string `json:"X-CSRF-Token"`
+}
+
+// DeclinePendingTeamInvitationParams defines parameters for DeclinePendingTeamInvitation.
+type DeclinePendingTeamInvitationParams struct {
 	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
 	XCSRFToken string `json:"X-CSRF-Token"`
 }
@@ -2575,11 +2648,17 @@ type ApplyEnterpriseAssignmentOperationJSONRequestBody = EnterpriseAssignmentOpe
 // UpdateEnterpriseEmployeeAssignmentsV2JSONRequestBody defines body for UpdateEnterpriseEmployeeAssignmentsV2 for application/json ContentType.
 type UpdateEnterpriseEmployeeAssignmentsV2JSONRequestBody UpdateEnterpriseEmployeeAssignmentsV2JSONBody
 
+// ManageInvitationGroupJSONRequestBody defines body for ManageInvitationGroup for application/json ContentType.
+type ManageInvitationGroupJSONRequestBody = InvitationCommand
+
 // ChangeEnterpriseEmployeeRoleV2JSONRequestBody defines body for ChangeEnterpriseEmployeeRoleV2 for application/json ContentType.
 type ChangeEnterpriseEmployeeRoleV2JSONRequestBody = RoleInput
 
 // AcceptEnterpriseInvitationV2JSONRequestBody defines body for AcceptEnterpriseInvitationV2 for application/json ContentType.
 type AcceptEnterpriseInvitationV2JSONRequestBody = TokenInput
+
+// ClaimInvitationGroupJSONRequestBody defines body for ClaimInvitationGroup for application/json ContentType.
+type ClaimInvitationGroupJSONRequestBody = TokenInput
 
 // RegisterEnterpriseInviteeV2JSONRequestBody defines body for RegisterEnterpriseInviteeV2 for application/json ContentType.
 type RegisterEnterpriseInviteeV2JSONRequestBody = EnterpriseInvitationRegistration
@@ -2746,68 +2825,6 @@ func (t SessionV2) MarshalJSON() ([]byte, error) {
 }
 
 func (t *SessionV2) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsWorkInviteCreate returns the union data inside the WorkCreate as a WorkInviteCreate
-func (t WorkCreate) AsWorkInviteCreate() (WorkInviteCreate, error) {
-	var body WorkInviteCreate
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromWorkInviteCreate overwrites any union data inside the WorkCreate as the provided WorkInviteCreate
-func (t *WorkCreate) FromWorkInviteCreate(v WorkInviteCreate) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeWorkInviteCreate performs a merge with any union data inside the WorkCreate, using the provided WorkInviteCreate
-func (t *WorkCreate) MergeWorkInviteCreate(v WorkInviteCreate) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsWorkPasswordCreate returns the union data inside the WorkCreate as a WorkPasswordCreate
-func (t WorkCreate) AsWorkPasswordCreate() (WorkPasswordCreate, error) {
-	var body WorkPasswordCreate
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromWorkPasswordCreate overwrites any union data inside the WorkCreate as the provided WorkPasswordCreate
-func (t *WorkCreate) FromWorkPasswordCreate(v WorkPasswordCreate) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeWorkPasswordCreate performs a merge with any union data inside the WorkCreate, using the provided WorkPasswordCreate
-func (t *WorkCreate) MergeWorkPasswordCreate(v WorkPasswordCreate) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t WorkCreate) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *WorkCreate) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

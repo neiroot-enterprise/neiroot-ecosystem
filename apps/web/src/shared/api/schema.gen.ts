@@ -193,7 +193,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Owner/admin, Origin and CSRF required. Return the same pending link until expiry; rotate an expired pending link atomically for seven days. Never recreate revoked, accepted or missing invitations. Concurrent calls return one current link. */
+        /** @description Compatibility read only. Expired invitations require an explicit new issue. */
         post: operations["refreshInvitationLink"];
         delete?: never;
         options?: never;
@@ -948,7 +948,7 @@ export interface paths {
         put?: never;
         /**
          * Create an enterprise employee
-         * @description Enterprise owner or administrator. Creates the card with a direct enterprise assignment. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.
+         * @description Requires hiring permission in each selected enterprise. Invite mode delivers independent invitations through a shared link. Only the invitee can set their password during registration. Repeat the same operation with the same Idempotency-Key to recover the same employee.
          */
         post: operations["createEnterpriseEmployeeV2"];
         delete?: never;
@@ -1052,7 +1052,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh the invitation link
-         * @description Requires current hiring permission in the enterprise. Return the valid link or replace an expired pending invitation. A cancelled invitation remains revoked. A keyed retry after replacement returns 409 invitation_changed.
+         * @description Compatibility read only. Expired invitations require an explicit new issue.
          */
         post: operations["refreshEnterpriseInvitationV2"];
         delete?: never;
@@ -1671,6 +1671,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/me/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active registrations and personal re-invitations after onboarding */
+        get: operations["listPendingTeamInvitations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/invitations/{invitationId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a pending invitation from the personal ecosystem
+         * @description Requires completed onboarding and the subject and email recorded at registration for this exact active invitation. The identifier alone grants no access.
+         */
+        post: operations["acceptPendingTeamInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/invitations/{invitationId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a pending invitation from the personal ecosystem
+         * @description Requires completed onboarding and the subject and email recorded at registration for this exact active invitation. The identifier alone grants no access.
+         */
+        post: operations["declinePendingTeamInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/invitation-declines/{invitationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve an invitation decline for its recipient
+         * @description The event identifier is the invitation ID, not a token. Only the original recipient with current ownership may open the target. No read marker or delivery acknowledgement.
+         */
+        get: operations["getInvitationDeclineEvent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/invitation-group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readInvitationGroup"];
+        put?: never;
+        post: operations["manageInvitationGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/invitations/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["claimInvitationGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1749,8 +1858,8 @@ export interface components {
             middleName: string;
         };
         CreateEnterpriseEmployeeInput: components["schemas"]["CreateEmployeeInput"] & {
-            /** @description For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. The caller must manage each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role. */
-            additionalEnterpriseIds?: string[];
+            /** @description Independent invitations delivered by one link. Each enterprise checks hiring, role and placements independently. */
+            additionalEmployments?: components["schemas"]["AdditionalEmployment"][];
             /** @description Initial assignments in the enterprise in the path. Hiring permission and permission for every placement are required. */
             placements?: components["schemas"]["WorkPlacement"][];
         };
@@ -1760,8 +1869,7 @@ export interface components {
             email: string;
             role: components["schemas"]["AssignableRole"];
             /** @enum {string} */
-            mode: "invite" | "password";
-            password?: string;
+            mode: "invite";
             lastName: string;
             firstName: string;
             middleName?: string;
@@ -1966,6 +2074,12 @@ export interface components {
             name: string;
         };
         EnterpriseEmployeeAccess: {
+            /** @description Current permission to hire in this enterprise. */
+            canHire?: boolean;
+            /** @description Can assign in the whole enterprise or a permitted branch. Each placement is checked at creation. */
+            canAssign?: boolean;
+            /** @description Branch-only assignments require a department. */
+            requiresDepartment?: boolean;
             role: components["schemas"]["Role"];
             /** @description Empty until an owner explicitly creates their own employee card. */
             employeeId: string;
@@ -1992,6 +2106,9 @@ export interface components {
             middleName: string;
             phone: string;
             accountCreated: boolean;
+            /** @description The previous recipient declined and has an account. Sign in, then ask for explicit acceptance. Never auto-accept. */
+            loginRequired: boolean;
+            grouped?: boolean;
         };
         /** @description Null refers to the enterprise assignment itself. A department ID refers to a department of the enterprise in the path. */
         EnterpriseEmployeeAssignmentReference: {
@@ -2029,12 +2146,12 @@ export interface components {
             role: components["schemas"]["Role"];
         };
         /** @enum {string} */
-        WorkDisplayStatus: "connected" | "pending" | "expired" | "revoked" | "error" | "suspended" | "dismissed";
+        WorkDisplayStatus: "connected" | "pending" | "expired" | "revoked" | "declined" | "error" | "suspended" | "dismissed";
         /**
          * @default working
          * @enum {string}
          */
-        WorkFilter: "working" | "connected" | "pending" | "expired" | "revoked" | "error" | "suspended" | "dismissed" | "all";
+        WorkFilter: "working" | "connected" | "pending" | "expired" | "revoked" | "declined" | "error" | "suspended" | "dismissed" | "all";
         /** @enum {string} */
         WorkPermission: "hire" | "assign_enterprise" | "assign_branch" | "dismiss" | "edit_departments" | "move_departments";
         WorkOption: {
@@ -2094,6 +2211,12 @@ export interface components {
             state: "open" | "closed";
             dates?: components["schemas"]["WorkDates"];
         };
+        AdditionalEmployment: {
+            /** Format: uuid */
+            enterpriseId: string;
+            role: components["schemas"]["AssignableRole"];
+            placements?: components["schemas"]["WorkPlacement"][];
+        };
         /** @description Department, position or both. An empty set of placements represents working without assignments. */
         WorkPlacement: {
             /** Format: uuid */
@@ -2151,6 +2274,12 @@ export interface components {
             blockedReasons?: string[];
         };
         WorkContext: {
+            /** @description Current permission to hire in this enterprise. */
+            canHire?: boolean;
+            /** @description Can assign in the whole enterprise or a permitted branch. Each placement is checked at creation. */
+            canAssign?: boolean;
+            /** @description Branch-only assignments require a department. */
+            requiresDepartment?: boolean;
             /** Format: uuid */
             enterpriseId: string;
             name: string;
@@ -2336,6 +2465,8 @@ export interface components {
             /** @enum {string} */
             state: "none" | "single" | "ambiguous";
             basis?: string[];
+            /** @description Only for a single visible match. Workplaces where a visible contact conflicts with the local employee record. */
+            conflictingEnterpriseIds?: string[];
             card?: components["schemas"]["WorkCard"];
             allowedActions?: string[];
         };
@@ -2407,34 +2538,7 @@ export interface components {
             permissions: components["schemas"]["WorkPermission"][];
             previewVersion: number;
         };
-        WorkCreate: components["schemas"]["WorkInviteCreate"] | components["schemas"]["WorkPasswordCreate"];
-        WorkInviteCreate: {
-            phone: string;
-            /** Format: email */
-            email: string;
-            role: components["schemas"]["AssignableRole"];
-            /** @enum {string} */
-            mode: "invite";
-            lastName: string;
-            firstName: string;
-            middleName?: string;
-            additionalEnterpriseIds?: string[];
-            placements?: components["schemas"]["WorkPlacement"][];
-        };
-        WorkPasswordCreate: {
-            phone: string;
-            /** Format: email */
-            email: string;
-            role: components["schemas"]["AssignableRole"];
-            /** @enum {string} */
-            mode: "password";
-            password: string;
-            lastName: string;
-            firstName: string;
-            middleName?: string;
-            additionalEnterpriseIds?: string[];
-            placements?: components["schemas"]["WorkPlacement"][];
-        };
+        WorkCreate: components["schemas"]["CreateEnterpriseEmployeeInput"];
         /** @description Correct the name, phone or email before connection. Changing contact details before registration replaces the active invitation in the same transaction. */
         PendingEmployeeNameCorrection: {
             firstName?: string;
@@ -2510,6 +2614,43 @@ export interface components {
             middleName?: string;
             employee?: components["schemas"]["VisibleEmployee"];
             enterprises?: components["schemas"]["EmployeeDirectoryEnterprise"][];
+        };
+        PendingTeamInvitation: {
+            id: string;
+            enterpriseId: string;
+            enterpriseName: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        InvitationDeclineEvent: {
+            id: string;
+            enterpriseId: string;
+            employeeId: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** @enum {string} */
+            type: "invitation.declined";
+        };
+        InvitationPlace: {
+            enterpriseId: string;
+            name: string;
+            state: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        InvitationGroup: {
+            grouped: boolean;
+            version?: string;
+            invitationUrl?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            places: components["schemas"]["InvitationPlace"][];
+        };
+        InvitationCommand: {
+            /** @enum {string} */
+            action: "renew" | "cancel" | "repeat";
+            version: string;
+            enterpriseIds: string[];
         };
     };
     responses: {
@@ -8421,7 +8562,15 @@ export interface operations {
             401: components["responses"]["EnterpriseEmployeeOperationError"];
             403: components["responses"]["EnterpriseEmployeeOperationError"];
             404: components["responses"]["EnterpriseEmployeeOperationError"];
-            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            /** @description Employee creation conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
             422: components["responses"]["EnterpriseEmployeeOperationError"];
             503: components["responses"]["EnterpriseEmployeeOperationError"];
         };
@@ -10251,6 +10400,232 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkPreview"];
                 };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    listPendingTeamInvitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingTeamInvitation"][];
+                };
+            };
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    acceptPendingTeamInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                enterpriseId: string;
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalEnterprise"];
+                };
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            410: components["responses"]["EnterpriseEmployeeOperationError"];
+            422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    declinePendingTeamInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                enterpriseId: string;
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitation declined, link invalidated and invitation.declined queued for the enterprise owner in the same transaction */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["EnterpriseEmployeeOperationError"];
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            404: components["responses"]["EnterpriseEmployeeOperationError"];
+            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            410: components["responses"]["EnterpriseEmployeeOperationError"];
+            422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    getInvitationDeclineEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Employee card target for this event */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationDeclineEvent"];
+                };
+            };
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            /** @description Event absent or no longer accessible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    readInvitationGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                employeeId: components["parameters"]["WorkPathemployeeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitation group */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationGroup"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    manageInvitationGroup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+                "Idempotency-Key": string;
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                employeeId: components["parameters"]["WorkPathemployeeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationCommand"];
+            };
+        };
+        responses: {
+            /** @description Invitation group */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationGroup"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    claimInvitationGroup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenInput"];
+            };
+        };
+        responses: {
+            /** @description Invitations available for independent decisions */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["Work400"];
             401: components["responses"]["Work401"];

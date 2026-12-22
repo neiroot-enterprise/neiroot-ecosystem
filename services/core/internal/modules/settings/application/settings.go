@@ -12,8 +12,13 @@ import (
 	"time"
 )
 
+type Identity interface {
+	Provision(context.Context, string, security.PersonName, string, string, string) (string, error)
+}
+
 type Invitation struct {
 	ID, TenantID, EmployeeID, Email, Hash, AcceptedBy string
+	ReturningSubject                                  string `json:"-"`
 	Token                                             string `json:"-"`
 	ExpiresAt                                         time.Time
 	Revoked                                           bool
@@ -58,8 +63,11 @@ type Service struct {
 	AuthorizeInvitationAccess func(context.Context, string, string) error
 	EmployeeEmail             func(context.Context, string, string) (string, error)
 	Registrations             InvitationRegistrations
+	Inbox                     InvitationInbox
+	Owner                     EnterpriseOwner
+	WorkspaceIssuer           string
 	Profiles                  InvitationProfiles
-	Identity                  ecosystem.Identity
+	Identity                  Identity
 }
 
 func (s *Service) clock() time.Time {
@@ -238,13 +246,12 @@ func (s *Service) Issue(ctx context.Context, tenant, employee string) (string, e
 }
 
 func (s *Service) InvitationLink(ctx context.Context, p security.Principal, tenant, employee string) (Invitation, error) {
-	return s.invitationLink(ctx, p, tenant, employee, false)
+	return s.invitationLink(ctx, p, tenant, employee)
 }
 
-// RefreshInvitation rotates only an expired, still-pending invitation.
-// The grant lock makes concurrent refreshes and cancellation serialize.
+// RefreshInvitation remains a read-only compatibility endpoint.
 func (s *Service) RefreshInvitation(ctx context.Context, p security.Principal, tenant, employee string) (Invitation, error) {
-	return s.invitationLink(ctx, p, tenant, employee, true)
+	return s.InvitationLink(ctx, p, tenant, employee)
 }
 
 func (s *Service) authorizeInvitationAccess(ctx context.Context, tenant, subject string) error {
@@ -254,7 +261,7 @@ func (s *Service) authorizeInvitationAccess(ctx context.Context, tenant, subject
 	return s.Authorize(ctx, tenant, subject, true)
 }
 
-func (s *Service) invitationLink(ctx context.Context, p security.Principal, tenant, employee string, refresh bool) (Invitation, error) {
+func (s *Service) invitationLink(ctx context.Context, p security.Principal, tenant, employee string) (Invitation, error) {
 	var inv Invitation
 	err := s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
 		if err := s.authorizeInvitationAccess(ctx, tenant, p.Subject); err != nil {
@@ -273,15 +280,6 @@ func (s *Service) invitationLink(ctx context.Context, p security.Principal, tena
 		inv, err = s.Repo.CurrentInvitation(ctx, tenant, employee)
 		if err != nil {
 			return err
-		}
-		if refresh && !inv.Revoked && inv.AcceptedBy == "" && !s.clock().Before(inv.ExpiresAt) {
-			if _, err := s.Issue(ctx, tenant, employee); err != nil {
-				return err
-			}
-			inv, err = s.Repo.CurrentInvitation(ctx, tenant, employee)
-			if err != nil {
-				return err
-			}
 		}
 		if err := s.valid(inv); err != nil {
 			return err
@@ -403,28 +401,36 @@ func (s *Service) Accept(ctx context.Context, p security.Principal, token string
 		if err = s.valid(locked); err != nil {
 			return err
 		}
-		if s.Workspace {
-			if err := s.applyInviteeProfile(ctx, locked, p); err != nil {
-				return err
-			}
-		}
-		if err = s.Repo.Activate(ctx, inv.TenantID, inv.EmployeeID, p.Subject); err != nil {
-			return err
-		}
-		if err = s.Employees.Link(ctx, inv.TenantID, inv.EmployeeID, p.Subject); err != nil {
-			return err
-		}
-		if err = s.Repo.Accept(ctx, inv.ID, p.Subject); err != nil {
-			return err
-		}
-		items, err := s.Repo.Grants(ctx, inv.TenantID, []string{inv.EmployeeID})
-		if err != nil {
-			return err
-		}
-		name, err := s.Repo.TenantName(ctx, inv.TenantID)
-		tenant = domain.Tenant{ID: inv.TenantID, Name: name, Role: items[inv.EmployeeID].Role}
+		tenant, err = s.activateInvitation(ctx, p, locked)
 		return err
 	})
+	return tenant, err
+}
+
+// activateInvitation runs after validation under the membership and invitation locks.
+func (s *Service) activateInvitation(ctx context.Context, p security.Principal, inv Invitation) (domain.Tenant, error) {
+	var tenant domain.Tenant
+	var err error
+	if s.Workspace {
+		if err := s.applyInviteeProfile(ctx, inv, p); err != nil {
+			return tenant, err
+		}
+	}
+	if err = s.Repo.Activate(ctx, inv.TenantID, inv.EmployeeID, p.Subject); err != nil {
+		return tenant, err
+	}
+	if err = s.Employees.Link(ctx, inv.TenantID, inv.EmployeeID, p.Subject); err != nil {
+		return tenant, err
+	}
+	if err = s.Repo.Accept(ctx, inv.ID, p.Subject); err != nil {
+		return tenant, err
+	}
+	items, err := s.Repo.Grants(ctx, inv.TenantID, []string{inv.EmployeeID})
+	if err != nil {
+		return tenant, err
+	}
+	name, err := s.Repo.TenantName(ctx, inv.TenantID)
+	tenant = domain.Tenant{ID: inv.TenantID, Name: name, Role: items[inv.EmployeeID].Role}
 	return tenant, err
 }
 
