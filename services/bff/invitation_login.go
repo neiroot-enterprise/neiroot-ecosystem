@@ -55,3 +55,23 @@ func (s *server) restoreInvitationPath(r *http.Request, state, flowName, returnT
 	}
 	return path
 }
+
+// Only a local, canonical event route can survive the sign-in round trip.
+func loginDestination(path string) string {
+	if path == "/invite" {
+		return path
+	}
+	const prefix = "/account/notifications/invitation-declined/"
+	rest, ok := strings.CutPrefix(path, prefix)
+	if ok {
+		tenant, event, ok := strings.Cut(rest, "/")
+		if ok {
+			t, e1 := uuid.Parse(tenant)
+			i, e2 := uuid.Parse(event)
+			if e1 == nil && e2 == nil && tenant == t.String() && event == i.String() {
+				return path
+			}
+		}
+	}
+	return "/"
+}

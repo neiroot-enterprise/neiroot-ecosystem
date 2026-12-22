@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"neiroot/internal/contracts"
 	"neiroot/internal/platform"
 	"neiroot/internal/platform/identity"
@@ -74,4 +75,17 @@ func (h employeeWorkspaceHTTP) teamDecision(accept bool) employeeAction {
 		h.linkAssignmentsAfterAcceptance(r.Context(), s)
 		return contracts.PersonalEnterprise{Id: item.ID, Name: item.Name, Role: contracts.Role(item.Role)}, nil
 	}
+}
+
+func (h employeeWorkspaceHTTP) invitationDecline(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+	w.Header().Set("Cache-Control", "no-store")
+	id := chi.URLParam(r, "invitationId")
+	if _, err := uuid.Parse(id); err != nil || s.workspace.Archived {
+		return nil, platform.Fail(404, "event_unavailable", "Это уведомление недоступно.")
+	}
+	event, err := s.settings.InvitationDecline(r.Context(), s.actor, s.tenant, id)
+	if err != nil {
+		return nil, err
+	}
+	return contracts.InvitationDeclineEvent{Id: id, EnterpriseId: s.tenant, EmployeeId: event.EmployeeID, OccurredAt: event.OccurredAt, Type: contracts.InvitationDeclined}, nil
 }

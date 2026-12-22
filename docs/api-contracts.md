@@ -67,7 +67,7 @@
 | POST …/employees/{employeeId}/invitation/refresh | Вернуть действующую ссылку; истёкшую ожидающую ссылку автоматически заменить новой на 7 суток; owner/admin и CSRF |
 | POST /api/v1/invitations/resolve | Публичная проверка ссылки, JSON token |
 | POST /api/v1/invitations/accept | Принятие текущим аккаунтом |
-| GET /api/auth/login, /api/auth/callback | OAuth-перенаправления. `signup=1` открывает регистрацию. `returnTo` принимает `/` или `/invite`. При входе `switchAccount=1` передаёт `prompt=login` в Keycloak. Для обычного входа с возвратом на `/` BFF добавляет в адрес перенаправления `neiroot_login_until` (срок попытки в миллисекундах Unix для темы). |
+| GET /api/auth/login, /api/auth/callback | OAuth-перенаправления. `signup=1` открывает регистрацию. `returnTo` принимает `/`, `/invite` или `/account/notifications/invitation-declined/{enterpriseId}/{invitationId}` с двумя каноническими UUID. Остальные значения ведут на `/`. При входе `switchAccount=1` передаёт `prompt=login` в Keycloak. Для обычного входа с возвратом на `/` BFF добавляет в адрес перенаправления `neiroot_login_until` (срок попытки в миллисекундах Unix для темы). |
 | POST /api/auth/login | Начать вход по приглашению v2. BFF проверяет `Origin`, принимает `enterpriseId` и `token` в JSON и возвращает `authorizationUrl` для перехода в Keycloak. BFF переносит данные приглашения в зашифрованной cookie конкретного OAuth-потока. После успешного callback возвращает их во фрагменте `/invite`. |
 | POST /api/auth/logout | Закрытие BFF и Keycloak сессии |
 

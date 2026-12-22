@@ -79,7 +79,26 @@ func (r WorkspaceRepository) RegisteredInvitations(ctx context.Context, tenant, 
 	}
 	return items, rows.Err()
 }
-func (r WorkspaceRepository) Decline(ctx context.Context, id, subject string) error {
-	_, err := r.DB.Q(ctx).Exec(ctx, `UPDATE settings.invitations SET revoked_at=now(),declined_by=$2,token_ciphertext=NULL WHERE id=$1`, id, subject)
-	return err
+func (r WorkspaceRepository) Decline(ctx context.Context, id, subject, issuer, owner string) error {
+	// The outbox records the exact row and timestamp changed by the decision.
+	var saved string
+	return r.DB.Q(ctx).QueryRow(ctx, `WITH decision AS (
+ UPDATE settings.invitations SET revoked_at=now(),declined_by=$2,token_ciphertext=NULL
+ WHERE id=$1 AND accepted_by IS NULL AND revoked_at IS NULL
+ RETURNING id,tenant_id,employee_id,revoked_at)
+ INSERT INTO settings.invitation_decline_outbox
+ (invitation_id,tenant_id,employee_id,occurred_at,recipient_issuer,recipient_subject)
+ SELECT id,tenant_id,employee_id,revoked_at,$3,$4 FROM decision
+ RETURNING invitation_id::text`, id, subject, issuer, owner).Scan(&saved)
+}
+
+func (r WorkspaceRepository) DeclineEvent(ctx context.Context, tenant, id, issuer, owner string) (app.DeclineEvent, error) {
+	var event app.DeclineEvent
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT employee_id::text,occurred_at
+ FROM settings.invitation_decline_outbox WHERE tenant_id=$1 AND invitation_id=$2
+ AND recipient_issuer=$3 AND recipient_subject=$4`, tenant, id, issuer, owner).Scan(&event.EmployeeID, &event.OccurredAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.DeclineEvent{}, nil
+	}
+	return event, err
 }

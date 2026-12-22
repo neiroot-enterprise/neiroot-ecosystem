@@ -648,10 +648,10 @@ export function AppSidebar({
   );
 }
 
-export function Login() {
+export function Login({ returnTo }: { returnTo?: string }) {
   useEffect(() => {
-    window.location.replace("/api/auth/login");
-  }, []);
+    window.location.replace(returnTo ? "/api/auth/login?returnTo=" + encodeURIComponent(returnTo) : "/api/auth/login");
+  }, [returnTo]);
   return (
     <FullPage>
       <Busy text="Открываем страницу входа…" />

@@ -57,7 +57,7 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 		Issuer:     h.issuer, Name: workspace.Name, OpenPeriod: repo.OpenPeriod, IsOwner: repo.Owns,
 	}
 	settings := &settingsApp.Service{Repo: &members, Tx: workspace.DB, PublicURL: h.publicURL, Workspace: true,
-		Inbox: &members, Registrations: &members, Profiles: &repo, Identity: h.identity,
+		Owner: &repo, WorkspaceIssuer: h.issuer, Inbox: &members, Registrations: &members, Profiles: &repo, Identity: h.identity,
 		CheckMutation: func() error {
 			if workspace.Archived {
 				return platform.Fail(409, "enterprise_archived", "Предприятие находится в архиве.")
@@ -403,6 +403,7 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 		r.Delete(employeePath+"/invitation", h.action(204, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.revokeEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"), r.Header.Get("Idempotency-Key"))
 		}))
+		r.Get("/invitation-declines/{invitationId:[0-9a-f-]{36}}", h.action(200, false, false, h.invitationDecline))
 		r.Post("/invitations/{invitationId}/accept", h.action(200, false, true, h.teamDecision(true)))
 		r.Post("/invitations/{invitationId}/decline", h.action(204, false, false, h.teamDecision(false)))
 		r.Post("/invitations/accept", h.action(200, false, true, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {

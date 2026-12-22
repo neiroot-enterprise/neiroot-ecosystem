@@ -116,6 +116,21 @@ func (e GuestSessionAuthenticated) Valid() bool {
 	}
 }
 
+// Defines values for InvitationDeclineEventType.
+const (
+	InvitationDeclined InvitationDeclineEventType = "invitation.declined"
+)
+
+// Valid indicates whether the value is a known member of the InvitationDeclineEventType enum.
+func (e InvitationDeclineEventType) Valid() bool {
+	switch e {
+	case InvitationDeclined:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	RoleAdmin Role = "admin"
@@ -1224,6 +1239,18 @@ type Invitation struct {
 	ExpiresAt  time.Time `json:"expiresAt"`
 	TenantName string    `json:"tenantName"`
 }
+
+// InvitationDeclineEvent defines model for InvitationDeclineEvent.
+type InvitationDeclineEvent struct {
+	EmployeeId   string                     `json:"employeeId"`
+	EnterpriseId string                     `json:"enterpriseId"`
+	Id           string                     `json:"id"`
+	OccurredAt   time.Time                  `json:"occurredAt"`
+	Type         InvitationDeclineEventType `json:"type"`
+}
+
+// InvitationDeclineEventType defines model for InvitationDeclineEvent.Type.
+type InvitationDeclineEventType string
 
 // InvitationLink defines model for InvitationLink.
 type InvitationLink struct {

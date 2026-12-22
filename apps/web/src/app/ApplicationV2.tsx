@@ -7,6 +7,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Network } from "lucide-react";
 import { CatalogPage, NameDialog } from "@/features/ecosystem/Catalog";
 import { WorkspaceEmployees } from "@/features/ecosystem/WorkspaceEmployees";
+import { declineEventRoute, InvitationDeclineTarget } from "@/features/ecosystem/InvitationDeclineTarget";
 import { TeamInvitations } from "@/features/ecosystem/TeamInvitations";
 import { Employees } from "@/features/ecosystem/Employees";
 import { enterpriseEmployeesPage } from "@/features/ecosystem/employee-scope";
@@ -135,7 +136,7 @@ export function ApplicationV2() {
   if (session.isPending) return <FullPage><Busy text="Загрузка Neiroot Ecosystem…" /></FullPage>;
   if (session.isError) return <LoadError error={session.error} retry={() => void session.refetch()} />;
   if (location.pathname === "/invite") return <WorkspaceInvite account={account} />;
-  if (!account) return <Login />;
+  if (!account) return <Login returnTo={declineEventRoute.test(location.pathname) ? location.pathname : undefined} />;
 
   return (
     <ProfilePhotoProvider key={account.subject} subject={account.subject}>
@@ -261,7 +262,8 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
   const sectionId = employees ? "employees" : pathSection;
   const selected = modules.find((module) => module.id === moduleId);
   const section = selected?.sections.find(([id]) => id === sectionId);
-  const isAccountPage = path === profilePath || path === notificationsPath;
+  const declineEvent = declineEventRoute.exec(path);
+  const isAccountPage = path === profilePath || path === notificationsPath || !!declineEvent;
   if (!selected && !isAccountPage) return <Navigate to={structurePath} replace />;
   if (selected && path !== ecosystemSettingsPath && !section) {
     return <Navigate to={{ pathname: `/${selected.id}/${selected.sections[0][0]}`, search: location.search, hash: location.hash }} replace />;
@@ -284,6 +286,7 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
         <div className={isEmployeeList ? "min-h-0 w-full flex-1" : "mx-auto w-full max-w-[1440px] flex-1 p-4"}>
           <ErrorMessage error={logoutError} className="mb-4" />
           {path === profilePath ? <ProfilePage account={account} />
+            : declineEvent ? <InvitationDeclineTarget enterpriseId={declineEvent[1]} id={declineEvent[2]} subject={account.subject} />
             : path === notificationsPath ? <NotificationsPage />
              : path === "/settings/access" && personal ? <WorkAccess key={location.state?.accessEditorKey ?? location.key} enterprises={personal.enterprises} />
             : path === ecosystemSettingsPath ? (

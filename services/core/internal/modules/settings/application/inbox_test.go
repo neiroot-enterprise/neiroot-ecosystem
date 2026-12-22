@@ -32,8 +32,8 @@ func (f *inboxFixture) RegisteredInvitations(context.Context, string, string, st
 func (f *inboxFixture) Registration(context.Context, Invitation) (InvitationRegistration, error) {
 	return f.registration, nil
 }
-func (f *inboxFixture) Decline(_ context.Context, id, subject string) error {
-	f.declined = id == "invite" && subject == "account"
+func (f *inboxFixture) Decline(_ context.Context, id, subject, issuer, owner string) error {
+	f.declined = id == "invite" && subject == "account" && issuer == "issuer" && owner == "owner"
 	return nil
 }
 func (f *inboxFixture) ClearRegistration(_ context.Context, tenant, employee string) error {
@@ -61,7 +61,7 @@ func TestInboxDecisionChecksLockedRegistration(t *testing.T) {
 			case "already accepted":
 				f.current.AcceptedBy = actor.Subject
 			}
-			s := Service{Repo: f, Tx: f, Registrations: f, Inbox: f, Workspace: true, Now: func() time.Time { return now }, CheckMutation: func() error { return nil }}
+			s := Service{Repo: f, Tx: f, Registrations: f, Inbox: f, Owner: f, WorkspaceIssuer: "issuer", Workspace: true, Now: func() time.Time { return now }, CheckMutation: func() error { return nil }}
 			_, err := s.DecideInvitation(context.Background(), actor, "team", "invite", false)
 			if scenario == "decline" {
 				if err != nil || !f.declined || !f.cleared {
@@ -76,5 +76,35 @@ func TestInboxDecisionChecksLockedRegistration(t *testing.T) {
 				t.Fatal("accepted a stale invitation")
 			}
 		})
+	}
+}
+
+func (f *inboxFixture) OwnerIdentity(context.Context, string) (string, string, error) {
+	return "issuer", "owner", nil
+}
+func (f *inboxFixture) DeclineEvent(_ context.Context, tenant, id, issuer, owner string) (DeclineEvent, error) {
+	if tenant == "team" && id == "invite" && issuer == "issuer" && owner == "owner" {
+		return DeclineEvent{EmployeeID: "employee"}, nil
+	}
+	return DeclineEvent{}, nil
+}
+
+func TestDeclineEventRecipient(t *testing.T) {
+	f := &inboxFixture{}
+	for _, tc := range []struct {
+		tenant, id, issuer, subject string
+		allowed                     bool
+	}{
+		{"team", "invite", "issuer", "owner", true},
+		{"other", "invite", "issuer", "owner", false},
+		{"team", "unknown", "issuer", "owner", false},
+		{"team", "invite", "different", "owner", false},
+		{"team", "invite", "issuer", "account", false},
+	} {
+		s := Service{Tx: f, Inbox: f, Owner: f, WorkspaceIssuer: tc.issuer}
+		event, err := s.InvitationDecline(context.Background(), security.Principal{Subject: tc.subject}, tc.tenant, tc.id)
+		if (err == nil) != tc.allowed || (event.EmployeeID == "employee") != tc.allowed {
+			t.Errorf("%+v: %v, %v", tc, event, err)
+		}
 	}
 }

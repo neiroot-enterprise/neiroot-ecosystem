@@ -1728,6 +1728,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/enterprises/{enterpriseId}/invitation-declines/{invitationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve an invitation decline for its recipient
+         * @description The event identifier is the invitation ID, not a token. Only the original recipient with current ownership may open the target. No read marker or delivery acknowledgement.
+         */
+        get: operations["getInvitationDeclineEvent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2596,6 +2616,15 @@ export interface components {
             enterpriseName: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        InvitationDeclineEvent: {
+            id: string;
+            enterpriseId: string;
+            employeeId: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** @enum {string} */
+            type: "invitation.declined";
         };
     };
     responses: {
@@ -10419,7 +10448,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Invitation declined, link invalidated */
+            /** @description Invitation declined, link invalidated and invitation.declined queued for the enterprise owner in the same transaction */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -10433,6 +10462,41 @@ export interface operations {
             409: components["responses"]["EnterpriseEmployeeOperationError"];
             410: components["responses"]["EnterpriseEmployeeOperationError"];
             422: components["responses"]["EnterpriseEmployeeOperationError"];
+            503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    getInvitationDeclineEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Employee card target for this event */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationDeclineEvent"];
+                };
+            };
+            401: components["responses"]["EnterpriseEmployeeOperationError"];
+            403: components["responses"]["EnterpriseEmployeeOperationError"];
+            /** @description Event absent or no longer accessible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
             503: components["responses"]["EnterpriseEmployeeOperationError"];
         };
     };

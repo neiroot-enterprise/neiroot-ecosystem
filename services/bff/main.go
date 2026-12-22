@@ -173,10 +173,7 @@ const loginLifetime = 10 * time.Minute
 func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	state, nonce, verifier := platform.Random(), platform.Random(), oauth2.GenerateVerifier()
 	query := r.URL.Query()
-	returnTo := query.Get("returnTo")
-	if returnTo != "/invite" {
-		returnTo = "/"
-	}
+	returnTo := loginDestination(query.Get("returnTo"))
 	flowValue := state
 	if r.Method == http.MethodPost {
 		path, err := invitationReturnPath(w, r)

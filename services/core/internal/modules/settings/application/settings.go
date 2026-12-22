@@ -59,6 +59,8 @@ type Service struct {
 	EmployeeEmail             func(context.Context, string, string) (string, error)
 	Registrations             InvitationRegistrations
 	Inbox                     InvitationInbox
+	Owner                     EnterpriseOwner
+	WorkspaceIssuer           string
 	Profiles                  InvitationProfiles
 	Identity                  ecosystem.Identity
 }

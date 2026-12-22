@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"strings"
+	"time"
 
 	"neiroot/internal/platform"
 	"neiroot/internal/security"
@@ -11,7 +12,40 @@ import (
 
 type InvitationInbox interface {
 	RegisteredInvitations(context.Context, string, string, string) ([]Invitation, error)
-	Decline(context.Context, string, string) error
+	Decline(context.Context, string, string, string, string) error
+	DeclineEvent(context.Context, string, string, string, string) (DeclineEvent, error)
+}
+
+type EnterpriseOwner interface {
+	OwnerIdentity(context.Context, string) (string, string, error)
+}
+
+type DeclineEvent struct {
+	EmployeeID string
+	OccurredAt time.Time
+}
+
+// The original recipient must still own this enterprise. The employee card
+// authorizes its own reads separately, including changes since the event.
+func (s *Service) InvitationDecline(ctx context.Context, p security.Principal, tenant, id string) (DeclineEvent, error) {
+	var event DeclineEvent
+	err := s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
+		issuer, owner, err := s.Owner.OwnerIdentity(ctx, tenant)
+		if err != nil {
+			return err
+		}
+		if owner == p.Subject && issuer == s.WorkspaceIssuer {
+			event, err = s.Inbox.DeclineEvent(ctx, tenant, id, issuer, owner)
+			if err != nil {
+				return err
+			}
+		}
+		if event.EmployeeID == "" {
+			return platform.Fail(404, "event_unavailable", "Это уведомление недоступно.")
+		}
+		return nil
+	})
+	return event, err
 }
 
 func (s *Service) PendingInvitations(ctx context.Context, p security.Principal, tenant string) (items []Invitation, err error) {
@@ -56,7 +90,11 @@ func (s *Service) DecideInvitation(ctx context.Context, p security.Principal, te
 				result, err = s.activateInvitation(ctx, p, locked)
 				return err
 			}
-			if err = s.Inbox.Decline(ctx, locked.ID, p.Subject); err != nil {
+			issuer, owner, err := s.Owner.OwnerIdentity(ctx, tenant)
+			if err != nil {
+				return err
+			}
+			if err = s.Inbox.Decline(ctx, locked.ID, p.Subject, issuer, owner); err != nil {
 				return err
 			}
 			return s.Registrations.ClearRegistration(ctx, tenant, locked.EmployeeID)

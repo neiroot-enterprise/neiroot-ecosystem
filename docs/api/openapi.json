@@ -11005,7 +11005,65 @@
             "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
           },
           "204": {
-            "description": "Invitation declined, link invalidated"
+            "description": "Invitation declined, link invalidated and invitation.declined queued for the enterprise owner in the same transaction"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/invitation-declines/{invitationId}": {
+      "get": {
+        "operationId": "getInvitationDeclineEvent",
+        "summary": "Resolve an invitation decline for its recipient",
+        "description": "The event identifier is the invitation ID, not a token. Only the original recipient with current ownership may open the target. No read marker or delivery acknowledgement.",
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Employee card target for this event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationDeclineEvent"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+          },
+          "404": {
+            "description": "Event absent or no longer accessible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
           }
         }
       }
@@ -16169,6 +16227,40 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "InvitationDeclineEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "enterpriseId",
+          "employeeId",
+          "occurredAt",
+          "type"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "enterpriseId": {
+            "type": "string"
+          },
+          "employeeId": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "invitation.declined"
+            ],
+            "x-enum-varnames": [
+              "InvitationDeclined"
+            ]
           }
         }
       }
