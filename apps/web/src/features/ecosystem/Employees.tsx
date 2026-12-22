@@ -1,9 +1,11 @@
+import { useInvitationCopy, InvitationCopyButton } from "./invitation-copy";
 import { InvitationGroupCard } from "./invitation-group";
 import { ContactWarning, useEmployeeContactMatch } from "./employee-contact-match";
 import { isLocalPreview } from "@/shared/lib/local-preview";
 import { HiringBlocks, useHiring, useHiringAccess } from "./employee-hiring";
 import { EmployeeListFilters, useFilterOptions, type ListFilters } from "./employee-list-filters";
 import { WorkRows, workColumns } from "./employee-work-list";
+import type { EmploymentNotice } from "./employee-dismissal";
 import {policyPath} from "./work-permissions";
 import { RoleBadge } from "./employee-role-badge";
 import type { components } from "@/shared/api/schema.gen";
@@ -31,9 +33,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
-  Copy,
-  RefreshCw,
-  Check,
+  Check, RefreshCw,
   Eye,
   EyeOff,
   Mail,
@@ -220,6 +220,13 @@ function showEmployeeInvitations() {
 
 function AccessState({ employee }: { employee: EmployeeRow }) {
   if (!employee.accessState) return null;
+  const held = employee.places?.filter(place => place.workAccessSuspended) ?? [];
+  if (held.length) {
+    const multiple = (employee.places?.length ?? 0) > 1;
+    return <Badge variant="secondary" className="max-w-full whitespace-normal wrap-anywhere bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+      Доступ приостановлен{multiple && " · " + held.map(place => place.name).join(", ")}
+    </Badge>;
+  }
   let text = "Ожидает подключения";
   let variant: "default" | "secondary" | "destructive" | "outline" =
     "secondary";
@@ -412,9 +419,10 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   }
   const offset = pagination.pageIndex * pagination.pageSize;
   const result = useQuery<EmployeeDirectoryPage>({
+    enabled: status !== "dismissed" || !options.isPending,
     queryKey: [...scope, query, pagination.pageIndex, pagination.pageSize],
     placeholderData: (previous, previousQuery) =>
-      previousQuery && scope.every((key, index) => previousQuery.queryKey[index] === key) &&
+      previousQuery && previousQuery.queryKey.length === scope.length + 3 && scope.every((key, index) => previousQuery.queryKey[index] === key) &&
       previousQuery.queryKey.at(-1) === pagination.pageSize ? previous : undefined,
     queryFn: ({ signal }) => directory
       ? listEmployeeDirectory(selected?.id, query, pagination.pageSize, offset, signal, filtersKey)
@@ -747,91 +755,6 @@ const employeeSchema = z
   });
 type EmployeeFields = z.infer<typeof employeeSchema>;
 
-function useInvitationCopy(url?: string) {
-  const [linkCopied, setLinkCopied] = useState(false);
-  const [copyError, setCopyError] = useState(false);
-  const revision = useRef(0);
-  const ownWrite = useRef(false);
-  const writeTimeout = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    setLinkCopied(false);
-    setCopyError(false);
-    if (!url) return;
-    const clipboard = navigator.clipboard;
-    const supportsChange = clipboard && "onclipboardchange" in clipboard;
-    async function checkClipboard(changed: boolean) {
-      const current = revision.current;
-      let matches: boolean | undefined;
-      try {
-        const permission = await navigator.permissions.query({ name: "clipboard-read" as PermissionName });
-        if (permission.state === "granted" && document.hasFocus()) {
-          matches = await clipboard.readText() === url;
-        }
-      } catch {
-        // Lack of read access does not invalidate a successful write.
-      }
-      if (current !== revision.current) return;
-      if (matches !== undefined) setLinkCopied(matches);
-      else if (changed) setLinkCopied(false);
-    }
-    const check = () => void checkClipboard(false);
-    const changed = () => {
-      // Chrome also reports our own write, sometimes after writeText resolves.
-      if (ownWrite.current) {
-        ownWrite.current = false;
-        return;
-      }
-      revision.current++;
-      void checkClipboard(true);
-    };
-    check();
-    window.addEventListener("focus", check);
-    if (supportsChange) clipboard.addEventListener("clipboardchange", changed);
-    else {
-      document.addEventListener("copy", changed);
-      document.addEventListener("cut", changed);
-    }
-    const interval = supportsChange ? undefined : window.setInterval(check, 1000);
-    return () => {
-      revision.current++;
-      ownWrite.current = false;
-      window.clearTimeout(writeTimeout.current);
-      window.clearInterval(interval);
-      window.removeEventListener("focus", check);
-      clipboard?.removeEventListener("clipboardchange", changed);
-      document.removeEventListener("copy", changed);
-      document.removeEventListener("cut", changed);
-    };
-  }, [url]);
-  async function copyLink() {
-    if (!url) return;
-    const current = ++revision.current;
-    window.clearTimeout(writeTimeout.current);
-    ownWrite.current = !!navigator.clipboard && "onclipboardchange" in navigator.clipboard;
-    try {
-      await navigator.clipboard.writeText(url);
-      if (current !== revision.current) return;
-      setLinkCopied(true);
-      setCopyError(false);
-      writeTimeout.current = window.setTimeout(() => { ownWrite.current = false; }, 500);
-    } catch {
-      if (current !== revision.current) return;
-      ownWrite.current = false;
-      setCopyError(true);
-    }
-  }
-  return { linkCopied, copyError, copyLink };
-}
-
-function InvitationCopyButton({ linkCopied, copyLink, tooltipSide }: ReturnType<typeof useInvitationCopy> & { tooltipSide?: "right" | "bottom" }) {
-  const label = linkCopied ? "Скопировано" : "Копировать ссылку";
-  return (
-    <EmployeeCardButton type="button" variant="ghost" className={assignmentPencilClassName + " px-0"} aria-label={label} title={label} tooltipSide={tooltipSide} onClick={copyLink}>
-      {linkCopied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-    </EmployeeCardButton>
-  );
-}
-
 function formatEmployeePhoneInput(value: string) {
   const digits = value.replace(/[^0-9]/g, "");
   const hasPrefix = value.trimStart().startsWith("+7") || (digits.length === 11 && /^[78]/.test(digits));
@@ -1130,6 +1053,9 @@ export function EmployeeCard({
   onDirty: (value: boolean) => void;
 }) {
   const { state } = useLocation();
+  const [resultNotice, setResultNotice] = useState<(EmploymentNotice & { card: string })>();
+  const card = tenant.id + "/" + id;
+  const notice = resultNotice?.card === card ? resultNotice : undefined;
   const directorySearch = state?.directorySearch;
   const defaultList = tenant.role === "user" && tenant.version === "v2" ? employeeDirectoryPage : employeePage(tenant);
   const listLocation = tenant.version === "v2" && typeof directorySearch === "string"
@@ -1150,10 +1076,11 @@ export function EmployeeCard({
   const query = useQuery({
     queryKey: ["employee", tenant.id, id],
     queryFn: () =>
-      api<EmployeeRow & { places?: components["schemas"]["WorkPlace"][] }>(`${employeeAPI(tenant)}/${id}`),
+      api<EmployeeRow>(`${employeeAPI(tenant)}/${id}`),
     refetchInterval: ({ state }) =>
-      mayManage && state.data?.accessState === "pending" &&
-        (state.data.invitationState === "pending" || state.data.invitationState === "awaiting_source") ? 5_000 : false,
+      state.data?.places?.some(place => place.dismissalRequest?.state === "awaiting_reconciliation") ||
+      (mayManage && tenant.version === "v2" && state.data?.accessState === "pending" &&
+        (state.data.invitationState === "pending" || state.data.invitationState === "awaiting_source")) ? 5_000 : false,
   });
   const place = query.data?.places?.find(p => p.enterpriseId === tenant.id && p.employeeId === id);
   const period = place?.period?.state === "open" ? place.period.id : undefined;
@@ -1249,9 +1176,26 @@ export function EmployeeCard({
     },
   });
   if (query.isPending) return <Busy />;
+  if (query.error instanceof APIError && query.error.status === 404 && notice?.kind === "dismissal" && notice.completed && notice.enterprise === tenant.id) {
+    return <section className="mx-auto max-w-3xl space-y-4">
+      <Link to={listLocation} className="text-primary">Список сотрудников</Link>
+      <p role="status">{notice.message}</p>
+    </section>;
+  }
   if (query.error) return <ErrorMessage error={query.error} />;
   const employee = query.data!;
-  const canShowInvitations = mayManage && employee.role !== "owner" &&
+  // The route may still point at a former workplace. Only use contacts
+  // already projected by Core for this reader on the unified card.
+  const former = tenant.version === "v2" && !!employee.places?.length &&
+    employee.places.every(place => place.displayStatus === "dismissed" || place.period?.state === "closed");
+  const contacts = employee.places?.flatMap(place => place.contacts ?? []);
+  const personalData = {
+    ...employee,
+    phone: employee.phone || contacts?.find(contact => contact.kind === "phone")?.value,
+    email: employee.email || contacts?.find(contact => contact.kind === "email")?.value,
+  };
+  const compact = former && !personalData.phone && !personalData.email;
+  const canShowInvitations = !former && mayManage && employee.role !== "owner" &&
     (!checkGroup || group.isSuccess);
   const invitationCount = !canShowInvitations ? 0
     : grouped && group.data ? group.data.places.filter(place => place.state !== "accepted").length
@@ -1273,7 +1217,7 @@ export function EmployeeCard({
         }>
           <div className="flex flex-wrap items-center gap-2">
             {tenant.version !== "v2" && <RoleBadge role={employee.role} />}
-            <AccessState employee={employee} />
+            {former ? <Badge variant="secondary">Работа завершена</Badge> : <AccessState employee={employee} />}
             {invitationCount > 0 && (
               <Button type="button" variant="link" size="sm" aria-controls="employee-connection"
                 className="h-6 gap-1 px-0 hover:no-underline" onClick={showEmployeeInvitations}>
@@ -1285,7 +1229,7 @@ export function EmployeeCard({
             )}
           </div>
         </PersonCardHeader>
-        <EmployeePersonalData key={employee.id+":"+period+":"+employee.accessState} employee={employee}
+        {!compact && <EmployeePersonalData key={employee.id+":"+period+":"+employee.accessState} employee={personalData}
           preview={tenant.version !== "v2" && isLocalPreview}
           onDirty={setPersonalDirty}
           onCorrect={mayManage && period && employee.accessState==="pending" && employee.invitationState!=="awaiting_source" ?
@@ -1329,10 +1273,11 @@ export function EmployeeCard({
               <ErrorMessage error={roleMutation.error} className="mt-2" />
             </>
           )}
-        </EmployeePersonalData>
+        </EmployeePersonalData>}
+        {notice && !(former && notice.completed) && <p role="status" className={notice.completed ? "text-sm text-primary" : "text-sm text-foreground"}>{notice.message}</p>}
+        <EmployeeAssignments onEmploymentResult={result => setResultNotice(result.message ? { ...result, card } : undefined)} name={employee.fullName} places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={setAssignmentDirty} />
         <ErrorMessage error={correction.error}/>
-        <EmployeeAssignments name={employee.fullName} places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={setAssignmentDirty} />
-        {checkGroup && group.isPending ? <Busy /> : checkGroup && group.error ? <ErrorMessage error={group.error}/> :
+        {former ? null : checkGroup && group.isPending ? <Busy /> : checkGroup && group.error ? <ErrorMessage error={group.error}/> :
           grouped && group.data ? <InvitationGroupCard key={groupPath} copyError={!!invitationCopy.copyError} group={group.data} path={groupPath}
             copy={<InvitationCopyButton {...invitationCopy} tooltipSide="bottom" />}
             corrected={!!correction.data?.invitationReplaced && correction.data.invitationUrl===group.data.invitationUrl}

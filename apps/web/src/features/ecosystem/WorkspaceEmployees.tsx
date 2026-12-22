@@ -1,3 +1,4 @@
+import { CirclePause } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useBlocker } from "react-router-dom";
@@ -17,6 +18,8 @@ export function WorkspaceEmployees({ enterpriseId, employeeId, subject }: { ente
   const scope = { version: "v2" as const, id: enterpriseId };
   const access = useQuery({
     queryKey: ["employee-access", subject, enterpriseId],
+    refetchInterval: 10_000,
+    retry: false,
     queryFn: ({ signal }) => api<Access>(`${employeeAPI(scope)}/access`, { signal }),
   });
   const [dirty, setDirtyState] = useState(false);
@@ -39,6 +42,14 @@ export function WorkspaceEmployees({ enterpriseId, employeeId, subject }: { ente
   if (access.isPending) return <div className={!employeeId ? "p-4" : undefined}><Busy /></div>;
   if (access.error instanceof APIError && access.error.code === "onboarding_required") {
     return <Navigate to="/ecosystem/structure" replace />;
+  }
+  if (access.error instanceof APIError && access.error.code === "work_access_suspended") {
+    return <div role="status" className="m-4 flex max-w-xl items-start gap-3 rounded-xl border bg-card p-4 text-sm">
+      <CirclePause aria-hidden="true" className="size-5 shrink-0 text-amber-700 dark:text-amber-300" />
+      <div><h1 className="font-semibold">Рабочий доступ приостановлен</h1>
+        <p className="mt-1 text-muted-foreground">{access.error.message.replace(/^Рабочий доступ приостановлен\. /, "")}</p>
+      </div>
+    </div>;
   }
   if (access.error || !access.data) {
     return <div className={!employeeId ? "space-y-3 p-4" : "space-y-3"}><ErrorMessage error={access.error} /><Button variant="outline" onClick={() => void access.refetch()}>Повторить</Button></div>;

@@ -54,7 +54,7 @@ func (r WorkspaceRepository) Membership(ctx context.Context, tenant, subject str
 				return "", "", err
 			}
 			if restricted {
-				return "", "", platform.Fail(403, "work_access_suspended", "Рабочий доступ приостановлен. Для получения разъяснений обратитесь на своё предприятие.")
+				return "", "", platform.Fail(403, "work_access_suspended", "Рабочий доступ приостановлен. За разъяснениями обратитесь к представителю предприятия «"+r.Name+"».")
 			}
 		}
 	}
@@ -249,19 +249,40 @@ func (r WorkspaceRepository) RestoreUserMembership(ctx context.Context, tenant, 
 	return err
 }
 
-func (r WorkspaceRepository) SuspendedEmployees(ctx context.Context, tenant string) (map[string]string, error) {
-	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT p.employee_id::text,p.period_id::text FROM settings.period_roles p JOIN settings.work_restrictions w USING(tenant_id,period_id) WHERE p.tenant_id=$1 AND w.released_at IS NULL`, tenant)
+// Restrictions returns state by period. Counting both edges detects a stale
+// command even after a suspend/resume cycle. A new period starts at version 1.
+func (r WorkspaceRepository) Restrictions(ctx context.Context, tenant, employee string) (map[string]domain.Restrictions, error) {
+	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT p.period_id::text,
+ bool_or(w.suspended_by IS NOT NULL AND w.released_at IS NULL),
+ bool_or(w.suspended_by IS NULL AND w.released_at IS NULL),
+ 1+count(*)+count(w.released_at)
+ FROM settings.period_roles p JOIN settings.work_restrictions w USING(tenant_id,period_id)
+ WHERE p.tenant_id=$1 AND ($2='' OR p.employee_id::text=$2)
+ GROUP BY p.period_id`, tenant, employee)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	result := map[string]string{}
+	result := map[string]domain.Restrictions{}
 	for rows.Next() {
-		var id, period string
-		if err := rows.Scan(&id, &period); err != nil {
+		var period string
+		var state domain.Restrictions
+		if err := rows.Scan(&period, &state.Manual, &state.Automatic, &state.Version); err != nil {
 			return nil, err
 		}
-		result[id] = period
+		result[period] = state
 	}
 	return result, rows.Err()
+}
+
+func (r WorkspaceRepository) SetManualPause(ctx context.Context, tenant, period, actor string, pause bool) error {
+	q := r.DB.Q(ctx)
+	if pause {
+		_, err := q.Exec(ctx, `INSERT INTO settings.work_restrictions(tenant_id,period_id,operation_id,suspended_by)
+ VALUES($1,$2,gen_random_uuid(),$3)`, tenant, period, actor)
+		return err
+	}
+	_, err := q.Exec(ctx, `UPDATE settings.work_restrictions SET released_at=clock_timestamp(),released_by=$3
+ WHERE tenant_id=$1 AND period_id=$2 AND suspended_by IS NOT NULL AND released_at IS NULL`, tenant, period, actor)
+	return err
 }

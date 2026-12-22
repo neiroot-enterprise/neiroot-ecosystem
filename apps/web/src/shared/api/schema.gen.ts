@@ -888,8 +888,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
-        post: operations["restoreEnterpriseV2"];
+        post: operations["workPostEnterprisesEnterpriseidRestore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1845,6 +1844,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/enterprises/{enterpriseId}/restore-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workPostEnterprisesEnterpriseidRestorePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/work-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changeEmployeeWorkAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employee-operations/{operationId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workPostEnterprisesEnterpriseidEmployeeOperationsOperationidConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/employee-operations/{operationId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workPostEnterprisesEnterpriseidEmployeeOperationsOperationidCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWorkNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/me/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["readWorkNotifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2331,6 +2426,7 @@ export interface components {
             permissions: components["schemas"]["WorkPermission"][];
         };
         WorkPreview: {
+            departmentRestore?: components["schemas"]["DepartmentRestoreSummary"];
             version: number;
             allowedActions: string[];
             consequences?: string[];
@@ -2373,6 +2469,8 @@ export interface components {
             allowedActions: string[];
             /** @description Only when the reader can dismiss this employee. */
             suspensionReason?: string;
+            workAccessVersion?: number;
+            dismissalRequest?: components["schemas"]["WorkOperation"];
         };
         WorkCard: {
             profile: components["schemas"]["WorkProfile"];
@@ -2417,6 +2515,7 @@ export interface components {
             offset: number;
         };
         WorkHistoryPage: {
+            enterprises?: components["schemas"]["WorkOption"][];
             items: components["schemas"]["WorkHistory"][];
             total: number;
             categoryTotal: number;
@@ -2726,6 +2825,45 @@ export interface components {
             /** Format: uuid */
             targetPeriodId?: string;
             canTransfer: boolean;
+        };
+        DepartmentRestoreSummary: {
+            assignments: number;
+            archivedPositions: number;
+            restoredAssignments: number;
+            resumeBlocked?: string;
+            clearBlocked?: string;
+        };
+        WorkAccessChange: {
+            /** Format: uuid */
+            periodId: string;
+            version: number;
+            /** @enum {string} */
+            action: "suspend" | "resume";
+        };
+        WorkAccessState: {
+            suspended: boolean;
+        };
+        WorkNotification: {
+            id: string;
+            /** Format: uuid */
+            enterpriseId: string;
+            enterpriseName: string;
+            /** Format: uuid */
+            employeeId?: string;
+            employeeName?: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** @enum {string} */
+            kind: "decision" | "dismissed" | "cancelled" | "rehired" | "suspended" | "resumed";
+            unread: boolean;
+        };
+        WorkNotifications: {
+            requests: components["schemas"]["WorkNotification"][];
+            history: components["schemas"]["WorkNotification"][];
+            partial: boolean;
+        };
+        ReadWorkNotifications: {
+            ids: string[];
         };
     };
     responses: {
@@ -8479,37 +8617,39 @@ export interface operations {
             503: components["responses"]["CatalogOperationError"];
         };
     };
-    restoreEnterpriseV2: {
+    workPostEnterprisesEnterpriseidRestore: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["WorkHeaderIdempotencyKey"];
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
             path: {
-                enterpriseId: string;
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RestoreCatalogInput"];
+                "application/json": components["schemas"]["WorkEnterpriseRestore"];
             };
         };
         responses: {
-            /** @description Successful response */
-            200: {
+            /** @description Confirmed result */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["CatalogItem"];
-                };
+                content?: never;
             };
-            400: components["responses"]["CatalogOperationError"];
-            401: components["responses"]["CatalogOperationError"];
-            403: components["responses"]["CatalogOperationError"];
-            404: components["responses"]["CatalogOperationError"];
-            409: components["responses"]["CatalogOperationError"];
-            422: components["responses"]["CatalogOperationError"];
-            503: components["responses"]["CatalogOperationError"];
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
         };
     };
     getEnterpriseEmployeeAccessV2: {
@@ -10858,6 +10998,212 @@ export interface operations {
             403: components["responses"]["Work403"];
             404: components["responses"]["Work404"];
             409: components["responses"]["Work409"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workPostEnterprisesEnterpriseidRestorePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPreview"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    changeEmployeeWorkAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                employeeId: components["parameters"]["WorkPathemployeeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAccessChange"];
+            };
+        };
+        responses: {
+            /** @description Updated access */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAccessState"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workPostEnterprisesEnterpriseidEmployeeOperationsOperationidConfirm: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["WorkHeaderIdempotencyKey"];
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                operationId: components["parameters"]["WorkPathoperationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkDecision"];
+            };
+        };
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOperation"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workPostEnterprisesEnterpriseidEmployeeOperationsOperationidCancel: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["WorkHeaderIdempotencyKey"];
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                operationId: components["parameters"]["WorkPathoperationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkDecision"];
+            };
+        };
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOperation"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    getWorkNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkNotifications"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    readWorkNotifications: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadWorkNotifications"];
+            };
+        };
+        responses: {
+            /** @description Confirmed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkNotifications"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
             503: components["responses"]["Work503"];
         };
     };

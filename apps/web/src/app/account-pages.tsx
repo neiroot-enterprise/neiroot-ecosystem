@@ -1,3 +1,5 @@
+import { WorkHistory } from "@/features/ecosystem/work-history";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/shared/ui/tabs";
 import { Bell } from "lucide-react";
 import type { Session } from "@/shared/api/client";
 import { formatPhone } from "@/shared/lib/phone";
@@ -9,11 +11,33 @@ import { initials, PersonCardHeader, PersonalDataCard, PersonalDataField, Person
 export const profilePath = "/account/profile";
 export const notificationsPath = "/account/notifications";
 
-export function ProfilePage({ account }: {
+export function ProfilePage({ account, historySubject }: {
+  historySubject?: string;
   account: Pick<Extract<Session, { authenticated: true }>, "fullName" | "lastName" | "firstName" | "phone" | "email">;
 }) {
   const name = account.fullName.trim() || "Профиль";
   const hasNameParts = Boolean(account.lastName?.trim() || account.firstName?.trim());
+
+  const personal = (
+    <PersonalDataCard hideHeading={!!historySubject}>
+      <dl className="min-w-0 space-y-2">
+        {hasNameParts ? (
+          <>
+            <PersonalDataField label="Фамилия"><PersonalDataValue value={account.lastName} /></PersonalDataField>
+            <PersonalDataField label="Имя"><PersonalDataValue value={account.firstName} /></PersonalDataField>
+          </>
+        ) : (
+          <PersonalDataField label="ФИО"><PersonalDataValue value={account.fullName} /></PersonalDataField>
+        )}
+      </dl>
+      <dl className="min-w-0 space-y-2">
+        <PersonalDataField label="Телефон">
+          <PersonalDataValue value={account.phone ? formatPhone(account.phone) : undefined} />
+        </PersonalDataField>
+        <PersonalDataField label="Email"><PersonalDataValue value={account.email} /></PersonalDataField>
+      </dl>
+    </PersonalDataCard>
+  );
 
   return (
     <section aria-label="Профиль" className="mx-auto max-w-3xl space-y-5">
@@ -24,24 +48,14 @@ export function ProfilePage({ account }: {
           </Avatar>
         } />
       } />
-      <PersonalDataCard>
-        <dl className="min-w-0 space-y-2">
-          {hasNameParts ? (
-            <>
-              <PersonalDataField label="Фамилия"><PersonalDataValue value={account.lastName} /></PersonalDataField>
-              <PersonalDataField label="Имя"><PersonalDataValue value={account.firstName} /></PersonalDataField>
-            </>
-          ) : (
-            <PersonalDataField label="ФИО"><PersonalDataValue value={account.fullName} /></PersonalDataField>
-          )}
-        </dl>
-        <dl className="min-w-0 space-y-2">
-          <PersonalDataField label="Телефон">
-            <PersonalDataValue value={account.phone ? formatPhone(account.phone) : undefined} />
-          </PersonalDataField>
-          <PersonalDataField label="Email"><PersonalDataValue value={account.email} /></PersonalDataField>
-        </dl>
-      </PersonalDataCard>
+      {historySubject ? <Tabs defaultValue="data" className="gap-3">
+        <TabsList aria-label="Профиль">
+          <TabsTrigger value="data">Личные данные</TabsTrigger>
+          <TabsTrigger value="work">История работы</TabsTrigger>
+        </TabsList>
+        <TabsContent value="data">{personal}</TabsContent>
+        <TabsContent value="work"><WorkHistory key={historySubject} subject={historySubject} /></TabsContent>
+      </Tabs> : personal}
     </section>
   );
 }

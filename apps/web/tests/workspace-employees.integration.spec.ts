@@ -892,6 +892,15 @@ test("period assignments preserve access boundaries and independent grants", asy
     expect(before).toHaveLength(2)
     await worker.goto(base+employeesPath+"/"+employee.id)
     const region=worker.getByRole("region",{name:"Назначения и роли"})
+    await region.getByRole("button", { name: "История работы в «Мастерская А»" }).click()
+    const historyPanel = worker.getByRole("dialog", { name: "История работы" })
+    const period = historyPanel.getByRole("button", { name: /Назначения в доступных отделах/ }).first()
+    await expect(period).toHaveAttribute("aria-expanded", "false")
+    await period.press("Enter")
+    await expect(historyPanel.getByText("Подотдел", { exact: true })).toBeVisible()
+    await expect(historyPanel.getByText(/Первый отдел/)).toHaveCount(0)
+    await worker.keyboard.press("Escape")
+    await expect(historyPanel).toBeHidden()
     await region.getByRole("button",{name:/^Изменить (роль и )?назначения в «Мастерская А»/}).click()
     const narrow=worker.getByRole("dialog",{name:/^(Роль и назначения|Назначения)$/})
     await expect(narrow.getByRole("combobox",{name:/Роль/})).toHaveCount(0)
@@ -1484,6 +1493,412 @@ test("employee card reconciles a lost transfer response and offers a new period 
     await page.getByRole("option", { name: "Восток" }).click();
     await expect(warning).toHaveCount(0);
     expect(keys).toHaveLength(2);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});
+
+test("dismissal requires a fresh selection and closes only the chosen workplace", async ({ browser, baseURL }) => {
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
+  test.setTimeout(100_000);
+  const { base, contexts, pageFor, request, create } = workspaceSession(browser, baseURL);
+  try {
+    const owner = await pageFor();
+    await register(owner, person("Владелец"), base + "/");
+    await namePersonalEcosystem(owner, "Кабинет увольнения");
+    await expect(owner).toHaveURL(base + "/ecosystem/structure");
+    const a = await create(owner, "/api/v2/enterprises", { name: "Север" });
+    const b = await create(owner, "/api/v2/enterprises", { name: "Вектор" });
+    const employees = "/api/v2/enterprises/" + a.id + "/employees";
+    const account = person("Елена");
+    const { employee, invitationUrl } = await create(owner, employees, { ...account, role: "user", mode: "invite" });
+    await joinInvited(await pageFor(), base, invitationUrl, account);
+    const path = employees + "/" + employee.id;
+    const added = await create(owner, path + "/assignment-operations", {
+      sourceDepartmentId: "", targetEnterpriseId: b.id, targetDepartmentId: null, keepSource: true,
+    });
+    expect(added.state).toBe("completed");
+    const card = async () => (await (await request(owner, "GET", path)).json()).places;
+    const actions = owner.getByRole("button", { name: "Действия", exact: true });
+    const panel = owner.getByRole("dialog", { name: "Уволить сотрудника" });
+    const confirm = panel.getByRole("button", { name: "Уволить", exact: true });
+    const open = async (count: number) => {
+      await actions.click();
+      const item = owner.getByRole("menuitem", { name: /^Уволить/ });
+      await expect(item).toHaveAttribute("data-variant", "destructive");
+      await item.click();
+      await expect(panel.getByRole("radio")).toHaveCount(count);
+      await expect(panel.getByRole("radio", { checked: true })).toHaveCount(0);
+      await expect(confirm).toBeDisabled();
+    };
+    const dismiss = async (name: string) => {
+      await panel.getByRole("radio", { name }).press("Space");
+      await expect(confirm).toBeEnabled();
+      await confirm.click();
+      await expect(panel).toBeHidden();
+      if (name === "Север") await expect(owner.getByText("Работа на предприятии «Север» завершена.")).toBeVisible();
+    };
+    await owner.goto(base + "/ecosystem/businesses/" + a.id + "/employees/" + employee.id);
+    await open(2);
+    await panel.getByText("Север", { exact: true }).click();
+    await panel.getByRole("button", { name: "Отмена" }).click();
+    await open(2);
+    const dismissalResponse = owner.waitForResponse(response => response.url().endsWith("/dismissals"));
+    await dismiss("Север");
+    const operation = await (await dismissalResponse).json();
+    expect(operation.state).toBe("completed");
+    const cancelPath = (enterprise: string) =>
+      "/api/v2/enterprises/" + enterprise + "/employee-operations/" + operation.operationId + "/cancel";
+    // An owner of both enterprises cannot address the operation through another tenant
+    // or reopen an already closed period by submitting a new decision.
+    expect((await request(owner, "POST", cancelPath(b.id), { version: operation.version }, randomUUID())).status()).toBe(404);
+    expect((await request(owner, "POST", cancelPath(a.id), { version: operation.version }, randomUUID())).status()).toBe(409);
+    await expect(owner.getByRole("button", { name: "Рассмотреть запрос" })).toHaveCount(0);
+    const personalData = owner.getByRole("region", { name: "Личные данные" });
+    await expect(personalData).toContainText(account.email);
+    const phone = new RegExp(account.phone.slice(1).split("").join("\\D*"));
+    await expect(personalData).toContainText(phone);
+    expect(await card()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ enterpriseId: a.id, displayStatus: "dismissed" }),
+      expect.objectContaining({ enterpriseId: b.id, allowedActions: expect.arrayContaining(["dismiss"]) }),
+    ]));
+    await owner.setViewportSize({ width: 390, height: 640 });
+    await open(1);
+    await dismiss("Вектор");
+    const finished = owner.getByText("Работа завершена", { exact: true });
+    await expect(finished).toBeVisible();
+    await expect(personalData).toHaveCount(0);
+    await expect(owner.getByRole("heading", { name: "Тест Елена" })).toBeVisible();
+    await expect(actions).toBeVisible();
+    await owner.locator("summary").filter({ hasText: "Прежние места работы" }).click();
+    await expect(owner.getByRole("button", { name: /История работы в/ })).toHaveCount(2);
+    await owner.getByRole("button", { name: /К началу списка/ }).click();
+    await expect(owner.getByRole("button", { name: /История работы в/ })).toHaveCount(0);
+    const previous = (await card()).find((place: { enterpriseId: string }) => place.enterpriseId === a.id);
+    await actions.click();
+    await expect(owner.getByRole("menuitem", { name: /^Уволить/ })).toHaveCount(0);
+    await owner.getByRole("menuitem", { name: /^Принять повторно/ }).click();
+    const rehire = owner.getByRole("dialog", { name: "Принять повторно" });
+    const accept = rehire.getByRole("button", { name: "Принять повторно", exact: true });
+    await expect(accept).toBeDisabled();
+    await rehire.getByRole("radio", { name: "Север" }).press("Space");
+    await rehire.getByRole("button", { name: "Добавить назначение" }).press("Enter");
+    await expect(rehire.getByRole("combobox").first()).toBeFocused();
+    await expect(accept).toBeEnabled();
+    const saved = owner.waitForResponse(response => response.url().endsWith("/rehire"));
+    await accept.click();
+    const response = await saved;
+    expect(response.status()).toBe(201);
+    expect(response.request().postDataJSON()).toEqual({ previousPeriodId: previous.period.id, placements: [] });
+    expect((await response.json()).invitationUrl).toBeUndefined();
+    await expect(rehire).toBeHidden();
+    const history = await (await request(owner, "GET", path + "/history")).json();
+    expect(history.total).toBe(2);
+    expect(history.items[0].period.state).toBe("open");
+    expect(history.items[0].assignments).toEqual([]);
+    expect(history.items[1].period.id).toBe(previous.period.id);
+    expect(await card()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ enterpriseId: a.id, role: "user", employeeId: employee.id }),
+      expect.objectContaining({ enterpriseId: b.id, displayStatus: "dismissed" }),
+    ]));
+    await expect(personalData).toContainText(account.email);
+    await expect(personalData).toContainText(phone);
+    await expect(finished).toHaveCount(0);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});
+
+test("manual work access applies to one open period and checks the current actor", async ({ browser, baseURL }) => {
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
+  test.setTimeout(100_000);
+  const { base, contexts, pageFor, request, create } = workspaceSession(browser, baseURL);
+  try {
+    const owner = await pageFor();
+    await register(owner, person("Владелец"), base + "/");
+    await namePersonalEcosystem(owner, "Кабинет доступа");
+    await expect(owner).toHaveURL(base + "/ecosystem/structure");
+    const a = await create(owner, "/api/v2/enterprises", { name: "Север" });
+    const b = await create(owner, "/api/v2/enterprises", { name: "Вектор" });
+    const employees = "/api/v2/enterprises/" + a.id + "/employees";
+    const add = async (name: string, role: string) => {
+      const account = person(name);
+      const { employee, invitationUrl } = await create(owner, employees, { ...account, role, mode: "invite" });
+      const page = await pageFor();
+      await joinInvited(page, base, invitationUrl, account);
+      await expect(page).toHaveURL(base + "/ecosystem/structure");
+      return { page, id: employee.id, path: employees + "/" + employee.id };
+    };
+    const worker = await add("Ирина", "user");
+    const admin = await add("Иван", "admin");
+    await create(owner, worker.path + "/assignment-operations", {
+      sourceDepartmentId: "", targetEnterpriseId: b.id, targetDepartmentId: null, keepSource: true,
+    });
+    const place = async (path: string) => (await (await request(owner, "GET", path)).json()).places
+      .find((item: { enterpriseId: string }) => item.enterpriseId === a.id);
+    const before = await place(worker.path);
+    const command = (item: typeof before, action: string) => ({ periodId: item.period.id, version: item.workAccessVersion, action });
+    const pause = command(before, "suspend");
+    const url = worker.path + "/work-access";
+    const adminUrl = admin.path + "/work-access";
+    const pauseAdmin = command(await place(admin.path), "suspend");
+    expect((await request(admin.page, "POST", adminUrl, pauseAdmin)).status()).toBe(403);
+    expect((await request(worker.page, "POST", url, pause)).status()).toBe(403);
+    expect((await request(owner, "POST", url, pauseAdmin)).status()).toBe(409);
+    await owner.goto(base + "/ecosystem/businesses/" + a.id + "/employees/" + worker.id);
+    const feedPath = "/api/v2/me/notifications";
+    const feed = async (viewer: Page) => (await request(viewer, "GET", feedPath)).json();
+    await worker.page.goto(base + "/ecosystem/businesses/" + a.id + "/employees/" + worker.id);
+    await expect(worker.page.getByRole("heading", { name: "Тест Ирина" })).toBeVisible();
+    const panel = owner.getByRole("dialog", { name: "Управление рабочим доступом" });
+    await owner.getByRole("button", { name: "Действия", exact: true }).click();
+    await owner.getByRole("menuitem", { name: /^Управлять доступом/ }).click();
+    await expect(panel.getByRole("radio")).toHaveCount(2);
+    await expect(panel.getByRole("button", { name: "Подтвердить" })).toBeDisabled();
+    await panel.getByRole("radio", { name: /Север/ }).press("Space");
+    await panel.getByRole("button", { name: "Приостановить", exact: true }).click();
+    await expect(panel).toBeHidden();
+    const held = await place(worker.path);
+    expect(held).toMatchObject({ workAccessSuspended: true, role: before.role, period: before.period, assignments: before.assignments });
+    expect(held.suspensionReason).toBeUndefined();
+    await expect(worker.page.getByRole("heading", { name: "Рабочий доступ приостановлен" })).toBeVisible({ timeout: 16_000 });
+    await expect(worker.page.getByText("За разъяснениями обратитесь к представителю предприятия «Север».")).toBeVisible();
+    await worker.page.getByRole("link", { name: "Уведомления", exact: true }).click();
+    await expect(worker.page.getByRole("heading", { name: "История уведомлений" })).toBeVisible();
+    const historyFeed = await feed(worker.page);
+    expect(historyFeed.requests).toEqual([]);
+    expect(historyFeed.history).toHaveLength(1);
+    expect(historyFeed.history[0]).toMatchObject({ kind: "suspended", enterpriseId: a.id, unread: true });
+    expect(historyFeed.history[0].employeeId).toBeUndefined();
+    await worker.page.getByRole("button", { name: "Отметить все как прочитанные" }).click();
+    await expect(worker.page.locator("[data-notification-count]")).toHaveCount(0);
+    await worker.page.reload();
+    await expect(worker.page.getByRole("heading", { name: "Рабочий доступ приостановлен" })).toBeVisible();
+    expect((await feed(worker.page)).history[0].unread).toBe(false);
+    expect((await feed(owner)).history[0].unread).toBe(true);
+    expect((await request(worker.page, "GET", employees + "/access")).status()).toBe(403);
+    expect((await request(worker.page, "GET", "/api/v2/enterprises/" + b.id + "/employees/access")).status()).toBe(200);
+    const history = await request(worker.page, "GET", "/api/v2/me/employment-history");
+    expect(history.status()).toBe(200);
+    expect(await history.text()).toContain(before.period.id);
+    expect((await request(admin.page, "POST", url, command(held, "resume"))).status()).toBe(200);
+    expect((await request(worker.page, "GET", employees + "/access")).status()).toBe(200);
+    expect((await request(owner, "POST", url, pause)).status()).toBe(409);
+    expect((await request(owner, "POST", adminUrl, pauseAdmin)).status()).toBe(200);
+    expect((await request(admin.page, "POST", url, command(await place(worker.path), "suspend"))).status()).toBe(403);
+    expect((await request(owner, "POST", adminUrl, command(await place(admin.path), "resume"))).status()).toBe(200);
+    const current = await place(worker.path);
+    await create(admin.page, url, command(current, "suspend"));
+    const old = await place(worker.path);
+    await create(owner, worker.path + "/dismissals", { periodId: old.period.id });
+    expect((await feed(worker.page)).history[0]).toMatchObject({ kind: "dismissed", enterpriseId: a.id });
+    await create(owner, worker.path + "/rehire", { previousPeriodId: old.period.id, placements: [] });
+    expect((await feed(worker.page)).history[0]).toMatchObject({ kind: "rehired", unread: true });
+    const rehired = await place(worker.path);
+    expect(rehired.period.id).not.toBe(old.period.id);
+    expect(rehired.workAccessSuspended).toBe(false);
+    expect((await request(owner, "POST", url, command(old, "resume"))).status()).toBe(409);
+    expect((await request(worker.page, "GET", employees + "/access")).status()).toBe(200);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});
+
+test("enterprise archive restores previous or basic access only in the selected enterprise", async ({ browser, baseURL }) => {
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
+  test.setTimeout(100_000);
+  const { base, contexts, pageFor, request, create } = workspaceSession(browser, baseURL);
+  try {
+    const owner = await pageFor();
+    await register(owner, person("Владелец"), base + "/");
+    await namePersonalEcosystem(owner, "Кабинет архива");
+    await expect(owner).toHaveURL(base + "/ecosystem/structure");
+    const a = await create(owner, "/api/v2/enterprises", { name: "Север" });
+    const b = await create(owner, "/api/v2/enterprises", { name: "Вектор" });
+    const root = "/api/v2/enterprises/" + a.id;
+    const department = await create(owner, root + "/departments", { name: "Продажи" });
+    const account = person("Мария");
+    const { employee, invitationUrl } = await create(owner, root + "/employees", { ...account, role: "admin", mode: "invite" });
+    const path = root + "/employees/" + employee.id;
+    const worker = await pageFor();
+    await joinInvited(worker, base, invitationUrl, account);
+    await expect(worker).toHaveURL(base + "/ecosystem/structure");
+    await create(owner, path + "/assignment-operations", {
+      sourceDepartmentId: "", targetEnterpriseId: b.id, targetDepartmentId: null, keepSource: true,
+    });
+    const read = async () => (await (await request(owner, "GET", path)).json()).places
+      .find((place: { enterpriseId: string }) => place.enterpriseId === a.id);
+    const periodId = (await read()).period.id;
+    const patch = await request(owner, "PATCH", path + "/assignments",
+      { periodId, add: [{ departmentId: department.id }] }, randomUUID());
+    expect(patch.status(), await patch.text()).toBe(204);
+    const before = await read();
+    expect(before.assignments).toHaveLength(1);
+    expect(before.role).toBe("admin");
+    await owner.goto(base + "/ecosystem/businesses/" + a.id);
+    const button = (name: string) => owner.getByRole("button", { name, exact: true });
+    const archive = owner.getByRole("alertdialog");
+    const restore = owner.getByRole("dialog", { name: /Восстановить предприятие/ });
+    const confirm = restore.getByRole("button", { name: "Восстановить", exact: true });
+    await worker.goto(base + "/ecosystem/businesses/" + a.id + "/employees/" + employee.id);
+    const heading = worker.getByRole("heading", { name: "Тест Мария" });
+    await expect(heading).toBeVisible();
+    for (const [index, mode] of ["resume", "basic", "resume"].entries()) {
+      if (index === 1) {
+        await owner.setViewportSize({ width: 390, height: 700 });
+        await button("Включить тёмную тему").click();
+      }
+      await button("В архив").press("Enter");
+      await expect(archive.getByRole("button", { name: "Отмена" })).toBeFocused();
+      await archive.screenshot({ path: test.info().outputPath("archive-" + index + ".png"), animations: "disabled" });
+      await button("Архивировать").click();
+      await expect(owner.getByText("В архиве · Только просмотр")).toBeVisible();
+      if (!index) await expect(heading).toBeHidden({ timeout: 15_000 });
+      expect([403, 404, 409]).toContain((await request(worker, "GET", path)).status());
+      const history = await request(worker, "GET", "/api/v2/me/employment-history");
+      expect(history.status()).toBe(200);
+      expect(await history.text()).toContain(periodId);
+      expect((await request(owner, "GET", path)).ok()).toBe(true);
+      expect((await request(owner, "PATCH", root, { name: "Изменение в архиве" })).ok()).toBe(false);
+      expect((await request(worker, "GET", "/api/v2/enterprises/" + b.id + "/employees/access")).ok()).toBe(true);
+      expect([403, 404]).toContain((await request(worker, "POST", root + "/restore-preview")).status());
+      const preview = await create(owner, root + "/restore-preview", undefined);
+      expect((await request(owner, "POST", root + "/restore", { version: preview.version }, randomUUID())).status()).toBe(422);
+      expect((await request(owner, "POST", root + "/restore", { mode: "basic", version: preview.version + 1 }, randomUUID())).status()).toBe(409);
+      await button("Восстановить").click();
+      await restore.getByRole("radio").first().click();
+      await owner.keyboard.press("Escape");
+      await expect(restore).toBeHidden();
+      await button("Восстановить").click();
+      await expect(restore.getByRole("radio")).toHaveCount(2);
+      await expect(restore.getByRole("radio", { checked: true })).toHaveCount(0);
+      await expect(confirm).toBeDisabled();
+      await restore.getByRole("radio", { name: mode === "resume" ? "С прежними полномочиями" : "С базовым доступом" }).press("Space");
+      await expect(confirm).toBeEnabled();
+      await restore.screenshot({ path: test.info().outputPath("restore-" + index + ".png"), animations: "disabled" });
+      await confirm.click();
+      await expect(restore).toBeHidden();
+      await expect(button("В архив")).toBeVisible();
+      expect(await read()).toMatchObject({ role: index ? "user" : "admin", period: { id: periodId, state: "open" },
+        assignments: index ? [] : before.assignments });
+      expect((await request(worker, "GET", root + "/employees/access")).ok()).toBe(true);
+    }
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});
+
+test("department archive previews merged assignments and clears only the restored branch", async ({ browser, baseURL }, info) => {
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
+  test.setTimeout(100_000);
+  const { base, contexts, pageFor, request, create } = workspaceSession(browser, baseURL);
+  try {
+    const owner = await pageFor();
+    await register(owner, person("Владелец"), base + "/");
+    await namePersonalEcosystem(owner, "Кабинет отделов");
+    await expect(owner).toHaveURL(base + "/ecosystem/structure");
+    const company = await create(owner, "/api/v2/enterprises", { name: "Филиал" });
+    const root = "/api/v2/enterprises/" + company.id;
+    const departments = root + "/departments";
+    const sales = await create(owner, departments, { name: "Продажи" });
+    const child = await create(owner, departments, { name: "Опт", parentId: sales.id });
+    const separate = await create(owner, departments, { name: "Розница", parentId: sales.id });
+    const job = await create(owner, root + "/positions", { name: "Координатор" });
+    const account = person("Анна");
+    const { employee, invitationUrl } = await create(owner, root + "/employees", {
+      ...account, role: "user", mode: "invite",
+    });
+    const path = root + "/employees/" + employee.id;
+    const read = async () => (await (await request(owner, "GET", path)).json()).places[0];
+    const periodId = (await read()).period.id;
+    const patch = await request(owner, "PATCH", path + "/assignments", {
+      periodId, add: [{ departmentId: sales.id }, { departmentId: sales.id, positionId: job.id },
+        { departmentId: child.id }, { departmentId: separate.id }],
+    }, randomUUID());
+    expect(patch.status(), await patch.text()).toBe(204);
+    const policy = departments + "/" + sales.id + "/permissions";
+    const { version } = await (await request(owner, "GET", policy)).json();
+    expect((await request(owner, "PUT", policy, { permissions: ["hire"], previewVersion: version }, randomUUID())).ok()).toBe(true);
+    const canHire = async () => (await (await request(owner, "GET", path + "/permissions")).json())
+      .some((right: {action:string}) => right.action === "hire");
+    expect(await canHire()).toBe(true);
+    const worker = await pageFor();
+    await joinInvited(worker, base, invitationUrl, account);
+    await expect(worker).toHaveURL(base + "/ecosystem/structure");
+    const salesURL = departments + "/" + sales.id;
+    expect((await request(worker, "POST", salesURL + "/archive")).status()).toBe(403);
+    const archive = async (target: string) => {
+      const result = await request(owner, "POST", target + "/archive", undefined, randomUUID());
+      expect(result.ok(), await result.text()).toBe(true);
+    };
+    await archive(departments + "/" + separate.id);
+    await owner.goto(base + "/ecosystem/businesses/" + company.id);
+    const filter = async (name: string) => {
+      await owner.getByRole("combobox", { name: "Состояние" }).click();
+      await owner.getByRole("option", { name, exact: true }).click();
+    };
+    const dialog = owner.getByRole("dialog", { name: "Восстановить отдел" });
+    const confirm = dialog.getByRole("button", { name: "Восстановить", exact: true });
+    const show = async () => {
+      await owner.getByRole("button", { name: "Восстановить отдел Продажи" }).click();
+      await expect(dialog.getByRole("radio")).toHaveCount(2);
+      await expect(confirm).toBeDisabled();
+    };
+    const archiveSales = async () => {
+      await owner.getByRole("button", { name: "Действия отдела Продажи" }).click();
+      await owner.getByRole("menuitem", { name: "В архив", exact: true }).click();
+      const alert = owner.getByRole("alertdialog");
+      await expect(alert.getByRole("button", { name: "Отмена" })).toBeFocused();
+      await alert.screenshot({path: info.outputPath("archive.png"), animations:"disabled"});
+      await alert.getByRole("button", { name: "Архивировать" }).click();
+      await expect(alert).toBeHidden();
+      await filter("Архив");
+      await show();
+    };
+    await archiveSales();
+    expect(await canHire()).toBe(false);
+    expect((await request(worker, "POST", salesURL + "/restore-preview")).status()).toBe(403);
+    const initial = await create(owner, salesURL + "/restore-preview", undefined);
+    expect((await request(worker, "POST", salesURL + "/restore", {
+      mode: "resume", version: initial.version, name: "Продажи",
+    }, randomUUID())).status()).toBe(403);
+    await expect(dialog.getByText(/Назначений к восстановлению — 3/)).toBeVisible();
+    await dialog.getByRole("radio", { name: "С назначениями" }).press("Space");
+    await archive(root + "/positions/" + job.id);
+    await confirm.click();
+    await expect(dialog.getByText(/Назначений после объединения — 2 из 3/)).toBeVisible();
+    await expect(confirm).toBeDisabled();
+    await expect(dialog.getByRole("radio", {checked:true})).toHaveCount(0);
+    await owner.keyboard.press("Escape");
+    await show();
+    await dialog.getByRole("radio", { name: "С назначениями" }).click();
+    await dialog.screenshot({path: info.outputPath("merge.png"), animations:"disabled"});
+    await confirm.click();
+    await expect(dialog).toBeHidden();
+    const status = async (id: string) => (await (await request(owner,"GET",departments+"?status=all")).json()).items
+      .find((item: {id:string}) => item.id === id).effectiveArchived;
+    expect(await status(child.id)).toBe(false);
+    expect(await status(separate.id)).toBe(true);
+    expect(await canHire()).toBe(true);
+    const restored = await read();
+    expect(restored.assignments.filter((a: {department?:{id:string}}) => a.department?.id === sales.id)).toHaveLength(1);
+    await filter("Действующие");
+    await owner.setViewportSize({width:390,height:700});
+    await owner.getByRole("button",{name:"Включить тёмную тему"}).click();
+    await archiveSales();
+    await dialog.getByRole("radio", { name: "Без назначений" }).click();
+    await dialog.getByLabel("Наименование").fill("Сбыт");
+    await dialog.screenshot({path: info.outputPath("clear.png"), animations:"disabled"});
+    await confirm.click();
+    await expect(dialog).toBeHidden();
+    await filter("Действующие");
+    await expect(owner.getByText("Сбыт", {exact:true})).toBeVisible();
+    expect(await canHire()).toBe(false);
+    const cleared = await read();
+    expect(cleared).toMatchObject({role:"user",period:{id:periodId,state:"open"}});
+    expect(cleared.assignments.every((a: {department?:{id:string}}) => a.department?.id === separate.id)).toBe(true);
+    const preview = await create(owner, departments + "/" + separate.id + "/restore-preview", undefined);
+    expect(preview.departmentRestore.assignments).toBe(1);
   } finally {
     await Promise.all(contexts.map(context => context.close()));
   }

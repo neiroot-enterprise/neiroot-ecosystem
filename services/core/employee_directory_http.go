@@ -9,6 +9,7 @@ import (
 	"neiroot/internal/platform/identity"
 	app "neiroot/services/core/internal/modules/ecosystem/application"
 	settings "neiroot/services/core/internal/modules/settings/application"
+	"neiroot/services/core/internal/modules/settings/domain"
 	"net/http"
 	"strings"
 )
@@ -185,6 +186,16 @@ func (h employeeWorkspaceHTTP) directory(w http.ResponseWriter, r *http.Request,
 	for _, row := range page.Items {
 		value := directoryResponse(row, local == nil)
 		if link.EmployeeID != "" {
+			// Check only the selected card, never every employee in a directory.
+			for i := range value.Places {
+				place := &value.Places[i]
+				if place.Period == nil || place.Period.State != "open" || place.SuspensionReason != nil {
+					continue
+				}
+				if err := h.dismissalAction(ctx, *local, place); err != nil {
+					return nil, err
+				}
+			}
 			return value, nil
 		}
 		result.Items = append(result.Items, value)
@@ -294,9 +305,9 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 			return err
 		}
 		canDismiss := len(rights.Sources("dismiss", nil)) > 0
-		var suspended map[string]string
+		var restrictions map[string]domain.Restrictions
 		if data.hire || canDismiss {
-			suspended, err = s.members.SuspendedEmployees(ctx, tenant)
+			restrictions, err = s.members.Restrictions(ctx, tenant, "")
 			if err != nil {
 				return err
 			}
@@ -306,10 +317,18 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 			return err
 		}
 		canAssign := len(rights.Sources("assign_enterprise", nil)) > 0
+		var roots []string
 		for _, basis := range rights.Bases {
 			if basis.Department != "" && len(rights.Sources("assign_enterprise", []string{basis.Department})) > 0 {
 				canAssign = true
-				break
+				roots = append(roots, basis.Department)
+			}
+		}
+		var visibleHistory map[string]bool
+		if !full && len(roots) > 0 {
+			visibleHistory, err = s.repo.BranchHistoryEmployees(ctx, tenant, roots)
+			if err != nil {
+				return err
 			}
 		}
 		var subjects []string
@@ -329,8 +348,15 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 			}
 			var current, history []contracts.WorkAssignment
 			former := false
+			var state domain.Restrictions
 			if w := work[row.ID]; w != nil {
 				former = w.Closed && !w.Open
+				if w.Open {
+					state = restrictions[w.Period.Id.String()]
+					if state.Version == 0 {
+						state.Version = 1
+					}
+				}
 				current = w.Current
 				history = w.History
 			}
@@ -342,9 +368,33 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 				g.InvitationState = "awaiting_source"
 			}
 			card := app.NewEmployeeDirectoryCard(row, app.Grant{Subject: g.Subject, Revoked: g.AccessRevoked, Role: string(g.Role), InvitationState: g.InvitationState}, enterprise, origin)
-			card.Project(profiles[g.Subject], own == row.ID, former, data.hire, manager, suspended[row.ID] != "", current, history)
+			card.Project(profiles[g.Subject], own == row.ID, former, data.hire, manager, state.Suspended(), current, history)
+			if w := work[row.ID]; w != nil && (w.Open || w.Closed) && (full || own == row.ID || visibleHistory[row.ID]) {
+				card.Place.AllowedActions = append(card.Place.AllowedActions, "viewHistory")
+				if former {
+					card.Place.Period = w.Period
+				}
+			}
+			if former && data.hire && !s.workspace.Archived {
+				// A hire-only reader needs the optimistic concurrency key, not history.
+				if card.Place.Period == nil {
+					card.Place.Period = &contracts.WorkPeriod{Id: work[row.ID].Period.Id, State: "closed"}
+				}
+				connected := g.Subject != ""
+				card.Place.Connected = &connected
+				card.Place.AllowedActions = append(card.Place.AllowedActions, "rehire")
+				if canAssign {
+					card.Place.AllowedActions = append(card.Place.AllowedActions, "assignOnRehire")
+				}
+			}
 			if work[row.ID] != nil && !former {
 				card.Place.Period = work[row.ID].Period
+				if work[row.ID].Open && !s.workspace.Archived && domain.CanControlAccess(rights.Owner, manager, own == row.ID || g.Subject == subject, g.Subject == ownerSubject, g.Role) {
+					card.Place.WorkAccessVersion = &state.Version
+					if action := state.Action(); action != "" {
+						card.Place.AllowedActions = append(card.Place.AllowedActions, action+"Access")
+					}
+				}
 				// Advertise operations without exposing a hidden role. The write
 				// rechecks both the source and destination under the tenant lock.
 				if work[row.ID].Open && !s.workspace.Archived && canAssign && (rights.Owner || g.Subject != ownerSubject && (manager || own != row.ID)) {
@@ -354,11 +404,27 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 					}
 				}
 			}
-			if period := suspended[row.ID]; canDismiss && period != "" && !former {
-				e := s.authorizeDismissal(ctx, app.Dismissal{Tenant: tenant, Employee: row.ID, Period: period, Actor: subject})
+			if canDismiss && state.Automatic {
+				period := work[row.ID].Period.Id.String()
+				d := app.Dismissal{Tenant: tenant, Employee: row.ID, Period: period, Actor: subject}
+				e := s.authorizeDismissal(ctx, d)
 				var denied *platform.Error
 				if e == nil {
-					reason := "Увольнение ожидает сверки."
+					pending, err := s.repo.PendingDismissal(ctx, d)
+					if err != nil {
+						return err
+					}
+					reason := "Ожидаем результат перевода."
+					if pending.ID != uuid.Nil {
+						request := contracts.WorkOperation{Kind: contracts.WorkOperationKindDismissal, OperationId: pending.ID, State: contracts.WorkOperationState(pending.State), Version: pending.Version, AllowedActions: []string{}}
+						if request.State == contracts.WorkOperationStateAwaitingDecision {
+							reason = "Требуется решение по увольнению."
+							if !s.workspace.Archived {
+								request.AllowedActions = []string{"cancel", "confirm"}
+							}
+						}
+						card.Place.DismissalRequest = &request
+					}
 					card.Place.SuspensionReason = &reason
 				} else if !errors.As(e, &denied) || denied.Code != "dismiss_forbidden" {
 					return e
@@ -382,4 +448,30 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 
 func (h employeeWorkspaceHTTP) photos(ctx context.Context, subjects []string) (map[string]string, error) {
 	return h.personal.Photos(ctx, h.issuer, subjects)
+}
+
+func (h employeeWorkspaceHTTP) dismissalAction(ctx context.Context, session employeeSession, place *contracts.WorkPlace) error {
+	tenant := place.EnterpriseId.String()
+	if tenant != session.tenant {
+		var err error
+		session, err = h.session(ctx, tenant)
+		if err != nil {
+			return err
+		}
+		defer session.workspace.DB.Pool.Close()
+	}
+	if session.workspace.Archived {
+		return nil
+	}
+	err := session.workspace.DB.Within(ctx, tenant, func(ctx context.Context) error {
+		return session.authorizeDismissal(ctx, app.Dismissal{Tenant: tenant, Employee: place.EmployeeId.String(), Period: place.Period.Id.String(), Actor: session.actor.Subject})
+	})
+	var denied *platform.Error
+	if errors.As(err, &denied) && (denied.Status == 403 || denied.Status == 404) {
+		return nil
+	}
+	if err == nil {
+		place.AllowedActions = append(place.AllowedActions, "dismiss")
+	}
+	return err
 }

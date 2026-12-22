@@ -26,11 +26,19 @@ func (r WorkspaceEmployees) DismissalCommandResult(ctx context.Context, d app.Di
 	return out, err
 }
 
+func (r WorkspaceEmployees) PendingDismissal(ctx context.Context, d app.Dismissal) (app.DismissalOutcome, error) {
+	var out app.DismissalOutcome
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT id,state,version FROM ecosystem.employment_operations WHERE tenant_id=$1 AND period_id=$2 AND kind='dismissal' AND state IN ('awaiting_reconciliation','awaiting_decision') AND EXISTS(SELECT 1 FROM ecosystem.employment_periods WHERE tenant_id=$1 AND id=$2 AND employee_id=$3 AND is_open)`, d.Tenant, d.Period, d.Employee).Scan(&out.ID, &out.State, &out.Version)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.DismissalOutcome{}, nil
+	}
+	return out, err
+}
+
 func (r WorkspaceEmployees) RecordDismissal(ctx context.Context, d app.Dismissal) (app.DismissalOutcome, error) {
 	q := r.DB.Q(ctx)
-	var out app.DismissalOutcome
-	err := q.QueryRow(ctx, `SELECT id,state,version FROM ecosystem.employment_operations WHERE tenant_id=$1 AND period_id=$2 AND kind='dismissal' AND state IN ('awaiting_reconciliation','awaiting_decision') AND EXISTS(SELECT 1 FROM ecosystem.employment_periods WHERE tenant_id=$1 AND id=$2 AND employee_id=$3 AND is_open)`, d.Tenant, d.Period, d.Employee).Scan(&out.ID, &out.State, &out.Version)
-	if errors.Is(err, pgx.ErrNoRows) {
+	out, err := r.PendingDismissal(ctx, d)
+	if err == nil && out.ID == uuid.Nil {
 		out, err = r.startDismissal(ctx, d)
 	}
 	if err != nil {

@@ -1,3 +1,7 @@
+import { EmployeeWorkAccess, accessAction } from "./employee-work-access";
+import { EmployeeRehire } from "./employee-rehire";
+import { EmployeeDismissal, type EmploymentNotice } from "./employee-dismissal";
+import { UserMinus, UserPlus } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRightLeft, ChevronDown, CircleCheck, Clock3, Info, Plus, TriangleAlert } from "lucide-react";
@@ -21,7 +25,7 @@ type Operation = Schema["WorkOperation"];
 type Target = Schema["WorkTransferTarget"];
 type Attempt = { url: string; keyName: string; key: string; body: string };
 type Context = { source: Workplace; operation: Operation };
-type Props = { tenant: EmployeeScope; places: Workplace[]; name: string; onDirty: (dirty: boolean) => void };
+type Props = { dismissible: Workplace[]; rehirePlaces: Workplace[]; onResult: (result: EmploymentNotice) => void; tenant: EmployeeScope; places: Workplace[]; name: string; onDirty: (dirty: boolean) => void };
 const root = (id: string) => "/api/v2/enterprises/" + id;
 const employee = (p: Workplace) => root(p.enterpriseId) + "/employees/" + p.employeeId;
 const operations = (p: Workplace) => root(p.enterpriseId) + "/employee-operations";
@@ -53,7 +57,7 @@ function Note({ warning, children }: { warning?: boolean; children: ReactNode })
   </div>;
 }
 
-export function EmployeeAssignmentOperation({ tenant, places, name, onDirty }: Props) {
+export function EmployeeAssignmentOperation({ tenant, places, name, onDirty, dismissible, rehirePlaces, onResult }: Props) {
   const client = useQueryClient();
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -249,19 +253,43 @@ export function EmployeeAssignmentOperation({ tenant, places, name, onDirty }: P
     </div>
     {footer(rows, blocked)}
   </>;
+  const accessPlaces = places.filter(place => place.workAccessVersion && place.period?.state === "open");
+  const canControl = accessPlaces.some(accessAction);
+  const [control, setControl] = useState(false);
+  const [rehire, setRehire] = useState(false);
+  const [dismiss, setDismiss] = useState(false);
+  const canAssign = !!options.length && !loading && !reads.some(q => q.isError);
   const actor = access.data;
   return <>
-    {!!options.length && !loading && !reads.some(q => q.isError) && <CardAction className="row-span-1 flex h-0 items-center self-center">
+    {(canAssign || canControl || rehirePlaces.length > 0 || dismissible.length > 0) && <CardAction className="row-span-1 flex h-0 items-center self-center">
       <DropdownMenu>
         <DropdownMenuTrigger ref={trigger} render={<Button className="h-6 gap-1 px-2 text-xs" variant="outline"/>}>Действия<ChevronDown/></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-72 max-w-[90vw]">
-          <DropdownMenuItem onClick={() => start("add")} className="items-start gap-3 p-2"><Plus className="mt-1 text-primary"/>
-            <span>Назначить<span className="block text-xs text-muted-foreground">Добавить место работы или назначение</span></span></DropdownMenuItem>
-          {!!movable.length && <DropdownMenuItem onClick={() => start("transfer")} className="items-start gap-3 p-2"><ArrowRightLeft className="mt-1 text-primary"/>
+          {canAssign && <DropdownMenuItem onClick={() => start("add")} className="items-start gap-3 p-2"><Plus className="mt-1 text-primary"/>
+            <span>Назначить<span className="block text-xs text-muted-foreground">Добавить место работы или назначение</span></span></DropdownMenuItem>}
+          {canAssign && !!movable.length && <DropdownMenuItem onClick={() => start("transfer")} className="items-start gap-3 p-2"><ArrowRightLeft className="mt-1 text-primary"/>
             <span>Перевести<span className="block text-xs text-muted-foreground">Завершить работу в одном предприятии и начать в другом</span></span></DropdownMenuItem>}
+        {rehirePlaces.length > 0 && <DropdownMenuItem className="items-start gap-3 p-2" onClick={() => setRehire(true)}>
+          <UserPlus className="mt-1 text-primary" />
+          <span>Принять повторно<span className="block text-xs text-muted-foreground">Начать новый период работы в прежнем предприятии</span></span>
+        </DropdownMenuItem>}
+        {canControl && <DropdownMenuItem className="items-start gap-3 p-2" onClick={() => setControl(true)}>
+          <svg className="mt-1 size-4 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 4.5L13 12 3 19.5Z M16 5V19 M21 5V19" />
+          </svg>
+          <span>Управлять доступом<span className="block text-xs text-muted-foreground">Приостановить или возобновить рабочий доступ</span></span>
+        </DropdownMenuItem>}
+        {dismissible.length > 0 && <DropdownMenuItem variant="destructive" className="items-start gap-3 p-2" onClick={() => setDismiss(true)}>
+          <UserMinus className="mt-1 text-destructive" />
+          <span>Уволить<span className="block text-xs text-muted-foreground">Завершить работу в выбранном предприятии</span></span>
+        </DropdownMenuItem>}
         </DropdownMenuContent>
       </DropdownMenu>
     </CardAction>}
+    {control && <EmployeeWorkAccess tenant={tenant} places={accessPlaces} name={name} onClose={() => setControl(false)} onResult={onResult} />}
+    {rehire && <EmployeeRehire tenant={tenant} places={rehirePlaces} name={name} onClose={() => setRehire(false)} onResult={onResult} />}
+    <EmployeeDismissal tenant={tenant} places={dismissible} name={name} open={dismiss} onClose={() => setDismiss(false)} onResult={onResult} />
     {failed && <div className="col-span-full"><ErrorMessage error={failed.error}/><Button variant="outline" onClick={() => failed.refetch()}>Повторить</Button></div>}
     {message && <p role="status" className="col-span-full text-primary">{message}</p>}
     {pending.map(item => {

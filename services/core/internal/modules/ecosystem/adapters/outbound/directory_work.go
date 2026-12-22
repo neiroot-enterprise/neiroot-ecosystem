@@ -13,12 +13,12 @@ type DirectoryWork struct {
 }
 
 func (r WorkspaceEmployees) DirectoryWork(ctx context.Context, tenant string, historical bool) (map[string]*DirectoryWork, error) {
-	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT p.employee_id::text,p.is_open,p.id,w.id,w.state,d.id,d.name,d.archived,j.id,j.name,j.archived
+	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT p.employee_id::text,p.is_open,p.id,p.started_at,p.ended_at,w.id,w.state,d.id,d.name,d.archived,j.id,j.name,j.archived
  FROM ecosystem.employment_periods p LEFT JOIN ecosystem.work_assignments w ON w.tenant_id=p.tenant_id AND w.period_id=p.id
  AND ($2 OR (p.is_open AND w.state='active'))
  LEFT JOIN ecosystem.departments d ON d.tenant_id=w.tenant_id AND d.id=w.department_id
  LEFT JOIN ecosystem.positions j ON j.tenant_id=w.tenant_id AND j.id=w.position_id
- WHERE p.tenant_id=$1 ORDER BY p.id,w.id`, tenant, historical)
+ WHERE p.tenant_id=$1 ORDER BY p.employee_id,p.is_open DESC,p.ended_at DESC NULLS LAST,p.id DESC,w.id`, tenant, historical)
 	if err != nil {
 		return nil, err
 	}
@@ -28,11 +28,12 @@ func (r WorkspaceEmployees) DirectoryWork(ctx context.Context, tenant string, hi
 	for rows.Next() {
 		var employee string
 		var open bool
+		var dates contracts.WorkDates
 		var w contracts.WorkAssignment
 		var id, dep, pos *uuid.UUID
 		var state, dn, pn *string
 		var da, pa *bool
-		if err := rows.Scan(&employee, &open, &w.PeriodId, &id, &state, &dep, &dn, &da, &pos, &pn, &pa); err != nil {
+		if err := rows.Scan(&employee, &open, &w.PeriodId, &dates.StartedAt, &dates.EndedAt, &id, &state, &dep, &dn, &da, &pos, &pn, &pa); err != nil {
 			return nil, err
 		}
 		work := result[employee]
@@ -43,6 +44,9 @@ func (r WorkspaceEmployees) DirectoryWork(ctx context.Context, tenant string, hi
 		work.Open = work.Open || open
 		if open {
 			work.Period = &contracts.WorkPeriod{Id: w.PeriodId, State: "open"}
+		} else if work.Period == nil {
+			// Same order as RehirePeriod, including legacy periods without a start date.
+			work.Period = &contracts.WorkPeriod{Id: w.PeriodId, State: "closed", Dates: &dates}
 		}
 		work.Closed = work.Closed || !open
 		if id == nil {

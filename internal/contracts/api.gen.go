@@ -167,6 +167,24 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for WorkAccessChangeAction.
+const (
+	Resume  WorkAccessChangeAction = "resume"
+	Suspend WorkAccessChangeAction = "suspend"
+)
+
+// Valid indicates whether the value is a known member of the WorkAccessChangeAction enum.
+func (e WorkAccessChangeAction) Valid() bool {
+	switch e {
+	case Resume:
+		return true
+	case Suspend:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkAssignmentState.
 const (
 	WorkAssignmentStateActive    WorkAssignmentState = "active"
@@ -356,6 +374,36 @@ func (e WorkMatchState) Valid() bool {
 	case WorkMatchStateNone:
 		return true
 	case WorkMatchStateSingle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkNotificationKind.
+const (
+	Cancelled WorkNotificationKind = "cancelled"
+	Decision  WorkNotificationKind = "decision"
+	Dismissed WorkNotificationKind = "dismissed"
+	Rehired   WorkNotificationKind = "rehired"
+	Resumed   WorkNotificationKind = "resumed"
+	Suspended WorkNotificationKind = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the WorkNotificationKind enum.
+func (e WorkNotificationKind) Valid() bool {
+	switch e {
+	case Cancelled:
+		return true
+	case Decision:
+		return true
+	case Dismissed:
+		return true
+	case Rehired:
+		return true
+	case Resumed:
+		return true
+	case Suspended:
 		return true
 	default:
 		return false
@@ -1092,6 +1140,15 @@ type CreatedEnterprise struct {
 	Name string `json:"name"`
 }
 
+// DepartmentRestoreSummary defines model for DepartmentRestoreSummary.
+type DepartmentRestoreSummary struct {
+	ArchivedPositions   int     `json:"archivedPositions"`
+	Assignments         int     `json:"assignments"`
+	ClearBlocked        *string `json:"clearBlocked,omitempty"`
+	RestoredAssignments int     `json:"restoredAssignments"`
+	ResumeBlocked       *string `json:"resumeBlocked,omitempty"`
+}
+
 // Employee defines model for Employee.
 type Employee struct {
 	AccessState     string    `json:"accessState"`
@@ -1447,6 +1504,11 @@ type ProfilePhotoSource struct {
 	MediaType string `json:"mediaType"`
 }
 
+// ReadWorkNotifications defines model for ReadWorkNotifications.
+type ReadWorkNotifications struct {
+	Ids []string `json:"ids"`
+}
+
 // RestoreCatalogInput defines model for RestoreCatalogInput.
 type RestoreCatalogInput struct {
 	Name *string `json:"name,omitempty"`
@@ -1515,6 +1577,21 @@ type VisibleEmployee struct {
 	// Photo Base64 JPEG for a visible linked employee
 	Photo string `json:"photo,omitempty"`
 	Role  *Role  `json:"role,omitempty"`
+}
+
+// WorkAccessChange defines model for WorkAccessChange.
+type WorkAccessChange struct {
+	Action   WorkAccessChangeAction `json:"action"`
+	PeriodId openapi_types.UUID     `json:"periodId"`
+	Version  int                    `json:"version"`
+}
+
+// WorkAccessChangeAction defines model for WorkAccessChange.Action.
+type WorkAccessChangeAction string
+
+// WorkAccessState defines model for WorkAccessState.
+type WorkAccessState struct {
+	Suspended bool `json:"suspended"`
 }
 
 // WorkAssignment defines model for WorkAssignment.
@@ -1711,6 +1788,7 @@ type WorkHistory struct {
 // WorkHistoryPage defines model for WorkHistoryPage.
 type WorkHistoryPage struct {
 	CategoryTotal int           `json:"categoryTotal"`
+	Enterprises   *[]WorkOption `json:"enterprises,omitempty"`
 	Items         []WorkHistory `json:"items"`
 	Limit         int           `json:"limit"`
 	Offset        int           `json:"offset"`
@@ -1749,6 +1827,28 @@ type WorkNameInterval struct {
 	EndedAt        *time.Time         `json:"endedAt"`
 	PositionName   *string            `json:"positionName,omitempty"`
 	StartedAt      *time.Time         `json:"startedAt"`
+}
+
+// WorkNotification defines model for WorkNotification.
+type WorkNotification struct {
+	EmployeeId     *openapi_types.UUID  `json:"employeeId,omitempty"`
+	EmployeeName   *string              `json:"employeeName,omitempty"`
+	EnterpriseId   openapi_types.UUID   `json:"enterpriseId"`
+	EnterpriseName string               `json:"enterpriseName"`
+	Id             string               `json:"id"`
+	Kind           WorkNotificationKind `json:"kind"`
+	OccurredAt     time.Time            `json:"occurredAt"`
+	Unread         bool                 `json:"unread"`
+}
+
+// WorkNotificationKind defines model for WorkNotification.Kind.
+type WorkNotificationKind string
+
+// WorkNotifications defines model for WorkNotifications.
+type WorkNotifications struct {
+	History  []WorkNotification `json:"history"`
+	Partial  bool               `json:"partial"`
+	Requests []WorkNotification `json:"requests"`
 }
 
 // WorkOperation Read the state even after a successful HTTP response. Pending operations are not completed.
@@ -1822,10 +1922,13 @@ type WorkPermissionChange struct {
 
 // WorkPlace Fields are omitted when not visible in this enterprise. Never infer permissions from the role alone.
 type WorkPlace struct {
-	AllowedActions     []string           `json:"allowedActions"`
-	Assignments        *[]WorkAssignment  `json:"assignments,omitempty"`
-	Connected          *bool              `json:"connected,omitempty"`
-	Contacts           *[]WorkContact     `json:"contacts,omitempty"`
+	AllowedActions []string          `json:"allowedActions"`
+	Assignments    *[]WorkAssignment `json:"assignments,omitempty"`
+	Connected      *bool             `json:"connected,omitempty"`
+	Contacts       *[]WorkContact    `json:"contacts,omitempty"`
+
+	// DismissalRequest Read the state even after a successful HTTP response. Pending operations are not completed.
+	DismissalRequest   *WorkOperation     `json:"dismissalRequest,omitempty"`
 	DisplayStatus      *WorkDisplayStatus `json:"displayStatus,omitempty"`
 	EmployeeId         openapi_types.UUID `json:"employeeId"`
 	EnterpriseId       openapi_types.UUID `json:"enterpriseId"`
@@ -1838,6 +1941,7 @@ type WorkPlace struct {
 	// SuspensionReason Only when the reader can dismiss this employee.
 	SuspensionReason    *string `json:"suspensionReason,omitempty"`
 	WorkAccessSuspended *bool   `json:"workAccessSuspended,omitempty"`
+	WorkAccessVersion   *int    `json:"workAccessVersion,omitempty"`
 }
 
 // WorkPlacement Department, position or both. An empty set of placements represents working without assignments.
@@ -1871,12 +1975,13 @@ type WorkPositionPage struct {
 
 // WorkPreview defines model for WorkPreview.
 type WorkPreview struct {
-	AllowedActions []string     `json:"allowedActions"`
-	BlockedReasons *[]string    `json:"blockedReasons,omitempty"`
-	Consequences   *[]string    `json:"consequences,omitempty"`
-	Rights         *[]WorkRight `json:"rights,omitempty"`
-	Version        int          `json:"version"`
-	Warnings       *[]string    `json:"warnings,omitempty"`
+	AllowedActions    []string                  `json:"allowedActions"`
+	BlockedReasons    *[]string                 `json:"blockedReasons,omitempty"`
+	Consequences      *[]string                 `json:"consequences,omitempty"`
+	DepartmentRestore *DepartmentRestoreSummary `json:"departmentRestore,omitempty"`
+	Rights            *[]WorkRight              `json:"rights,omitempty"`
+	Version           int                       `json:"version"`
+	Warnings          *[]string                 `json:"warnings,omitempty"`
 }
 
 // WorkPreviewInput Supply placement for an assignment preview or permissions and the department/position to edit. Core checks the combination and visibility.
@@ -2267,6 +2372,22 @@ type WorkGetEnterprisesEnterpriseidEmployeeOperationsParams struct {
 	Offset *WorkQueryoffset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidCancelParams defines parameters for WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidCancel.
+type WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidCancelParams struct {
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
+// WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidConfirmParams defines parameters for WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidConfirm.
+type WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidConfirmParams struct {
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
 // WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidContinueParams defines parameters for WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidContinue.
 type WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidContinueParams struct {
 	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
@@ -2432,6 +2553,12 @@ type ChangeEnterpriseEmployeeRoleV2Params struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
 }
 
+// ChangeEmployeeWorkAccessParams defines parameters for ChangeEmployeeWorkAccess.
+type ChangeEmployeeWorkAccessParams struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
 // AcceptEnterpriseInvitationV2Params defines parameters for AcceptEnterpriseInvitationV2.
 type AcceptEnterpriseInvitationV2Params struct {
 	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
@@ -2524,6 +2651,20 @@ type WorkPostEnterprisesEnterpriseidPositionsPositionidRestoreParams struct {
 	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
 }
 
+// WorkPostEnterprisesEnterpriseidRestoreParams defines parameters for WorkPostEnterprisesEnterpriseidRestore.
+type WorkPostEnterprisesEnterpriseidRestoreParams struct {
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
+// WorkPostEnterprisesEnterpriseidRestorePreviewParams defines parameters for WorkPostEnterprisesEnterpriseidRestorePreview.
+type WorkPostEnterprisesEnterpriseidRestorePreviewParams struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
 // SetPersonalEcosystemNameParams defines parameters for SetPersonalEcosystemName.
 type SetPersonalEcosystemNameParams struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
@@ -2567,6 +2708,12 @@ type SetAccountNavigationSectionsParams struct {
 
 // SetAccountNavigationSectionsParamsModuleId defines parameters for SetAccountNavigationSections.
 type SetAccountNavigationSectionsParamsModuleId string
+
+// ReadWorkNotificationsParams defines parameters for ReadWorkNotifications.
+type ReadWorkNotificationsParams struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
 
 // ListOrganizationsV2Params defines parameters for ListOrganizationsV2.
 type ListOrganizationsV2Params struct {
@@ -2695,6 +2842,12 @@ type WorkPutEnterprisesEnterpriseidDepartmentsDepartmentidPermissionsJSONRequest
 // WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestoreJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestore for application/json ContentType.
 type WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestoreJSONRequestBody = WorkDepartmentRestore
 
+// WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidCancelJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidCancel for application/json ContentType.
+type WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidCancelJSONRequestBody = WorkDecision
+
+// WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidConfirmJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidConfirm for application/json ContentType.
+type WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidConfirmJSONRequestBody = WorkDecision
+
 // WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidContinueJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidContinue for application/json ContentType.
 type WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidContinueJSONRequestBody = WorkDecision
 
@@ -2722,6 +2875,9 @@ type ManageInvitationGroupJSONRequestBody = InvitationCommand
 // ChangeEnterpriseEmployeeRoleV2JSONRequestBody defines body for ChangeEnterpriseEmployeeRoleV2 for application/json ContentType.
 type ChangeEnterpriseEmployeeRoleV2JSONRequestBody = RoleInput
 
+// ChangeEmployeeWorkAccessJSONRequestBody defines body for ChangeEmployeeWorkAccess for application/json ContentType.
+type ChangeEmployeeWorkAccessJSONRequestBody = WorkAccessChange
+
 // AcceptEnterpriseInvitationV2JSONRequestBody defines body for AcceptEnterpriseInvitationV2 for application/json ContentType.
 type AcceptEnterpriseInvitationV2JSONRequestBody = TokenInput
 
@@ -2746,8 +2902,8 @@ type WorkPatchEnterprisesEnterpriseidPositionsPositionidJSONRequestBody = WorkNa
 // WorkPutEnterprisesEnterpriseidPositionsPositionidPermissionsJSONRequestBody defines body for WorkPutEnterprisesEnterpriseidPositionsPositionidPermissions for application/json ContentType.
 type WorkPutEnterprisesEnterpriseidPositionsPositionidPermissionsJSONRequestBody = WorkPermissionChange
 
-// RestoreEnterpriseV2JSONRequestBody defines body for RestoreEnterpriseV2 for application/json ContentType.
-type RestoreEnterpriseV2JSONRequestBody = RestoreCatalogInput
+// WorkPostEnterprisesEnterpriseidRestoreJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidRestore for application/json ContentType.
+type WorkPostEnterprisesEnterpriseidRestoreJSONRequestBody = WorkEnterpriseRestore
 
 // SetPersonalEcosystemNameJSONRequestBody defines body for SetPersonalEcosystemName for application/json ContentType.
 type SetPersonalEcosystemNameJSONRequestBody = PersonalEcosystemName
@@ -2757,6 +2913,9 @@ type SetAccountNavigationModulesJSONRequestBody = NavigationOrder
 
 // SetAccountNavigationSectionsJSONRequestBody defines body for SetAccountNavigationSections for application/json ContentType.
 type SetAccountNavigationSectionsJSONRequestBody = NavigationOrder
+
+// ReadWorkNotificationsJSONRequestBody defines body for ReadWorkNotifications for application/json ContentType.
+type ReadWorkNotificationsJSONRequestBody = ReadWorkNotifications
 
 // CreateOrganizationV2JSONRequestBody defines body for CreateOrganizationV2 for application/json ContentType.
 type CreateOrganizationV2JSONRequestBody = OrganizationInput

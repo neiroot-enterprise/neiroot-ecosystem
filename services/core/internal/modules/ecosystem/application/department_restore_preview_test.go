@@ -28,6 +28,10 @@ func TestPreviewProtectsOriginalOwnerPositionsBeforeMerge(t *testing.T) {
 	plain.Assignment, plain.Position, plain.ArchivedPosition = "c", "", false
 	for _, rows := range [][]RestoreBranchRow{{first, second}, {first, second, plain}} {
 		admin := PreviewDepartmentRestore(rows, false, "owner")
+		summary := admin.DepartmentRestore
+		if summary.Assignments != len(rows) || summary.RestoredAssignments != 1 || summary.ArchivedPositions != 2 || summary.ResumeBlocked == nil || summary.ClearBlocked == nil {
+			t.Fatalf("incorrect merge or restrictions: %+v", summary)
+		}
 		if len(admin.AllowedActions) != 0 || !strings.Contains(admin.Consequences[0], "После объединения останется назначений без должности — 1") {
 			t.Fatalf("unexpected administrator preview: %+v", admin)
 		}
@@ -66,5 +70,18 @@ func TestConfirmRefusesLegacyBranchForBothModes(t *testing.T) {
 		if len(p.AllowedActions) != 0 || p.CheckChoice(RestoreChoice{Mode: mode, Version: p.Version}) == nil {
 			t.Fatalf("allowed %s for a legacy branch", mode)
 		}
+	}
+}
+
+func TestDepartmentSummaryMatchesRestoredBranch(t *testing.T) {
+	rows := []RestoreBranchRow{
+		{Department: "a", Period: "1", Employee: "owner", Position: "job", Assignment: "1", State: "suspended"},
+		{Department: "a", Period: "2", Employee: "worker", Position: "old", Assignment: "2", State: "suspended", ArchivedPosition: true},
+		{Department: "b", Period: "2", Employee: "worker", Position: "old", Assignment: "3", State: "suspended", ArchivedPosition: true},
+	}
+	p := PreviewDepartmentRestore(rows, false, "owner")
+	s := p.DepartmentRestore
+	if s.ResumeBlocked != nil || s.ClearBlocked == nil || s.Assignments != 3 || s.ArchivedPositions != 2 || s.RestoredAssignments != 3 || !slices.Equal(p.AllowedActions, []string{"resume"}) {
+		t.Fatalf("unexpected summary: %+v", p)
 	}
 }

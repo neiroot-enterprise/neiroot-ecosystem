@@ -32,14 +32,15 @@ export function PersonCardHeader({ name, avatar, children, className }: {
   );
 }
 
-export function PersonalDataCard({ actions, children }: {
+export function PersonalDataCard({ actions, children, hideHeading }: {
+  hideHeading?: boolean;
   actions?: ReactNode;
   children: ReactNode;
 }) {
   const titleId = useId();
   return (
     <Card role="region" aria-labelledby={titleId} className="gap-2">
-      <CardHeader className="flex min-h-6 items-center justify-between gap-2">
+      <CardHeader className={hideHeading && !actions ? "sr-only" : "flex min-h-6 items-center justify-between gap-2"}>
         <CardTitle><h2 id={titleId}>Личные данные</h2></CardTitle>
         {actions}
       </CardHeader>

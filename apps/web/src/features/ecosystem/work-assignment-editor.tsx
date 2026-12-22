@@ -35,7 +35,7 @@ type DraftPlace = Pick<Workplace, "enterpriseId" | "name"> & {
 };
 type EditorPlace = Workplace | DraftPlace;
 type InlineDraft = (fields: ReactNode, placements: Placement[], blocked: boolean) => ReactNode;
-type Props = { existingAssignments?: Workplace["assignments"]; inlineDraft?: InlineDraft; canEditRole: boolean; place: EditorPlace; tenant: EmployeeScope; name: string; onDirty: (value: boolean) => void };
+type Props = { existingAssignments?: Workplace["assignments"]; inlineDraft?: InlineDraft; canEditRole?: boolean; place: EditorPlace; tenant: EmployeeScope; name: string; onDirty?: (value: boolean) => void };
 function equal(a: Placement, b: Placement) {
   return a.departmentId === b.departmentId && a.positionId === b.positionId;
 }
@@ -124,7 +124,7 @@ export function WorkAssignmentEditor({ existingAssignments, inlineDraft, canEdit
     place.period?.state === "open" &&
     !!place.assignments &&
     !tenant.archived;
-  const allowed = hiring || active && place.allowedActions?.includes("addAssignment");
+  const allowed = hiring || (inlineDraft ? place.allowedActions.includes("assignOnRehire") : active && place.allowedActions?.includes("addAssignment"));
   const canChange = hiring || place.allowedActions?.includes("changeAssignment");
   const current = rowsOf(place);
   const stale =
@@ -189,8 +189,8 @@ export function WorkAssignmentEditor({ existingAssignments, inlineDraft, canEdit
   const dirty = open && (changed || (editing && !equal(value, rows[index]?.value ?? {})));
   useEffect(() => {
     if (inlineDraft) return;
-    onDirty(dirty);
-    return () => onDirty(false);
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
   }, [dirty, onDirty, inlineDraft]);
   const close = () => {
     setConfirm(false);

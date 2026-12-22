@@ -185,11 +185,11 @@ func (h employeeWorkspaceHTTP) transferView(ctx context.Context, s employeeSessi
 		if visible && item.TargetPeriod != "" {
 			err := dst.authorizeDismissal(ctx, app.Dismissal{Tenant: dst.tenant, Actor: actor, Employee: item.Employee, Period: item.TargetPeriod})
 			if err == nil {
-				suspended, err := dst.members.SuspendedEmployees(ctx, dst.tenant)
+				restrictions, err := dst.members.Restrictions(ctx, dst.tenant, item.Employee)
 				if err != nil {
 					return err
 				}
-				if suspended[item.Employee] == item.TargetPeriod {
+				if restrictions[item.TargetPeriod].Suspended() {
 					yes := true
 					result.WorkAccessSuspended = &yes
 				}

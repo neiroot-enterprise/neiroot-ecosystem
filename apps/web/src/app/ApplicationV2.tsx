@@ -1,5 +1,6 @@
 import { suggestEcosystemName } from "@/features/ecosystem/suggestEcosystemName";
 import { subscribeToEmployeeListChanges } from "@/features/ecosystem/employee-assignment-queries";
+import { NotificationBell, WorkNotifications } from "./work-notifications";
 import {WorkAccess} from "@/features/ecosystem/WorkAccess";
 import { ProfilePhotoProvider } from "@/shared/lib/profile-photo";
 import { useCallback, useEffect, useState } from "react";
@@ -20,7 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/sha
 import { Brand, Busy, ErrorMessage } from "@/shared/ui/components";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { AppHeader, AppSidebar, EcosystemNameForm, FullPage, Invite, Login, Placeholder, subSections } from "./Application";
-import { NotificationsPage, ProfilePage, notificationsPath, profilePath } from "./account-pages";
+import { ProfilePage, notificationsPath, profilePath } from "./account-pages";
 import { readSession, sessionKey, useSessionActivity, type BrowserSession } from "./session-activity";
 import { legacyWorkspaceLocation, modules } from "./navigation-model";
 
@@ -277,19 +278,20 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
     <SidebarProvider defaultOpen={sidebarOpen()} className="min-h-svh bg-background text-foreground">
       <AppSidebar personalNavigation me={account} selected={selected} sectionId={sectionId} onLogout={onLogout} />
       <SidebarInset data-employee-card={employees?.[2] && employees[2] !== "new" ? "" : undefined} className="min-w-0 bg-background">
-        <AppHeader>
+        <AppHeader compact>
           {showHeaderName && (
-            <Link to={ecosystemSettingsPath} aria-label="Настройки личной экосистемы" className={cn(buttonVariants({ variant: "ghost" }), "min-w-0 shrink")}>
+            <Link to={ecosystemSettingsPath} aria-label="Настройки личной экосистемы" className={cn(buttonVariants({ variant: "ghost" }), "relative h-8 min-w-0 shrink gap-1.5 px-2 after:absolute after:-inset-y-1 after:inset-x-0")}>
               <Network aria-hidden="true" />
               <span className="truncate">{headerName ?? "Личная экосистема"}</span>
             </Link>
           )}
+          <NotificationBell subject={account.subject} />
         </AppHeader>
         <div className={isEmployeeList ? "min-h-0 w-full flex-1" : "mx-auto w-full max-w-[1440px] flex-1 p-4"}>
           <ErrorMessage error={logoutError} className="mb-4" />
-          {path === profilePath ? <ProfilePage account={account} />
+          {path === profilePath ? <ProfilePage account={account} historySubject={account.subject} />
             : declineEvent ? <InvitationDeclineTarget enterpriseId={declineEvent[1]} id={declineEvent[2]} subject={account.subject} />
-            : path === notificationsPath ? <NotificationsPage />
+            : path === notificationsPath ? <WorkNotifications subject={account.subject} />
              : path === "/settings/access" && personal ? <WorkAccess key={location.state?.accessEditorKey ?? location.key} enterprises={personal.enterprises} />
             : path === ecosystemSettingsPath ? (
               <section className="max-w-lg space-y-4">

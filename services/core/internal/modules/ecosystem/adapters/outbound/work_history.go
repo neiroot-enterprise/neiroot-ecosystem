@@ -118,3 +118,30 @@ func (r *Repository) recordWorkName(ctx context.Context, tenant, id, name string
  HAVING count(*) FILTER(WHERE ended_at IS NULL)=0`, tenant, id, name)
 	return err
 }
+
+// BranchHistoryEmployees mirrors WorkHistory's visibility predicate for the
+// directory without reading each employee's periods and names individually.
+func (r WorkspaceEmployees) BranchHistoryEmployees(ctx context.Context, tenant string, roots []string) (map[string]bool, error) {
+	rows, err := r.DB.Q(ctx).Query(ctx, `WITH RECURSIVE visible AS (
+ SELECT id FROM ecosystem.departments WHERE tenant_id=$1 AND id=ANY($2::uuid[])
+ UNION SELECT d.id FROM ecosystem.departments d JOIN visible v ON d.parent_id=v.id WHERE d.tenant_id=$1
+ )
+ SELECT DISTINCT p.employee_id FROM ecosystem.employment_periods p
+ JOIN ecosystem.work_assignments w ON w.tenant_id=p.tenant_id AND w.period_id=p.id
+ WHERE p.tenant_id=$1 AND w.department_id IN (SELECT id FROM visible)
+ AND EXISTS(SELECT FROM ecosystem.employment_periods active
+ WHERE active.tenant_id=$1 AND active.employee_id=p.employee_id AND active.is_open)`, tenant, roots)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := map[string]bool{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		result[id.String()] = true
+	}
+	return result, rows.Err()
+}
