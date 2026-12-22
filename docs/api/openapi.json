@@ -7273,62 +7273,100 @@
         }
       }
     },
-    "/api/v2/enterprises/{enterpriseId}/restore": {
+    "/api/v2/enterprises/{enterpriseId}/restore-preview": {
       "post": {
-        "operationId": "restoreEnterpriseV2",
-        "description": "Enterprise v2 catalog operation. Requires completed personal onboarding.",
+        "operationId": "workPostEnterprisesEnterpriseidRestorePreview",
         "parameters": [
           {
-            "name": "enterpriseId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RestoreCatalogInput"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Confirmed result",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CatalogItem"
+                  "$ref": "#/components/schemas/WorkPreview"
                 }
               }
             }
           },
           "400": {
-            "$ref": "#/components/responses/CatalogOperationError"
+            "$ref": "#/components/responses/Work400"
           },
           "401": {
-            "$ref": "#/components/responses/CatalogOperationError"
+            "$ref": "#/components/responses/Work401"
           },
           "403": {
-            "$ref": "#/components/responses/CatalogOperationError"
+            "$ref": "#/components/responses/Work403"
           },
           "404": {
-            "$ref": "#/components/responses/CatalogOperationError"
+            "$ref": "#/components/responses/Work404"
           },
           "409": {
-            "$ref": "#/components/responses/CatalogOperationError"
+            "$ref": "#/components/responses/Work409"
           },
           "422": {
-            "$ref": "#/components/responses/CatalogOperationError"
+            "$ref": "#/components/responses/Work422"
           },
           "503": {
-            "$ref": "#/components/responses/CatalogOperationError"
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/restore": {
+      "post": {
+        "operationId": "workPostEnterprisesEnterpriseidRestore",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Confirmed result"
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkEnterpriseRestore"
+              }
+            }
           }
         }
       }
@@ -11968,104 +12006,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/WorkDecision"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v2/enterprises/{enterpriseId}/restore-preview": {
-      "post": {
-        "operationId": "workPostEnterprisesEnterpriseidRestorePreview",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/WorkPathenterpriseId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Confirmed result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkPreview"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Work400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Work401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Work403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Work404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Work409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Work422"
-          },
-          "503": {
-            "$ref": "#/components/responses/Work503"
-          }
-        }
-      }
-    },
-    "/api/v2/enterprises/{enterpriseId}/restore": {
-      "post": {
-        "operationId": "workPostEnterprisesEnterpriseidRestore",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/WorkPathenterpriseId"
-          },
-          {
-            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Confirmed result"
-          },
-          "400": {
-            "$ref": "#/components/responses/Work400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Work401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Work403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Work404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Work409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Work422"
-          },
-          "503": {
-            "$ref": "#/components/responses/Work503"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WorkEnterpriseRestore"
               }
             }
           }

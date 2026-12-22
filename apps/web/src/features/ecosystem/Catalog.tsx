@@ -1,5 +1,6 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
+import { EnterpriseArchiveDialog, EnterpriseRestoreDialog } from "./enterprise-archive";
 import { ArchiveRestore } from "lucide-react";
 import { containsPoint, holdDrag, reorderAnimation } from "@/shared/ui/hold-drag";
 import { refreshEmployeeAssignmentViews } from "./employee-assignment-queries";
@@ -151,6 +152,15 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
   const [tab, setTab] = useState('departments');
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<'edit' | 'archive' | 'restore'>();
+  const client = useQueryClient();
+  async function changeEnterpriseState(operation: 'archive' | 'restore', data?: components['schemas']['WorkEnterpriseRestore'], key?: string) {
+    await action.mutateAsync({ path: path + '/' + operation, data, key });
+    await Promise.all([
+      refreshEmployeeAssignmentViews(client, id),
+      client.invalidateQueries({ queryKey: ['employee-access', tenant.id, id] }),
+      client.invalidateQueries({ queryKey: ['employee-filter-options', tenant.id] }),
+    ]);
+  }
   if (query.isPending) return <Busy />;
   if (tenant.version === 'v2' && query.error instanceof APIError && query.error.code === 'onboarding_required') {
     return <Navigate to="/ecosystem/structure" replace />;
@@ -159,6 +169,7 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
 
   const item = query.data;
   const organization = kind === 'organizations';
+  const enterprise = !organization && tenant.version === 'v2';
   return (
     <section>
       <Link className="back" to={`/ecosystem/${kind}`}>← {title(kind)}</Link>
@@ -204,7 +215,15 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
           </Tabs>
         )}
       </div>
-      {(dialog === 'edit' || dialog === 'restore') && (
+      {enterprise && dialog === 'restore' && (
+        <EnterpriseRestoreDialog key={id} id={id} name={item.name} close={() => setDialog(undefined)}
+          save={(data, key) => changeEnterpriseState('restore', data, key)} />
+      )}
+      {enterprise && dialog === 'archive' && (
+        <EnterpriseArchiveDialog name={item.name} close={() => setDialog(undefined)}
+          save={() => changeEnterpriseState('archive')} />
+      )}
+      {(dialog === 'edit' || (!enterprise && dialog === 'restore')) && (
         <NameDialog
           title={dialog === 'restore' ? 'Восстановить: проверьте наименование' : organization ? 'Изменить организацию' : 'Переименовать предприятие'}
           initial={item}
@@ -217,7 +236,7 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
           }}
         />
       )}
-      {dialog === 'archive' && (
+      {!enterprise && dialog === 'archive' && (
         <ArchiveDialog name={item.name} onClose={() => setDialog(undefined)} onSave={async () => {
           await action.mutateAsync({ path: path + '/archive' });
           setDialog(undefined);

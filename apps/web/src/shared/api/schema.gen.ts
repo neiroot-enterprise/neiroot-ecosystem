@@ -879,6 +879,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/enterprises/{enterpriseId}/restore-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workPostEnterprisesEnterpriseidRestorePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/enterprises/{enterpriseId}/restore": {
         parameters: {
             query?: never;
@@ -888,8 +904,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Enterprise v2 catalog operation. Requires completed personal onboarding. */
-        post: operations["restoreEnterpriseV2"];
+        post: operations["workPostEnterprisesEnterpriseidRestore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8378,37 +8393,71 @@ export interface operations {
             503: components["responses"]["CatalogOperationError"];
         };
     };
-    restoreEnterpriseV2: {
+    workPostEnterprisesEnterpriseidRestorePreview: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
             path: {
-                enterpriseId: string;
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RestoreCatalogInput"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Successful response */
+            /** @description Confirmed result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CatalogItem"];
+                    "application/json": components["schemas"]["WorkPreview"];
                 };
             };
-            400: components["responses"]["CatalogOperationError"];
-            401: components["responses"]["CatalogOperationError"];
-            403: components["responses"]["CatalogOperationError"];
-            404: components["responses"]["CatalogOperationError"];
-            409: components["responses"]["CatalogOperationError"];
-            422: components["responses"]["CatalogOperationError"];
-            503: components["responses"]["CatalogOperationError"];
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    workPostEnterprisesEnterpriseidRestore: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["WorkHeaderIdempotencyKey"];
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkEnterpriseRestore"];
+            };
+        };
+        responses: {
+            /** @description Confirmed result */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
         };
     };
     getEnterpriseEmployeeAccessV2: {

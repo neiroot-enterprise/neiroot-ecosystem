@@ -2503,6 +2503,20 @@ type WorkPostEnterprisesEnterpriseidPositionsPositionidRestoreParams struct {
 	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
 }
 
+// WorkPostEnterprisesEnterpriseidRestoreParams defines parameters for WorkPostEnterprisesEnterpriseidRestore.
+type WorkPostEnterprisesEnterpriseidRestoreParams struct {
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
+// WorkPostEnterprisesEnterpriseidRestorePreviewParams defines parameters for WorkPostEnterprisesEnterpriseidRestorePreview.
+type WorkPostEnterprisesEnterpriseidRestorePreviewParams struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
 // SetPersonalEcosystemNameParams defines parameters for SetPersonalEcosystemName.
 type SetPersonalEcosystemNameParams struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
@@ -2731,8 +2745,8 @@ type WorkPatchEnterprisesEnterpriseidPositionsPositionidJSONRequestBody = WorkNa
 // WorkPutEnterprisesEnterpriseidPositionsPositionidPermissionsJSONRequestBody defines body for WorkPutEnterprisesEnterpriseidPositionsPositionidPermissions for application/json ContentType.
 type WorkPutEnterprisesEnterpriseidPositionsPositionidPermissionsJSONRequestBody = WorkPermissionChange
 
-// RestoreEnterpriseV2JSONRequestBody defines body for RestoreEnterpriseV2 for application/json ContentType.
-type RestoreEnterpriseV2JSONRequestBody = RestoreCatalogInput
+// WorkPostEnterprisesEnterpriseidRestoreJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidRestore for application/json ContentType.
+type WorkPostEnterprisesEnterpriseidRestoreJSONRequestBody = WorkEnterpriseRestore
 
 // SetPersonalEcosystemNameJSONRequestBody defines body for SetPersonalEcosystemName for application/json ContentType.
 type SetPersonalEcosystemNameJSONRequestBody = PersonalEcosystemName
