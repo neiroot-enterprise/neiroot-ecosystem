@@ -1462,13 +1462,15 @@ test("employee card reconciles a lost transfer response and offers a new period 
     });
     await page.goto(base + "/ecosystem/businesses/" + a.id + "/employees/" + employee.id);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
-    const transfer = async () => {
+    const transfer = async (source: string) => {
       await button("Действия").press("Enter");
       await page.getByRole("menuitem", { name: /^Перевести/ }).press("Enter");
+      await page.getByRole("combobox", { name: "Откуда", exact: true }).click();
+      await page.getByRole("option", { name: source, exact: true }).click();
       await page.getByRole("combobox", { name: "Куда", exact: true }).click();
       await expect(page.getByRole("option", { name: "Вектор" })).toHaveCount(0);
     };
-    await transfer();
+    await transfer("Север");
     await page.getByRole("option", { name: "Балтика" }).click();
     await expect(button("Перевести")).toBeEnabled();
     await button("Перевести").press("Enter");
@@ -1485,7 +1487,7 @@ test("employee card reconciles a lost transfer response and offers a new period 
     await expect(card.getByText("Администратор")).toBeVisible();
     await expect(card.getByText("Сотрудник не найден.")).toHaveCount(0);
     await page.setViewportSize({ width: 360, height: 640 });
-    await transfer();
+    await transfer("Балтика");
     await page.getByRole("option", { name: "Север" }).click();
     const warning = page.getByText("Сотрудник ранее работал в этом предприятии.");
     await expect(warning).toBeVisible();
