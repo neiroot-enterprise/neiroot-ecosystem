@@ -14,6 +14,7 @@ import (
 
 type Invitation struct {
 	ID, TenantID, EmployeeID, Email, Hash, AcceptedBy string
+	ReturningSubject                                  string `json:"-"`
 	Token                                             string `json:"-"`
 	ExpiresAt                                         time.Time
 	Revoked                                           bool

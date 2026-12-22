@@ -1678,7 +1678,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Active invitations registered by the signed-in account after onboarding */
+        /** Active registrations and personal re-invitations after onboarding */
         get: operations["listPendingTeamInvitations"];
         put?: never;
         post?: never;
@@ -2077,6 +2077,8 @@ export interface components {
             middleName: string;
             phone: string;
             accountCreated: boolean;
+            /** @description The previous recipient declined and has an account. Sign in, then ask for explicit acceptance. Never auto-accept. */
+            loginRequired: boolean;
         };
         /** @description Null refers to the enterprise assignment itself. A department ID refers to a department of the enterprise in the path. */
         EnterpriseEmployeeAssignmentReference: {

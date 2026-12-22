@@ -108,3 +108,34 @@ func TestDeclineEventRecipient(t *testing.T) {
 		}
 	}
 }
+
+func TestReturningInvitationDoesNotReuseRegistration(t *testing.T) {
+	inv := Invitation{ID: "invite", TenantID: "team", EmployeeID: "employee", Email: "team@example.test", ReturningSubject: "account", ExpiresAt: time.Now().Add(time.Hour)}
+	for _, test := range []struct {
+		name, email, subject string
+		allowed              bool
+	}{
+		{"same account", "TEAM@example.test", "account", true},
+		{"different email", "different@example.test", "account", false},
+		{"different account", "team@example.test", "other", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			f := &inboxFixture{current: inv}
+			s := Service{Repo: f, Tx: f, Registrations: f, Inbox: f, Owner: f, Workspace: true, CheckMutation: func() error { return nil }}
+			actor := security.Principal{Email: test.email, Subject: test.subject}
+			ctx := context.Background()
+			if err := s.applyInviteeProfile(ctx, inv, actor); (err == nil) != test.allowed {
+				t.Fatalf("link acceptance: %v", err)
+			}
+			_, err := s.DecideInvitation(ctx, actor, "team", "invite", false)
+			if (err == nil) != test.allowed || f.declined != test.allowed || f.cleared != test.allowed {
+				t.Fatalf("repeat decline: %v", err)
+			}
+			if !test.allowed {
+				if _, err = s.DecideInvitation(ctx, actor, "team", "invite", true); err == nil {
+					t.Fatal("wrong recipient accepted")
+				}
+			}
+		})
+	}
+}

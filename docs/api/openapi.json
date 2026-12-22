@@ -10846,7 +10846,7 @@
     "/api/v2/me/invitations": {
       "get": {
         "operationId": "listPendingTeamInvitations",
-        "summary": "Active invitations registered by the signed-in account after onboarding",
+        "summary": "Active registrations and personal re-invitations after onboarding",
         "responses": {
           "200": {
             "description": "Successful response",
@@ -14042,6 +14042,10 @@
           },
           "accountCreated": {
             "type": "boolean"
+          },
+          "loginRequired": {
+            "type": "boolean",
+            "description": "The previous recipient declined and has an account. Sign in, then ask for explicit acceptance. Never auto-accept."
           }
         },
         "required": [
@@ -14052,7 +14056,8 @@
           "firstName",
           "middleName",
           "phone",
-          "accountCreated"
+          "accountCreated",
+          "loginRequired"
         ]
       },
       "EnterpriseEmployeeAssignmentReference": {

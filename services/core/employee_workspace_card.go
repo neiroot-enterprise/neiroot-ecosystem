@@ -56,6 +56,9 @@ func (s employeeSession) reissueEmployeeInvitation(ctx context.Context, expected
 				return err
 			}
 		}
+		if err = s.members.ShowReturningInvitation(ctx, s.tenant, inv.ID); err != nil {
+			return err
+		}
 		result = contracts.InvitationLink{InvitationURL: platform.EmployeeInvitationURL(s.settings.PublicURL, true, s.tenant, inv.Token), ExpiresAt: &inv.ExpiresAt}
 		if key != "" {
 			return s.repo.SaveEmploymentCommand(ctx, s.tenant, s.actor.Subject, key, "issue_invitation", fingerprint, inv.ID)

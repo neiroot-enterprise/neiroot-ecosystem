@@ -60,7 +60,7 @@ func (s *Service) resolveWorkspaceInvitation(ctx context.Context, inv Invitation
 		result = contracts.EnterpriseInvitation{
 			EnterpriseName: name, Email: profile.Email, ExpiresAt: locked.ExpiresAt,
 			LastName: profile.LastName, FirstName: profile.FirstName, MiddleName: profile.MiddleName, Phone: profile.Phone,
-			AccountCreated: registration.Subject != "",
+			AccountCreated: registration.Subject != "", LoginRequired: locked.ReturningSubject != "",
 		}
 		return nil
 	})
@@ -112,6 +112,9 @@ func (s *Service) prepareInvitee(ctx context.Context, inv Invitation, profile em
 		}
 		if err := s.valid(locked); err != nil {
 			return err
+		}
+		if locked.ReturningSubject != "" {
+			return platform.Fail(409, "login_required", "Войдите в существующий аккаунт, чтобы принять приглашение.")
 		}
 		registration, err = s.Registrations.Registration(ctx, inv)
 		if err != nil {
@@ -173,7 +176,17 @@ func (s *Service) provisionInvitee(ctx context.Context, inv Invitation, reservat
 	return rejected
 }
 
+func (inv Invitation) returningRecipient(p security.Principal) bool {
+	return inv.ReturningSubject != "" && inv.ReturningSubject == p.Subject && strings.EqualFold(inv.Email, p.Email)
+}
+
 func (s *Service) applyInviteeProfile(ctx context.Context, inv Invitation, p security.Principal) error {
+	if inv.ReturningSubject != "" {
+		if !inv.returningRecipient(p) {
+			return invitationEmailMismatch()
+		}
+		return nil
+	}
 	registration, err := s.Registrations.Registration(ctx, inv)
 	if err != nil {
 		return err

@@ -954,27 +954,28 @@ export function Invite({
     ? { phone: registration?.token === token ? registration.phone : employeeInvitation.phone,
         enterpriseName: employeeInvitation.enterpriseName }
     : null;
+  const returningLogin = !!(token && employeeInvitation?.loginRequired && !session?.authenticated && !query.error);
   const { mutate: openLogin } = login;
   useEffect(() => {
-    if (!createdLogin || !token || loginStarted.current === token) return;
+    if ((!createdLogin && !returningLogin) || !token || loginStarted.current === token) return;
     loginStarted.current = token;
-    openLogin(createdLogin);
-  }, [createdLogin, token, openLogin]);
+    openLogin(createdLogin ?? undefined);
+  }, [createdLogin, returningLogin, token, openLogin]);
 
-  if (createdLogin) {
+  if (createdLogin || returningLogin) {
     return (
       <FullPage>
         {login.isError ? (
           <Card className="w-full max-w-lg text-center">
             <CardHeader className="justify-items-center gap-3">
               <Brand />
-              <CardTitle className="text-lg">Аккаунт создан</CardTitle>
+              <CardTitle className="text-lg">{returningLogin ? "Вход по приглашению" : "Аккаунт создан"}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <Alert className="border-0 bg-[#fff3e5] py-3 text-center text-[#a34409] dark:bg-[#382718] dark:text-[#ffb875]">
                 <p>Не удалось открыть страницу входа.<br />Попробуйте ещё раз.</p>
               </Alert>
-              <Button className="w-full" onClick={() => openLogin(createdLogin)}>Повторить вход</Button>
+              <Button className="w-full" onClick={() => openLogin(createdLogin ?? undefined)}>Повторить вход</Button>
             </CardContent>
           </Card>
         ) : <Busy text="Открываем страницу входа…" />}
@@ -1073,7 +1074,7 @@ export function Invite({
                       <Button className="w-full" disabled={switchAccount.isPending} onClick={() => switchAccount.mutate(false)}>
                         {switchAccount.isPending ? "Переключаем аккаунт…" : "Войти другим аккаунтом"}
                       </Button>
-                      {employeeInvitation && !employeeInvitation.accountCreated && (
+                      {employeeInvitation && !employeeInvitation.accountCreated && !employeeInvitation.loginRequired && (
                         <Button variant="outline" className="w-full" disabled={switchAccount.isPending} onClick={() => switchAccount.mutate(true)}>
                           Создать аккаунт по приглашению
                         </Button>

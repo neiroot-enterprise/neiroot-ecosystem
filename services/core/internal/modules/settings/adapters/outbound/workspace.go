@@ -145,11 +145,11 @@ func (r WorkspaceRepository) Lookup(ctx context.Context, hash string, lock bool)
 	var i app.Invitation
 	query := `SELECT id::text,tenant_id::text,employee_id::text,email,token_hash,expires_at,
 		CASE WHEN accepted_by IS NULL THEN '' WHEN accepted_issuer=$2 THEN accepted_by ELSE 'another issuer' END,
-		revoked_at IS NOT NULL FROM settings.invitations WHERE token_hash=$1`
+		revoked_at IS NOT NULL, coalesce(returning_subject,'') FROM settings.invitations WHERE token_hash=$1`
 	if lock {
 		query += " FOR UPDATE"
 	}
-	err := r.DB.Q(ctx).QueryRow(ctx, query, hash, r.Issuer).Scan(&i.ID, &i.TenantID, &i.EmployeeID, &i.Email, &i.Hash, &i.ExpiresAt, &i.AcceptedBy, &i.Revoked)
+	err := r.DB.Q(ctx).QueryRow(ctx, query, hash, r.Issuer).Scan(&i.ID, &i.TenantID, &i.EmployeeID, &i.Email, &i.Hash, &i.ExpiresAt, &i.AcceptedBy, &i.Revoked, &i.ReturningSubject)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = platform.Fail(404, "invitation_not_found", "Приглашение не найдено.")
 	}
@@ -208,10 +208,26 @@ func (r WorkspaceRepository) Issue(ctx context.Context, invitation app.Invitatio
 		return err
 	}
 	period, err := r.OpenPeriod(ctx, invitation.TenantID, invitation.EmployeeID)
-	if err != nil || period == "" {
+	if err != nil {
 		return err
 	}
-	return r.BindInvitationPeriod(ctx, invitation.TenantID, invitation.ID, period)
+	if period != "" {
+		if err = r.BindInvitationPeriod(ctx, invitation.TenantID, invitation.ID, period); err != nil {
+			return err
+		}
+	}
+	// Preserve the account check on link rotation. Only an explicit issue by
+	// the employer makes a returning invitation visible in the personal inbox.
+	_, err = r.DB.Q(ctx).Exec(ctx, `WITH previous AS (
+ SELECT returning_subject,email,period_id FROM settings.invitations
+ WHERE tenant_id=$1 AND employee_id=$2 AND id<>$3
+ ORDER BY created_at DESC,id DESC LIMIT 1)
+ UPDATE settings.invitations i SET returning_subject=p.returning_subject
+ FROM previous p WHERE i.id=$3 AND i.tenant_id=$1 AND p.returning_subject IS NOT NULL
+ AND lower(i.email)=lower(p.email) AND i.period_id IS NOT DISTINCT FROM p.period_id
+ AND NOT EXISTS(SELECT FROM settings.invitation_registrations r
+ WHERE r.tenant_id=$1 AND r.employee_id=$2)`, invitation.TenantID, invitation.EmployeeID, invitation.ID)
+	return err
 }
 
 func (r WorkspaceRepository) BindInvitationPeriod(ctx context.Context, tenant, invitation, period string) error {

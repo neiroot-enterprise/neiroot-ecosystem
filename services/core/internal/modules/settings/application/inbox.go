@@ -79,12 +79,18 @@ func (s *Service) DecideInvitation(ctx context.Context, p security.Principal, te
 			if err = s.valid(locked); err != nil {
 				return err
 			}
-			reg, err := s.Registrations.Registration(ctx, locked)
-			if err != nil {
-				return err
-			}
-			if reg.OperationID != locked.ID || reg.Subject == "" || reg.Subject != p.Subject || !strings.EqualFold(reg.Profile.Email, p.Email) {
-				return missing
+			if locked.ReturningSubject != "" {
+				if !locked.returningRecipient(p) {
+					return missing
+				}
+			} else {
+				reg, err := s.Registrations.Registration(ctx, locked)
+				if err != nil {
+					return err
+				}
+				if reg.OperationID != locked.ID || reg.Subject == "" || reg.Subject != p.Subject || !strings.EqualFold(reg.Profile.Email, p.Email) {
+					return missing
+				}
 			}
 			if accept {
 				result, err = s.activateInvitation(ctx, p, locked)

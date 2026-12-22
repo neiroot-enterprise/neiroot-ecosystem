@@ -22,8 +22,8 @@ export function TeamInvitations({ subject }: { subject: string }) {
     refetchOnMount: "always",
     refetchOnWindowFocus: "always",
     refetchInterval: ({ state }) => state.data?.length
-      ? Math.min(60_000, ...state.data.map(item => Math.max(1000, Date.parse(item.expiresAt) - Date.now() + 100)))
-      : false,
+      ? Math.min(5_000, ...state.data.map(item => Math.max(1000, Date.parse(item.expiresAt) - Date.now() + 100)))
+      : 5_000,
   });
   const decision = useMutation({
     mutationFn: ({ item, action }: { item: Invitation; action: "accept" | "decline" }) =>

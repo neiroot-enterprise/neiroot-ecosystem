@@ -1210,8 +1210,11 @@ type EnterpriseInvitation struct {
 	ExpiresAt      time.Time `json:"expiresAt"`
 	FirstName      string    `json:"firstName"`
 	LastName       string    `json:"lastName"`
-	MiddleName     string    `json:"middleName"`
-	Phone          string    `json:"phone"`
+
+	// LoginRequired The previous recipient declined and has an account. Sign in, then ask for explicit acceptance. Never auto-accept.
+	LoginRequired bool   `json:"loginRequired"`
+	MiddleName    string `json:"middleName"`
+	Phone         string `json:"phone"`
 }
 
 // EnterpriseInvitationRegistration defines model for EnterpriseInvitationRegistration.
