@@ -74,7 +74,7 @@ export function InvitationRegistration({ invitation, token, root, onLogin, login
       <header className="grid gap-y-1 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-x-4">
         <h1 className="text-2xl font-semibold tracking-tight">Приглашение в команду</h1>
         <div className="text-sm sm:col-start-1 sm:row-start-2">
-          <p className="font-medium wrap-anywhere">Предприятие «{invitation.enterpriseName}»</p>
+          <p className="font-medium wrap-anywhere">{invitation.grouped ? "Приглашения от" : "Предприятие"} «{invitation.enterpriseName}»</p>
           <p className="mt-1 text-muted-foreground">
             Приглашение действует до {new Date(invitation.expiresAt).toLocaleString("ru-RU", {
               dateStyle: "short", timeStyle: "short",

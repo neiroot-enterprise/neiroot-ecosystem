@@ -112,3 +112,11 @@ func (r WorkspaceRepository) DeclineEvent(ctx context.Context, tenant, id, issue
 	}
 	return event, err
 }
+
+// RememberRecipient puts a verified invitation in the inbox without accepting it.
+func (r WorkspaceRepository) RememberRecipient(ctx context.Context, inv app.Invitation, subject string) error {
+	_, err := r.DB.Q(ctx).Exec(ctx, `UPDATE settings.invitations SET returning_subject=$3,personal_reminder=true
+ WHERE tenant_id=$1 AND id=$2 AND revoked_at IS NULL AND accepted_by IS NULL
+ AND expires_at>now() AND (returning_subject IS NULL OR returning_subject=$3)`, inv.TenantID, inv.ID, subject)
+	return err
+}

@@ -106,3 +106,55 @@ func TestDirectoryDoesNotLoadPhotosForRevokedOrFormerEmployees(t *testing.T) {
 		}
 	}
 }
+
+func TestContactConflictRequiresSingleVisibleLocalValue(t *testing.T) {
+	enterprise := contracts.EmployeeDirectoryEnterprise{Id: uuid.New()}
+	phone, email := "+79000000001", "match@example.test"
+	private := contracts.WorkContactVisibility("self")
+	makeCard := func(number, address string, contacts ...contracts.WorkContact) EmployeeDirectoryCard {
+		e := domain.Employee{ID: uuid.NewString(), TenantID: enterprise.Id.String(), Phone: number, Email: address}
+		card := NewEmployeeDirectoryCard(e, Grant{Subject: e.ID}, enterprise, EmployeeDirectoryCardRef{})
+		profile := ProfileSettings{}
+		profile.Profile.Contacts = &contacts
+		card.Project(profile, false, false, true, true, false, nil, nil)
+		return card
+	}
+	query := contracts.WorkMatchQuery{Phone: &phone, Email: &email}
+	local := makeCard(phone, "")
+	match := MatchContacts([]EmployeeDirectoryCard{local}, query)
+	if match.State != "single" || match.ConflictingEnterpriseIds == nil || len(*match.ConflictingEnterpriseIds) != 1 || (*match.ConflictingEnterpriseIds)[0] != enterprise.Id {
+		t.Fatal("missing local conflict")
+	}
+	other := makeCard("", email)
+	match = MatchContacts([]EmployeeDirectoryCard{local, other}, query)
+	if match.State != "ambiguous" || match.Card != nil || match.Basis != nil || match.ConflictingEnterpriseIds != nil {
+		t.Fatal("ambiguous response leaked details")
+	}
+	hidden := makeCard(phone, "", contracts.WorkContact{Kind: "phone", Value: phone, Visibility: &private})
+	extra := makeCard("", "other@example.test", contracts.WorkContact{Kind: "email", Value: email})
+	match = MatchContacts([]EmployeeDirectoryCard{hidden, extra}, query)
+	if match.State != "single" || match.ConflictingEnterpriseIds != nil || match.Basis == nil || len(*match.Basis) != 1 || (*match.Basis)[0] != "email" {
+		t.Fatal("hidden or additional contact caused a false conflict")
+	}
+}
+
+func TestInvitationDirectoryUsesOnlyVisiblePeriods(t *testing.T) {
+	a, b, c := uuid.New(), uuid.New(), uuid.New()
+	card := func(id uuid.UUID, subject string) EmployeeDirectoryCard {
+		v := NewEmployeeDirectoryCard(domain.Employee{TenantID: id.String(), ID: id.String(), Email: "same@example.test"}, Grant{Subject: subject}, contracts.EmployeeDirectoryEnterprise{Id: id}, EmployeeDirectoryCardRef{})
+		v.Place.Period = &contracts.WorkPeriod{Id: id, State: contracts.WorkPeriodStateOpen}
+		return v
+	}
+	groups := map[string]string{a.String(): "shared", b.String(): "shared"}
+	for _, tt := range []struct {
+		first, second string
+		want          int
+	}{{"", "", 2}, {"", "one", 2}, {"one", "", 2}, {"one", "two", 3}} {
+		cards := []EmployeeDirectoryCard{card(a, tt.first), card(b, tt.second), card(c, "")}
+		LinkInvitedCards(cards, groups)
+		page := Directory(cards, DirectoryFilter{}, 25, 0, EmployeeDirectoryCardRef{})
+		if page.Total != tt.want {
+			t.Errorf("subjects %q %q: got %d rows, want %d", tt.first, tt.second, page.Total, tt.want)
+		}
+	}
+}

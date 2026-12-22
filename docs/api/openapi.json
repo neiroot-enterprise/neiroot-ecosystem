@@ -1404,7 +1404,7 @@
     "/api/v1/tenants/{tenantId}/employees/{employeeId}/invitation/refresh": {
       "post": {
         "operationId": "refreshInvitationLink",
-        "description": "Owner/admin, Origin and CSRF required. Return the same pending link until expiry; rotate an expired pending link atomically for seven days. Never recreate revoked, accepted or missing invitations. Concurrent calls return one current link.",
+        "description": "Compatibility read only. Expired invitations require an explicit new issue.",
         "parameters": [
           {
             "name": "tenantId",
@@ -7493,7 +7493,7 @@
       "post": {
         "operationId": "createEnterpriseEmployeeV2",
         "summary": "Create an enterprise employee",
-        "description": "Enterprise owner or administrator. Creates the card with a direct enterprise assignment. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.",
+        "description": "Requires hiring permission in each selected enterprise. Invite mode delivers independent invitations through a shared link. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -7558,7 +7558,23 @@
             "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
           },
           "409": {
-            "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
+            "description": "Employee creation conflict",
+            "headers": {
+              "X-Created-Employee-Id": {
+                "description": "Only for account_exists when the saved card is accessible and its access state is error.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
           },
           "422": {
             "$ref": "#/components/responses/EnterpriseEmployeeOperationError"
@@ -8010,7 +8026,7 @@
       "post": {
         "operationId": "refreshEnterpriseInvitationV2",
         "summary": "Refresh the invitation link",
-        "description": "Requires current hiring permission in the enterprise. Return the valid link or replace an expired pending invitation. A cancelled invitation remains revoked. A keyed retry after replacement returns 409 invitation_changed.",
+        "description": "Compatibility read only. Expired invitations require an explicit new issue.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -11067,6 +11083,166 @@
           }
         }
       }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/invitation-group": {
+      "get": {
+        "operationId": "readInvitationGroup",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Invitation group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      },
+      "post": {
+        "operationId": "manageInvitationGroup",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Invitation group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationCommand"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/invitations/claim": {
+      "post": {
+        "operationId": "claimInvitationGroup",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Invitations available for independent decisions"
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenInput"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "x-employment-paths": {
@@ -12676,7 +12852,7 @@
       "delete": {
         "operationId": "workRevokeEnterpriseInvitationV2",
         "summary": "Cancel the employee invitation",
-        "description": "Requires hiring permission. Check the expected open period before returning or changing a link. Reject a stale period without affecting a new invitation. Cancellation also stops automatic link refresh.",
+        "description": "Requires hiring permission. Check the expected open period before returning or changing a link. Reject a stale period without affecting a new invitation. Cancellation never triggers a new invitation.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkPathenterpriseId"
@@ -12726,7 +12902,7 @@
       "post": {
         "operationId": "workRefreshEnterpriseInvitationV2",
         "summary": "Refresh the invitation link",
-        "description": "Requires hiring permission. Check the expected open period before returning or changing a link. Reject a stale period without affecting a new invitation. A valid link is returned unchanged. An expired pending link is replaced once. Cancellation and acceptance prevent rotation.",
+        "description": "Requires hiring permission. Check the expected open period before returning or changing a link. Reject a stale period without affecting a new invitation. A valid link is returned unchanged. Expired links return 410 and require explicit reissue.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkPathenterpriseId"
@@ -13031,7 +13207,7 @@
             "properties": {
               "additionalEmployments": {
                 "type": "array",
-                "description": "Password only. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently.",
+                "description": "Invite mode creates independent invitations delivered by one link. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently.",
                 "items": {
                   "$ref": "#/components/schemas/AdditionalEmployment"
                 }
@@ -14046,6 +14222,9 @@
           "loginRequired": {
             "type": "boolean",
             "description": "The previous recipient declined and has an account. Sign in, then ask for explicit acceptance. Never auto-accept."
+          },
+          "grouped": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -15511,6 +15690,14 @@
               "type": "string"
             }
           },
+          "conflictingEnterpriseIds": {
+            "description": "Only for a single visible match. Workplaces where a visible contact conflicts with the local employee record.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "card": {
             "$ref": "#/components/schemas/WorkCard"
           },
@@ -15918,7 +16105,7 @@
           },
           "additionalEmployments": {
             "type": "array",
-            "description": "Password only. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently.",
+            "description": "Invite mode creates independent invitations delivered by one link. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently.",
             "items": {
               "$ref": "#/components/schemas/AdditionalEmployment"
             }
@@ -16268,6 +16455,88 @@
             ]
           }
         }
+      },
+      "InvitationPlace": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enterpriseId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "enterpriseId",
+          "name",
+          "state",
+          "expiresAt"
+        ]
+      },
+      "InvitationGroup": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "grouped": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          },
+          "invitationUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvitationPlace"
+            }
+          }
+        },
+        "required": [
+          "grouped",
+          "places"
+        ]
+      },
+      "InvitationCommand": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "renew",
+              "cancel",
+              "repeat"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "enterpriseIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "action",
+          "version",
+          "enterpriseIds"
+        ]
       }
     },
     "securitySchemes": {

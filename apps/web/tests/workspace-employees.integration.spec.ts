@@ -175,11 +175,11 @@ test("employees join an isolated enterprise using both identity flows", async ({
     await owner.locator("#email").fill(invitee.email);
     const invitationResponse = owner.waitForResponse(response =>
       new URL(response.url()).pathname === aPath + "/employees" && response.request().method() === "POST");
-    await owner.getByRole("button", { name: "Создать сотрудника", exact: true }).click();
+    await owner.getByRole("button", { name: "Создать приглашение", exact: true }).click();
     const formResponse = await invitationResponse;
     expect(formResponse.status()).toBe(201);
     const invitation = await formResponse.json();
-    await expect(owner.getByRole("heading", { name: "Сотрудник создан" })).toBeVisible();
+    await expect(owner.getByRole("heading", { name: "Приглашение создано" })).toBeVisible();
     await owner.getByRole("link", { name: "Карточка сотрудника", exact: true }).click();
     await expect(owner.getByRole("heading", { name: "Тест Приглашение", exact: true })).toBeVisible();
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская А", exact: true })).toBeVisible();
@@ -560,34 +560,17 @@ test("employees join an isolated enterprise using both identity flows", async ({
     }, randomUUID());
     expect(forbiddenAssignment.status()).toBe(403);
 
-    await owner.goto(base + "/ecosystem/employees");
-    await owner.getByRole("link", { name: "Добавить сотрудника", exact: true }).click();
-    await owner.getByRole("combobox", { name: "Предприятие" }).click();
-    await owner.getByRole("option", { name: "Мастерская А", exact: true }).click();
-    await owner.getByText("Задать пароль", {exact: true}).click();
-    await owner.getByRole("button", {name:"Добавить предприятие",exact:true}).click();
-    await owner.getByRole("button", {name:"Мастерская Б",exact:true}).click();
-    await expect(owner.getByRole("heading", { name: "Новый сотрудник" })).toBeVisible();
-    await expect(owner.getByRole("combobox", { name: "Предприятие", exact: true }).filter({ hasText: "Мастерская Б" })).toBeVisible();
-    await owner.getByPlaceholder("Задайте пароль").fill(password);
+    // Existing direct-access accounts are a compatibility fixture for transfers.
     const multiple = person("Несколько предприятий");
-    await owner.locator("#lastName").fill(multiple.lastName);
-    await owner.locator("#firstName").fill(multiple.firstName);
-    await owner.locator("#phone").fill(multiple.phone);
-    await owner.locator("#email").fill(multiple.email);
-    const multiResponse = owner.waitForResponse(response => new URL(response.url()).pathname === aPath + "/employees" &&
-      response.request().method() === "POST");
-    await owner.getByRole("button", { name: "Создать сотрудника", exact: true }).click();
-    const multiSaved = await multiResponse;
-    expect(multiSaved.status()).toBe(201);
-    const multiCreated = await multiSaved.json();
-    const multiKey = (await multiSaved.request().allHeaders())["idempotency-key"];
-    const multiBody = multiSaved.request().postDataJSON();
-    expect(multiBody.additionalEmployments).toEqual([{enterpriseId:b.id, role:"user"}]);
+    const multiBody = { ...multiple, role: "user", mode: "password", password,
+      additionalEmployments: [{enterpriseId:b.id, role:"user"}] };
+    const multiKey = randomUUID();
+    const multiCreated = await create(owner, aPath + "/employees", multiBody, multiKey);
     const multiRetry = await create(owner, aPath + "/employees", multiBody, multiKey);
     expect(multiRetry.employee.id).toBe(multiCreated.employee.id);
     expect((await request(owner, "POST", aPath + "/employees", { ...multiBody, additionalEmployments: [{enterpriseId:c.id,role:"user"}] }, multiKey)).status()).toBe(409);
     expect(multiCreated.invitationUrl).toBeUndefined();
+    await owner.goto(base + "/ecosystem/businesses/" + a.id + "/employees/" + multiCreated.employee.id);
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская А", exact: true })).toBeVisible();
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская Б", exact: true })).toBeVisible();
     await openAdd("Мастерская без отделов");
@@ -907,13 +890,12 @@ test("employee creation keeps independent roles and placements in two enterprise
   const candidate = person("Анна");
   const employment = {enterpriseId:b.id,role:"admin",placements:[{departmentId:second.id,positionId:job.id}]};
   const data = {...candidate,role:"user",mode:"password",password,additionalEmployments:[employment]};
-  expect((await post(url,{...data,mode:"invite",password:undefined})).status()).toBe(422);
+
   expect((await post(url,{...data,additionalEmployments:[employment,employment]})).status()).toBe(422);
   expect((await post(url,{...data,additionalEmployments:[{...employment,placements:[{departmentId:first.id}]}]})).status()).toBe(404);
 
   await page.goto(base+"/ecosystem/businesses/"+a.id+"/employees/new");
-  await page.getByText("Задать пароль",{exact:true}).click();
-  await page.getByPlaceholder("Задайте пароль").fill(password);
+  await expect(page.getByText("Задать пароль",{exact:true})).toHaveCount(0);
   await page.locator("#lastName").fill(candidate.lastName);
   await page.locator("#firstName").fill(candidate.firstName);
   await page.locator("#phone").fill(candidate.phone);
@@ -958,7 +940,7 @@ test("employee creation keeps independent roles and placements in two enterprise
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await section.screenshot({path:test.info().outputPath("mobile.png")});
   const submitted = page.waitForResponse(r=>new URL(r.url()).pathname===url&&r.request().method()==="POST");
-  await button("Создать сотрудника").click();
+  await button("Создать приглашение").click();
   const response = await submitted;
   expect(response.status(), response.ok() ? "" : await response.text()).toBe(201);
   const body = response.request().postDataJSON();
@@ -972,6 +954,28 @@ test("employee creation keeps independent roles and placements in two enterprise
     expect.objectContaining({enterpriseId:a.id,role:"user",assignments:expect.arrayContaining([expect.objectContaining({department:expect.objectContaining({id:first.id})})])}),
     expect.objectContaining({enterpriseId:b.id,role:"admin",assignments:expect.arrayContaining([expect.objectContaining({department:expect.objectContaining({id:second.id}),position:expect.objectContaining({id:job.id})})])}),
   ]));
+  expect(body.mode).toBe("invite");
+  expect(body).not.toHaveProperty("password");
+  const created = await response.json();
+  const groupPath = url + "/" + created.employee.id + "/invitation-group";
+  const group = await (await page.request.get(base + groupPath)).json();
+  expect(group.grouped).toBe(true);
+  expect(group.invitationUrl === created.invitationUrl).toBe(true);
+  expect(group.places.map((p: {state:string})=>p.state)).toEqual(["pending","pending"]);
+  const rotate = { action:"renew", enterpriseIds:[a.id,b.id], version:group.version };
+  const rotationKey = randomUUID();
+  const rotated = await (await post(groupPath, rotate, rotationKey)).json();
+  expect(rotated.invitationUrl !== group.invitationUrl).toBe(true);
+  expect((await (await post(groupPath, rotate, rotationKey)).json()).version).toBe(rotated.version);
+  expect((await post(groupPath, rotate)).status()).toBe(409);
+  const cancel = { action:"cancel", enterpriseIds:[b.id], version:rotated.version };
+  const partial = await (await post(groupPath, cancel)).json();
+  expect(partial.invitationUrl === rotated.invitationUrl).toBe(true);
+  expect(partial.places.map((p: {state:string})=>p.state)).toEqual(["pending","revoked"]);
+  expect((await post(groupPath,{...cancel,action:"repeat",enterpriseIds:[a.id]})).status()).toBe(409);
+  const resumed = await (await post(groupPath,{...cancel,action:"repeat"})).json();
+  expect(resumed.places.map((p: {state:string})=>p.state)).toEqual(["pending","pending"]);
+
 });
 
 test("pending contacts replace the invitation; old links remain invalid", async ({ page, baseURL }) => {
@@ -998,6 +1002,12 @@ test("pending contacts replace the invitation; old links remain invalid", async 
   await page.goto(list+"/new");
   await page.locator("#phone").fill(first.phone);
   await expect(page.getByRole("link",{name:"Открыть карточку"})).toBeVisible();
+  const create = page.getByRole("button", { name: "Создать приглашение", exact: true });
+  await expect(create).toBeDisabled();
+  await expect(page.locator("#phone")).toHaveAttribute("aria-describedby", "contact-match");
+  await page.locator("#email").fill(first.email);
+  await expect(page.locator("#email")).toHaveAttribute("aria-describedby", "contact-match");
+  await expect(page.getByRole("link", { name: "Открыть карточку" })).toHaveCount(1);
   await page.locator("#email").fill(second.email);
   await expect(page.getByText("Контактные данные совпадают с данными других сотрудников.")).toBeVisible();
   await expect(page.getByRole("link",{name:"Открыть карточку"})).toHaveCount(0);

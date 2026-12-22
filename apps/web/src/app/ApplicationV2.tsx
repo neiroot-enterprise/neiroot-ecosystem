@@ -153,7 +153,7 @@ function WorkspaceInvite({ account }: { account?: Account }) {
     queryKey: ["personal-ecosystem", account?.subject, "name"],
     queryFn: ({ signal }) => api<PersonalEcosystemName>(ecosystemNamePath, { signal }),
   });
-  function onboarding(enterpriseName?: string) {
+  function onboarding(enterpriseName?: string, grouped = false) {
     if (!account) return null;
     if (name.isPending) return <Busy />;
     if (name.isError) return <div className="space-y-2"><ErrorMessage error={name.error} /><Button variant="outline" onClick={() => void name.refetch()}>Повторить</Button></div>;
@@ -163,7 +163,7 @@ function WorkspaceInvite({ account }: { account?: Account }) {
       <div className="space-y-3">
         {enterpriseName ? (
           <div className="space-y-2 text-center text-balance">
-            <h2 className="wrap-anywhere text-xl font-semibold">Вас приглашает «{enterpriseName}»</h2>
+            <h2 className="wrap-anywhere text-xl font-semibold">{grouped ? "Приглашения от" : "Вас приглашает"} «{enterpriseName}»</h2>
             <p className="text-sm text-muted-foreground">
               В личной экосистеме вы увидите все свои места работы. Дайте ей название. Его можно изменить в настройках.
             </p>
@@ -176,11 +176,11 @@ function WorkspaceInvite({ account }: { account?: Account }) {
           draftKey={`neiroot:invite-ecosystem-name:${account.subject}`}
           placeholder={`Например, ${suggestEcosystemName(account.firstName)}`}
           label="Название моей экосистемы"
-          submitLabel={enterpriseName ? "Сохранить и принять приглашение" : "Сохранить"}
+          submitLabel={grouped ? "Сохранить и открыть приглашения" : enterpriseName ? "Сохранить и принять приглашение" : "Сохранить"}
         />
         {enterpriseName && (
           <p className="wrap-anywhere text-center text-sm text-balance text-muted-foreground">
-            Откроется раздел «Структура экосистемы». В нём появится предприятие «{enterpriseName}».
+            {grouped ? "В разделе «Структура экосистемы» вы сможете принять или отклонить каждое приглашение отдельно." : `Откроется раздел «Структура экосистемы». В нём появится предприятие «${enterpriseName}».`}
           </p>
         )}
       </div>

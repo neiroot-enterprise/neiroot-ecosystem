@@ -166,24 +166,14 @@ test("Real Keycloak + PostgreSQL: registration, credentials, invitations, roles 
       headers: { Origin: base },
     });
     expect(noCSRF.status()).toBe(403);
-    // Create a permanent-password account through the real form and Admin API.
-    await a
-      .getByRole("link", { name: "Добавить сотрудника", exact: true })
-      .first()
-      .click();
-    await a.getByLabel("Фамилия *", { exact: true }).fill(direct.lastName);
-    await a.getByLabel("Имя *", { exact: true }).fill(direct.firstName);
-    await a.getByLabel("Телефон *", { exact: true }).fill(direct.phone);
-    await a.getByLabel("Email *", { exact: true }).fill(direct.email);
-    await a.getByText("Задать пароль", { exact: true }).click();
-    await a.getByLabel("Пароль *", { exact: true }).fill(password);
-    await a
-      .getByRole("button", { name: "Создать сотрудника", exact: true })
-      .click();
-    await expect(
-      a.getByRole("heading", { name: direct.fullName, exact: true }),
-    ).toBeVisible();
-    const directID = a.url().split("/").pop()!;
+    // Legacy API fixture. The employee form now issues invitations only.
+    const {fullName: directName, ...directFields} = direct;
+    const directResponse = await api(a, `/api/v1/tenants/${ta}/employees`, "POST",
+      {...directFields, mode:"password", role:"user", password}, randomUUID());
+    expect(directResponse.status()).toBe(201);
+    const directID = (await directResponse.json()).employee.id;
+    await a.goto(base + "/ecosystem/employees/" + directID);
+    await expect(a.getByRole("heading", { name: directName, exact:true })).toBeVisible();
     // Concurrent retries must converge on one card and the same Keycloak account.
     const concurrentPerson = person("Concurrent"),
       concurrentKey = randomUUID();

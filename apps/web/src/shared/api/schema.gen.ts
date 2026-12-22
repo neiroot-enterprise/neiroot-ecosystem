@@ -193,7 +193,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Owner/admin, Origin and CSRF required. Return the same pending link until expiry; rotate an expired pending link atomically for seven days. Never recreate revoked, accepted or missing invitations. Concurrent calls return one current link. */
+        /** @description Compatibility read only. Expired invitations require an explicit new issue. */
         post: operations["refreshInvitationLink"];
         delete?: never;
         options?: never;
@@ -948,7 +948,7 @@ export interface paths {
         put?: never;
         /**
          * Create an enterprise employee
-         * @description Enterprise owner or administrator. Creates the card with a direct enterprise assignment. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.
+         * @description Requires hiring permission in each selected enterprise. Invite mode delivers independent invitations through a shared link. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.
          */
         post: operations["createEnterpriseEmployeeV2"];
         delete?: never;
@@ -1052,7 +1052,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh the invitation link
-         * @description Requires current hiring permission in the enterprise. Return the valid link or replace an expired pending invitation. A cancelled invitation remains revoked. A keyed retry after replacement returns 409 invitation_changed.
+         * @description Compatibility read only. Expired invitations require an explicit new issue.
          */
         post: operations["refreshEnterpriseInvitationV2"];
         delete?: never;
@@ -1748,6 +1748,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/invitation-group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readInvitationGroup"];
+        put?: never;
+        post: operations["manageInvitationGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/enterprises/{enterpriseId}/invitations/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["claimInvitationGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1826,7 +1858,7 @@ export interface components {
             middleName: string;
         };
         CreateEnterpriseEmployeeInput: components["schemas"]["CreateEmployeeInput"] & {
-            /** @description Password only. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently. */
+            /** @description Invite mode creates independent invitations delivered by one link. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently. */
             additionalEmployments?: components["schemas"]["AdditionalEmployment"][];
             /** @description For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. Hiring permission is required in each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role. */
             additionalEnterpriseIds?: string[];
@@ -2079,6 +2111,7 @@ export interface components {
             accountCreated: boolean;
             /** @description The previous recipient declined and has an account. Sign in, then ask for explicit acceptance. Never auto-accept. */
             loginRequired: boolean;
+            grouped?: boolean;
         };
         /** @description Null refers to the enterprise assignment itself. A department ID refers to a department of the enterprise in the path. */
         EnterpriseEmployeeAssignmentReference: {
@@ -2435,6 +2468,8 @@ export interface components {
             /** @enum {string} */
             state: "none" | "single" | "ambiguous";
             basis?: string[];
+            /** @description Only for a single visible match. Workplaces where a visible contact conflicts with the local employee record. */
+            conflictingEnterpriseIds?: string[];
             card?: components["schemas"]["WorkCard"];
             allowedActions?: string[];
         };
@@ -2531,7 +2566,7 @@ export interface components {
             lastName: string;
             firstName: string;
             middleName?: string;
-            /** @description Password only. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently. */
+            /** @description Invite mode creates independent invitations delivered by one link. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently. */
             additionalEmployments?: components["schemas"]["AdditionalEmployment"][];
             additionalEnterpriseIds?: string[];
             placements?: components["schemas"]["WorkPlacement"][];
@@ -2627,6 +2662,27 @@ export interface components {
             occurredAt: string;
             /** @enum {string} */
             type: "invitation.declined";
+        };
+        InvitationPlace: {
+            enterpriseId: string;
+            name: string;
+            state: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        InvitationGroup: {
+            grouped: boolean;
+            version?: string;
+            invitationUrl?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            places: components["schemas"]["InvitationPlace"][];
+        };
+        InvitationCommand: {
+            /** @enum {string} */
+            action: "renew" | "cancel" | "repeat";
+            version: string;
+            enterpriseIds: string[];
         };
     };
     responses: {
@@ -8538,7 +8594,17 @@ export interface operations {
             401: components["responses"]["EnterpriseEmployeeOperationError"];
             403: components["responses"]["EnterpriseEmployeeOperationError"];
             404: components["responses"]["EnterpriseEmployeeOperationError"];
-            409: components["responses"]["EnterpriseEmployeeOperationError"];
+            /** @description Employee creation conflict */
+            409: {
+                headers: {
+                    /** @description Only for account_exists when the saved card is accessible and its access state is error. */
+                    "X-Created-Employee-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
             422: components["responses"]["EnterpriseEmployeeOperationError"];
             503: components["responses"]["EnterpriseEmployeeOperationError"];
         };
@@ -10500,6 +10566,108 @@ export interface operations {
                 };
             };
             503: components["responses"]["EnterpriseEmployeeOperationError"];
+        };
+    };
+    readInvitationGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                employeeId: components["parameters"]["WorkPathemployeeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitation group */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationGroup"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    manageInvitationGroup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+                "Idempotency-Key": string;
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                employeeId: components["parameters"]["WorkPathemployeeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationCommand"];
+            };
+        };
+        responses: {
+            /** @description Invitation group */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationGroup"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    claimInvitationGroup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenInput"];
+            };
+        };
+        responses: {
+            /** @description Invitations available for independent decisions */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
         };
     };
 }

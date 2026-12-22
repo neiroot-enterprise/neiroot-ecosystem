@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -231,6 +232,32 @@ func (h employeeWorkspaceHTTP) action(status int, public, publish bool, handle e
 			}
 		}
 		session.employee = employee
+		if employee != "" && (strings.HasSuffix(r.URL.Path, "/invitation") || strings.HasSuffix(r.URL.Path, "/invitation/refresh")) {
+			err := h.workspaces.WithinInvitationBatch(ctx, tenant, employee, "", nil, func(b *batch) error {
+				if b == nil {
+					return nil
+				}
+				for _, ref := range b.Routes {
+					if ref.Employee == employee {
+						return session.workspace.DB.Within(ctx, tenant, func(tx context.Context) error {
+							if _, err := session.authorizeHire(tx, session.actor.Subject, true); err != nil {
+								return err
+							}
+							period, err := session.repo.OpenPeriod(tx, tenant, employee)
+							if err == nil && period == ref.Period {
+								return platform.Fail(409, "group_invitation", "Откройте общую ссылку в карточке сотрудника.")
+							}
+							return err
+						})
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				platform.WriteError(w, r, err)
+				return
+			}
+		}
 		value, err := handle(w, r, session)
 		// Do not distinguish a missing card from an inaccessible workplace.
 		var failure *platform.Error
@@ -261,9 +288,6 @@ func (h employeeWorkspaceHTTP) action(status int, public, publish bool, handle e
 func (h employeeWorkspaceHTTP) public(r chi.Router) {
 	public := func(status int, handle employeeAction) http.HandlerFunc {
 		return h.action(status, true, false, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			if s.workspace.Archived {
-				return nil, platform.Fail(404, "invitation_not_found", "Приглашение не найдено.")
-			}
 			return handle(w, r, s)
 		})
 	}
@@ -272,12 +296,24 @@ func (h employeeWorkspaceHTTP) public(r chi.Router) {
 		if err := platform.Decode(w, r, &input); err != nil {
 			return nil, err
 		}
+		if result, found, err := h.deliverGroup(r.Context(), s, input.Token, nil, false); found || err != nil {
+			return result, err
+		}
+		if s.workspace.Archived {
+			return nil, platform.Fail(404, "invitation_not_found", "Приглашение не найдено.")
+		}
 		return s.settings.Resolve(r.Context(), input.Token)
 	}))
 	r.Post(employeeWorkspacePath+"/invitations/register", public(204, func(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 		var input contracts.EnterpriseInvitationRegistration
 		if err := platform.Decode(w, r, &input); err != nil {
 			return nil, err
+		}
+		if _, found, err := h.deliverGroup(r.Context(), s, input.Token, &input, false); found || err != nil {
+			return nil, err
+		}
+		if s.workspace.Archived {
+			return nil, platform.Fail(404, "invitation_not_found", "Приглашение не найдено.")
 		}
 		if err := s.settings.RegisterInvitee(r.Context(), input); err != nil {
 			return nil, err
@@ -385,6 +421,9 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			}
 			return nil, s.settings.ChangePeriodRole(r.Context(), s.actor, s.tenant, s.employee, string(input.Role), period)
 		}))
+		r.Get(employeePath+"/invitation-group", h.action(200, false, false, h.invitationGroup))
+		r.Post(employeePath+"/invitation-group", h.action(200, false, false, h.invitationGroup))
+		r.Post("/invitations/claim", h.action(204, false, false, h.claimGroup))
 		r.Get(employeePath+"/invitation", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.withInvitationPeriod(r.Context(), r.URL.Query().Get("periodId"), func(ctx context.Context) (any, error) {
 				return s.invitation(ctx, false)

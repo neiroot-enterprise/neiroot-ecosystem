@@ -34,7 +34,7 @@ export function useHiringAccess(subject: string | undefined, enterprises: Enterp
   return { available, loading: results.some(result => result.isPending), error: results.find(result => result.error)?.error };
 }
 
-export function useHiring(tenant: EmployeeScope, chooseEnterprise: boolean, invite: boolean) {
+export function useHiring(tenant: EmployeeScope, chooseEnterprise: boolean) {
   const v2 = tenant.version === "v2";
   const personal = useQuery({
     queryKey: ["personal-ecosystem", tenant.subject],
@@ -46,10 +46,9 @@ export function useHiring(tenant: EmployeeScope, chooseEnterprise: boolean, invi
   const access = useHiringAccess(tenant.subject, [...all.values()]);
   const initial = [chooseEnterprise ? "" : tenant.id];
   const [ids, setIds] = useState(initial);
-  const [single, setSingle] = useState(initial[0]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [panelDirty, setPanelDirty] = useState(false);
-  const visible = invite ? [single] : ids;
+  const visible = ids;
   const target = { ...tenant, id: visible[0] || tenant.id };
   const draft = (id: string) => drafts[id] ?? empty;
   const update = (id:string, patch:Partial<Draft>) => setDrafts(prev => ({...prev, [id]:{...(prev[id] ?? empty), ...patch}}));
@@ -61,17 +60,13 @@ export function useHiring(tenant: EmployeeScope, chooseEnterprise: boolean, invi
     const rights = access.available.get(item.enterpriseId);
     return !!rights && (item.role === "user" || rights.role === "owner") && (!item.placements || rights.canAssign);
   });
-  const dirty = Object.keys(drafts).length > 0 || single !== initial[0] || ids.join() !== initial.join();
+  const dirty = Object.keys(drafts).length > 0 || ids.join() !== initial.join();
   const payload = v2 ? {
     role: jobs[0].role, placements: jobs[0].placements,
     additionalEmployments: jobs.length > 1 ? jobs.slice(1) : undefined,
   } : {};
-  function switchMode(toInvite: boolean) {
-    if (toInvite) setSingle(ids[0]);
-    else setIds(prev => [single, ...prev.slice(1).filter(id => id !== single)]);
-  }
-  return { ...access, target, visible, invite, ids, setIds, setSingle, draft, update, setPanelDirty,
-    dirty: dirty || panelDirty, valid, payload, switchMode, error: personal.error ?? access.error,
+  return { ...access, target, visible, ids, setIds, draft, update, setPanelDirty,
+    dirty: dirty || panelDirty, valid, payload, error: personal.error ?? access.error,
     disabled: !valid || panelDirty };
 }
 
@@ -85,14 +80,13 @@ export function HiringBlocks({hiring, name}: {hiring:Hiring; name:string}) {
   return <Card className="gap-1.5 px-4 pt-3 pb-4">
     <div className="-mt-1 -mr-2 flex items-center justify-between">
       <h2 className="text-base font-semibold">Места работы</h2>
-      {!hiring.invite && hiring.ids[0] && unused.length>0 && <EmployeeCardButton
+      {hiring.ids[0] && unused.length>0 && <EmployeeCardButton
         type="button" variant="ghost" className={assignmentPencilClassName + " px-0"}
         title={adding ? "Отменить добавление" : "Добавить предприятие"} tooltipSide="bottom"
         aria-label={adding ? "Отменить добавление" : "Добавить предприятие"} aria-expanded={adding}
         onClick={() => setAdding(!adding)}>{adding ? <X/> : <Plus/>}</EmployeeCardButton>}
     </div>
-    {hiring.invite && <p className="text-muted-foreground">По ссылке сотрудник подключится к одному предприятию.</p>}
-    {adding && !hiring.invite && <div className="flex flex-wrap gap-2">
+    {adding && <div className="flex flex-wrap gap-2">
       {unused.map(item => <EmployeeCardButton key={item.value} type="button" variant="outline"
         onClick={() => { hiring.setIds([...hiring.ids,item.value]); setAdding(false); }}><Plus/>{item.label}</EmployeeCardButton>)}
     </div>}
@@ -101,7 +95,7 @@ export function HiringBlocks({hiring, name}: {hiring:Hiring; name:string}) {
       if (!id) return <div key="choose" className="grid gap-x-4 sm:grid-cols-2">
         <SelectField label="Предприятие" value=""
           items={[{value:"", label:"Выберите предприятие"}, ...items]}
-          onValueChange={v => { if (v) hiring.invite ? hiring.setSingle(v) : hiring.setIds([v]); }}/>
+          onValueChange={v => { if (v) hiring.setIds([v]); }}/>
       </div>;
       const access = hiring.available.get(id);
       const rows = hiring.draft(id).rows;
@@ -115,8 +109,7 @@ export function HiringBlocks({hiring, name}: {hiring:Hiring; name:string}) {
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-2 sm:grid-cols-2 sm:gap-x-4">
           <SelectField className="col-start-1 row-start-1" label="Предприятие" value={id} items={choices}
             onValueChange={v => {
-              if (hiring.invite) hiring.setSingle(v);
-              else hiring.setIds(hiring.ids.map(current => current === id ? v : current));
+              hiring.setIds(hiring.ids.map(current => current === id ? v : current));
             }}/>
           <div className="contents sm:flex sm:items-center sm:gap-2">
             {access && <div className="col-span-2 row-start-2 flex items-center gap-2 sm:h-8">

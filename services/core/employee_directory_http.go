@@ -14,6 +14,7 @@ import (
 )
 
 type directoryData struct {
+	groups       map[string]string
 	cards        []app.EmployeeDirectoryCard
 	options      contracts.WorkFilterOptions
 	hire, former bool
@@ -126,6 +127,12 @@ func (h employeeWorkspaceHTTP) directory(w http.ResponseWriter, r *http.Request,
 				return nil, e
 			}
 			data.cards = append(data.cards, part.cards...)
+			if data.groups == nil {
+				data.groups = map[string]string{}
+			}
+			for period, group := range part.groups {
+				data.groups[period] = group
+			}
 			data.hire = data.hire || part.hire
 			data.former = data.former || part.former
 			data.options.Departments = append(data.options.Departments, part.options.Departments...)
@@ -134,6 +141,7 @@ func (h employeeWorkspaceHTTP) directory(w http.ResponseWriter, r *http.Request,
 		}
 		data.options.Enterprises = &enterprises
 	}
+	app.LinkInvitedCards(data.cards, data.groups)
 	if match {
 		var input contracts.WorkMatchQuery
 		if e := platform.Decode(w, r, &input); e != nil {
@@ -360,6 +368,15 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 		}
 		return nil
 	})
+	if err == nil && !options {
+		var employees []string
+		for _, card := range data.cards {
+			if card.Place.Period != nil {
+				employees = append(employees, card.Ref().EmployeeID)
+			}
+		}
+		data.groups, err = h.workspaces.InvitationGroups(ctx, s.tenant, employees)
+	}
 	return data, err
 }
 

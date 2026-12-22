@@ -242,13 +242,12 @@ func (s *Service) Issue(ctx context.Context, tenant, employee string) (string, e
 }
 
 func (s *Service) InvitationLink(ctx context.Context, p security.Principal, tenant, employee string) (Invitation, error) {
-	return s.invitationLink(ctx, p, tenant, employee, false)
+	return s.invitationLink(ctx, p, tenant, employee)
 }
 
-// RefreshInvitation rotates only an expired, still-pending invitation.
-// The grant lock makes concurrent refreshes and cancellation serialize.
+// RefreshInvitation remains a read-only compatibility endpoint.
 func (s *Service) RefreshInvitation(ctx context.Context, p security.Principal, tenant, employee string) (Invitation, error) {
-	return s.invitationLink(ctx, p, tenant, employee, true)
+	return s.InvitationLink(ctx, p, tenant, employee)
 }
 
 func (s *Service) authorizeInvitationAccess(ctx context.Context, tenant, subject string) error {
@@ -258,7 +257,7 @@ func (s *Service) authorizeInvitationAccess(ctx context.Context, tenant, subject
 	return s.Authorize(ctx, tenant, subject, true)
 }
 
-func (s *Service) invitationLink(ctx context.Context, p security.Principal, tenant, employee string, refresh bool) (Invitation, error) {
+func (s *Service) invitationLink(ctx context.Context, p security.Principal, tenant, employee string) (Invitation, error) {
 	var inv Invitation
 	err := s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
 		if err := s.authorizeInvitationAccess(ctx, tenant, p.Subject); err != nil {
@@ -277,15 +276,6 @@ func (s *Service) invitationLink(ctx context.Context, p security.Principal, tena
 		inv, err = s.Repo.CurrentInvitation(ctx, tenant, employee)
 		if err != nil {
 			return err
-		}
-		if refresh && !inv.Revoked && inv.AcceptedBy == "" && !s.clock().Before(inv.ExpiresAt) {
-			if _, err := s.Issue(ctx, tenant, employee); err != nil {
-				return err
-			}
-			inv, err = s.Repo.CurrentInvitation(ctx, tenant, employee)
-			if err != nil {
-				return err
-			}
 		}
 		if err := s.valid(inv); err != nil {
 			return err

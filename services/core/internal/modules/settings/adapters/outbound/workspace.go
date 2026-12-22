@@ -216,8 +216,14 @@ func (r WorkspaceRepository) Issue(ctx context.Context, invitation app.Invitatio
 			return err
 		}
 	}
-	// Preserve the account check on link rotation. Only an explicit issue by
-	// the employer makes a returning invitation visible in the personal inbox.
+	// A replacement preserves the in-progress registration in the same employment.
+	if _, err := r.DB.Q(ctx).Exec(ctx, `UPDATE settings.invitation_registrations r SET operation_id=$3
+ FROM settings.invitations prior WHERE r.tenant_id=$1 AND r.employee_id=$2 AND prior.id=r.operation_id
+ AND prior.period_id IS NOT DISTINCT FROM (SELECT period_id FROM settings.invitations WHERE id=$3)
+ AND lower(prior.email)=lower($4)`, invitation.TenantID, invitation.EmployeeID, invitation.ID, invitation.Email); err != nil {
+		return err
+	}
+	// Preserve the returning account only for the same address and employment.
 	_, err = r.DB.Q(ctx).Exec(ctx, `WITH previous AS (
  SELECT returning_subject,email,period_id FROM settings.invitations
  WHERE tenant_id=$1 AND employee_id=$2 AND id<>$3

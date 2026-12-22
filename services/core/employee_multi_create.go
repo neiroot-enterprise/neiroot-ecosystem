@@ -84,8 +84,8 @@ func (h employeeWorkspaceHTTP) createWorkspaceEmployee(w http.ResponseWriter, r 
 	if err := platform.Decode(w, r, &input); err != nil {
 		return nil, err
 	}
-	if input.Mode == "invite" && (len(input.AdditionalEnterpriseIDs) > 0 || len(input.AdditionalEmployments) > 0) {
-		return nil, platform.Fail(422, "invalid_assignment_enterprises", "Для приглашения выберите одно предприятие.")
+	if input.Mode == "invite" && len(input.AdditionalEnterpriseIDs) > 0 {
+		return nil, platform.Fail(422, "invalid_assignment_enterprises", "Укажите роль для каждого выбранного предприятия.")
 	}
 	ctx, actor := r.Context(), source.actor.Subject
 	key := r.Header.Get("Idempotency-Key")
@@ -131,6 +131,14 @@ func (h employeeWorkspaceHTTP) createWorkspaceEmployee(w http.ResponseWriter, r 
 	if err != nil {
 		return nil, err
 	}
+	if input.Mode == "invite" && len(ids) > 0 {
+		plans[source.tenant] = initialEmployment{Role: input.Role, Placements: placements}
+		encoded, err := json.Marshal(placements)
+		if err != nil {
+			return nil, err
+		}
+		return h.createInvitationBatch(ctx, source, key, input.CreateEmployeeInput, scope+":placements:"+string(encoded), plans)
+	}
 	var check, add func(context.Context, string) error
 	if len(placements) > 0 {
 		encoded, err := json.Marshal(placements)
@@ -147,6 +155,14 @@ func (h employeeWorkspaceHTTP) createWorkspaceEmployee(w http.ResponseWriter, r 
 	}
 	created, err := source.assignments.CreateEmployee(ctx, actor, source.tenant, key, input.CreateEmployeeInput, scope, check, add)
 	if err != nil {
+		var failure *platform.Error
+		if created.Employee.ID != "" && errors.As(err, &failure) && failure.Code == "account_exists" {
+			// Recover only the card committed by this operation, never a contact match.
+			card, readErr := source.employees.Get(ctx, actor, source.tenant, created.Employee.ID)
+			if readErr == nil && card.AccessState == "error" {
+				w.Header().Set("X-Created-Employee-Id", card.ID)
+			}
+		}
 		return nil, err
 	}
 	for _, tenant := range ids {

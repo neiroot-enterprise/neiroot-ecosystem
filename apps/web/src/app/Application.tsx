@@ -830,7 +830,7 @@ export function Invite({
   session?: { authenticated: boolean; email?: string; firstName?: string; lastName?: string; fullName?: string };
   onAccepted: () => Promise<void>;
   workspace?: boolean;
-  onboarding?: (enterpriseName?: string) => ReactNode;
+  onboarding?: (enterpriseName?: string, grouped?: boolean) => ReactNode;
   nameReady?: boolean;
 }) {
   const storageKey = workspace ? "neiroot-enterprise-invitation" : "neiroot-invitation";
@@ -884,7 +884,7 @@ export function Invite({
   });
   const accept = useMutation({
     mutationFn: () =>
-      api<unknown>(`${root}/accept`, {
+      api<unknown>(`${root}/${query.data && "grouped" in query.data && query.data.grouped ? "claim" : "accept"}`, {
         method: "POST",
         body: JSON.stringify({ token }),
       }),
@@ -934,11 +934,11 @@ export function Invite({
   const employeeInvitation = query.data && "enterpriseName" in query.data ? query.data : undefined;
   const recipientMatches = session?.email?.toLowerCase() === query.data?.email.toLowerCase();
   const accountCreated = !!employeeInvitation && (employeeInvitation.accountCreated || registration?.token === token);
-  const automaticAcceptance = !!(accountCreated && session?.authenticated && recipientMatches && nameReady);
+  const automaticAcceptance = !!((accountCreated || employeeInvitation?.grouped) && session?.authenticated && recipientMatches && nameReady);
   const showInvitationDetails = !employeeInvitation ||
     (!session?.authenticated ? !accountCreated : !recipientMatches);
   const accountMismatch = !!employeeInvitation && !!session?.authenticated && !recipientMatches;
-  const namingInvitation = employeeInvitation && accountCreated && recipientMatches && !nameReady ? employeeInvitation.enterpriseName : undefined;
+  const namingInvitation = employeeInvitation && (accountCreated || employeeInvitation.grouped) && recipientMatches && !nameReady ? employeeInvitation.enterpriseName : undefined;
   const showConfirmationSummary = !!employeeInvitation && !!session?.authenticated && recipientMatches && !accountCreated;
   const displayName = [session?.lastName, session?.firstName].map(part => part?.trim()).filter(Boolean).join(" ") ||
     session?.fullName?.trim() || session?.email;
@@ -1002,7 +1002,7 @@ export function Invite({
           {showConfirmationSummary && (
             <>
               <FieldDescription>Вы вошли как {displayName}</FieldDescription>
-              <CardDescription>Вас пригласили в предприятие «{employeeInvitation.enterpriseName}»</CardDescription>
+              <CardDescription>{employeeInvitation.grouped ? "Приглашения от" : "Вас пригласили в предприятие"} «{employeeInvitation.enterpriseName}»</CardDescription>
             </>
           )}
           {showInvitationDetails && query.data && (
@@ -1055,12 +1055,12 @@ export function Invite({
                   {recipientMatches ? (
                     <>
                       <ErrorMessage error={accept.error} />
-                      {automaticAcceptance && !accept.isError ? <Busy text="Подключаем к предприятию…" /> : onboarding?.(namingInvitation) || <Button
+                      {automaticAcceptance && !accept.isError ? <Busy text="Открываем приглашение…" /> : onboarding?.(namingInvitation, employeeInvitation?.grouped) || <Button
                         className="w-full"
                         disabled={accept.isPending}
                         onClick={() => accept.mutate()}
                       >
-                        {accept.isPending ? "Подключаем…" : automaticAcceptance ? "Повторить подключение" : "Принять приглашение"}
+                        {employeeInvitation?.grouped ? "Открыть приглашения" : accept.isPending ? "Подключаем…" : automaticAcceptance ? "Повторить подключение" : "Принять приглашение"}
                       </Button>}
                     </>
                   ) : (

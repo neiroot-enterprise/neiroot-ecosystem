@@ -306,6 +306,9 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 		sub, provisionErr := s.Identity.Provision(ctx, e.ID, security.PersonName{LastName: e.LastName, FirstName: e.FirstName, MiddleName: e.MiddleName}, e.Phone, e.Email, input.Password)
 		if provisionErr != nil {
 			_ = s.Tx.Within(ctx, tenant, func(ctx context.Context) error { return s.Repo.Link(ctx, tenant, e.ID, "", "error") })
+			if s.Workspace {
+				result.Employee.ID = e.ID
+			}
 			return result, provisionErr
 		}
 		err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
