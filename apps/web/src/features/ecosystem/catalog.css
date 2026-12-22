@@ -41,6 +41,27 @@
  .enterprise-ui .catalog-panel { padding: .75rem; }
 }
 
+.enterprise-ui .department-panel {
+  container-type: inline-size;
+  gap: .75rem;
+}
+
+.department-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.department-toolbar [role="combobox"] { width: 9.5rem; }
+
+@container (max-width: 385px) {
+  .department-toolbar .department-status-label { display: none; }
+  .department-toolbar [role="combobox"] { width: 9.125rem; }
+  .department-toolbar button { padding-inline: .5rem; }
+}
+
 .enterprise-ui .department-tree {
   overflow-anchor: none;
   --department-indent: 1.5rem;
@@ -53,8 +74,9 @@
 .enterprise-ui .department-tree-scroll {
   overflow: auto;
   max-width: 100%;
-  margin: -0.25rem;
-  padding: 0.25rem;
+  margin: 0 -0.25rem -0.25rem;
+  padding: 0.5rem 0.25rem 0.25rem;
+  border-top: 1px solid var(--border);
 }
 
 .enterprise-ui .department-node {
@@ -136,7 +158,7 @@
 
 .enterprise-ui .department-title {
   display: flex;
-  min-height: 38px;
+  min-height: 32px;
   align-items: center;
   gap: 1px;
   overflow-wrap: anywhere;

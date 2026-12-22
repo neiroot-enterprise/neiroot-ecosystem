@@ -206,7 +206,7 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
               <TabsTrigger value="organizations">Организации</TabsTrigger>
             </TabsList>
             <TabsContent value="departments">
-              <DepartmentTree tenant={tenant} business={item} onDirty={onDirty} />
+              <DepartmentTree key={item.id} tenant={tenant} business={item} onDirty={onDirty} />
             </TabsContent>
             {tenant.version !== 'v2' && (
               <TabsContent value="employees"><AssignmentPanel tenant={tenant} business={item} /></TabsContent>
@@ -271,7 +271,7 @@ export function departmentRows(all:Item[],status:string,collapsed:Set<string>){
 }
 
 function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:Item;onDirty:Dirty}){
- const[status,setStatus]=useState(business.archived?'all':'active'),[collapsed,setCollapsed]=useState<Set<string>>(new Set()),[dragging,setDragging]=useState(''),[drop,setDrop]=useState<{id:string;zone:string}>();
+ const[status,setStatus]=useState(business.archived?'all':'active'),[expanded,setExpanded]=useState<Set<string>>(new Set()),[dragging,setDragging]=useState(''),[drop,setDrop]=useState<{id:string;zone:string}>();
  const[dialog,setDialog]=useState<{type:'create'|'rename'|'restore'|'archive'|'move'|'employees';item?:Item;parentId?:string}>();
  const query=useData<ItemList>(tenant,`/businesses/${business.id}/departments?status=all`),action=useAction(tenant);
  useEffect(()=>{setStatus(business.archived?'all':'active')},[business.archived]);
@@ -279,7 +279,7 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
  const canMove=manage&&all.filter(item=>!item.effectiveArchived).length>1;
  const[preview,setPreview]=useState<Item[]|null>(null);
  const hold=useRef<(()=>void)|null>(null);
- const toggleBranch=(id:string)=>setCollapsed(old=>{
+ const toggleBranch=(id:string)=>setExpanded(old=>{
   const next=new Set(old);
   if(next.has(id))next.delete(id);
   else next.add(id);
@@ -290,14 +290,23 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
   if(!dragging&&!action.isPending)setPreview(null);
  },[dragging,action.isPending]);
  useEffect(()=>()=>hold.current?.(),[business.id,status]);
- const displayedCollapsed=dragging?new Set(collapsed).add(dragging):collapsed;
+ const displayedCollapsed=new Set(all.filter(d=>!expanded.has(d.id)||d.id===dragging).map(d=>d.id));
  const {rows,ordered}=departmentRows(preview||all,status,displayedCollapsed);
  const siblings=(d:Item)=>ordered(d.parentId||null).filter(x=>!x.effectiveArchived);
- const move=(d:Item,parentId:string|null,beforeId:string|null)=>action.mutateAsync({
+ function revealParent(parentId?:string|null){
+  if(!parentId)return;
+  const path=new Set<string>();
+  for(let id:string|undefined|null=parentId;id&&!path.has(id);id=byId.get(id)?.parentId)path.add(id);
+  setExpanded(old=>new Set([...old,...path]));
+ }
+ const move=async(d:Item,parentId:string|null,beforeId:string|null)=>{
+  await action.mutateAsync({
   path:`/businesses/${business.id}/departments/${d.id}/move`,
   data:{parentId,beforeId},
   successMessage:`Отдел «${d.name}» перемещён`,
- });
+  });
+  revealParent(parentId);
+ };
  const notice=action.isSuccess&&!query.error?action.variables.successMessage:undefined;
  const attempt=(work:()=>Promise<unknown>)=>{void work().catch(()=>{/* Mutation error remains visible until the next attempt. */})};
  const isWithin=(id:string,parent:string)=>{const seen=new Set<string>();let current:string|null|undefined=id;while(current&&!seen.has(current)){if(current===parent)return true;seen.add(current);current=byId.get(current)?.parentId}return false};
@@ -418,7 +427,14 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
  };
  const targetName=drop&&byId.get(drop.id)?.name;
  const positionLabel=drop?.zone==='inside'?'В отдел':drop?.zone==='after'?'После отдела':'Перед отделом';
- return <CatalogPanel className="panel catalog-panel"><div className="catalog-toolbar"><h2>Отделы {business.name}</h2><ArchiveFilter value={status} onChange={setStatus}/>{manage&&<CatalogButton className="button primary" onClick={()=>setDialog({type:'create'})}>Добавить отдел</CatalogButton>}</div>{canMove&&status!=='archived'&&<p className="field-help">Нажмите на строку, чтобы раскрыть отдел. Тяните за точки справа или удерживайте строку полсекунды. Для вложения отпустите в середине строки, для перестановки — сверху или снизу.</p>}
+ return <CatalogPanel className="panel catalog-panel department-panel">
+ <div className="department-toolbar">
+  <div className="flex items-center gap-2 text-muted-foreground">
+   <span className="department-status-label">Состояние:</span>
+   <ArchiveFilter variant="inline" value={status} onChange={setStatus}/>
+  </div>
+  {manage&&<CatalogButton className="button primary" onClick={()=>setDialog({type:'create'})}>Добавить отдел</CatalogButton>}
+ </div>
  <QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={action.error}/>
  {query.isPending?<Busy/>:!rows.length?<p className="empty">{status==='archived'?'В архиве нет отделов':'Отделов пока нет'}</p>:<div className="department-tree-scroll" role="region" aria-label="Дерево отделов" tabIndex={0}><ul className="department-tree" aria-label="Иерархия отделов" style={{'--max-depth':rows.reduce((max,row)=>Math.max(max,row.depth),0)} as CSSProperties}>{rows.map(({item:d,depth,last,guides,hasChildren,hiddenParentPath},rowIndex)=>{
  const active=manage&&!d.effectiveArchived,peers=siblings(d),index=peers.findIndex(x=>x.id===d.id),parent=d.parentId?byId.get(d.parentId):undefined;
@@ -475,7 +491,7 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
  })}</ul></div>}
  {dragging?<p role="status" className="field-help">{targetName?`${positionLabel} «${targetName}». ${drop?.zone==='inside'?'Подотдел':byId.get(drop!.id)?.parentId?'На том же уровне':'Отдельный отдел предприятия'}`:'Выберите место для отдела'}</p>:notice&&<p role="status" className="success-note">{notice}</p>}
  {dialog?.type==='restore' && tenant.version==='v2' && <DepartmentRestoreDialog tenant={tenant} businessId={business.id} item={dialog.item!} onDirty={onDirty} onClose={()=>setDialog(undefined)}/>}
- {dialog&&!(dialog.type==='restore'&&tenant.version==='v2')&&['create','rename','restore'].includes(dialog.type)&&<NameDialog title={dialog.type==='create'?'Добавить отдел':dialog.type==='restore'?'Восстановить отдел: проверьте наименование':'Переименовать отдел'} initial={dialog.item} onDirty={onDirty} onClose={()=>setDialog(undefined)} onSave={async(data,key)=>{const type=dialog.type;await action.mutateAsync({path:`/businesses/${business.id}/departments${type==='create'?'':`/${dialog.item!.id}${type==='restore'?'/restore':''}`}`,method:type==='rename'?'PATCH':'POST',data:{...data,...(type==='create'?{parentId:dialog.parentId||null}:{})},key:type==='create'?key:undefined});setDialog(undefined)}}/>}
+ {dialog&&!(dialog.type==='restore'&&tenant.version==='v2')&&['create','rename','restore'].includes(dialog.type)&&<NameDialog title={dialog.type==='create'?'Добавить отдел':dialog.type==='restore'?'Восстановить отдел: проверьте наименование':'Переименовать отдел'} initial={dialog.item} onDirty={onDirty} onClose={()=>setDialog(undefined)} onSave={async(data,key)=>{const type=dialog.type;await action.mutateAsync({path:`/businesses/${business.id}/departments${type==='create'?'':`/${dialog.item!.id}${type==='restore'?'/restore':''}`}`,method:type==='rename'?'PATCH':'POST',data:{...data,...(type==='create'?{parentId:dialog.parentId||null}:{})},key:type==='create'?key:undefined});if(type==='create')revealParent(dialog.parentId);setDialog(undefined)}}/>}
  {dialog?.type==='archive'&&<ArchiveDialog department={tenant.version==='v2'} name={dialog.item!.name} onClose={()=>setDialog(undefined)} onSave={async()=>{await action.mutateAsync({path:`/businesses/${business.id}/departments/${dialog.item!.id}/archive`});setDialog(undefined)}}/>}
  {dialog?.type==='move'&&<MoveDialog item={dialog.item!} all={all} onClose={()=>setDialog(undefined)} onSave={async parent=>{await move(dialog.item!,parent,null);setDialog(undefined)}}/>}
  {dialog?.type==='employees'&&<Modal title={`Сотрудники отдела «${dialog.item!.name}»`} onClose={()=>setDialog(undefined)}><AssignmentPanel tenant={tenant} business={business} department={dialog.item}/></Modal>}

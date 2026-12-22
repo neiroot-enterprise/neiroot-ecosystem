@@ -238,9 +238,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
       ).status(),
     ).toBe(200);
     await page.reload();
-    await row("Дирекция")
-      .getByRole("button", { name: "Свернуть Дирекция", exact: true })
-      .click();
+    await expect(row("Дирекция").getByRole("button", { name: "Развернуть Дирекция", exact: true })).toBeVisible();
     await page
       .getByRole("combobox", { name: /Состояние/ })
       .click();
@@ -261,6 +259,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
     await row("Дирекция")
       .getByRole("button", { name: "Развернуть Дирекция", exact: true })
       .click();
+    await row("Разработка").getByRole("button", { name: "Развернуть Разработка", exact: true }).click();
     await indentation("Разработка", leafName, 24);
     expect(
       (
@@ -268,6 +267,8 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
       ).status(),
     ).toBe(200);
     await page.reload();
+    await row("Дирекция").locator("strong").click();
+    await row("Разработка").locator("strong").click();
     await row("Разработка").locator(".department-menu-trigger").click();
     await page
       .getByRole("menuitem", { name: "На уровень выше", exact: true })
@@ -824,6 +825,7 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
         exact: true,
       }),
     ).toBeVisible();
+    await row("Продажи").locator("strong").click();
     // The same move must work with keyboard controls, without pointer dragging.
     await row("Разработка").locator(".department-menu-trigger").focus();
     await page.keyboard.press("Enter");
@@ -937,6 +939,9 @@ test("Real company UI: tree, assignments, organizations, archive, access and mob
     }
     await page.reload();
     await page.setViewportSize({ width: 390, height: 844 });
+    for (let level = 0; level < 14; level++) {
+      await row(`Глубокая структура ${level}`).locator("strong").click();
+    }
     await indentation("Глубокая структура 13", "Глубокая структура 14", 16);
     const scroller = page.getByRole("region", {
       name: "Дерево отделов",

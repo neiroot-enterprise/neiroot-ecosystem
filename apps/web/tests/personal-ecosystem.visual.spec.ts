@@ -767,7 +767,11 @@ for (const width of [1280, 390]) test(`departments move by holding the row at ${
   const touch=width===390?await page.context().newCDPSession(page):null;
   if(touch)await touch.send('Emulation.setTouchEmulationEnabled',{enabled:true});
   const row = (id:string) => page.locator(`[data-department-id="${id}"]`);
+  await expect(row('a')).toBeVisible();
+  await expect(row('child')).toHaveCount(0);
+  await row('a').getByRole('button',{name:'Развернуть Отдел А',exact:true}).press('Enter');
   const grip = row('child').locator('[data-department-grip]');
+  await expect(row("child")).toHaveCSS("height", "32px");
   if (!touch) {
     await page.mouse.move(0, 0);
     await expect(grip).toHaveCSS('opacity', '0');
@@ -847,7 +851,11 @@ for (const width of [1280, 390]) test(`departments move by holding the row at ${
   };
   await drag('b','a',.1,false,true);
   await expect.poll(()=>moves.length).toBe(1);expect(moves[0]).toEqual({parentId:null,beforeId:'a'});
+  await row('a').locator('strong').click();
+  await expect(row('child')).toHaveCount(0);
   await drag('b','a',.5);
+  await expect(row('child')).toBeVisible();
+  await expect(row('b')).toBeVisible();
   await expect.poll(()=>moves.length).toBe(2);expect(moves[1]).toEqual({parentId:'a',beforeId:null});
   await expect.poll(()=>items.find(item=>item.id==='b')?.parentId).toBe('a');
   await drag('a','a',.5,true);expect(moves).toHaveLength(2);await expect(row('child')).toBeVisible();
