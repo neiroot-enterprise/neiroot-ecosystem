@@ -9,6 +9,7 @@ import (
 	"neiroot/internal/platform/identity"
 	app "neiroot/services/core/internal/modules/ecosystem/application"
 	settings "neiroot/services/core/internal/modules/settings/application"
+	"neiroot/services/core/internal/modules/settings/domain"
 	"net/http"
 	"strings"
 )
@@ -296,9 +297,9 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 			return err
 		}
 		canDismiss := len(rights.Sources("dismiss", nil)) > 0
-		var suspended map[string]string
+		var restrictions map[string]domain.Restrictions
 		if data.hire || canDismiss {
-			suspended, err = s.members.SuspendedEmployees(ctx, tenant)
+			restrictions, err = s.members.Restrictions(ctx, tenant, "")
 			if err != nil {
 				return err
 			}
@@ -339,8 +340,15 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 			}
 			var current, history []contracts.WorkAssignment
 			former := false
+			var state domain.Restrictions
 			if w := work[row.ID]; w != nil {
 				former = w.Closed && !w.Open
+				if w.Open {
+					state = restrictions[w.Period.Id.String()]
+					if state.Version == 0 {
+						state.Version = 1
+					}
+				}
 				current = w.Current
 				history = w.History
 			}
@@ -352,7 +360,7 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 				g.InvitationState = "awaiting_source"
 			}
 			card := app.NewEmployeeDirectoryCard(row, app.Grant{Subject: g.Subject, Revoked: g.AccessRevoked, Role: string(g.Role), InvitationState: g.InvitationState}, enterprise, origin)
-			card.Project(profiles[g.Subject], own == row.ID, former, data.hire, manager, suspended[row.ID] != "", current, history)
+			card.Project(profiles[g.Subject], own == row.ID, former, data.hire, manager, state.Suspended(), current, history)
 			if w := work[row.ID]; w != nil && (w.Open || w.Closed) && (full || own == row.ID || visibleHistory[row.ID]) {
 				card.Place.AllowedActions = append(card.Place.AllowedActions, "viewHistory")
 				if former {
@@ -373,6 +381,12 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 			}
 			if work[row.ID] != nil && !former {
 				card.Place.Period = work[row.ID].Period
+				if work[row.ID].Open && !s.workspace.Archived && domain.CanControlAccess(rights.Owner, manager, own == row.ID || g.Subject == subject, g.Subject == ownerSubject, g.Role) {
+					card.Place.WorkAccessVersion = &state.Version
+					if action := state.Action(); action != "" {
+						card.Place.AllowedActions = append(card.Place.AllowedActions, action+"Access")
+					}
+				}
 				// Advertise operations without exposing a hidden role. The write
 				// rechecks both the source and destination under the tenant lock.
 				if work[row.ID].Open && !s.workspace.Archived && canAssign && (rights.Owner || g.Subject != ownerSubject && (manager || own != row.ID)) {
@@ -382,7 +396,8 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 					}
 				}
 			}
-			if period := suspended[row.ID]; canDismiss && period != "" && !former {
+			if canDismiss && state.Automatic {
+				period := work[row.ID].Period.Id.String()
 				e := s.authorizeDismissal(ctx, app.Dismissal{Tenant: tenant, Employee: row.ID, Period: period, Actor: subject})
 				var denied *platform.Error
 				if e == nil {

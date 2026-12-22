@@ -137,6 +137,24 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for WorkAccessChangeAction.
+const (
+	Resume  WorkAccessChangeAction = "resume"
+	Suspend WorkAccessChangeAction = "suspend"
+)
+
+// Valid indicates whether the value is a known member of the WorkAccessChangeAction enum.
+func (e WorkAccessChangeAction) Valid() bool {
+	switch e {
+	case Resume:
+		return true
+	case Suspend:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkAssignmentState.
 const (
 	WorkAssignmentStateActive    WorkAssignmentState = "active"
@@ -1428,6 +1446,21 @@ type VisibleEmployee struct {
 	Role  *Role  `json:"role,omitempty"`
 }
 
+// WorkAccessChange defines model for WorkAccessChange.
+type WorkAccessChange struct {
+	Action   WorkAccessChangeAction `json:"action"`
+	PeriodId openapi_types.UUID     `json:"periodId"`
+	Version  int                    `json:"version"`
+}
+
+// WorkAccessChangeAction defines model for WorkAccessChange.Action.
+type WorkAccessChangeAction string
+
+// WorkAccessState defines model for WorkAccessState.
+type WorkAccessState struct {
+	Suspended bool `json:"suspended"`
+}
+
 // WorkAssignment defines model for WorkAssignment.
 type WorkAssignment struct {
 	// Dates Omit the dates object when history is hidden. Null means unknown or still open according to the explicit state.
@@ -1770,6 +1803,7 @@ type WorkPlace struct {
 	// SuspensionReason Only when the reader can dismiss this employee.
 	SuspensionReason    *string `json:"suspensionReason,omitempty"`
 	WorkAccessSuspended *bool   `json:"workAccessSuspended,omitempty"`
+	WorkAccessVersion   *int    `json:"workAccessVersion,omitempty"`
 }
 
 // WorkPlacement Department, position or both. An empty set of placements represents working without assignments.
@@ -2313,6 +2347,12 @@ type ChangeEnterpriseEmployeeRoleV2Params struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
 }
 
+// ChangeEmployeeWorkAccessParams defines parameters for ChangeEmployeeWorkAccess.
+type ChangeEmployeeWorkAccessParams struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
 // AcceptEnterpriseInvitationV2Params defines parameters for AcceptEnterpriseInvitationV2.
 type AcceptEnterpriseInvitationV2Params struct {
 	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
@@ -2578,6 +2618,9 @@ type UpdateEnterpriseEmployeeAssignmentsV2JSONRequestBody UpdateEnterpriseEmploy
 
 // ChangeEnterpriseEmployeeRoleV2JSONRequestBody defines body for ChangeEnterpriseEmployeeRoleV2 for application/json ContentType.
 type ChangeEnterpriseEmployeeRoleV2JSONRequestBody = RoleInput
+
+// ChangeEmployeeWorkAccessJSONRequestBody defines body for ChangeEmployeeWorkAccess for application/json ContentType.
+type ChangeEmployeeWorkAccessJSONRequestBody = WorkAccessChange
 
 // AcceptEnterpriseInvitationV2JSONRequestBody defines body for AcceptEnterpriseInvitationV2 for application/json ContentType.
 type AcceptEnterpriseInvitationV2JSONRequestBody = TokenInput

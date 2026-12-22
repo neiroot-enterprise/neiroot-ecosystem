@@ -1,3 +1,4 @@
+import { EmployeeWorkAccess, accessAction } from "./employee-work-access";
 import { EmployeeRehire } from "./employee-rehire";
 import { ArrowRightLeft, ChevronDown, Plus, UserMinus, UserPlus } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuContent } from "@/shared/ui/dropdown-menu";
@@ -19,15 +20,18 @@ type Assignment = components["schemas"]["AssignmentView"];
 type Action = "add" | "transfer";
 type Result = components["schemas"]["EnterpriseAssignmentOperationResult"];
 
-export function EmployeeAssignmentOperation({ tenant, employee, assignments, name, places, rehirePlaces, onResult }: {
+export function EmployeeAssignmentOperation({ tenant, employee, assignments, name, places, accessPlaces, rehirePlaces, onResult }: {
   name: string;
   places: Workplace[];
+  accessPlaces: Workplace[];
   rehirePlaces: Workplace[];
   onResult: (result: EmploymentNotice) => void;
   tenant: EmployeeScope;
   employee: string;
   assignments?: Assignment[];
 }) {
+  const [access, setAccess] = useState(false);
+  const canControl = accessPlaces.some(accessAction);
   const [rehire, setRehire] = useState(false);
   const [dismiss, setDismiss] = useState(false);
   const [open, setOpen] = useState(false);
@@ -83,7 +87,7 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments, nam
     mutation.reset();
   };
   return <>
-    {(assignments || places.length > 0 || rehirePlaces.length > 0) && <DropdownMenu>
+    {(canControl || assignments || places.length > 0 || rehirePlaces.length > 0) && <DropdownMenu>
       <DropdownMenuTrigger render={<Button className="h-6 gap-1 px-2 text-xs" variant="outline" />}>
         Действия<ChevronDown />
       </DropdownMenuTrigger>
@@ -104,12 +108,20 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments, nam
           <UserPlus className="mt-1 text-primary" />
           <span>Принять повторно<span className="block text-xs text-muted-foreground">Начать новый период работы в прежнем предприятии</span></span>
         </DropdownMenuItem>}
+        {canControl && <DropdownMenuItem className="items-start gap-3 p-2" onClick={() => setAccess(true)}>
+          <svg className="mt-1 size-4 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 4.5L13 12 3 19.5Z M16 5V19 M21 5V19" />
+          </svg>
+          <span>Управлять доступом<span className="block text-xs text-muted-foreground">Приостановить или возобновить рабочий доступ</span></span>
+        </DropdownMenuItem>}
         {places.length > 0 && <DropdownMenuItem variant="destructive" className="items-start gap-3 p-2" onClick={() => setDismiss(true)}>
           <UserMinus className="mt-1 text-destructive" />
           <span>Уволить<span className="block text-xs text-muted-foreground">Завершить работу в выбранном предприятии</span></span>
         </DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>}
+    {access && <EmployeeWorkAccess tenant={tenant} places={accessPlaces} name={name} onClose={() => setAccess(false)} onResult={onResult} />}
     {rehire && <EmployeeRehire tenant={tenant} places={rehirePlaces} name={name} onClose={() => setRehire(false)} onResult={onResult} />}
     <EmployeeDismissal tenant={tenant} places={places} name={name} open={dismiss} onClose={() => setDismiss(false)} onResult={onResult} />
     <Sheet open={open} onOpenChange={next => {

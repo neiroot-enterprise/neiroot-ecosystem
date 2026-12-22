@@ -8,6 +8,7 @@ export type EmployeeDirectory = {
 };
 
 export type EmployeeRow = components["schemas"]["VisibleEmployee"] & {
+  places?: components["schemas"]["WorkPlace"][];
   cardEnterpriseId?: string;
   enterprises?: components["schemas"]["EmployeeDirectoryEnterprise"][];
 };
@@ -35,9 +36,9 @@ export async function listEmployeeDirectory(
   return {
     total: page.total,
     categoryTotal: page.categoryTotal,
-    items: page.items.map(({ employee, cardEnterpriseId, enterprises }) => {
+    items: page.items.map(({ employee, places, cardEnterpriseId, enterprises }) => {
       if (!employee) throw new Error("Не удалось прочитать карточку сотрудника.");
-      return { ...employee, cardEnterpriseId, enterprises };
+      return { ...employee, places, cardEnterpriseId, enterprises };
     }),
   };
 }

@@ -1,3 +1,4 @@
+import { CirclePause } from "lucide-react";
 import type { EmploymentNotice } from "./employee-dismissal";
 import { RoleBadge } from "./employee-role-badge";
 import { HistoryButton } from "./work-history";
@@ -245,6 +246,7 @@ export function EmployeeAssignments({
           <CardAction className="row-span-1 flex h-0 items-center gap-2 self-center">
             {workspace && <EmployeeAssignmentOperation key={id} tenant={tenant} employee={id} name={name}
               assignments={canManage(tenant.role) && !tenant.archived && !formerHere ? query.data?.items : undefined}
+              accessPlaces={[...byEnterprise.values()].filter(place => place.workAccessVersion && place.period?.state === "open")}
               places={dismissible} rehirePlaces={former.filter(place => place.allowedActions?.includes("rehire"))} onResult={onEmploymentResult} />}
             {!workspace && <Button
               ref={editButton}
@@ -335,6 +337,11 @@ export function EmployeeAssignments({
                         )}
                         {place && <WorkplaceRole name={name} place={place} subject={tenant.subject} onDirty={reportRole} />}
                       </ItemTitle>
+                      {place?.workAccessSuspended && <p className="flex items-center gap-1 text-sm text-amber-800 dark:text-amber-300">
+                        <CirclePause className="size-4" />Доступ приостановлен
+                      </p>}
+                      {place?.suspensionReason && <p className="text-sm text-muted-foreground">{place.suspensionReason}
+                        {place.allowedActions?.includes("resumeAccess") && " Действует и ручная приостановка."}</p>}
                       {workspace && place ? (
                         <WorkplaceDetails place={place} subject={tenant.subject} />
                       ) : group.departments.length ? (

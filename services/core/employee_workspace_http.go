@@ -389,6 +389,7 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 		r.Post(decisionPath+"/continue", h.action(200, false, true, h.continueTransfer))
 		r.Post(decisionPath+"/confirm", h.action(200, false, true, h.dismissalDecision("completed")))
 		r.Post(decisionPath+"/cancel", h.action(200, false, false, h.dismissalDecision("cancelled")))
+		r.Post(employeePath+"/work-access", h.action(200, false, false, h.changeWorkAccess))
 		r.Post(employeePath+"/dismissals", h.action(200, false, true, h.dismissEmployee))
 		r.Post(employeePath+"/rehire", h.action(201, false, true, h.rehireEmployee))
 		r.Post(employeePath+"/assignment-operations", h.action(200, false, false, h.assignmentOperation))

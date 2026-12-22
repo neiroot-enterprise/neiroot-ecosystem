@@ -12,7 +12,7 @@ import { employeeAPI, type EmployeeScope } from "./employee-scope";
 import type { Workplace } from "./workplace-role";
 
 type Operation = components["schemas"]["WorkOperation"];
-export type EmploymentNotice = { kind: "dismissal" | "rehire"; enterprise: string; message: string; completed: boolean };
+export type EmploymentNotice = { kind: "dismissal" | "rehire" | "access"; enterprise: string; message: string; completed: boolean };
 
 export function EmployeeDismissal({ tenant, name, places, open, onClose, onResult }: {
   tenant: EmployeeScope;

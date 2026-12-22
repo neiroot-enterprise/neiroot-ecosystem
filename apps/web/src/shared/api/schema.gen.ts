@@ -1671,6 +1671,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/work-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changeEmployeeWorkAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2179,6 +2195,7 @@ export interface components {
             allowedActions: string[];
             /** @description Only when the reader can dismiss this employee. */
             suspensionReason?: string;
+            workAccessVersion?: number;
         };
         WorkCard: {
             profile: components["schemas"]["WorkProfile"];
@@ -2511,6 +2528,16 @@ export interface components {
             middleName?: string;
             employee?: components["schemas"]["VisibleEmployee"];
             enterprises?: components["schemas"]["EmployeeDirectoryEnterprise"][];
+        };
+        WorkAccessChange: {
+            /** Format: uuid */
+            periodId: string;
+            version: number;
+            /** @enum {string} */
+            action: "suspend" | "resume";
+        };
+        WorkAccessState: {
+            suspended: boolean;
         };
     };
     responses: {
@@ -10251,6 +10278,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkPreview"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    changeEmployeeWorkAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+                employeeId: components["parameters"]["WorkPathemployeeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAccessChange"];
+            };
+        };
+        responses: {
+            /** @description Updated access */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAccessState"];
                 };
             };
             400: components["responses"]["Work400"];

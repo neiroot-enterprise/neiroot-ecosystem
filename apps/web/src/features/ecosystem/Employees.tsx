@@ -201,6 +201,13 @@ function EmployeePhotoPreview({ employee, tenant }: { employee: EmployeeRow; ten
 
 function AccessState({ employee }: { employee: EmployeeRow }) {
   if (!employee.accessState) return null;
+  const held = employee.places?.filter(place => place.workAccessSuspended) ?? [];
+  if (held.length) {
+    const multiple = (employee.places?.length ?? 0) > 1;
+    return <Badge variant="secondary" className="max-w-full whitespace-normal wrap-anywhere bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+      Доступ приостановлен{multiple && " · " + held.map(place => place.name).join(", ")}
+    </Badge>;
+  }
   let text = "Ожидает подключения";
   let variant: "default" | "secondary" | "destructive" | "outline" =
     "secondary";
@@ -1181,7 +1188,7 @@ export function EmployeeCard({
   const query = useQuery({
     queryKey: ["employee", tenant.id, id],
     queryFn: () =>
-      api<EmployeeRow & { places?: components["schemas"]["WorkPlace"][] }>(`${employeeAPI(tenant)}/${id}`),
+      api<EmployeeRow>(`${employeeAPI(tenant)}/${id}`),
     refetchInterval: ({ state }) =>
       mayManage && tenant.version === "v2" && state.data?.accessState === "pending" &&
         (state.data.invitationState === "pending" || state.data.invitationState === "awaiting_source") ? 5_000 : false,

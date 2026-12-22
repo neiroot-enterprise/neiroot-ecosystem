@@ -942,3 +942,81 @@ test("dismissal requires a fresh selection and closes only the chosen workplace"
     await Promise.all(contexts.map(context => context.close()));
   }
 });
+
+test("manual work access applies to one open period and checks the current actor", async ({ browser, baseURL }) => {
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
+  test.setTimeout(100_000);
+  const { base, contexts, pageFor, request, create } = workspaceSession(browser, baseURL);
+  try {
+    const owner = await pageFor();
+    await register(owner, person("Владелец"), base + "/");
+    await namePersonalEcosystem(owner, "Кабинет доступа");
+    await expect(owner).toHaveURL(base + "/ecosystem/structure");
+    const a = await create(owner, "/api/v2/enterprises", { name: "Север" });
+    const b = await create(owner, "/api/v2/enterprises", { name: "Вектор" });
+    const employees = "/api/v2/enterprises/" + a.id + "/employees";
+    const add = async (name: string, role: string) => {
+      const account = person(name);
+      const { employee } = await create(owner, employees, { ...account, role, mode: "password", password });
+      const page = await pageFor();
+      await page.goto(base + "/");
+      await page.locator("#username").fill(account.email);
+      await page.locator("#password").fill(password);
+      await page.locator("#kc-login").click();
+      await namePersonalEcosystem(page, "Кабинет " + name);
+      await expect(page).toHaveURL(base + "/ecosystem/structure");
+      return { page, id: employee.id, path: employees + "/" + employee.id };
+    };
+    const worker = await add("Ирина", "user");
+    const admin = await add("Иван", "admin");
+    await create(owner, worker.path + "/assignment-operations", {
+      sourceDepartmentId: "", targetEnterpriseId: b.id, targetDepartmentId: null, keepSource: true,
+    });
+    const place = async (path: string) => (await (await request(owner, "GET", path)).json()).places
+      .find((item: { enterpriseId: string }) => item.enterpriseId === a.id);
+    const before = await place(worker.path);
+    const command = (item: typeof before, action: string) => ({ periodId: item.period.id, version: item.workAccessVersion, action });
+    const pause = command(before, "suspend");
+    const url = worker.path + "/work-access";
+    const adminUrl = admin.path + "/work-access";
+    const pauseAdmin = command(await place(admin.path), "suspend");
+    expect((await request(admin.page, "POST", adminUrl, pauseAdmin)).status()).toBe(403);
+    expect((await request(worker.page, "POST", url, pause)).status()).toBe(403);
+    expect((await request(owner, "POST", url, pauseAdmin)).status()).toBe(409);
+    await owner.goto(base + "/ecosystem/businesses/" + a.id + "/employees/" + worker.id);
+    const panel = owner.getByRole("dialog", { name: "Управление рабочим доступом" });
+    await owner.getByRole("button", { name: "Действия", exact: true }).click();
+    await owner.getByRole("menuitem", { name: /^Управлять доступом/ }).click();
+    await expect(panel.getByRole("radio")).toHaveCount(2);
+    await expect(panel.getByRole("button", { name: "Подтвердить" })).toBeDisabled();
+    await panel.getByRole("radio", { name: /Север/ }).press("Space");
+    await panel.getByRole("button", { name: "Приостановить", exact: true }).click();
+    await expect(panel).toBeHidden();
+    const held = await place(worker.path);
+    expect(held).toMatchObject({ workAccessSuspended: true, role: before.role, period: before.period, assignments: before.assignments });
+    expect(held.suspensionReason).toBeUndefined();
+    expect((await request(worker.page, "GET", employees + "/access")).status()).toBe(403);
+    expect((await request(worker.page, "GET", "/api/v2/enterprises/" + b.id + "/employees/access")).status()).toBe(200);
+    const history = await request(worker.page, "GET", "/api/v2/me/employment-history");
+    expect(history.status()).toBe(200);
+    expect(await history.text()).toContain(before.period.id);
+    expect((await request(admin.page, "POST", url, command(held, "resume"))).status()).toBe(200);
+    expect((await request(worker.page, "GET", employees + "/access")).status()).toBe(200);
+    expect((await request(owner, "POST", url, pause)).status()).toBe(409);
+    expect((await request(owner, "POST", adminUrl, pauseAdmin)).status()).toBe(200);
+    expect((await request(admin.page, "POST", url, command(await place(worker.path), "suspend"))).status()).toBe(403);
+    expect((await request(owner, "POST", adminUrl, command(await place(admin.path), "resume"))).status()).toBe(200);
+    const current = await place(worker.path);
+    await create(admin.page, url, command(current, "suspend"));
+    const old = await place(worker.path);
+    await create(owner, worker.path + "/dismissals", { periodId: old.period.id });
+    await create(owner, worker.path + "/rehire", { previousPeriodId: old.period.id, placements: [] });
+    const rehired = await place(worker.path);
+    expect(rehired.period.id).not.toBe(old.period.id);
+    expect(rehired.workAccessSuspended).toBe(false);
+    expect((await request(owner, "POST", url, command(old, "resume"))).status()).toBe(409);
+    expect((await request(worker.page, "GET", employees + "/access")).status()).toBe(200);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});

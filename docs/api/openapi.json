@@ -10842,6 +10842,65 @@
           }
         }
       }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/work-access": {
+      "post": {
+        "operationId": "changeEmployeeWorkAccess",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkAccessState"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkAccessChange"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "x-employment-paths": {
@@ -14568,6 +14627,10 @@
           "suspensionReason": {
             "type": "string",
             "description": "Only when the reader can dismiss this employee."
+          },
+          "workAccessVersion": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "required": [
@@ -15914,6 +15977,42 @@
           "places"
         ],
         "description": "Work card with transitional local fields. Directory links and contacts are scoped to the authorized workplace."
+      },
+      "WorkAccessChange": {
+        "type": "object",
+        "required": [
+          "periodId",
+          "version",
+          "action"
+        ],
+        "properties": {
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "suspend",
+              "resume"
+            ]
+          }
+        }
+      },
+      "WorkAccessState": {
+        "type": "object",
+        "required": [
+          "suspended"
+        ],
+        "properties": {
+          "suspended": {
+            "type": "boolean"
+          }
+        }
       }
     },
     "securitySchemes": {
