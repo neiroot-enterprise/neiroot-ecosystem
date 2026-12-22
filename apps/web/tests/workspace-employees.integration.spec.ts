@@ -677,8 +677,19 @@ test("period assignments preserve access boundaries and independent grants", asy
     await owner.goto(base + employeesPath + "/" + employee.id)
     await open()
     await choose("Роль","Администратор")
+    const lists = await Promise.all(["/ecosystem/employees", employeesPath].map(async route => {
+      const tab = await owner.context().newPage();
+      await tab.goto(base + route + "?departmentId=" + first.id);
+      await expect(tab.getByText("Ничего не найдено", {exact:true})).toBeVisible();
+      return tab;
+    }));
+    await owner.bringToFront();
     await add(first.name)
     await save()
+    // Check both background tabs before focusing either one.
+    for (const tab of lists) {
+      await expect(tab.getByRole("link", {name: "Тест Анна", exact:true})).toBeVisible();
+    }
     const combined=await read()
     expect(combined.role).toBe("admin")
     expect(combined.assignments).toHaveLength(1)
@@ -687,6 +698,10 @@ test("period assignments preserve access boundaries and independent grants", asy
     await button("Снять назначение").click()
     await save()
     expect((await read()).role).toBe("user")
+    for (const tab of lists) {
+      await expect(tab.getByText("Ничего не найдено", {exact:true})).toBeVisible();
+      await tab.close();
+    }
     await open()
     await expect(button("Добавить назначение")).toBeVisible()
     await owner.keyboard.press("Tab")

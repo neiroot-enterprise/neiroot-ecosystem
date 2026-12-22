@@ -1,3 +1,4 @@
+import { subscribeToEmployeeListChanges } from "@/features/ecosystem/employee-assignment-queries";
 import {WorkAccess} from "@/features/ecosystem/WorkAccess";
 import { ProfilePhotoProvider } from "@/shared/lib/profile-photo";
 import { useCallback, useEffect, useState } from "react";
@@ -60,6 +61,7 @@ function RepeatLogin({ invitation }: { invitation: boolean }) {
 
 export function ApplicationV2() {
   const client = useQueryClient();
+  useEffect(() => subscribeToEmployeeListChanges(client), [client]);
   const navigate = useNavigate();
   const location = useLocation();
   const [logoutError, setLogoutError] = useState<unknown>();
