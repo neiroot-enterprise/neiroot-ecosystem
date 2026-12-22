@@ -855,7 +855,8 @@ test("dismissal requires a fresh selection and closes only the chosen workplace"
     const a = await create(owner, "/api/v2/enterprises", { name: "Север" });
     const b = await create(owner, "/api/v2/enterprises", { name: "Вектор" });
     const employees = "/api/v2/enterprises/" + a.id + "/employees";
-    const { employee } = await create(owner, employees, { ...person("Елена"), role: "user", mode: "password", password });
+    const account = person("Елена");
+    const { employee } = await create(owner, employees, { ...account, role: "user", mode: "password", password });
     const path = employees + "/" + employee.id;
     const added = await create(owner, path + "/assignment-operations", {
       sourceDepartmentId: "", targetEnterpriseId: b.id, targetDepartmentId: null, keepSource: true,
@@ -867,7 +868,9 @@ test("dismissal requires a fresh selection and closes only the chosen workplace"
     const confirm = panel.getByRole("button", { name: "Уволить", exact: true });
     const open = async (count: number) => {
       await actions.click();
-      await owner.getByRole("menuitem", { name: /^Уволить/ }).click();
+      const item = owner.getByRole("menuitem", { name: /^Уволить/ });
+      await expect(item).toHaveAttribute("data-variant", "destructive");
+      await item.click();
       await expect(panel.getByRole("radio")).toHaveCount(count);
       await expect(panel.getByRole("radio", { checked: true })).toHaveCount(0);
       await expect(confirm).toBeDisabled();
@@ -877,7 +880,7 @@ test("dismissal requires a fresh selection and closes only the chosen workplace"
       await expect(confirm).toBeEnabled();
       await confirm.click();
       await expect(panel).toBeHidden();
-      await expect(owner.getByText("Работа на предприятии «" + name + "» завершена.")).toBeVisible();
+      if (name === "Север") await expect(owner.getByText("Работа на предприятии «Север» завершена.")).toBeVisible();
     };
     await owner.goto(base + "/ecosystem/businesses/" + a.id + "/employees/" + employee.id);
     await open(2);
@@ -885,6 +888,10 @@ test("dismissal requires a fresh selection and closes only the chosen workplace"
     await panel.getByRole("button", { name: "Отмена" }).click();
     await open(2);
     await dismiss("Север");
+    const personalData = owner.getByRole("region", { name: "Личные данные" });
+    await expect(personalData).toContainText(account.email);
+    const phone = new RegExp(account.phone.slice(1).split("").join("\\D*"));
+    await expect(personalData).toContainText(phone);
     expect(await card()).toEqual(expect.arrayContaining([
       expect.objectContaining({ enterpriseId: a.id, displayStatus: "dismissed" }),
       expect.objectContaining({ enterpriseId: b.id, allowedActions: expect.arrayContaining(["dismiss"]) }),
@@ -892,11 +899,21 @@ test("dismissal requires a fresh selection and closes only the chosen workplace"
     await owner.setViewportSize({ width: 390, height: 640 });
     await open(1);
     await dismiss("Вектор");
+    const finished = owner.getByText("Работа завершена", { exact: true });
+    await expect(finished).toBeVisible();
+    await expect(personalData).toHaveCount(0);
+    await expect(owner.getByRole("heading", { name: "Тест Елена" })).toBeVisible();
     await expect(actions).toHaveCount(0);
     await owner.locator("summary").filter({ hasText: "Прежние места работы" }).click();
     await expect(owner.getByRole("button", { name: /История работы в/ })).toHaveCount(2);
     await owner.getByRole("button", { name: /К началу списка/ }).click();
     await expect(owner.getByRole("button", { name: /История работы в/ })).toHaveCount(0);
+    const previous = (await card()).find((place: { enterpriseId: string }) => place.enterpriseId === a.id);
+    await create(owner, path + "/rehire", { previousPeriodId: previous.period.id });
+    await owner.reload();
+    await expect(personalData).toContainText(account.email);
+    await expect(personalData).toContainText(phone);
+    await expect(finished).toHaveCount(0);
   } finally {
     await Promise.all(contexts.map(context => context.close()));
   }

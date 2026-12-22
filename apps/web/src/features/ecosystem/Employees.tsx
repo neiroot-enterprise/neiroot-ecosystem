@@ -1304,6 +1304,17 @@ export function EmployeeCard({
   }
   if (query.error) return <ErrorMessage error={query.error} />;
   const employee = query.data!;
+  // The route may still point at a former workplace. Only use contacts
+  // already projected by Core for this reader on the unified card.
+  const former = tenant.version === "v2" && !!employee.places?.length &&
+    employee.places.every(place => place.displayStatus === "dismissed" || place.period?.state === "closed");
+  const contacts = employee.places?.flatMap(place => place.contacts ?? []);
+  const personalData = {
+    ...employee,
+    phone: employee.phone || contacts?.find(contact => contact.kind === "phone")?.value,
+    email: employee.email || contacts?.find(contact => contact.kind === "email")?.value,
+  };
+  const compact = former && !personalData.phone && !personalData.email;
   return (
     <section className="mx-auto max-w-3xl space-y-4">
       <Link
@@ -1320,10 +1331,10 @@ export function EmployeeCard({
         }>
           <div className="flex flex-wrap items-center gap-2">
             {tenant.version !== "v2" && <RoleBadge role={employee.role} />}
-            <AccessState employee={employee} />
+            {former ? <Badge variant="secondary">Работа завершена</Badge> : <AccessState employee={employee} />}
           </div>
         </PersonCardHeader>
-        <EmployeePersonalData key={employee.id} employee={employee}
+        {!compact && <EmployeePersonalData key={employee.id} employee={personalData}
           roleDirty={tenant.version !== "v2" && mayManage && employee.role !== "owner" && role !== employee.role}
           saving={roleMutation.isPending}
           onSaveRole={() => roleMutation.mutateAsync()}
@@ -1360,10 +1371,10 @@ export function EmployeeCard({
               <ErrorMessage error={roleMutation.error} className="mt-2" />
             </>
           )}
-        </EmployeePersonalData>
-        {notice && <p role="status" className={notice.completed ? "text-sm text-primary" : "text-sm text-foreground"}>{notice.message}</p>}
+        </EmployeePersonalData>}
+        {notice && !(former && notice.completed) && <p role="status" className={notice.completed ? "text-sm text-primary" : "text-sm text-foreground"}>{notice.message}</p>}
         <EmployeeAssignments onDismissal={result => setDismissal({ ...result, card })} name={employee.fullName} places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={onDirty} />
-        {employee.accessState && <Card role="region" aria-labelledby="employee-connection-title" className="gap-2">
+        {!former && employee.accessState && <Card role="region" aria-labelledby="employee-connection-title" className="gap-2">
           <CardHeader>
             <CardTitle>
               <h2 id="employee-connection-title">Подключение сотрудника</h2>

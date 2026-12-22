@@ -97,7 +97,7 @@ export function EmployeeAssignmentOperation({ tenant, employee, assignments, nam
           <ArrowRightLeft className="mt-1 text-primary" />
           <span>Перевести<span className="block text-xs text-muted-foreground">Перевести сотрудника в другое предприятие</span></span>
         </DropdownMenuItem>}
-        {places.length > 0 && <DropdownMenuItem className="items-start gap-3 p-2" onClick={() => setDismiss(true)}>
+        {places.length > 0 && <DropdownMenuItem variant="destructive" className="items-start gap-3 p-2" onClick={() => setDismiss(true)}>
           <UserMinus className="mt-1 text-destructive" />
           <span>Уволить<span className="block text-xs text-muted-foreground">Завершить работу в выбранном предприятии</span></span>
         </DropdownMenuItem>}
