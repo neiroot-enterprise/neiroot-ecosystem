@@ -26,6 +26,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
   Copy,
@@ -196,6 +197,22 @@ function EmployeePhotoPreview({ employee, tenant }: { employee: EmployeeRow; ten
         </Popover.Positioner>
       </Popover.Portal>
     </Popover.Root>
+  );
+}
+
+function showEmployeeInvitations() {
+  const block = document.getElementById("employee-connection");
+  if (!block) return;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  block.focus({ preventScroll: true });
+  block.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "start" });
+  block.animate(
+    [
+      { outline: "2px solid var(--primary)", outlineOffset: "2px", offset: 0 },
+      { outline: "2px solid var(--primary)", outlineOffset: "2px", offset: 0.7 },
+      { outline: "2px solid transparent", outlineOffset: "2px" },
+    ],
+    reduced ? 1000 : 1500,
   );
 }
 
@@ -1208,6 +1225,12 @@ export function EmployeeCard({
   if (query.isPending) return <Busy />;
   if (query.error) return <ErrorMessage error={query.error} />;
   const employee = query.data!;
+  const canShowInvitations = mayManage && employee.role !== "owner" &&
+    (!checkGroup || group.isSuccess);
+  const invitationCount = !canShowInvitations ? 0
+    : grouped && group.data ? group.data.places.filter(place => place.state !== "accepted").length
+    : employee.accessState && employee.accessState !== "active" &&
+      ["pending", "expired", "declined", "revoked"].includes(employee.invitationState ?? "") ? 1 : 0;
   return (
     <section className="mx-auto max-w-3xl space-y-4">
       <Link
@@ -1225,6 +1248,15 @@ export function EmployeeCard({
           <div className="flex flex-wrap items-center gap-2">
             {tenant.version !== "v2" && <RoleBadge role={employee.role} />}
             <AccessState employee={employee} />
+            {invitationCount > 0 && (
+              <Button type="button" variant="link" size="sm" aria-controls="employee-connection"
+                className="h-6 gap-1 px-0 hover:no-underline" onClick={showEmployeeInvitations}>
+                <Mail aria-hidden="true" />
+                <span className="group-hover/button:underline">Приглашения</span>
+                <Badge className="h-5 min-w-5 rounded-full bg-primary/10 px-1 text-primary tabular-nums">{invitationCount}</Badge>
+                <ArrowDown aria-hidden="true" />
+              </Button>
+            )}
           </div>
         </PersonCardHeader>
         <EmployeePersonalData key={employee.id+":"+period+":"+employee.accessState} employee={employee}
@@ -1279,7 +1311,7 @@ export function EmployeeCard({
             copy={<InvitationCopyButton {...invitationCopy} tooltipSide="bottom" />}
             corrected={!!correction.data?.invitationReplaced && correction.data.invitationUrl===group.data.invitationUrl}
             refresh={async()=>{await Promise.all([group.refetch(),update()]);}} /> :
-          employee.accessState && <Card role="region" aria-labelledby="employee-connection-title" className="gap-2">
+          employee.accessState && <Card id="employee-connection" role="region" aria-labelledby="employee-connection-title" tabIndex={-1} className="scroll-mt-3 gap-2 outline-none">
           <CardHeader>
             <CardTitle>
               <h2 id="employee-connection-title">Подключение сотрудника</h2>
