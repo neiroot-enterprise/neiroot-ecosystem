@@ -1787,10 +1787,13 @@ type WorkPermissionChange struct {
 
 // WorkPlace Fields are omitted when not visible in this enterprise. Never infer permissions from the role alone.
 type WorkPlace struct {
-	AllowedActions     []string           `json:"allowedActions"`
-	Assignments        *[]WorkAssignment  `json:"assignments,omitempty"`
-	Connected          *bool              `json:"connected,omitempty"`
-	Contacts           *[]WorkContact     `json:"contacts,omitempty"`
+	AllowedActions []string          `json:"allowedActions"`
+	Assignments    *[]WorkAssignment `json:"assignments,omitempty"`
+	Connected      *bool             `json:"connected,omitempty"`
+	Contacts       *[]WorkContact    `json:"contacts,omitempty"`
+
+	// DismissalRequest Read the state even after a successful HTTP response. Pending operations are not completed.
+	DismissalRequest   *WorkOperation     `json:"dismissalRequest,omitempty"`
 	DisplayStatus      *WorkDisplayStatus `json:"displayStatus,omitempty"`
 	EmployeeId         openapi_types.UUID `json:"employeeId"`
 	EnterpriseId       openapi_types.UUID `json:"enterpriseId"`
@@ -2218,6 +2221,22 @@ type WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestorePreviewParams 
 	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
 }
 
+// WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidCancelParams defines parameters for WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidCancel.
+type WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidCancelParams struct {
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
+// WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidConfirmParams defines parameters for WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidConfirm.
+type WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidConfirmParams struct {
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
 // WorkGetEnterprisesEnterpriseidEmployeesParams defines parameters for WorkGetEnterprisesEnterpriseidEmployees.
 type WorkGetEnterprisesEnterpriseidEmployeesParams struct {
 	Limit        *WorkQuerylimit        `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2597,6 +2616,12 @@ type WorkPutEnterprisesEnterpriseidDepartmentsDepartmentidPermissionsJSONRequest
 
 // WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestoreJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestore for application/json ContentType.
 type WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestoreJSONRequestBody = WorkDepartmentRestore
+
+// WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidCancelJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidCancel for application/json ContentType.
+type WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidCancelJSONRequestBody = WorkDecision
+
+// WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidConfirmJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidConfirm for application/json ContentType.
+type WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidConfirmJSONRequestBody = WorkDecision
 
 // CreateEnterpriseEmployeeV2JSONRequestBody defines body for CreateEnterpriseEmployeeV2 for application/json ContentType.
 type CreateEnterpriseEmployeeV2JSONRequestBody = CreateEnterpriseEmployeeInput

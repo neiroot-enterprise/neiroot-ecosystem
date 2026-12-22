@@ -887,7 +887,17 @@ test("dismissal requires a fresh selection and closes only the chosen workplace"
     await panel.getByText("Север", { exact: true }).click();
     await panel.getByRole("button", { name: "Отмена" }).click();
     await open(2);
+    const dismissalResponse = owner.waitForResponse(response => response.url().endsWith("/dismissals"));
     await dismiss("Север");
+    const operation = await (await dismissalResponse).json();
+    expect(operation.state).toBe("completed");
+    const cancelPath = (enterprise: string) =>
+      "/api/v2/enterprises/" + enterprise + "/employee-operations/" + operation.operationId + "/cancel";
+    // An owner of both enterprises cannot address the operation through another tenant
+    // or reopen an already closed period by submitting a new decision.
+    expect((await request(owner, "POST", cancelPath(b.id), { version: operation.version }, randomUUID())).status()).toBe(404);
+    expect((await request(owner, "POST", cancelPath(a.id), { version: operation.version }, randomUUID())).status()).toBe(409);
+    await expect(owner.getByRole("button", { name: "Рассмотреть запрос" })).toHaveCount(0);
     const personalData = owner.getByRole("region", { name: "Личные данные" });
     await expect(personalData).toContainText(account.email);
     const phone = new RegExp(account.phone.slice(1).split("").join("\\D*"));

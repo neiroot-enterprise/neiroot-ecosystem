@@ -398,10 +398,25 @@ func (h employeeWorkspaceHTTP) readDirectory(ctx context.Context, s employeeSess
 			}
 			if canDismiss && state.Automatic {
 				period := work[row.ID].Period.Id.String()
-				e := s.authorizeDismissal(ctx, app.Dismissal{Tenant: tenant, Employee: row.ID, Period: period, Actor: subject})
+				d := app.Dismissal{Tenant: tenant, Employee: row.ID, Period: period, Actor: subject}
+				e := s.authorizeDismissal(ctx, d)
 				var denied *platform.Error
 				if e == nil {
+					pending, err := s.repo.PendingDismissal(ctx, d)
+					if err != nil {
+						return err
+					}
 					reason := "Увольнение ожидает сверки."
+					if pending.ID != uuid.Nil {
+						request := contracts.WorkOperation{Kind: contracts.WorkOperationKindDismissal, OperationId: pending.ID, State: contracts.WorkOperationState(pending.State), Version: pending.Version, AllowedActions: []string{}}
+						if request.State == contracts.WorkOperationStateAwaitingDecision {
+							reason = "Сверка завершена. Требуется решение по увольнению."
+							if !s.workspace.Archived {
+								request.AllowedActions = []string{"cancel", "confirm"}
+							}
+						}
+						card.Place.DismissalRequest = &request
+					}
 					card.Place.SuspensionReason = &reason
 				} else if !errors.As(e, &denied) || denied.Code != "dismiss_forbidden" {
 					return e

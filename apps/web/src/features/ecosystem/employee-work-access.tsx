@@ -19,7 +19,9 @@ export function accessAction(place: Workplace) {
 
 function accessDetail(place: Workplace) {
   const manual = accessAction(place) === "resume";
-  const label = place.suspensionReason
+  const label = place.dismissalRequest?.state === "awaiting_decision"
+    ? manual ? "Два ограничения · Требуется решение по увольнению" : "Приостановлен до решения по увольнению"
+    : place.suspensionReason
     ? manual ? "Два ограничения · Увольнение ожидает сверки" : "Приостановлен до сверки увольнения"
     : manual ? "Приостановлен вручную" : "Доступ действует";
   return <span className={"block text-xs " + (place.workAccessSuspended ? "text-amber-800 dark:text-amber-300" : "text-primary")}>{label}</span>;
@@ -49,7 +51,7 @@ export function EmployeeWorkAccess({ tenant, name, places, onClose, onResult }: 
     },
     onSuccess: async (result, place) => {
       const held = result.suspended && accessAction(place) === "resume";
-      const message = held ? "Ручное ограничение снято. В «" + place.name + "» доступ приостановлен до сверки увольнения."
+      const message = held ? "Ручное ограничение снято. В «" + place.name + "» доступ по-прежнему приостановлен по запросу на увольнение."
         : "«" + place.name + "» · Рабочий доступ " + (result.suspended ? "приостановлен." : "возобновлён по действующим правам.");
       onResult({ kind: "access", enterprise: place.enterpriseId, message, completed: !result.suspended });
       await refreshEmployeeAssignmentViews(client, ...new Set([tenant.id, place.enterpriseId]));
@@ -81,7 +83,7 @@ export function EmployeeWorkAccess({ tenant, name, places, onClose, onResult }: 
               <p className="text-muted-foreground">Роль и назначения сохранятся. Личный кабинет и другие предприятия останутся доступны.</p>
             </> : selected.suspensionReason ? <>
               <p className="font-medium text-amber-800 dark:text-amber-300">Рабочий доступ останется приостановленным</p>
-              <p>Увольнение в «{selected.name}» ожидает сверки. Вы снимете только ручное ограничение.</p>
+              <p>{selected.suspensionReason} Вы снимете только ручное ограничение.</p>
             </> : <>
               <p>Рабочий доступ в «{selected.name}» возобновится с учётом текущей роли и назначений.</p>
               <p className="text-muted-foreground">Права, отозванные за время приостановки, автоматически не вернутся.</p>

@@ -1190,8 +1190,9 @@ export function EmployeeCard({
     queryFn: () =>
       api<EmployeeRow>(`${employeeAPI(tenant)}/${id}`),
     refetchInterval: ({ state }) =>
-      mayManage && tenant.version === "v2" && state.data?.accessState === "pending" &&
-        (state.data.invitationState === "pending" || state.data.invitationState === "awaiting_source") ? 5_000 : false,
+      state.data?.places?.some(place => place.dismissalRequest?.state === "awaiting_reconciliation") ||
+      (mayManage && tenant.version === "v2" && state.data?.accessState === "pending" &&
+        (state.data.invitationState === "pending" || state.data.invitationState === "awaiting_source")) ? 5_000 : false,
   });
   const invitation = useQuery({
     queryKey: ["employee-invitation", tenant.id, id],
@@ -1343,7 +1344,7 @@ export function EmployeeCard({
           )}
         </EmployeePersonalData>}
         {notice && !(former && notice.completed) && <p role="status" className={notice.completed ? "text-sm text-primary" : "text-sm text-foreground"}>{notice.message}</p>}
-        <EmployeeAssignments onEmploymentResult={result => setResultNotice({ ...result, card })} name={employee.fullName} places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={onDirty} />
+        <EmployeeAssignments onEmploymentResult={result => setResultNotice(result.message ? { ...result, card } : undefined)} name={employee.fullName} places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={onDirty} />
         {!former && employee.accessState && <Card role="region" aria-labelledby="employee-connection-title" className="gap-2">
           <CardHeader>
             <CardTitle>

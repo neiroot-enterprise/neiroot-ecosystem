@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, APIError } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { ErrorMessage } from "@/shared/ui/components";
@@ -43,20 +43,12 @@ export function EmployeeDismissal({ tenant, name, places, open, onClose, onResul
     },
     onSuccess: async (result, place) => {
       const completed = result.state === "completed";
-      const message = completed ? "Работа на предприятии «" + place.name + "» завершена."
-        : result.state === "awaiting_reconciliation" ? "Рабочий доступ приостановлен. Увольнение ожидает сверки."
-        : result.state === "awaiting_decision" ? "Требуется решение по увольнению. Рабочий доступ приостановлен."
+      // Pending state is owned by the refetched workplace and changes after reconciliation.
+      const pending = result.state === "awaiting_reconciliation" || result.state === "awaiting_decision";
+      const message = pending ? "" : completed ? "Работа на предприятии «" + place.name + "» завершена."
         : "Увольнение не подтверждено. Проверьте состояние сотрудника.";
       onResult({ kind: "dismissal", enterprise: place.enterpriseId, message, completed });
-      if (completed && place.enterpriseId === tenant.id) {
-        // The current assignments endpoints no longer exist for this employee.
-        const key = [...workspaceAssignmentKey, tenant.subject, tenant.id, place.employeeId];
-        await client.cancelQueries({ queryKey: key });
-        await client.invalidateQueries({ queryKey: key, refetchType: "none" });
-        await refreshEmployeeCards(client, tenant.id);
-      } else {
-        await refreshEmployeeAssignmentViews(client, ...new Set([tenant.id, place.enterpriseId]));
-      }
+      await refreshDismissal(client, tenant, place, completed);
       close();
     },
     onError: async error => {
@@ -99,4 +91,16 @@ export function EmployeeDismissal({ tenant, name, places, open, onClose, onResul
       </AssignmentFooter>
     </SheetContent>
   </Sheet>;
+}
+
+export async function refreshDismissal(client: QueryClient, tenant: EmployeeScope, place: Workplace, completed: boolean) {
+  if (completed && place.enterpriseId === tenant.id) {
+    // The current assignments endpoints no longer exist for this employee.
+    const key = [...workspaceAssignmentKey, tenant.subject, tenant.id, place.employeeId];
+    await client.cancelQueries({ queryKey: key });
+    await client.invalidateQueries({ queryKey: key, refetchType: "none" });
+    await refreshEmployeeCards(client, tenant.id);
+  } else {
+    await refreshEmployeeAssignmentViews(client, ...new Set([tenant.id, place.enterpriseId]));
+  }
 }

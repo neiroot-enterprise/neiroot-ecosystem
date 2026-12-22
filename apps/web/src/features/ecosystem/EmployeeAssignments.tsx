@@ -1,3 +1,4 @@
+import { DismissalReview } from "./dismissal-review";
 import { CirclePause } from "lucide-react";
 import type { EmploymentNotice } from "./employee-dismissal";
 import { RoleBadge } from "./employee-role-badge";
@@ -337,10 +338,10 @@ export function EmployeeAssignments({
                         )}
                         {place && <WorkplaceRole name={name} place={place} subject={tenant.subject} onDirty={reportRole} />}
                       </ItemTitle>
-                      {place?.workAccessSuspended && <p className="flex items-center gap-1 text-sm text-amber-800 dark:text-amber-300">
+                      {place?.workAccessSuspended && !place.dismissalRequest && <p className="flex items-center gap-1 text-sm text-amber-800 dark:text-amber-300">
                         <CirclePause className="size-4" />Доступ приостановлен
                       </p>}
-                      {place?.suspensionReason && <p className="text-sm text-muted-foreground">{place.suspensionReason}
+                      {place?.suspensionReason && !place.dismissalRequest && <p className="text-sm text-muted-foreground">{place.suspensionReason}
                         {place.allowedActions?.includes("resumeAccess") && " Действует и ручная приостановка."}</p>}
                       {workspace && place ? (
                         <WorkplaceDetails place={place} subject={tenant.subject} />
@@ -351,6 +352,9 @@ export function EmployeeAssignments({
                       )}
                     </ItemContent>
                   </ItemRow>
+                  {place?.dismissalRequest && <DismissalReview
+                    key={place.dismissalRequest.operationId + ":" + place.dismissalRequest.version}
+                    tenant={tenant} name={name} place={place} request={place.dismissalRequest} onResult={onEmploymentResult} />}
                 </li>
               );
             })}
