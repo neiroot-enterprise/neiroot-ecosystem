@@ -8,7 +8,7 @@
 
 [Проект API доступа к предприятиям](api/enterprise-access-v2.md).
 
-[Сотрудники и полномочия — проект API этапа 2](api/employee-access-design.md).
+[Сотрудники и полномочия — проект API этапа 2](api/employee-access-design.md) · [Индивидуальные права — данные, расчёт и проект API шага 10](api/individual-permissions.md).
 
 ## Архитектурный план и этапы разработки
 

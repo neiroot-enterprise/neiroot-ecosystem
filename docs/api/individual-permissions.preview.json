@@ -1,0 +1,860 @@
+{
+  "x-employment-paths": {
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/individual-permissions": {
+      "get": {
+        "operationId": "getIndividualPermissions",
+        "summary": "Видимые настройки, делегирования и итоговые права",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkQueryPeriodId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Visible result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndividualView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      },
+      "post": {
+        "operationId": "commitIndividualPermissions",
+        "summary": "Применить подтверждённое предложение",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Applied atomically. Read the current view again."
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IndividualCommit"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/individual-permissions/preview": {
+      "post": {
+        "operationId": "previewIndividualPermissions",
+        "summary": "Проверить предложение без записи",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Visible result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndividualPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IndividualProposal"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/individual-permissions/history": {
+      "get": {
+        "operationId": "getIndividualPermissionHistory",
+        "summary": "История в доступных границах",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "in": "query",
+            "name": "periodId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Visible result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndividualHistory"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    },
+    "/api/v2/enterprises/{enterpriseId}/employees/{employeeId}/individual-permissions/rehire-draft": {
+      "get": {
+        "operationId": "getIndividualRehireDraft",
+        "summary": "Доступные настройки завершённого периода без применения",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkPathemployeeId"
+          },
+          {
+            "in": "query",
+            "required": true,
+            "name": "previousPeriodId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Visible result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndividualDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "IndividualEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/WorkPermission"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/WorkScope"
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "deny"
+            ]
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "admin",
+              "manager"
+            ]
+          },
+          "binding": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "placement",
+              "independent"
+            ],
+            "description": "Computed by Core on issue, never accepted in edits."
+          },
+          "canChange": {
+            "type": "boolean"
+          },
+          "canRemove": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action",
+          "scope",
+          "effect",
+          "canChange",
+          "canRemove"
+        ]
+      },
+      "IndividualDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/WorkPermission"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/WorkScope"
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkSource"
+            }
+          },
+          "individual": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "deny"
+            ]
+          },
+          "contractKeepsAccess": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action",
+          "scope",
+          "allowed",
+          "sources",
+          "contractKeepsAccess"
+        ],
+        "description": "Decision at the specified root. More specific returned roots override the parent for display. Sources contain visible existing bases only. Individual effect and actual access are distinct."
+      },
+      "IndividualDelegation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "departmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assignmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canRevoke": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "departmentId",
+          "assignmentId",
+          "canRevoke"
+        ]
+      },
+      "IndividualView": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Opaque state token bound to the current editor, enterprise, period and relevant facts. Never authorizes writes."
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndividualEntry"
+            }
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndividualDecision"
+            }
+          },
+          "delegations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndividualDelegation"
+            }
+          },
+          "canReset": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "periodId",
+          "version",
+          "entries",
+          "decisions",
+          "delegations",
+          "canReset"
+        ],
+        "description": "Only visible settings and scope boundaries. Never use as authorization for subsequent commands."
+      },
+      "IndividualEdit": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/WorkPermission"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/WorkScope"
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "deny",
+              "remove"
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "scope",
+          "operation"
+        ]
+      },
+      "IndividualDelegateEdit": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assignmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "departmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "grant",
+              "revoke"
+            ]
+          }
+        },
+        "required": [
+          "assignmentId",
+          "departmentId",
+          "operation"
+        ]
+      },
+      "IndividualDraft": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "previousPeriodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Opaque state token bound to the current editor, enterprise, period and relevant facts. Never authorizes writes."
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndividualEntry"
+            }
+          }
+        },
+        "required": [
+          "previousPeriodId",
+          "version",
+          "entries"
+        ],
+        "description": "Visible previous rules for review. The previous period has ended. The caller must explicitly confirm edits for the new open period."
+      },
+      "IndividualPreview": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "previewVersion": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Opaque state token bound to the current editor, enterprise, period and relevant facts. Never authorizes writes."
+          },
+          "after": {
+            "$ref": "#/components/schemas/IndividualView"
+          },
+          "removed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "retained": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "previewVersion",
+          "after",
+          "removed",
+          "retained"
+        ],
+        "description": "removed and retained count only visible individual settings for reset. Both are zero for edit and delegate."
+      },
+      "IndividualCommit": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal": {
+            "$ref": "#/components/schemas/IndividualProposal"
+          },
+          "previewVersion": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Opaque state token bound to the current editor, enterprise, period and relevant facts. Never authorizes writes."
+          }
+        },
+        "required": [
+          "proposal",
+          "previewVersion"
+        ]
+      },
+      "IndividualEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "type": "string",
+            "enum": [
+              "person",
+              "system"
+            ]
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "admin",
+              "manager"
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/WorkScope"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "edit",
+              "reset",
+              "delegate",
+              "transfer",
+              "dismissal",
+              "rehire"
+            ]
+          },
+          "action": {
+            "$ref": "#/components/schemas/WorkPermission"
+          },
+          "previous": {
+            "type": "string",
+            "enum": [
+              "none",
+              "allow",
+              "deny",
+              "delegated"
+            ]
+          },
+          "current": {
+            "type": "string",
+            "enum": [
+              "none",
+              "allow",
+              "deny",
+              "delegated"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eventId",
+          "operationId",
+          "periodId",
+          "employeeId",
+          "occurredAt",
+          "actor",
+          "scope",
+          "kind",
+          "previous",
+          "current"
+        ],
+        "description": "For person, actorId is the initiator. For system, kind identifies the cause. Action is omitted for delegation."
+      },
+      "IndividualHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndividualEvent"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "IndividualEditProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "edit"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Opaque state token bound to the current editor, enterprise, period and relevant facts. Never authorizes writes."
+          },
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndividualEdit"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "version",
+          "periodId",
+          "changes"
+        ]
+      },
+      "IndividualRehireProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "edit"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Opaque state token bound to the current editor, enterprise, period and relevant facts. Never authorizes writes."
+          },
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndividualEdit"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "previousPeriodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "draftVersion": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Opaque state token bound to the current editor, enterprise, period and relevant facts. Never authorizes writes."
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "version",
+          "periodId",
+          "changes",
+          "previousPeriodId",
+          "draftVersion"
+        ]
+      },
+      "IndividualResetProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "reset"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Opaque state token bound to the current editor, enterprise, period and relevant facts. Never authorizes writes."
+          },
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "version",
+          "periodId"
+        ]
+      },
+      "IndividualDelegateProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "delegate"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Opaque state token bound to the current editor, enterprise, period and relevant facts. Never authorizes writes."
+          },
+          "periodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "delegation": {
+            "$ref": "#/components/schemas/IndividualDelegateEdit"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "version",
+          "periodId",
+          "delegation"
+        ]
+      },
+      "IndividualProposal": {
+        "description": "edit requires changes only, optionally paired previousPeriodId and draftVersion for rehire. reset accepts neither changes nor delegation. delegate requires delegation only. Reject incompatible fields and duplicate action/scope targets (422).",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/IndividualEditProposal"
+          },
+          {
+            "$ref": "#/components/schemas/IndividualRehireProposal"
+          },
+          {
+            "$ref": "#/components/schemas/IndividualResetProposal"
+          },
+          {
+            "$ref": "#/components/schemas/IndividualDelegateProposal"
+          }
+        ]
+      }
+    }
+  }
+}
