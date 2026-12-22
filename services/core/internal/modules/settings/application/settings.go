@@ -12,6 +12,10 @@ import (
 	"time"
 )
 
+type Identity interface {
+	Provision(context.Context, string, security.PersonName, string, string, string) (string, error)
+}
+
 type Invitation struct {
 	ID, TenantID, EmployeeID, Email, Hash, AcceptedBy string
 	ReturningSubject                                  string `json:"-"`
@@ -63,7 +67,7 @@ type Service struct {
 	Owner                     EnterpriseOwner
 	WorkspaceIssuer           string
 	Profiles                  InvitationProfiles
-	Identity                  ecosystem.Identity
+	Identity                  Identity
 }
 
 func (s *Service) clock() time.Time {

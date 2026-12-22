@@ -4,7 +4,7 @@
     "title": "Neiroot Ecosystem stage one",
     "version": "1.1.0",
     "x-employment-design": "Stage 2 draft overrides in x-employment-paths are not live. See employee-access-design.md.",
-    "description": "Browser requests use a server session and X-CSRF-Token for mutations. Core receives a verified Bearer token independently and checks tenant membership. Public invitation tokens are capability secrets; never log them. Email confirmation and mail delivery are deferred. Identity creation password is required only in password mode. Owner is never assignable by employee creation."
+    "description": "Browser requests use a server session and X-CSRF-Token for mutations. Core receives a verified Bearer token independently and checks tenant membership. Public invitation tokens are capability secrets; never log them. Email confirmation and mail delivery are deferred. Owner is never assignable by employee creation."
   },
   "servers": [
     {
@@ -7493,7 +7493,7 @@
       "post": {
         "operationId": "createEnterpriseEmployeeV2",
         "summary": "Create an enterprise employee",
-        "description": "Requires hiring permission in each selected enterprise. Invite mode delivers independent invitations through a shared link. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.",
+        "description": "Requires hiring permission in each selected enterprise. Invite mode delivers independent invitations through a shared link. Only the invitee can set their password during registration. Repeat the same operation with the same Idempotency-Key to recover the same employee.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -7559,15 +7559,6 @@
           },
           "409": {
             "description": "Employee creation conflict",
-            "headers": {
-              "X-Created-Employee-Id": {
-                "description": "Only for account_exists when the saved card is accessible and its access state is error.",
-                "schema": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -13207,19 +13198,10 @@
             "properties": {
               "additionalEmployments": {
                 "type": "array",
-                "description": "Invite mode creates independent invitations delivered by one link. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently.",
+                "description": "Independent invitations delivered by one link. Each enterprise checks hiring, role and placements independently.",
                 "items": {
                   "$ref": "#/components/schemas/AdditionalEmployment"
                 }
-              },
-              "additionalEnterpriseIds": {
-                "type": "array",
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "description": "For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. Hiring permission is required in each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role."
               },
               "placements": {
                 "type": "array",
@@ -13260,15 +13242,8 @@
           "mode": {
             "type": "string",
             "enum": [
-              "invite",
-              "password"
+              "invite"
             ]
-          },
-          "password": {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 256,
-            "x-go-type-skip-optional-pointer": true
           },
           "lastName": {
             "type": "string",
@@ -15981,159 +15956,7 @@
         ]
       },
       "WorkCreate": {
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/WorkInviteCreate"
-          },
-          {
-            "$ref": "#/components/schemas/WorkPasswordCreate"
-          }
-        ]
-      },
-      "WorkInviteCreate": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "phone": {
-            "type": "string",
-            "pattern": "^\\+[1-9][0-9]{7,14}$"
-          },
-          "email": {
-            "type": "string",
-            "format": "email",
-            "maxLength": 254,
-            "x-go-type": "string"
-          },
-          "role": {
-            "$ref": "#/components/schemas/AssignableRole"
-          },
-          "mode": {
-            "type": "string",
-            "enum": [
-              "invite"
-            ],
-            "x-enum-varnames": [
-              "WorkInviteCreateModeValue"
-            ]
-          },
-          "lastName": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1
-          },
-          "firstName": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1
-          },
-          "middleName": {
-            "type": "string",
-            "maxLength": 200,
-            "x-go-type-skip-optional-pointer": true
-          },
-          "additionalEnterpriseIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "uniqueItems": true,
-            "maxItems": 0
-          },
-          "placements": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/WorkPlacement"
-            }
-          }
-        },
-        "required": [
-          "phone",
-          "email",
-          "role",
-          "mode",
-          "lastName",
-          "firstName"
-        ]
-      },
-      "WorkPasswordCreate": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "phone": {
-            "type": "string",
-            "pattern": "^\\+[1-9][0-9]{7,14}$"
-          },
-          "email": {
-            "type": "string",
-            "format": "email",
-            "maxLength": 254,
-            "x-go-type": "string"
-          },
-          "role": {
-            "$ref": "#/components/schemas/AssignableRole"
-          },
-          "mode": {
-            "type": "string",
-            "enum": [
-              "password"
-            ],
-            "x-enum-varnames": [
-              "WorkPasswordCreateModeValue"
-            ]
-          },
-          "password": {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 256,
-            "x-go-type-skip-optional-pointer": true
-          },
-          "lastName": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1
-          },
-          "firstName": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1
-          },
-          "middleName": {
-            "type": "string",
-            "maxLength": 200,
-            "x-go-type-skip-optional-pointer": true
-          },
-          "additionalEmployments": {
-            "type": "array",
-            "description": "Invite mode creates independent invitations delivered by one link. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently.",
-            "items": {
-              "$ref": "#/components/schemas/AdditionalEmployment"
-            }
-          },
-          "additionalEnterpriseIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "uniqueItems": true
-          },
-          "placements": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/WorkPlacement"
-            }
-          }
-        },
-        "required": [
-          "phone",
-          "email",
-          "role",
-          "mode",
-          "lastName",
-          "firstName",
-          "password"
-        ]
+        "$ref": "#/components/schemas/CreateEnterpriseEmployeeInput"
       },
       "PendingEmployeeNameCorrection": {
         "type": "object",

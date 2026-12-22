@@ -31,7 +31,7 @@ const employeePath = "/employees/{employeeId:[0-9a-f-]{36}}"
 type employeeWorkspaceHTTP struct {
 	workspaces        ecosystemPG.EmployeeWorkspaces
 	personal          ecosystemApp.PersonalEcosystemService
-	identity          ecosystemApp.Identity
+	identity          settingsApp.Identity
 	cipher            *settingsPG.InvitationCipher
 	issuer, publicURL string
 }
@@ -70,7 +70,7 @@ func (h employeeWorkspaceHTTP) session(ctx context.Context, tenant string) (empl
 			return record.Email, err
 		},
 	}
-	employees := &ecosystemApp.Service{Photos: h.photos, Repo: &repo, Tx: workspace.DB, Access: settings, Identity: h.identity,
+	employees := &ecosystemApp.Service{Photos: h.photos, Repo: &repo, Tx: workspace.DB, Access: settings,
 		PublicURL: h.publicURL, Workspace: true,
 		AuthorizeEmployee: func(ctx context.Context, tenant, subject, employee string) error {
 			_, _, err := members.Membership(ctx, tenant, subject)

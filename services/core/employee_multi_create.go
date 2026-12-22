@@ -3,10 +3,8 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"slices"
-	"strings"
 
 	"github.com/google/uuid"
 	"neiroot/internal/contracts"
@@ -17,11 +15,6 @@ import (
 type initialEmployment struct {
 	Role       contracts.AssignableRole
 	Placements []app.EmploymentPlacement
-}
-
-type additionalHire struct {
-	card contracts.Employee
-	initialEmployment
 }
 
 func initialPlacements(input *[]contracts.WorkPlacement) ([]app.EmploymentPlacement, error) {
@@ -77,25 +70,17 @@ func (s employeeSession) checkInitial(ctx context.Context, actor, employee strin
 func (h employeeWorkspaceHTTP) createWorkspaceEmployee(w http.ResponseWriter, r *http.Request, source employeeSession) (any, error) {
 	var input struct {
 		contracts.CreateEmployeeInput
-		AdditionalEmployments   []contracts.AdditionalEmployment `json:"additionalEmployments"`
-		Placements              *[]contracts.WorkPlacement       `json:"placements"`
-		AdditionalEnterpriseIDs []uuid.UUID                      `json:"additionalEnterpriseIds"`
+		AdditionalEmployments []contracts.AdditionalEmployment `json:"additionalEmployments"`
+		Placements            *[]contracts.WorkPlacement       `json:"placements"`
 	}
 	if err := platform.Decode(w, r, &input); err != nil {
 		return nil, err
 	}
-	if input.Mode == "invite" && len(input.AdditionalEnterpriseIDs) > 0 {
-		return nil, platform.Fail(422, "invalid_assignment_enterprises", "Укажите роль для каждого выбранного предприятия.")
+	if input.Mode != "invite" {
+		return nil, platform.Fail(422, "invalid_mode", "Создать сотрудника можно только по приглашению.")
 	}
 	ctx, actor := r.Context(), source.actor.Subject
 	key := r.Header.Get("Idempotency-Key")
-	if len(input.AdditionalEmployments) > 0 && len(input.AdditionalEnterpriseIDs) > 0 {
-		return nil, platform.Fail(422, "invalid_assignment_enterprises", "Используйте один список предприятий.")
-	}
-	legacy := len(input.AdditionalEnterpriseIDs) > 0
-	for _, id := range input.AdditionalEnterpriseIDs {
-		input.AdditionalEmployments = append(input.AdditionalEmployments, contracts.AdditionalEmployment{EnterpriseId: id, Role: "user"})
-	}
 	ids := make([]string, 0, len(input.AdditionalEmployments))
 	plans := map[string]initialEmployment{}
 	for _, item := range input.AdditionalEmployments {
@@ -118,20 +103,17 @@ func (h employeeWorkspaceHTTP) createWorkspaceEmployee(w http.ResponseWriter, r 
 	}
 	scope := ""
 	if len(ids) != 0 {
-		scope = ":" + strings.Join(ids, ",")
-		if !legacy {
-			encoded, err := json.Marshal(plans)
-			if err != nil {
-				return nil, err
-			}
-			scope = ":employments:" + string(encoded)
+		encoded, err := json.Marshal(plans)
+		if err != nil {
+			return nil, err
 		}
+		scope = ":employments:" + string(encoded)
 	}
 	placements, err := initialPlacements(input.Placements)
 	if err != nil {
 		return nil, err
 	}
-	if input.Mode == "invite" && len(ids) > 0 {
+	if len(ids) > 0 {
 		plans[source.tenant] = initialEmployment{Role: input.Role, Placements: placements}
 		encoded, err := json.Marshal(placements)
 		if err != nil {
@@ -153,35 +135,7 @@ func (h employeeWorkspaceHTTP) createWorkspaceEmployee(w http.ResponseWriter, r 
 			return source.addEmploymentPlacements(ctx, period, placements)
 		}
 	}
-	created, err := source.assignments.CreateEmployee(ctx, actor, source.tenant, key, input.CreateEmployeeInput, scope, check, add)
-	if err != nil {
-		var failure *platform.Error
-		if created.Employee.ID != "" && errors.As(err, &failure) && failure.Code == "account_exists" {
-			// Recover only the card committed by this operation, never a contact match.
-			card, readErr := source.employees.Get(ctx, actor, source.tenant, created.Employee.ID)
-			if readErr == nil && card.AccessState == "error" {
-				w.Header().Set("X-Created-Employee-Id", card.ID)
-			}
-		}
-		return nil, err
-	}
-	for _, tenant := range ids {
-		operationKey := uuid.NewSHA1(uuid.NameSpaceOID, []byte("employee-create:"+source.tenant+":"+created.Employee.ID+":"+tenant))
-		transfer := app.Transfer{
-			ID: operationKey.String(), KeepSource: true, SourceEnterprise: source.tenant,
-			SourceEmployee: created.Employee.ID, TargetEnterprise: tenant,
-		}
-		if _, err := h.advanceAssignmentOperation(ctx, source, actor, transfer, &additionalHire{created.Employee, plans[tenant]}); err != nil {
-			var failure *platform.Error
-			if errors.As(err, &failure) {
-				return nil, platform.Fail(failure.Status, failure.Code,
-					"Карточка создана в первом предприятии. Не удалось завершить все назначения. "+failure.Message)
-			}
-			return nil, platform.Fail(503, "employee_assignments_pending",
-				"Карточка создана в первом предприятии. Повторите сохранение для завершения назначений.")
-		}
-	}
-	return created, nil
+	return source.assignments.CreateEmployee(ctx, actor, source.tenant, key, input.CreateEmployeeInput, scope, check, add)
 }
 
 func (h employeeWorkspaceHTTP) authorizeEmployeeCreation(ctx context.Context, actor, tenant string, plan initialEmployment) error {

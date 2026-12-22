@@ -27,9 +27,6 @@ type Access interface {
 	Activate(context.Context, string, string, string) error
 	Issue(context.Context, string, string) (string, error)
 }
-type Identity interface {
-	Provision(context.Context, string, security.PersonName, string, string, string) (string, error)
-}
 type Transactions interface {
 	Within(context.Context, string, func(context.Context) error) error
 }
@@ -37,7 +34,6 @@ type Service struct {
 	Photos            PhotoLookup
 	Repo              Repository
 	Access            Access
-	Identity          Identity
 	Tx                Transactions
 	PublicURL         string
 	Workspace         bool
@@ -181,13 +177,8 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 	if input.Role != "admin" && input.Role != "user" {
 		return result, platform.Fail(422, "invalid_role", "Выберите роль администратора или пользователя.")
 	}
-	if input.Mode != "password" && input.Mode != "invite" {
-		return result, platform.Fail(422, "invalid_mode", "Выберите способ подключения.")
-	}
-	if input.Mode == "password" {
-		if err := ValidateEmployeePassword(input.Password); err != nil {
-			return result, err
-		}
+	if input.Mode != "invite" {
+		return result, platform.Fail(422, "invalid_mode", "Создать сотрудника можно только по приглашению.")
 	}
 	e, err := EmployeeProfile(security.PersonName{LastName: input.LastName, FirstName: input.FirstName, MiddleName: input.MiddleName}, input.Phone, input.Email)
 	if err != nil {
@@ -218,9 +209,8 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 		result.Employee = dto(record, grants[e.ID])
 		return nil
 	}
-	delegatedInvite := localHire && input.Mode == "invite"
 	completeInvite := func(ctx context.Context) error {
-		if !delegatedInvite {
+		if !localHire {
 			return nil
 		}
 		if result.InvitationURL == "" {
@@ -265,13 +255,6 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 				}
 			}
 			e = prior
-			if s.Workspace {
-				grants, err := s.Access.Grants(ctx, tenant, []string{e.ID})
-				if err != nil {
-					return err
-				}
-				e.Subject = grants[e.ID].Subject
-			}
 			return completeInvite(ctx)
 		}
 		if err = s.Repo.Create(ctx, e); err != nil {
@@ -290,63 +273,14 @@ func (s *Service) create(ctx context.Context, subject, tenant, key string, input
 				return err
 			}
 		}
-		if input.Mode == "invite" {
-			token, err := s.Access.Issue(ctx, tenant, e.ID)
-			if err != nil {
-				return err
-			}
-			result.InvitationURL = platform.EmployeeInvitationURL(s.PublicURL, s.Workspace, tenant, token)
+		token, err := s.Access.Issue(ctx, tenant, e.ID)
+		if err != nil {
+			return err
 		}
+		result.InvitationURL = platform.EmployeeInvitationURL(s.PublicURL, s.Workspace, tenant, token)
 		return completeInvite(ctx)
 	})
-	if delegatedInvite || err != nil {
-		return result, err
-	}
-	if input.Mode == "password" && e.Subject == "" {
-		sub, provisionErr := s.Identity.Provision(ctx, e.ID, security.PersonName{LastName: e.LastName, FirstName: e.FirstName, MiddleName: e.MiddleName}, e.Phone, e.Email, input.Password)
-		if provisionErr != nil {
-			_ = s.Tx.Within(ctx, tenant, func(ctx context.Context) error { return s.Repo.Link(ctx, tenant, e.ID, "", "error") })
-			if s.Workspace {
-				result.Employee.ID = e.ID
-			}
-			return result, provisionErr
-		}
-		err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-			if err := authorize(ctx); err != nil {
-				return err
-			}
-			if err := s.Access.Activate(ctx, tenant, e.ID, sub); err != nil {
-				return err
-			}
-			return s.Repo.Link(ctx, tenant, e.ID, sub, "active")
-		})
-		if err != nil {
-			return result, err
-		}
-	}
-	if s.Workspace && input.Mode == "invite" && result.InvitationURL == "" {
-		if invitation, ok := s.Access.(interface {
-			ExistingEmployeeInvitation(context.Context, string, string) (string, error)
-		}); ok {
-			if err := s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-				if err := s.Access.Authorize(ctx, tenant, subject, true); err != nil {
-					return err
-				}
-				var err error
-				result.InvitationURL, err = invitation.ExistingEmployeeInvitation(ctx, tenant, e.ID)
-				return err
-			}); err != nil {
-				return result, err
-			}
-		}
-	}
-	if localHire {
-		err = s.Tx.Within(ctx, tenant, func(ctx context.Context) error {
-			if err := authorize(ctx); err != nil {
-				return err
-			}
-			return readCreated(ctx)
-		})
+	if localHire || err != nil {
 		return result, err
 	}
 	result.Employee, err = s.Get(ctx, subject, tenant, e.ID)

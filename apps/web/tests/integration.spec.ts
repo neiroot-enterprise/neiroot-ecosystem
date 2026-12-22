@@ -166,24 +166,27 @@ test("Real Keycloak + PostgreSQL: registration, credentials, invitations, roles 
       headers: { Origin: base },
     });
     expect(noCSRF.status()).toBe(403);
-    // Legacy API fixture. The employee form now issues invitations only.
     const {fullName: directName, ...directFields} = direct;
-    const directResponse = await api(a, `/api/v1/tenants/${ta}/employees`, "POST",
+    const rejected = await api(a, `/api/v1/tenants/${ta}/employees`, "POST",
       {...directFields, mode:"password", role:"user", password}, randomUUID());
-    expect(directResponse.status()).toBe(201);
-    const directID = (await directResponse.json()).employee.id;
+    expect(rejected.status()).toBe(400);
+    const directInvite = await inviteEmployee(a, ta, direct);
+    const directID = directInvite.employee.id;
+    const recipient = await page();
+    await signup(recipient, direct, directInvite.invitationUrl);
+    await recipient.getByRole("button", {name:"Принять приглашение",exact:true}).click();
+    await expect(recipient.getByRole("heading",{name:"Сотрудники",exact:true})).toBeVisible();
     await a.goto(base + "/ecosystem/employees/" + directID);
     await expect(a.getByRole("heading", { name: directName, exact:true })).toBeVisible();
-    // Concurrent retries must converge on one card and the same Keycloak account.
+    // Concurrent retries must converge on one pending card.
     const concurrentPerson = person("Concurrent"),
       concurrentKey = randomUUID();
     const { fullName: concurrentDisplay, ...concurrentParts } =
       concurrentPerson;
     const concurrentBody = {
       ...concurrentParts,
-      mode: "password",
+      mode: "invite",
       role: "user",
-      password,
     };
     const concurrent = await Promise.all([
       api(
@@ -210,7 +213,7 @@ test("Real Keycloak + PostgreSQL: registration, credentials, invitations, roles 
     );
     expect(
       concurrentResults.every(
-        (result) => result.employee.accessState === "active",
+        (result) => result.employee.accessState === "pending",
       ),
     ).toBe(true);
     const d = await page();
@@ -280,45 +283,7 @@ test("Real Keycloak + PostgreSQL: registration, credentials, invitations, roles 
       b.getByRole("heading", { name: "Сотрудники", exact: true }),
     ).toBeVisible();
     const tb = (await session(b)).activeTenantId;
-    const existingOwnerPayload = {
-      lastName: other.lastName,
-      firstName: other.firstName,
-      middleName: other.middleName,
-      phone: other.phone,
-      email: other.email,
-      mode: "password",
-      role: "user",
-      password: "DifferentSynthetic!42",
-    };
-    expect(
-      (
-        await api(
-          a,
-          `/api/v1/tenants/${ta}/employees`,
-          "POST",
-          existingOwnerPayload,
-          randomUUID(),
-        )
-      ).status(),
-    ).toBe(409);
-    // The rejected provision left a recoverable card: reissue a link for that card.
-    const pending = (
-      await (
-        await api(
-          a,
-          `/api/v1/tenants/${ta}/employees?search=${encodeURIComponent(other.email)}`,
-        )
-      ).json()
-    ).items[0];
-    const existingLink = (
-      await (
-        await api(
-          a,
-          `/api/v1/tenants/${ta}/employees/${pending.id}/invitation`,
-          "POST",
-        )
-      ).json()
-    ).invitationUrl;
+    const existingLink = (await inviteEmployee(a, ta, other)).invitationUrl;
     await b.goto(existingLink);
     await b
       .getByRole("button", { name: "Принять приглашение", exact: true })
@@ -454,7 +419,7 @@ test("Keycloak registration on narrow screen, validation and keyboard", async ({
   ).toBe(400);
 });
 
-test("Native runtime: Keycloak outage, idempotent recovery and persistence across restart", async ({
+test("Native runtime: issuing invitations without provisioning during a Keycloak outage", async ({
   browser,
 }) => {
   test.skip(
@@ -516,61 +481,25 @@ test("Native runtime: Keycloak outage, idempotent recovery and persistence acros
         middleName: employee.middleName,
         phone: employee.phone,
         email: employee.email,
-        mode: "password",
+        mode: "invite",
         role: "user",
-        password,
       };
     script("stop-test-keycloak.ps1");
     paused = true;
-    const failed = await api(
-      a,
-      `/api/v1/tenants/${t}/employees`,
-      "POST",
-      body,
-      key,
-    );
-    expect(failed.status()).toBe(503);
-    expect((await failed.json()).code).toBe("identity_unavailable");
-    const pending = (
-      await (
-        await api(
-          a,
-          `/api/v1/tenants/${t}/employees?search=${encodeURIComponent(employee.email)}`,
-        )
-      ).json()
-    ).items;
-    expect(pending).toHaveLength(1);
-    expect(pending[0].accessState).toBe("error");
-    expect(
-      (
-        await api(a, `/api/v1/tenants/${t}/employees`, "POST", body, key)
-      ).status(),
-    ).toBe(503);
+    const issued = await api(a, `/api/v1/tenants/${t}/employees`, "POST", body, key);
+    expect(issued.status()).toBe(201);
+    const saved = await issued.json();
+    expect(saved.employee.accessState).toBe("pending");
     restart();
     expect((await session(a)).activeTenantId).toBe(t);
-    const recovered = await api(
-      a,
-      `/api/v1/tenants/${t}/employees`,
-      "POST",
-      body,
-      key,
-    );
-    expect(recovered.status()).toBe(201);
-    const result = await recovered.json();
-    expect(result.employee.id).toBe(pending[0].id);
-    expect(result.employee.accessState).toBe("active");
-    const retry = await api(
-      a,
-      `/api/v1/tenants/${t}/employees`,
-      "POST",
-      { ...body, password: "ChangedSynthetic!42" },
-      key,
-    );
-    expect((await retry.json()).employee.id).toBe(result.employee.id);
+    const retry = await api(a, `/api/v1/tenants/${t}/employees`, "POST", body, key);
+    expect((await retry.json()).employee.id).toBe(saved.employee.id);
     const c = await browser.newContext();
     try {
-      const loginPage = await c.newPage();
-      await login(loginPage, employee.email);
+      const guest = await c.newPage();
+      await signup(guest, employee, saved.invitationUrl);
+      await guest.getByRole("button", {name:"Принять приглашение",exact:true}).click();
+      await expect(guest.getByRole("heading",{name:"Сотрудники",exact:true})).toBeVisible();
     } finally {
       await c.close();
     }

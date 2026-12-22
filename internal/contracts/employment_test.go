@@ -39,10 +39,7 @@ func TestEmploymentVisibility(t *testing.T) {
 }
 
 func TestInvitationOmitsPassword(t *testing.T) {
-	var request WorkCreate
-	if err := request.FromWorkInviteCreate(WorkInviteCreate{Mode: WorkInviteCreateModeValue, Role: "user", Email: "a@example.invalid", Phone: "+10000000000", FirstName: "Test", LastName: "Invite"}); err != nil {
-		t.Fatal(err)
-	}
+	request := WorkCreate{Mode: "invite", Role: "user", Email: "a@example.invalid", Phone: "+10000000000", FirstName: "Test", LastName: "Invite"}
 	b, err := json.Marshal(request)
 	if err != nil {
 		t.Fatal(err)

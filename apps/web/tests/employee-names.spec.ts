@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 const base='https://localhost:8443',password='EmployeeNamesSynthetic!42';
 const sql=(query:string)=>execFileSync('docker',['compose','exec','-T','postgres','psql','-U','postgres','-d','core','-At','-v','ON_ERROR_STOP=1'],{cwd:'../..',input:query,encoding:'utf8',windowsHide:true}).trim();
 async function api(page:Page,path:string,data?:unknown,key?:string){const session=await(await page.request.get(base+'/api/v1/session')).json();return page.request.fetch(base+path,{method:data?'POST':'GET',data,headers:{Origin:base,'X-CSRF-Token':session.csrfToken||'',...(key?{'Idempotency-Key':key}:{})}})}
-test('Separate employee names: persisted columns, optional middle name, password and invitation',async({browser})=>{
+test('Separate employee names: persisted columns, optional middle name, self-registration and invitation',async({browser})=>{
  test.setTimeout(120000);
  const config=readFileSync('../../.env','utf8'),clientSecret=config.match(/^KEYCLOAK_PROVISIONER_SECRET=(.+)$/m)![1].trim();
  const cleanupToken=()=>fetch(base+'/auth/realms/neiroot/protocol/openid-connect/token',{method:'POST',body:new URLSearchParams({grant_type:'client_credentials',client_id:'neiroot-provisioner',client_secret:clientSecret})});
@@ -21,14 +21,28 @@ test('Separate employee names: persisted columns, optional middle name, password
   const me=await(await page.request.get(base+'/api/v1/session')).json();tenant=me.activeTenantId;expect(tenant).toMatch(/^[a-f0-9-]{36}$/);const endpoint=`/api/v1/tenants/${tenant}/employees`;
   const owner=(await(await api(page,endpoint)).json()).items[0];expect([owner.lastName,owner.firstName,owner.middleName]).toEqual(['Тестовая','Владелец','Проверка']);
   const phone='+7'+(Date.now()+1).toString().slice(-10);
-  const seed=await api(page,endpoint,{lastName:'Тестовая-Фамилия',firstName:'Анна Мария',middleName:'Проверка',phone,email:directEmail,mode:'password',role:'user',password},randomUUID());
+  const seed=await api(page,endpoint,{lastName:'Тестовая-Фамилия',firstName:'Анна Мария',middleName:'Проверка',phone,email:directEmail,mode:'invite',role:'user'},randomUUID());
   expect(seed.status()).toBe(201);
   await page.goto(base+'/ecosystem/employees/'+(await seed.json()).employee.id);
   await expect(page.getByRole('heading',{name:'Тестовая-Фамилия Анна Мария Проверка',exact:true})).toBeVisible();await expect(page.getByLabel('Имя',{exact:true})).toHaveValue('Анна Мария');
   const directID=page.url().split('/').pop()!;const direct=await(await api(page,endpoint+'/'+directID)).json();expect(direct.fullName).toBe('Тестовая-Фамилия Анна Мария Проверка');expect([direct.lastName,direct.firstName,direct.middleName]).toEqual(['Тестовая-Фамилия','Анна Мария','Проверка']);
   expect(sql(`SELECT last_name='Тестовая-Фамилия' AND first_name='Анна Мария' AND middle_name='Проверка' FROM ecosystem.employees WHERE id='${directID}';`)).toBe('t');
+  const loginContext=await browser.newContext(); contexts.push(loginContext);
+  const login=await loginContext.newPage();
+  await login.goto((await seed.json()).invitationUrl);
+  await login.getByRole('link',{name:'Зарегистрироваться',exact:true}).click();
+  await login.locator('#lastName').fill(direct.lastName);
+  await login.locator('#firstName').fill(direct.firstName);
+  await login.locator('#middle_name').fill(direct.middleName);
+  await login.getByRole('button',{name:'Далее',exact:true}).click();
+  await login.locator('#username').fill(phone);
+  await login.locator('#email').fill(directEmail);
+  await login.locator('#password').fill(password);
+  await login.locator('#password-confirm').fill(password);
+  await login.locator('#kc-register-form input[type="submit"]').click();
+  await login.getByRole('button',{name:'Принять приглашение',exact:true}).click();
+  await expect(login.getByRole('heading',{name:'Сотрудники',exact:true})).toBeVisible();
   const accounts=await(await fetch(base+'/auth/admin/realms/neiroot/users?exact=true&email='+encodeURIComponent(directEmail),{headers})).json() as any[];expect(accounts[0].firstName).toBe('Анна Мария');expect(accounts[0].lastName).toBe('Тестовая-Фамилия');expect(accounts[0].attributes.middle_name).toEqual(['Проверка']);
-  const loginContext=await browser.newContext();contexts.push(loginContext);const login=await loginContext.newPage();await login.goto(base);await login.locator('#username').fill(directEmail);await login.locator('#password').fill(password);await login.locator('#kc-login').click();await expect(login.getByRole('heading',{name:'Сотрудники',exact:true})).toBeVisible();
   const key=randomUUID(),input={lastName:'Тест',firstName:'Приглашение',phone:'+7'+(Date.now()+2).toString().slice(-10),email:inviteEmail,mode:'invite',role:'user'};
   const created=await api(page,endpoint,input,key);expect(created.status()).toBe(201);const result=await created.json();expect(result.employee.middleName).toBe('');expect((await api(page,endpoint,{...input,firstName:''},randomUUID())).status()).toBe(422);expect((await api(page,endpoint,{...input,lastName:''},randomUUID())).status()).toBe(422);
   const repeated=await api(page,endpoint,input,key);expect((await repeated.json()).employee.id).toBe(result.employee.id);expect((await api(page,endpoint,{...input,middleName:'Другое'},key)).status()).toBe(409);

@@ -46,16 +46,13 @@ func (e AuthenticatedSessionAuthenticated) Valid() bool {
 
 // Defines values for CreateEmployeeInputMode.
 const (
-	CreateEmployeeInputModeInvite   CreateEmployeeInputMode = "invite"
-	CreateEmployeeInputModePassword CreateEmployeeInputMode = "password"
+	CreateEmployeeInputModeInvite CreateEmployeeInputMode = "invite"
 )
 
 // Valid indicates whether the value is a known member of the CreateEmployeeInputMode enum.
 func (e CreateEmployeeInputMode) Valid() bool {
 	switch e {
 	case CreateEmployeeInputModeInvite:
-		return true
-	case CreateEmployeeInputModePassword:
 		return true
 	default:
 		return false
@@ -64,16 +61,13 @@ func (e CreateEmployeeInputMode) Valid() bool {
 
 // Defines values for CreateEnterpriseEmployeeInputMode.
 const (
-	CreateEnterpriseEmployeeInputModeInvite   CreateEnterpriseEmployeeInputMode = "invite"
-	CreateEnterpriseEmployeeInputModePassword CreateEnterpriseEmployeeInputMode = "password"
+	CreateEnterpriseEmployeeInputModeInvite CreateEnterpriseEmployeeInputMode = "invite"
 )
 
 // Valid indicates whether the value is a known member of the CreateEnterpriseEmployeeInputMode enum.
 func (e CreateEnterpriseEmployeeInputMode) Valid() bool {
 	switch e {
 	case CreateEnterpriseEmployeeInputModeInvite:
-		return true
-	case CreateEnterpriseEmployeeInputModePassword:
 		return true
 	default:
 		return false
@@ -347,21 +341,6 @@ func (e WorkFilter) Valid() bool {
 	}
 }
 
-// Defines values for WorkInviteCreateMode.
-const (
-	WorkInviteCreateModeValue WorkInviteCreateMode = "invite"
-)
-
-// Valid indicates whether the value is a known member of the WorkInviteCreateMode enum.
-func (e WorkInviteCreateMode) Valid() bool {
-	switch e {
-	case WorkInviteCreateModeValue:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for WorkMatchState.
 const (
 	WorkMatchStateAmbiguous WorkMatchState = "ambiguous"
@@ -434,21 +413,6 @@ func (e WorkOperationState) Valid() bool {
 	case WorkOperationStateStopped:
 		return true
 	case WorkOperationStateTargetAssigned:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for WorkPasswordCreateMode.
-const (
-	WorkPasswordCreateModeValue WorkPasswordCreateMode = "password"
-)
-
-// Valid indicates whether the value is a known member of the WorkPasswordCreateMode enum.
-func (e WorkPasswordCreateMode) Valid() bool {
-	switch e {
-	case WorkPasswordCreateModeValue:
 		return true
 	default:
 		return false
@@ -1072,7 +1036,6 @@ type CreateEmployeeInput struct {
 	LastName   string                  `json:"lastName"`
 	MiddleName string                  `json:"middleName,omitempty"`
 	Mode       CreateEmployeeInputMode `json:"mode"`
-	Password   string                  `json:"password,omitempty"`
 	Phone      string                  `json:"phone"`
 	Role       AssignableRole          `json:"role"`
 }
@@ -1088,18 +1051,14 @@ type CreateEmployeeResult struct {
 
 // CreateEnterpriseEmployeeInput defines model for CreateEnterpriseEmployeeInput.
 type CreateEnterpriseEmployeeInput struct {
-	// AdditionalEmployments Invite mode creates independent invitations delivered by one link. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently.
-	AdditionalEmployments *[]AdditionalEmployment `json:"additionalEmployments,omitempty"`
-
-	// AdditionalEnterpriseIds For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. Hiring permission is required in each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role.
-	AdditionalEnterpriseIds *[]openapi_types.UUID             `json:"additionalEnterpriseIds,omitempty"`
-	Email                   string                            `json:"email"`
-	FirstName               string                            `json:"firstName"`
-	LastName                string                            `json:"lastName"`
-	MiddleName              string                            `json:"middleName,omitempty"`
-	Mode                    CreateEnterpriseEmployeeInputMode `json:"mode"`
-	Password                string                            `json:"password,omitempty"`
-	Phone                   string                            `json:"phone"`
+	// AdditionalEmployments Independent invitations delivered by one link. Each enterprise checks hiring, role and placements independently.
+	AdditionalEmployments *[]AdditionalEmployment           `json:"additionalEmployments,omitempty"`
+	Email                 string                            `json:"email"`
+	FirstName             string                            `json:"firstName"`
+	LastName              string                            `json:"lastName"`
+	MiddleName            string                            `json:"middleName,omitempty"`
+	Mode                  CreateEnterpriseEmployeeInputMode `json:"mode"`
+	Phone                 string                            `json:"phone"`
 
 	// Placements Initial assignments in the enterprise in the path. Hiring permission and permission for every placement are required.
 	Placements *[]WorkPlacement `json:"placements,omitempty"`
@@ -1638,9 +1597,7 @@ type WorkCorrection struct {
 }
 
 // WorkCreate defines model for WorkCreate.
-type WorkCreate struct {
-	union json.RawMessage
-}
+type WorkCreate = CreateEnterpriseEmployeeInput
 
 // WorkCreated defines model for WorkCreated.
 type WorkCreated struct {
@@ -1742,22 +1699,6 @@ type WorkHistoryPage struct {
 	Total         int           `json:"total"`
 }
 
-// WorkInviteCreate defines model for WorkInviteCreate.
-type WorkInviteCreate struct {
-	AdditionalEnterpriseIds *[]openapi_types.UUID `json:"additionalEnterpriseIds,omitempty"`
-	Email                   string                `json:"email"`
-	FirstName               string                `json:"firstName"`
-	LastName                string                `json:"lastName"`
-	MiddleName              string                `json:"middleName,omitempty"`
-	Mode                    WorkInviteCreateMode  `json:"mode"`
-	Phone                   string                `json:"phone"`
-	Placements              *[]WorkPlacement      `json:"placements,omitempty"`
-	Role                    AssignableRole        `json:"role"`
-}
-
-// WorkInviteCreateMode defines model for WorkInviteCreate.Mode.
-type WorkInviteCreateMode string
-
 // WorkMatch defines model for WorkMatch.
 type WorkMatch struct {
 	AllowedActions *[]string `json:"allowedActions,omitempty"`
@@ -1837,25 +1778,6 @@ type WorkOwnerAssignments struct {
 	PeriodId   *openapi_types.UUID `json:"periodId,omitempty"`
 	Placements []WorkPlacement     `json:"placements"`
 }
-
-// WorkPasswordCreate defines model for WorkPasswordCreate.
-type WorkPasswordCreate struct {
-	// AdditionalEmployments Invite mode creates independent invitations delivered by one link. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently.
-	AdditionalEmployments   *[]AdditionalEmployment `json:"additionalEmployments,omitempty"`
-	AdditionalEnterpriseIds *[]openapi_types.UUID   `json:"additionalEnterpriseIds,omitempty"`
-	Email                   string                  `json:"email"`
-	FirstName               string                  `json:"firstName"`
-	LastName                string                  `json:"lastName"`
-	MiddleName              string                  `json:"middleName,omitempty"`
-	Mode                    WorkPasswordCreateMode  `json:"mode"`
-	Password                string                  `json:"password"`
-	Phone                   string                  `json:"phone"`
-	Placements              *[]WorkPlacement        `json:"placements,omitempty"`
-	Role                    AssignableRole          `json:"role"`
-}
-
-// WorkPasswordCreateMode defines model for WorkPasswordCreate.Mode.
-type WorkPasswordCreateMode string
 
 // WorkPeriod defines model for WorkPeriod.
 type WorkPeriod struct {
@@ -2903,68 +2825,6 @@ func (t SessionV2) MarshalJSON() ([]byte, error) {
 }
 
 func (t *SessionV2) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsWorkInviteCreate returns the union data inside the WorkCreate as a WorkInviteCreate
-func (t WorkCreate) AsWorkInviteCreate() (WorkInviteCreate, error) {
-	var body WorkInviteCreate
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromWorkInviteCreate overwrites any union data inside the WorkCreate as the provided WorkInviteCreate
-func (t *WorkCreate) FromWorkInviteCreate(v WorkInviteCreate) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeWorkInviteCreate performs a merge with any union data inside the WorkCreate, using the provided WorkInviteCreate
-func (t *WorkCreate) MergeWorkInviteCreate(v WorkInviteCreate) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsWorkPasswordCreate returns the union data inside the WorkCreate as a WorkPasswordCreate
-func (t WorkCreate) AsWorkPasswordCreate() (WorkPasswordCreate, error) {
-	var body WorkPasswordCreate
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromWorkPasswordCreate overwrites any union data inside the WorkCreate as the provided WorkPasswordCreate
-func (t *WorkCreate) FromWorkPasswordCreate(v WorkPasswordCreate) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeWorkPasswordCreate performs a merge with any union data inside the WorkCreate, using the provided WorkPasswordCreate
-func (t *WorkCreate) MergeWorkPasswordCreate(v WorkPasswordCreate) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t WorkCreate) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *WorkCreate) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

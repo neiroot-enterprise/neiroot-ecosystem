@@ -948,7 +948,7 @@ export interface paths {
         put?: never;
         /**
          * Create an enterprise employee
-         * @description Requires hiring permission in each selected enterprise. Invite mode delivers independent invitations through a shared link. Password mode requires a password and creates a new Keycloak account. Existing accounts must be invited. Repeat the same operation with the same Idempotency-Key to recover the same employee.
+         * @description Requires hiring permission in each selected enterprise. Invite mode delivers independent invitations through a shared link. Only the invitee can set their password during registration. Repeat the same operation with the same Idempotency-Key to recover the same employee.
          */
         post: operations["createEnterpriseEmployeeV2"];
         delete?: never;
@@ -1858,10 +1858,8 @@ export interface components {
             middleName: string;
         };
         CreateEnterpriseEmployeeInput: components["schemas"]["CreateEmployeeInput"] & {
-            /** @description Invite mode creates independent invitations delivered by one link. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently. */
+            /** @description Independent invitations delivered by one link. Each enterprise checks hiring, role and placements independently. */
             additionalEmployments?: components["schemas"]["AdditionalEmployment"][];
-            /** @description For invite mode, omit the list or send an empty array. A nonempty list returns 422 before any card is created. For password mode, the list specifies additional enterprises for direct assignments. Hiring permission is required in each enterprise. The supplied role applies to the enterprise in the path. Additional assignments use the user role. */
-            additionalEnterpriseIds?: string[];
             /** @description Initial assignments in the enterprise in the path. Hiring permission and permission for every placement are required. */
             placements?: components["schemas"]["WorkPlacement"][];
         };
@@ -1871,8 +1869,7 @@ export interface components {
             email: string;
             role: components["schemas"]["AssignableRole"];
             /** @enum {string} */
-            mode: "invite" | "password";
-            password?: string;
+            mode: "invite";
             lastName: string;
             firstName: string;
             middleName?: string;
@@ -2541,36 +2538,7 @@ export interface components {
             permissions: components["schemas"]["WorkPermission"][];
             previewVersion: number;
         };
-        WorkCreate: components["schemas"]["WorkInviteCreate"] | components["schemas"]["WorkPasswordCreate"];
-        WorkInviteCreate: {
-            phone: string;
-            /** Format: email */
-            email: string;
-            role: components["schemas"]["AssignableRole"];
-            /** @enum {string} */
-            mode: "invite";
-            lastName: string;
-            firstName: string;
-            middleName?: string;
-            additionalEnterpriseIds?: string[];
-            placements?: components["schemas"]["WorkPlacement"][];
-        };
-        WorkPasswordCreate: {
-            phone: string;
-            /** Format: email */
-            email: string;
-            role: components["schemas"]["AssignableRole"];
-            /** @enum {string} */
-            mode: "password";
-            password: string;
-            lastName: string;
-            firstName: string;
-            middleName?: string;
-            /** @description Invite mode creates independent invitations delivered by one link. Distinct from the path enterprise. Do not combine with additionalEnterpriseIds. Each enterprise checks hiring, role and placements independently. */
-            additionalEmployments?: components["schemas"]["AdditionalEmployment"][];
-            additionalEnterpriseIds?: string[];
-            placements?: components["schemas"]["WorkPlacement"][];
-        };
+        WorkCreate: components["schemas"]["CreateEnterpriseEmployeeInput"];
         /** @description Correct the name, phone or email before connection. Changing contact details before registration replaces the active invitation in the same transaction. */
         PendingEmployeeNameCorrection: {
             firstName?: string;
@@ -8597,8 +8565,6 @@ export interface operations {
             /** @description Employee creation conflict */
             409: {
                 headers: {
-                    /** @description Only for account_exists when the saved card is accessible and its access state is error. */
-                    "X-Created-Employee-Id"?: string;
                     [name: string]: unknown;
                 };
                 content: {
