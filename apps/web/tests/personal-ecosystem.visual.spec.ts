@@ -23,6 +23,7 @@ const defaultNavigation = {
 };
 
 async function mockSession(page: Page, readName: () => string | null) {
+  await page.route("**/api/v2/me/notifications", route => route.fulfill({ json: { requests: [], history: [], partial: false } }));
   await page.route("**/api/v2/me/profile/photo/source", route => route.fulfill({ status: 204 }));
   await page.route("**/api/v2/me/profile/photo", route => route.fulfill({ json: { photo: "" } }));
   await page.route("**/api/v2/me/navigation", route => route.fulfill({ json: defaultNavigation }));
@@ -766,6 +767,17 @@ for (const width of [1280, 390]) test(`departments move by holding the row at ${
   const touch=width===390?await page.context().newCDPSession(page):null;
   if(touch)await touch.send('Emulation.setTouchEmulationEnabled',{enabled:true});
   const row = (id:string) => page.locator(`[data-department-id="${id}"]`);
+  const grip = row('child').locator('[data-department-grip]');
+  if (!touch) {
+    await page.mouse.move(0, 0);
+    await expect(grip).toHaveCSS('opacity', '0');
+    const before = await row('child').locator('strong').boundingBox();
+    await row('child').hover();
+    await expect(grip).toHaveCSS('opacity', '1');
+    expect(await row('child').locator('strong').boundingBox()).toEqual(before);
+  } else {
+    await expect(grip).toHaveCSS('opacity', '1');
+  }
   await row('a').locator('strong').click();
   await expect(row('child')).toHaveCount(0);
   await row('a').click({position:{x:5,y:6}});
@@ -804,8 +816,19 @@ for (const width of [1280, 390]) test(`departments move by holding the row at ${
       const samples: string[] = [];
       let frame = 0;
       const sample = () => {
-        samples.push(Array.from(document.querySelectorAll('[data-department-id]'), row =>
-          row.getAttribute('data-department-id') + ':' + Math.round(row.getBoundingClientRect().top)).join(','));
+        // The temporary targets after expanded branches disappear on release.
+        // Compare row coordinates excluding only those explicit drop targets.
+        let gaps = 0;
+        const positions: string[] = [];
+        for (const node of document.querySelectorAll('.department-tree > li')) {
+          if (node.hasAttribute('data-after-branch')) {
+            gaps += node.getBoundingClientRect().height;
+            continue;
+          }
+          const row = node.querySelector('[data-department-id]')!;
+          positions.push(row.getAttribute('data-department-id') + ':' + Math.round(row.getBoundingClientRect().top - gaps));
+        }
+        samples.push(positions.join(','));
         frame = requestAnimationFrame(sample);
       };
       sample();

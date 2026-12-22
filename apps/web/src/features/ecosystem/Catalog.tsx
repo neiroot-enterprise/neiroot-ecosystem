@@ -276,6 +276,7 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
  const query=useData<ItemList>(tenant,`/businesses/${business.id}/departments?status=all`),action=useAction(tenant);
  useEffect(()=>{setStatus(business.archived?'all':'active')},[business.archived]);
  const all=query.data?.items||[],byId=new Map(all.map(d=>[d.id,d])),manage=canManage(tenant.role)&&!business.archived;
+ const canMove=manage&&all.filter(item=>!item.effectiveArchived).length>1;
  const[preview,setPreview]=useState<Item[]|null>(null);
  const hold=useRef<(()=>void)|null>(null);
  const toggleBranch=(id:string)=>setCollapsed(old=>{
@@ -303,7 +304,7 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
  const holdRow=(event:PointerEvent<HTMLElement>,source:Item)=>{
   const target=event.target as HTMLElement;
   const immediate=!!target.closest('[data-department-grip]');
-  if(event.button!==0||!event.isPrimary||!manage||source.effectiveArchived||action.isPending||!event.currentTarget.contains(target))return;
+  if(event.button!==0||!event.isPrimary||!canMove||source.effectiveArchived||action.isPending||!event.currentTarget.contains(target))return;
   if(!immediate&&target.closest('button,a,input,[role="menuitem"]'))return;
   hold.current?.();
   const row=event.currentTarget;
@@ -417,7 +418,7 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
  };
  const targetName=drop&&byId.get(drop.id)?.name;
  const positionLabel=drop?.zone==='inside'?'В отдел':drop?.zone==='after'?'После отдела':'Перед отделом';
- return <CatalogPanel className="panel catalog-panel"><div className="catalog-toolbar"><h2>Отделы {business.name}</h2><ArchiveFilter value={status} onChange={setStatus}/>{manage&&<CatalogButton className="button primary" onClick={()=>setDialog({type:'create'})}>Добавить отдел</CatalogButton>}</div>{manage&&<p className="field-help">Нажмите на строку, чтобы раскрыть отдел. Тяните за точки справа или удерживайте строку полсекунды. Для вложения отпустите в середине строки, для перестановки — сверху или снизу.</p>}
+ return <CatalogPanel className="panel catalog-panel"><div className="catalog-toolbar"><h2>Отделы {business.name}</h2><ArchiveFilter value={status} onChange={setStatus}/>{manage&&<CatalogButton className="button primary" onClick={()=>setDialog({type:'create'})}>Добавить отдел</CatalogButton>}</div>{canMove&&status!=='archived'&&<p className="field-help">Нажмите на строку, чтобы раскрыть отдел. Тяните за точки справа или удерживайте строку полсекунды. Для вложения отпустите в середине строки, для перестановки — сверху или снизу.</p>}
  <QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={action.error}/>
  {query.isPending?<Busy/>:!rows.length?<p className="empty">{status==='archived'?'В архиве нет отделов':'Отделов пока нет'}</p>:<div className="department-tree-scroll" role="region" aria-label="Дерево отделов" tabIndex={0}><ul className="department-tree" aria-label="Иерархия отделов" style={{'--max-depth':rows.reduce((max,row)=>Math.max(max,row.depth),0)} as CSSProperties}>{rows.map(({item:d,depth,last,guides,hasChildren,hiddenParentPath},rowIndex)=>{
  const active=manage&&!d.effectiveArchived,peers=siblings(d),index=peers.findIndex(x=>x.id===d.id),parent=d.parentId?byId.get(d.parentId):undefined;
@@ -444,12 +445,12 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
    toggleBranch(d.id);
   }}>
  <div className="department-title">
- {hasChildren?<CatalogButton type="button" className="icon-button" aria-label={`${displayedCollapsed.has(d.id)?'Развернуть':'Свернуть'} ${d.name}`}
+ {hasChildren?<CatalogButton type="button" className="icon-button department-toggle" aria-label={`${displayedCollapsed.has(d.id)?'Развернуть':'Свернуть'} ${d.name}`}
   aria-expanded={!displayedCollapsed.has(d.id)} onClick={()=>toggleBranch(d.id)}>
   {displayedCollapsed.has(d.id)?<ChevronRight size={16}/>:<ChevronDown size={16}/>}
- </CatalogButton>:<span className="size-8 shrink-0" aria-hidden="true"/>}
+ </CatalogButton>:null}
  {d.effectiveArchived ? <div className="min-w-0 flex-1"><strong className="block">{d.name}</strong>{hiddenParentPath&&<small className="text-muted-foreground department-parent-path">{hiddenParentPath}</small>}</div> : <strong>{d.name}</strong>}
- {active&&<Button type="button" variant="ghost" size="icon-sm" data-department-grip=""
+ {active&&canMove&&<Button type="button" variant="ghost" size="icon-sm" data-department-grip=""
   className="touch-none cursor-grab text-muted-foreground hover:text-foreground active:cursor-grabbing"
   disabled={action.isPending} aria-label={`Переместить отдел «${d.name}»`} title="Потяните, чтобы переместить отдел"
   onClick={event=>{if(event.detail===0)setDialog({type:'move',item:d})}}>
