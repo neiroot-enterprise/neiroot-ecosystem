@@ -23,6 +23,7 @@ const defaultNavigation = {
 };
 
 async function mockSession(page: Page, readName: () => string | null) {
+  await page.route("**/api/v2/me/invitations", route => route.fulfill({ json: [] }));
   await page.route("**/api/v2/me/profile/photo/source", route => route.fulfill({ status: 204 }));
   await page.route("**/api/v2/me/profile/photo", route => route.fulfill({ json: { photo: "" } }));
   await page.route("**/api/v2/me/navigation", route => route.fulfill({ json: defaultNavigation }));
@@ -178,8 +179,10 @@ test("the employee card returns to the list it was opened from", async ({ page }
   const enterprise = panel.getByRole("combobox", { name: "Предприятие", exact: true });
   const department = panel.getByRole("combobox", { name: "Отдел", exact: true });
   await expect(department).toBeDisabled();
-  await enterprise.focus();
-  await page.keyboard.press("Enter");
+  // Opening the select while the sheet is moving can dismiss its popup.
+  await expect(panel).toBeVisible();
+  await panel.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)).then(() => undefined));
+  await enterprise.press("Enter");
   const option = page.getByRole("option", { name: enterprises[0].name, exact: true });
   await option.hover();
   await expect(option).toBeFocused();
@@ -1376,4 +1379,60 @@ test("mobile profile opens the photo editor from the keyboard", async ({ page },
   await page.screenshot({ animations: "disabled", path: testInfo.outputPath("profile-dark.png") });
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
+});
+
+test("employee filters preserve search and commit mobile changes only on apply", async ({ page }) => {
+  await mockSession(page, () => "Команда");
+  const enterprises = ["Мастерская", "Студия"].map((name, i) => ({
+    name, id: "a0000000-0000-0000-0000-00000000000" + i, role: "owner",
+  }));
+  await page.route("**/api/v2/me/ecosystem", route => route.fulfill({ json: { id: "team", name: "Команда", enterprises } }));
+  await page.route("**/api/v2/me/employees/filter-options?*", route => {
+    const company = new URL(route.request().url()).searchParams.get("enterpriseId");
+    return route.fulfill({ json: {
+      statuses: company === enterprises[1].id ? ["working"] : ["working", "dismissed", "all"],
+      departments: [], positions: ["Менеджер", "Бухгалтер"].map((name, i) => ({
+        name, enterpriseId: enterprises[0].id, id: "b0000000-0000-0000-0000-00000000000" + i,
+      })),
+    } });
+  });
+  const button = (name: string) => page.getByRole("button", {name, exact:true});
+  const field = (name: string) => page.getByRole("combobox", {name, exact:true});
+  const option = (name: string) => page.getByRole("option", {name, exact:true});
+  await page.goto("/ecosystem/employees");
+  await field("Статус").click();
+  await option("Уволенные").click();
+  await field("Предприятие").click();
+  await option("Мастерская").click();
+  await expect(page).toHaveURL(url => url.searchParams.get("enterprise") === enterprises[0].id && url.searchParams.get("status") === "dismissed");
+  await field("Предприятие").click();
+  await option("Студия").click();
+  await expect(page).toHaveURL(url => url.searchParams.get("enterprise") === enterprises[1].id && !url.searchParams.has("status"));
+  const search = page.getByLabel("Поиск сотрудников");
+  await search.fill("Анна");
+  await button("Сбросить фильтры").click();
+  await expect(search).toHaveValue("Анна");
+  await expect(button("Сбросить фильтры")).toBeHidden();
+  await page.setViewportSize({width:390, height:844});
+  await button("Фильтры").click();
+  await field("Должность").click();
+  const input = page.getByLabel("Поиск: Должность");
+  await expect(input).toBeFocused();
+  await input.fill("менедж");
+  await expect(option("Бухгалтер · Мастерская")).toBeHidden();
+  await button("Очистить поиск в списке").click();
+  await expect(option("Бухгалтер · Мастерская")).toBeVisible();
+  await option("Менеджер · Мастерская").click();
+  await expect(page).toHaveURL(url => !url.search);
+  await button("Применить").click();
+  await button("Фильтры (1)").click();
+  await button("Сбросить фильтры").click();
+  await button("Закрыть").click();
+  await expect(page).toHaveURL(url => url.searchParams.has("positionId"));
+  await button("Фильтры (1)").click();
+  await button("Сбросить фильтры").click();
+  await button("Применить").click();
+  await expect(button("Фильтры")).toBeVisible();
+  await expect(page).toHaveURL(url => !url.search);
+  await expect(search).toHaveValue("Анна");
 });
