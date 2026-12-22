@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { EmployeeRow } from "./employee-directory";
 import { isLocalPreview } from "@/shared/lib/local-preview";
 import { formatPhone } from "@/shared/lib/phone";
@@ -15,9 +15,12 @@ type FieldName = typeof groups[number][number][0];
 type Values = Partial<Record<FieldName, string>>;
 
 export function EmployeePersonalData({
-  employee, children, roleDirty, saving, onSaveRole, onCancelRole,
+  employee, children, roleDirty, saving, onSaveRole, onCancelRole, onCorrect, onDirty, preview = isLocalPreview,
 }: {
   employee: EmployeeRow;
+  onCorrect?: (changes: Values) => Promise<void>;
+  onDirty?: (value:boolean) => void;
+  preview?: boolean;
   children: ReactNode;
   roleDirty: boolean;
   saving: boolean;
@@ -29,6 +32,11 @@ export function EmployeePersonalData({
   const lastInput = useRef<HTMLInputElement | null>(null);
   const dirty = Object.keys(changes).length > 0 || roleDirty;
 
+  const editable = !!onCorrect || preview;
+  useEffect(() => {
+    onDirty?.(editable && dirty);
+    return () => onDirty?.(false);
+  },[dirty,editable,onDirty]);
   const original = (key: FieldName) =>
     previewValues[key] ?? (key === "phone" && employee.phone ? formatPhone(employee.phone) : employee[key] || "");
 
@@ -40,16 +48,17 @@ export function EmployeePersonalData({
   const save = async () => {
     try {
       if (roleDirty) await onSaveRole();
-      setPreviewValues(previous => ({ ...previous, ...changes }));
+      if (onCorrect) await onCorrect(changes);
+      else if (preview) setPreviewValues(previous => ({ ...previous, ...changes }));
       setChanges({});
       lastInput.current?.focus({ preventScroll: true });
     } catch {
-      // The role mutation renders its error and preserves the draft for retry.
+      // The mutation renders its error and preserves the draft for retry.
     }
   };
 
   return (
-    <PersonalDataCard actions={(isLocalPreview || roleDirty || saving) && (
+    <PersonalDataCard actions={(editable || roleDirty || saving) && (
       <div className="grid w-40 shrink-0 grid-cols-2 gap-1">
         {dirty && (
           <>
@@ -69,8 +78,8 @@ export function EmployeePersonalData({
             const value = original(key);
             const id = `employee-personal-${key}`;
             return (
-              <PersonalDataField key={key} label={label} htmlFor={isLocalPreview ? id : undefined}>
-                {isLocalPreview ? (
+              <PersonalDataField key={key} label={label} htmlFor={editable ? id : undefined}>
+                {editable ? (
                   <Input id={id} type={key === "phone" ? "tel" : key === "email" ? "email" : "text"}
                     disabled={saving}
                     value={changes[key] ?? value}

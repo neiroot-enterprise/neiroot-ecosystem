@@ -144,9 +144,18 @@ test("the employee card returns to the list it was opened from", async ({ page }
       json: { items: [employee], total: 1, limit: 25, offset: 0 },
     }));
     await page.route(`${apiPath}/access`, route => route.fulfill({
-      json: { role: enterprise.role, name: enterprise.name, employeeId: "", archived: false },
+      json: { role: enterprise.role, name: enterprise.name, employeeId: "", archived: false, canAssign: true, canHire: true },
     }));
-    await page.route(`${apiPath}/${employee.id}`, route => route.fulfill({ json: employee }));
+    await page.route(`${apiPath}/${employee.id}`, route => route.fulfill({ json: {
+      ...employee, places: [{ enterpriseId: enterprise.id, name: enterprise.name, employeeId: employee.id,
+        period: { id: "current", state: "open" }, assignments: [], allowedActions: [] }],
+    } }));
+    await page.route(`**/api/v2/enterprises/${enterprise.id}/employee-operations?*`, route =>
+      route.fulfill({ json: { items: [], total: 0 } }));
+    await page.route(`${apiPath}/${employee.id}/assignment-targets?*`, route => route.fulfill({ json: [
+      { enterpriseId: enterprises[0].id, name: enterprises[0].name, canTransfer: true, previouslyEmployed: false },
+    ] }));
+    await page.route(`${apiPath}/filter-options`, route => route.fulfill({ json: { departments: [], positions: [] } }));
     await page.route(`${apiPath}/${employee.id}/assignments?*`, route => route.fulfill({ json: { items: [] } }));
     await page.route(`${apiPath}/${employee.id}/assignments/other-enterprises`, route => route.fulfill({ json: { items: [] } }));
   }
@@ -169,11 +178,11 @@ test("the employee card returns to the list it was opened from", async ({ page }
   await expect(page.locator('[data-slot="card"] [data-slot="avatar-fallback"]').first()).toHaveText("ПИ");
   await page.screenshot({ path: testInfo.outputPath("employee-desktop-light.png") });
   await page.getByRole("button", { name: "Действия", exact: true }).click();
-  await page.getByRole("button", { name: "Добавить", exact: true }).click();
-  const panel = page.getByRole("dialog", { name: "Добавить назначение" });
+  await page.getByRole("menuitem", { name: /^Назначить/ }).click();
+  const panel = page.getByRole("dialog", { name: "Назначить" });
   const enterprise = panel.getByRole("combobox", { name: "Предприятие", exact: true });
-  const department = panel.getByRole("combobox", { name: "Отдел", exact: true });
-  await expect(department).toBeDisabled();
+  const department = panel.getByRole("combobox", { name: /Отдел/ });
+  await expect(department).toHaveCount(0);
   await enterprise.focus();
   await page.keyboard.press("Enter");
   const option = page.getByRole("option", { name: enterprises[0].name, exact: true });
@@ -190,9 +199,12 @@ test("the employee card returns to the list it was opened from", async ({ page }
   await page.route(`**/api/v2/enterprises/${enterprises[0].id}/employees/departments`, route => route.fulfill({ json: { items: [] } }));
   await page.keyboard.press("Enter");
   await expect(enterprise).toContainText(enterprises[0].name);
+  await panel.getByRole("button", { name: "Добавить назначение" }).click();
   await expect(department).toBeEnabled();
-  await expect(department).toContainText("Без привязки к отделу");
+  await expect(department).toContainText("Без отдела");
   await page.keyboard.press("Escape");
+  await panel.getByRole("button", { name: "Отмена", exact: true }).click();
+  await page.getByRole("button", { name: "Отменить", exact: true }).click();
   await expect(panel).toBeHidden();
   await returnLink.press("Enter");
   await expect(page).toHaveURL(url => url.pathname === directoryPath && !url.search);
@@ -239,6 +251,59 @@ test("the employee card returns to the list it was opened from", async ({ page }
   await returnLink.click();
   await expect(page).toHaveURL(url => url.pathname === directoryPath && !url.search);
   await expect(page.getByRole("link", { name: "Открыть карточку", exact: true })).toHaveCount(2);
+});
+
+test("switching a multi-enterprise hire to an invitation keeps only the first enterprise", async ({ page }) => {
+  const enterprises = [
+    { id: "a0000000-0000-0000-0000-000000000001", name: "Мастерская", role: "admin" },
+    { id: "b0000000-0000-0000-0000-000000000002", name: "Студия", role: "owner" },
+  ];
+  await mockSession(page, () => "Тестовая экосистема");
+  await page.route("**/api/v2/me/ecosystem/name", route => route.fulfill({ json: { name: "Тестовая экосистема" } }));
+  await page.route("**/api/v2/me/ecosystem", route => route.fulfill({ json: {
+    id: "synthetic-ecosystem", name: "Тестовая экосистема", enterprises,
+  } }));
+  await page.route("**/api/v2/me/employees/filter-options?*", route => route.fulfill({ json: {
+    statuses: ["working"], departments: [], positions: [],
+    enterprises: enterprises.map(({ id, name }) => ({ id, enterpriseId: id, name })),
+  } }));
+  const endpoint = `/api/v2/enterprises/${enterprises[0].id}/employees`;
+  await page.route("**" + endpoint + "/access", route => route.fulfill({ json: {
+    ...enterprises[0], employeeId: "", archived: false, canHire: true,
+  } }));
+  await page.route("**/api/v2/enterprises/" + enterprises[1].id + "/employees/access", route => route.fulfill({ json: {
+    ...enterprises[1], employeeId: "", archived: false, canHire: true,
+  } }));
+  await page.route("**" + endpoint, route => route.fulfill({ status: 422, json: { message: "Проверьте данные." } }));
+  await page.goto("/ecosystem/employees");
+  const add = page.getByRole("link", { name: "Добавить сотрудника" }).first();
+  await add.click();
+  await expect(page.getByRole("combobox", { name: "Предприятие" })).toContainText("Выберите предприятие");
+  await expect(page.getByRole("button", { name: "Создать сотрудника" })).toBeDisabled();
+  await page.getByRole("link", { name: "Отмена" }).click();
+  await expect(page).toHaveURL(/ecosystem\/employees$/);
+  await add.click();
+  await page.getByRole("combobox", { name: "Предприятие" }).click();
+  await page.getByRole("option", { name: "Мастерская", exact: true }).click();
+  await page.getByText("Задать пароль", { exact: true }).click();
+  await page.getByRole("button", { name: "Добавить предприятие", exact: true }).click();
+  await page.getByRole("button", { name: "Студия", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Предприятие", exact: true }).filter({ hasText: "Студия" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Изменить роль в «Мастерская»" })).toHaveCount(0);
+  await page.getByPlaceholder("Задайте пароль").fill("SyntheticPassword-42");
+  await page.getByText("Пригласить ссылкой", { exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Предприятие", exact: true }).filter({ hasText: "Студия" })).toHaveCount(0);
+  await page.getByLabel("Фамилия *", { exact: true }).fill("Тестова");
+  await page.getByLabel("Имя *", { exact: true }).fill("Анна");
+  await page.getByLabel("Телефон *", { exact: true }).fill("+79990000001");
+  await page.getByLabel("Email *", { exact: true }).fill("employee@example.test");
+  const sent = page.waitForRequest(request => new URL(request.url()).pathname === endpoint && request.method() === "POST");
+  await page.getByRole("button", { name: "Создать сотрудника" }).click();
+  const input = (await sent).postDataJSON();
+  expect(input).toMatchObject({ mode: "invite", role: "user" });
+  expect(input).not.toHaveProperty("additionalEnterpriseIds");
+  expect(input).not.toHaveProperty("additionalEmployments");
+  expect(input).not.toHaveProperty("password");
 });
 
 for (const mode of ["password", "invite"] as const) {
@@ -292,7 +357,17 @@ for (const mode of ["password", "invite"] as const) {
     await page.getByLabel("Email *", { exact: true }).fill(employee.email);
     if (mode === "password") {
       await page.getByText("Задать пароль", { exact: true }).click();
-      await page.getByLabel("Пароль *", { exact: true }).fill("SyntheticPassword-42");
+      const password = page.getByLabel("Пароль *", { exact: true });
+      await expect(password).toHaveAttribute("placeholder", "Задайте пароль");
+      await password.fill("short");
+      await page.getByRole("button", { name: "Показать пароль" }).press("Enter");
+      await expect(password).toHaveAttribute("type", "text");
+      await page.getByText("Пригласить ссылкой", { exact: true }).click();
+      await expect(password).toHaveCount(0);
+      await page.getByText("Задать пароль", { exact: true }).click();
+      await expect(password).toHaveValue("");
+      await expect(password).toHaveAttribute("type", "password");
+      await password.fill("SyntheticPassword-42");
     }
     const submit = page.getByRole("button", { name: "Создать сотрудника" });
     const hint = page.getByText("Формат номера: +7 (999) 000-00-00", { exact: true });
