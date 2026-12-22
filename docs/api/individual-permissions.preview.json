@@ -645,9 +645,10 @@
               "transfer",
               "dismissal",
               "rehire",
-              "assignment_end"
+              "assignment_end",
+              "restore_reset"
             ],
-            "description": "assignment_end includes loss of the last relevant placement without dismissal. For automatic revocation of delegation use delegate with actor system."
+            "description": "assignment_end includes loss of the last relevant placement without dismissal. For automatic revocation of delegation use delegate with actor system. restore_reset records termination of an individual rule during enterprise recovery (system, current none)."
           },
           "action": {
             "$ref": "#/components/schemas/WorkPermission"
@@ -671,6 +672,7 @@
             ]
           },
           "reason": {
+            "description": "Omit the shared reason if any event in this operation is inaccessible, regardless of pagination.",
             "type": "string"
           },
           "assignmentId": {

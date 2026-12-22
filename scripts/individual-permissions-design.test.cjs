@@ -15,12 +15,18 @@ const depth = root => root === '*' ? 0 : root.split('/').length;
 
 // One normal work action, for one employee and one resolved target path.
 // Bases and effective contract scopes are already filtered by enterprise and action.
-function decision({target, rules, period = 'p1', active = true, role = false, bases = [], contracts = []}) {
+function individualEffect({target, rules, period = 'p1', active = true}) {
   const applies = root => covers(root, target);
   const matches = rules.filter(([tenant, p, , root]) =>
     active && tenant === 'A' && p === period && applies(root));
   matches.sort((a,b) => level[b[2]] - level[a[2]] || depth(b[3]) - depth(a[3]));
-  const effect = matches[0]?.[4];
+  return matches[0]?.[4];
+}
+
+function decision(facts) {
+  const {target, active = true, role = false, bases = [], contracts = []} = facts;
+  const applies = root => covers(root, target);
+  const effect = individualEffect(facts);
   const independent = contracts.some(applies);
   const work = active && (effect ? effect === 'allow' : role || bases.some(applies));
   return { allowed: independent || work, warning: independent && effect === 'deny' };
@@ -117,4 +123,248 @@ test('Предварительный API: пути изолированы, сс�
   const event=preview.components.schemas.IndividualEvent;
   for(const key of ['previous','current','periodId','operationId','scope','actor','occurredAt'])assert(event.required.includes(key));
   assert(event.properties.kind.enum.includes('assignment_end'));
+});
+
+// Cross-check one action at three scope levels, including overlaps with contracts.
+// The oracle scans from the target outwards within each author level, without sorting.
+test('D75, D77, D81, D88: все сочетания трёх уровней области, автора и основания', () => {
+  const roots = ['*', 'sales', 'sales/retail'];
+  function options(root) {
+    return [null, ...Object.keys(level).flatMap(author =>
+      ['allow', 'deny'].map(effect => ['A', 'p1', author, root, effect]))];
+  }
+  let checked = 0;
+  for (const company of options(roots[0])) {
+    for (const branch of options(roots[1])) {
+      for (const local of options(roots[2])) {
+        const rules = [local, branch, company].filter(Boolean);
+        const first = ['owner', 'admin', 'manager'].map(l => rules.find(r => r[2] === l)).find(Boolean);
+        for (const role of [false, true]) {
+          for (const contract of [false, true]) {
+            const expected = {
+              allowed: contract || (first ? first[4] === 'allow' : role),
+              warning: contract && first?.[4] === 'deny',
+            };
+            for (const order of [rules, [...rules].reverse()]) {
+              const facts = {target: roots[2], rules: order, role, contracts: contract ? ['sales'] : []};
+              assert.deepEqual(decision(facts), expected, JSON.stringify(facts));
+              checked++;
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.equal(checked, 2744);
+});
+
+const salesPaths = ['sales', 'sales/retail', 'sales/retail/east', 'sales/wholesale'];
+
+// The caller has already checked D74–D76, D78 and scope visibility.
+// Compare the whole branch, including descendants with no explicit rule of their own.
+function gainsOutsideEditor(facts, after, editor) {
+  return salesPaths.filter(target =>
+    !decision({...facts, target}).allowed &&
+    decision({...facts, target, rules: after}).allowed &&
+    !decision({...editor, target}).allowed);
+}
+
+test('D90: снятие запрета возвращает только применимое право, D86 проверяет потомков', () => {
+  const exception = ['A', 'p1', 'manager', 'sales/retail', 'allow'];
+  const inherited = ['A', 'p1', 'admin', 'sales', 'deny'];
+  const expired = ['A', 'p0', 'manager', 'sales/wholesale', 'allow'];
+  const foreign = ['B', 'p1', 'owner', 'sales', 'allow'];
+  const after = [exception, expired, foreign];
+  const facts = {rules: [...after, inherited]};
+  assert.deepEqual(salesPaths.map(target => decision({...facts, target}).allowed),
+    [false, false, false, false]);
+  assert.deepEqual(gainsOutsideEditor(facts, after, {rules: [], bases: ['sales/wholesale']}),
+    ['sales/retail', 'sales/retail/east']);
+  assert.deepEqual(gainsOutsideEditor(facts, after, {rules: [], bases: ['sales/retail']}), []);
+  assert.deepEqual(salesPaths.map(target => decision({rules: after, target}).allowed),
+    [false, true, true, false]);
+  assert(!decision({rules: after, target: 'sales/retail', active: false}).allowed);
+});
+
+test('D77, D83, D88, D90: перенос, смена редакции и снятие ограничения', () => {
+  // Paths are projections of stable department IDs, refreshed after each move.
+  const path = new Map([[1, 'sales'], [2, 'logistics/retail']]);
+  const stored = [[1, 'owner', 'deny'], [2, 'manager', 'allow']];
+  const read = (contracts, rows = stored) => decision({
+    target: path.get(2) + '/east', contracts,
+    rules: rows.map(([id, author, effect]) => ['A', 'p1', author, path.get(id), effect]),
+  });
+  assert(read([]).allowed);
+  path.set(2, 'sales/retail');
+  assert.deepEqual(read(['sales/retail']), {allowed: true, warning: true});
+  assert.deepEqual(read(['sales/wholesale']), {allowed: false, warning: false});
+  assert(read([], [stored[1]]).allowed);
+  assert.deepEqual(stored[1], [2, 'manager', 'allow']);
+});
+
+// Only pre-authorized visible rows may enter candidates. Other rows still affect access.
+function resetPlan(facts, candidates, editor) {
+  const remaining = removed => facts.rules.filter(r => !removed.includes(r));
+  const unsafe = removed => gainsOutsideEditor(facts, remaining(removed), editor);
+  let removed = candidates.filter(r => !unsafe([r]).length);
+  while (removed.length) {
+    const blocked = unsafe(removed);
+    if (!blocked.length) break;
+    const safe = removed.filter(r => r[4] !== 'deny' || !blocked.some(t => covers(r[3], t)));
+    assert(safe.length < removed.length, 'нельзя подтвердить безопасность сброса');
+    removed = safe;
+  }
+  return {removed, rules: remaining(removed)};
+}
+
+test('D85, D86, D91: по одному допустимо, совместно нельзя, порядок не влияет', () => {
+  const parent = ['A', 'p1', 'manager', 'sales', 'deny'];
+  const child = ['A', 'p1', 'manager', 'sales/retail', 'deny'];
+  const other = ['A', 'p1', 'manager', 'sales/wholesale', 'allow'];
+  const hidden = ['A', 'p1', 'admin', 'buying', 'deny'];
+  const editor = {rules: [], bases: ['sales/wholesale']};
+  const visible = [parent, child, other];
+  const facts = {rules: [...visible, hidden], bases: ['sales/retail']};
+  for (const single of visible) assert.deepEqual(resetPlan(facts, [single], editor).removed, [single]);
+  for (const order of [visible, [child, other, parent], [other, parent, child], [...visible].reverse()]) {
+    const plan = resetPlan(facts, order, editor);
+    assert.deepEqual(plan.removed, [other]);
+    assert.deepEqual(plan.rules, [parent, child, hidden]);
+    assert.deepEqual([plan.removed.length, visible.length - plan.removed.length], [1, 2]);
+  }
+  assert.deepEqual(resetPlan(facts, [parent, child], editor).removed, []);
+  assert.deepEqual(resetPlan(facts, visible, {rules: [], bases: ['sales']}).rules, [hidden]);
+  assert.deepEqual(resetPlan({...facts, bases: []}, visible, editor).rules, [hidden]);
+});
+
+// D92: model one enterprise recovery. A separately archived department stays dormant.
+function recover(snapshot, mode, facts) {
+  assert(['resume', 'basic'].includes(mode));
+  const history = [...snapshot.history];
+  const rows = [];
+  for (const row of snapshot.rows) {
+    if (row.tenant !== facts.tenant) {
+      rows.push(row);
+      continue;
+    }
+    const delegation = row.binding === 'delegation';
+    const valid = facts.periods.includes(row.period) &&
+      (delegation ? facts.managers.includes(row.assignment) :
+        row.binding !== 'placement' || facts.placements.some(p => covers(row.root, p)));
+    if (mode === 'basic' || !valid) {
+      history.push({id: row.id, actor: 'system', previous: row.effect, current: 'none',
+        kind: delegation ? 'delegate' : mode === 'basic' ? 'restore_reset' : 'assignment_end'});
+    } else {
+      rows.push({...row, active: !facts.archived.some(root => covers(root, row.root))});
+    }
+  }
+  return {rows, history};
+}
+
+const archive = {
+  rows: [
+    ['a', 'enterprise', '*', 'deny'],
+    ['b', 'independent', 'buying', 'allow'],
+    ['c', 'placement', 'sales', 'deny'],
+    ['d', 'placement', 'sales/retail', 'allow'],
+    ['e', 'delegation', 'sales', 'delegated', 'm1'],
+    ['f', 'delegation', 'sales', 'delegated', 'old'],
+    ['g', 'independent', 'sales', 'allow', null, 'p0'],
+    ['h', 'placement', 'lost', 'allow'],
+    ['i', 'enterprise', '*', 'deny', null, 'p1', 'B'],
+  ].map(([id, binding, root, effect, assignment, period='p1', tenant='A']) =>
+    ({id, binding, root, effect, assignment, period, tenant, active: false})),
+  history: [{id: 'prior'}],
+};
+const recoveryFacts = {tenant:'A', periods:['p1'], managers:['m1'],
+  placements:['sales/retail'], archived:['sales/retail']};
+
+test('D79, D82, D92: прежние права зависят от периода, привязки и назначения руководителя', () => {
+  const result = recover(archive, 'resume', recoveryFacts);
+  assert.deepEqual(result.rows.filter(r => r.active).map(r => r.id), ['a','b','c','e']);
+  assert.deepEqual(result.rows.filter(r => !r.active).map(r => r.id), ['d','i']);
+  assert.deepEqual(result.history.map(r => r.id), ['prior','f','g','h']);
+  assert.deepEqual(result.rows.at(-1), archive.rows.at(-1));
+  assert.equal(archive.history.length, 1);
+});
+
+test('D92: базовое восстановление необратимо для приостановленных правил и делегирования', () => {
+  const result = recover(archive, 'basic', recoveryFacts);
+  assert.deepEqual(result.rows, [archive.rows.at(-1)]);
+  assert.deepEqual(result.history.map(r => r.id), ['prior','a','b','c','d','e','f','g','h']);
+  const kinds = draft.components.schemas.IndividualEvent.properties.kind.enum;
+  for (const event of result.history.slice(1)) {
+    assert(kinds.includes(event.kind));
+    assert.equal(event.kind, event.previous === 'delegated' ? 'delegate' : 'restore_reset');
+    assert.equal(event.current, 'none');
+  }
+  assert.deepEqual(recover(result,'resume',{...recoveryFacts,archived:[]}), result);
+  assert.throws(() => recover(archive, undefined, recoveryFacts));
+});
+
+// Operation visibility is evaluated before employee, period and cursor filters.
+function historyPage(events, {paths, roots, employee='anna', period='p1', before=Infinity, limit=1}) {
+  const tenantEvents = events.filter(e => e.tenant === 'A');
+  const visible = e => paths.has(e.department) && roots.some(r => covers(r, paths.get(e.department)));
+  const partial = new Set(tenantEvents.filter(e => !visible(e)).map(e => e.operation));
+  return tenantEvents.filter(e => visible(e) && e.employee === employee &&
+      e.period === period && e.id < before)
+    .sort((a,b) => b.id-a.id).slice(0,limit)
+    .map(e => partial.has(e.operation) ? {id:e.id} : {id:e.id, reason:e.reason});
+}
+
+const journal = [
+  [5,'A','sales'], [4,'A','retail'], [3,'A','logistics','p0'],
+  [2,'B','private'], [1,'A','archived','p1','other'],
+].map(([id,tenant,department,period='p1',operation='shared']) =>
+  ({id,tenant,department,period,operation,employee:'anna',reason:'общая причина'}));
+const reader = {roots:['sales'], paths:new Map([
+  ['sales','sales'], ['retail','sales/retail'], ['logistics','logistics'],
+])};
+
+test('D80, D93: скрытая часть за пределами страницы и периода скрывает общую причину', () => {
+  assert.deepEqual(historyPage(journal,reader), [{id:5}]);
+  assert.deepEqual(historyPage(journal,{...reader,before:5}), [{id:4}]);
+  const samePeriod = journal.map(e => ({...e, period: 'p1'}));
+  assert.deepEqual(historyPage(samePeriod, reader), [{id:5}]);
+  assert.deepEqual(historyPage(samePeriod, {...reader, before:5}), [{id:4}]);
+  const full = {...reader,roots:['sales','logistics']};
+  assert.deepEqual(historyPage(journal,full), [{id:5,reason:'общая причина'}]);
+  assert.deepEqual(historyPage(journal,{...full,before:5}), [{id:4,reason:'общая причина'}]);
+  assert.deepEqual(historyPage(journal,{...reader,roots:[]}), []);
+});
+
+test('D83, D84, D93: архивный отдел требует подтверждённого пути при каждом чтении', () => {
+  const request = {...reader,before:4,paths:new Map(reader.paths)};
+  assert.deepEqual(historyPage(journal, request), []);
+  request.paths.set('archived','sales/old');
+  assert.deepEqual(historyPage(journal, request), [{id:1,reason:'общая причина'}]);
+  request.paths.set('archived','logistics/old');
+  assert.deepEqual(historyPage(journal, request), []);
+});
+
+test('D81, D87: разрешённое вложенное исключение меняет границу явного запрета', () => {
+  const rules = [
+    ['A', 'p1', 'owner', 'sales', 'deny'],
+    ['A', 'p1', 'owner', 'sales/retail', 'allow'],
+    ['A', 'p1', 'manager', 'sales/wholesale', 'allow'],
+  ];
+  // For one proposed added permission, after normalization by action.
+  const blocked = root => salesPaths.some(target =>
+    covers(root, target) && individualEffect({target, rules}) === 'deny');
+  assert(!blocked('sales/retail'));
+  assert(blocked('sales/wholesale'));
+  assert(blocked('sales'));
+  assert(!blocked('buying'));
+});
+
+test('D77, D86: одинаковый итог сегодня может скрывать разный доступ после завершения контракта', () => {
+  const target = 'sales/retail';
+  const facts = {target, bases: [target], contracts: [target],
+    rules: [['A', 'p1', 'admin', target, 'deny']]};
+  const removed = {...facts, rules: []};
+  assert(decision(facts).allowed && decision(removed).allowed);
+  assert(!decision({...facts, contracts: []}).allowed);
+  assert(decision({...removed, contracts: []}).allowed);
+  // Only demonstrate the ambiguity. The approval policy is still open.
 });
