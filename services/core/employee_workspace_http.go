@@ -278,7 +278,7 @@ func (h employeeWorkspaceHTTP) action(status int, public, publish bool, handle e
 			return
 		}
 		responseStatus := status
-		if op, ok := value.(contracts.WorkOperation); ok && op.WorkAccessSuspended != nil && *op.WorkAccessSuspended {
+		if op, ok := value.(contracts.WorkOperation); ok && r.Method == http.MethodPost && (op.State == "pending" || op.State == "target_assigned" || op.State == "awaiting_reconciliation" || op.State == "awaiting_decision") {
 			responseStatus = http.StatusAccepted
 		}
 		platform.JSON(w, responseStatus, value)
@@ -464,6 +464,9 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			return contracts.PersonalEnterprise{Id: item.ID, Name: item.Name, Role: contracts.Role(item.Role)}, err
 		}))
 		decisionPath := "/employee-operations/{operationId}"
+		r.Get(employeePath+"/assignment-targets", h.action(200, false, false, h.assignmentTargets))
+		r.Get("/employee-operations", h.action(200, false, false, h.readTransfers))
+		r.Get(decisionPath, h.action(200, false, false, h.readTransfers))
 		r.Post(decisionPath+"/continue", h.action(200, false, true, h.continueTransfer))
 		r.Post(decisionPath+"/confirm", h.action(200, false, true, h.dismissalDecision("completed")))
 		r.Post(decisionPath+"/cancel", h.action(200, false, false, h.dismissalDecision("cancelled")))

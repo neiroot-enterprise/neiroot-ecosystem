@@ -28,13 +28,14 @@ type DraftPlace = Pick<Workplace, "enterpriseId" | "name"> & {
   role: Schema["AssignableRole"];
   rows: HiringRow[];
   requiresDepartment: boolean;
-  apply: (role: Schema["AssignableRole"], rows: HiringRow[]) => void;
+  apply?: (role: Schema["AssignableRole"], rows: HiringRow[]) => void;
   period?: never;
   assignments?: never;
   allowedActions?: never;
 };
 type EditorPlace = Workplace | DraftPlace;
-type Props = { canEditRole: boolean; place: EditorPlace; tenant: EmployeeScope; name: string; onDirty: (value: boolean) => void };
+type InlineDraft = (fields: ReactNode, placements: Placement[], blocked: boolean) => ReactNode;
+type Props = { existingAssignments?: Workplace["assignments"]; inlineDraft?: InlineDraft; canEditRole: boolean; place: EditorPlace; tenant: EmployeeScope; name: string; onDirty: (value: boolean) => void };
 function equal(a: Placement, b: Placement) {
   return a.departmentId === b.departmentId && a.positionId === b.positionId;
 }
@@ -97,7 +98,7 @@ function Action({
     </Button>
   );
 }
-export function WorkAssignmentEditor({ canEditRole, place, tenant, name, onDirty }: Props) {
+export function WorkAssignmentEditor({ existingAssignments, inlineDraft, canEditRole, place, tenant, name, onDirty }: Props) {
   const keyboardClose = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -105,7 +106,7 @@ export function WorkAssignmentEditor({ canEditRole, place, tenant, name, onDirty
   const list = useRef<HTMLDivElement>(null);
   const client = useQueryClient();
   const [pointerMode, setPointerMode] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!inlineDraft);
   const [confirm, setConfirm] = useState(false);
   const [role, setRole] = useState(place.role);
   const [initial, begin] = useState(place);
@@ -117,7 +118,7 @@ export function WorkAssignmentEditor({ canEditRole, place, tenant, name, onDirty
   const editing = index >= 0;
   const adding = index === rows.length;
   const roleChanged = role !== initial.role;
-  const hiring = "apply" in place;
+  const hiring = "rows" in place;
   const active =
     place.enterpriseId === tenant.id &&
     place.period?.state === "open" &&
@@ -187,9 +188,10 @@ export function WorkAssignmentEditor({ canEditRole, place, tenant, name, onDirty
   const changed = roleChanged || assignmentsChanged;
   const dirty = open && (changed || (editing && !equal(value, rows[index]?.value ?? {})));
   useEffect(() => {
+    if (inlineDraft) return;
     onDirty(dirty);
     return () => onDirty(false);
-  }, [dirty, onDirty]);
+  }, [dirty, onDirty, inlineDraft]);
   const close = () => {
     setConfirm(false);
     setOpen(false);
@@ -197,7 +199,7 @@ export function WorkAssignmentEditor({ canEditRole, place, tenant, name, onDirty
   };
   const save = useMutation({
     mutationFn: async () => {
-      if ("apply" in initial) throw new Error("Черновик доступен только в форме создания.");
+      if ("rows" in initial) throw new Error("Черновик доступен только в форме создания.");
       const path = employeeAPI(tenant) + "/" + initial.employeeId;
       if (!assignmentsChanged) {
         return api<void>(path + "/role", {
@@ -230,7 +232,7 @@ export function WorkAssignmentEditor({ canEditRole, place, tenant, name, onDirty
   function submit() {
     if (!hiring) return save.mutate();
     if (role !== "admin" && role !== "user") return;
-    place.apply(role, draft.filter(row => !row.removed).map(({ value }) => ({
+    place.apply?.(role, draft.filter(row => !row.removed).map(({ value }) => ({
       ...value,
       departmentName: value.departmentId ? byId.get(value.departmentId)?.name : undefined,
       positionName: positions.find(p => p.id === value.positionId)?.name,
@@ -258,6 +260,9 @@ export function WorkAssignmentEditor({ canEditRole, place, tenant, name, onDirty
   function validate() {
     if (empty) return adding ? "" : "Выберите отдел или должность.";
     if (!inScope(value.departmentId)) return "Выберите отдел в доступной ветви.";
+    if (existingAssignments?.some(a => a.state === "active" &&
+      equal({departmentId: a.department?.id, positionId: a.position?.id}, value)))
+      return "Такое назначение уже есть.";
     const duplicate = rows.find((row, i) => i !== index && equal(row.value, value));
     if (duplicate?.removed) return "Верните снятое назначение или выберите другое сочетание.";
     return duplicate ? "Такое назначение уже есть." : "";
@@ -326,6 +331,130 @@ export function WorkAssignmentEditor({ canEditRole, place, tenant, name, onDirty
   );
   const blocked = !allowed || stale || !!data.error || !data.data || save.isPending;
   const action = canEditRole ? "Изменить роль и назначения" : "Изменить назначения";
+  const fields = (
+    <>
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        {place.role && <h4 className="font-medium">Назначения</h4>}
+        {!blocked && (!adding || inserting) && (
+          <Action label="Добавить назначение" run={() => edit(rows.length)}>
+            <Plus />
+          </Action>
+        )}
+      </div>
+      {!allowed || stale ? (
+        <p role="alert">
+          {!allowed
+            ? "Нет права изменять назначения."
+            : "Роль, назначения или период работы изменились. Откройте редактор заново."}
+        </p>
+      ) : data.error ? (
+        <>
+          <ErrorMessage error={data.error} />
+          <Button variant="outline" onClick={() => data.refetch()}>
+            Повторить
+          </Button>
+        </>
+      ) : !data.data ? (
+        <Busy />
+      ) : (
+        <>
+          {adding && editor}
+          {rows.map(({ id, value: v, removed }, i) => {
+            const rowClass = i === 0 && !adding ? "pb-1" : "border-t py-1";
+            const originalRow = initial.assignments?.find((a) => a.id === id);
+            const originalDepartment = hiring ? original.find(r => r.id === id)?.value.departmentId : originalRow?.department?.id;
+            const status = removed
+              ? "Назначение будет снято"
+              : !id
+                ? "Назначение будет добавлено"
+                : !equal(original.find((a) => a.id === id)!.value, v)
+                  ? "Назначение будет изменено"
+                  : "";
+            return (
+              <div key={id ?? i} className={rowClass}>
+                {index === i ? editor : (
+                  <div className="flex items-start py-2 [&_button]:-mt-1">
+                    <dl
+                      className={
+                        "grid min-w-0 flex-1 grid-cols-[84px_minmax(0,1fr)] gap-x-1 gap-y-1 [&_dd]:truncate " +
+                        (removed
+                          ? "text-muted-foreground [&>*]:line-through"
+                          : "")
+                      }
+                    >
+                      <dt className="text-muted-foreground">Отдел:</dt>
+                      <dd>
+                        {v.departmentId
+                          ? (byId.get(v.departmentId)?.name ?? originalRow?.department?.name)
+                          : "Без отдела"}
+                      </dd>
+                      <dt className="text-muted-foreground">Должность:</dt>
+                      <dd>
+                        {v.positionId
+                          ? (positions.find((p) => p.id === v.positionId)?.name ??
+                            originalRow?.position?.name)
+                          : "Без должности"}
+                      </dd>
+                    </dl>
+                    {!blocked &&
+                      (!id || (canChange && inScope(originalDepartment))) &&
+                      (removed ? (
+                        <Action label="Отменить снятие назначения" run={() => toggle(i)}>
+                          <Undo2 />
+                        </Action>
+                      ) : (
+                        <>
+                          <Action label="Изменить назначение" run={() => edit(i)}>
+                            <Pencil />
+                          </Action>
+                          <Action
+                            label={id ? "Снять назначение" : "Убрать из черновика"}
+                            run={() => toggle(i)}
+                            remove
+                          >
+                            <EmployeeRemoveIcon />
+                          </Action>
+                        </>
+                      ))}
+                  </div>
+                )}
+                {status && (
+                  <Badge
+                    variant={removed ? "destructive" : "secondary"}
+                    className={
+                      removed
+                        ? "mb-2 flex"
+                        : "mb-2 flex bg-[#fff1d2] text-[#854600] dark:bg-[#493414] dark:text-[#ffdc94]"
+                    }
+                  >
+                    {status}
+                  </Badge>
+                )}
+              </div>
+            );
+          })}
+          {!rows.length && !editing && <p className="text-muted-foreground">Без отдела и должности</p>}
+        </>
+      )}
+    </>
+  );
+  if (inlineDraft) {
+    return inlineDraft(
+      <div ref={list} onPointerDownCapture={() => setPointerMode(true)}
+        onKeyDownCapture={(event) => {
+          setPointerMode(false);
+          if (editing && event.key === "Escape" && event.target instanceof Element && !event.target.closest('[role="listbox"]')) {
+            event.stopPropagation();
+            select(-1);
+          }
+        }}>
+        {fields}
+        {error && <p role="alert" className="text-destructive">{error}</p>}
+      </div>,
+      draft.map(row => row.value),
+      blocked || !!error,
+    );
+  }
   if (!allowed && !open) return null;
   return (
     <>
@@ -417,110 +546,7 @@ export function WorkAssignmentEditor({ canEditRole, place, tenant, name, onDirty
                 )}
               </div>
             )}
-            <div className="flex min-h-8 items-center justify-between gap-2">
-              {place.role && <h4 className="font-medium">Назначения</h4>}
-              {!blocked && (!adding || inserting) && (
-                <Action label="Добавить назначение" run={() => edit(rows.length)}>
-                  <Plus />
-                </Action>
-              )}
-            </div>
-
-            {!allowed || stale ? (
-              <p role="alert">
-                {!allowed
-                  ? "Нет права изменять назначения."
-                  : "Роль, назначения или период работы изменились. Откройте редактор заново."}
-              </p>
-            ) : data.error ? (
-              <>
-                <ErrorMessage error={data.error} />
-                <Button variant="outline" onClick={() => data.refetch()}>
-                  Повторить
-                </Button>
-              </>
-            ) : !data.data ? (
-              <Busy />
-            ) : (
-              <>
-                {adding && editor}
-                {rows.map(({ id, value: v, removed }, i) => {
-                  const rowClass = i === 0 && !adding ? "pb-1" : "border-t py-1";
-                  const originalRow = initial.assignments?.find((a) => a.id === id);
-                  const originalDepartment = hiring ? original.find(r => r.id === id)?.value.departmentId : originalRow?.department?.id;
-                  const status = removed
-                    ? "Назначение будет снято"
-                    : !id
-                      ? "Назначение будет добавлено"
-                      : !equal(original.find((a) => a.id === id)!.value, v)
-                        ? "Назначение будет изменено"
-                        : "";
-                  return (
-                    <div key={id ?? i} className={rowClass}>
-                      {index === i ? editor : (
-                        <div className="flex items-start py-2 [&_button]:-mt-1">
-                          <dl
-                            className={
-                              "grid min-w-0 flex-1 grid-cols-[84px_minmax(0,1fr)] gap-x-1 gap-y-1 [&_dd]:truncate " +
-                              (removed
-                                ? "text-muted-foreground [&>*]:line-through"
-                                : "")
-                            }
-                          >
-                            <dt className="text-muted-foreground">Отдел:</dt>
-                            <dd>
-                              {v.departmentId
-                                ? (byId.get(v.departmentId)?.name ?? originalRow?.department?.name)
-                                : "Без отдела"}
-                            </dd>
-                            <dt className="text-muted-foreground">Должность:</dt>
-                            <dd>
-                              {v.positionId
-                                ? (positions.find((p) => p.id === v.positionId)?.name ??
-                                  originalRow?.position?.name)
-                                : "Без должности"}
-                            </dd>
-                          </dl>
-                          {!blocked &&
-                            (!id || (canChange && inScope(originalDepartment))) &&
-                            (removed ? (
-                              <Action label="Отменить снятие назначения" run={() => toggle(i)}>
-                                <Undo2 />
-                              </Action>
-                            ) : (
-                              <>
-                                <Action label="Изменить назначение" run={() => edit(i)}>
-                                  <Pencil />
-                                </Action>
-                                <Action
-                                  label={id ? "Снять назначение" : "Убрать из черновика"}
-                                  run={() => toggle(i)}
-                                  remove
-                                >
-                                  <EmployeeRemoveIcon />
-                                </Action>
-                              </>
-                            ))}
-                        </div>
-                      )}
-                      {status && (
-                        <Badge
-                          variant={removed ? "destructive" : "secondary"}
-                          className={
-                            removed
-                              ? "mb-2 flex"
-                              : "mb-2 flex bg-[#fff1d2] text-[#854600] dark:bg-[#493414] dark:text-[#ffdc94]"
-                          }
-                        >
-                          {status}
-                        </Badge>
-                      )}
-                    </div>
-                  );
-                })}
-                {!rows.length && !editing && <p className="text-muted-foreground">Без отдела и должности</p>}
-              </>
-            )}
+            {fields}
             {save.error && <ErrorMessage error={save.error} />}
           </div>
           <AssignmentFooter

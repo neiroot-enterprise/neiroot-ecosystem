@@ -117,8 +117,10 @@ export function EmployeeAssignments({
   onDirty: Dirty;
 }) {
   const workspace = tenant.version === "v2";
+  const hasPlaces = workspace && places !== undefined;
   const key = [...workspaceAssignmentKey, tenant.subject, tenant.id, id];
   const query = useQuery({
+    enabled: !hasPlaces,
     queryKey: workspace ? key : ["catalog", tenant.id, employeeAPI(tenant), "assignments", id],
     staleTime: workspace ? 0 : undefined,
     queryFn: async ({ signal }) => {
@@ -143,7 +145,7 @@ export function EmployeeAssignments({
     queryFn: ({ signal }) => api<components["schemas"]["OtherEnterpriseEmployeeAssignmentList"]>(
       `${employeeAPI(tenant)}/${id}/assignments/other-enterprises`, { signal },
     ),
-    enabled: workspace && query.isSuccess,
+    enabled: workspace && !hasPlaces && query.isSuccess,
   });
   const [editing, setEditing] = useState<Assignment[]>();
   const [assignmentDirty, setAssignmentDirty] = useState(false);
@@ -181,7 +183,7 @@ export function EmployeeAssignments({
       archived: enterprise.archived || item.archived,
     })))
     : [];
-  for (const assignment of [...(query.data?.items ?? []), ...otherItems]) {
+  for (const assignment of hasPlaces ? [] : [...(query.data?.items ?? []), ...otherItems]) {
     const place = byEnterprise.get(assignment.businessId);
     if (place?.displayStatus === "dismissed" || place?.period?.state === "closed") continue;
     const group = groups.get(assignment.businessId) || { departments: [] };
@@ -210,12 +212,12 @@ export function EmployeeAssignments({
         <CardTitle>
           <h2 id="employee-assignments-title">{workspace ? "Назначения и роли" : "Предприятия и отделы"}</h2>
         </CardTitle>
-        {canManage(tenant.role) && !tenant.archived && (
+        {workspace && !tenant.archived && places && (
+          <EmployeeAssignmentOperation key={id} tenant={tenant} places={places} name={name} onDirty={setAssignmentDirty} />
+        )}
+        {!workspace && canManage(tenant.role) && !tenant.archived && (
           <CardAction className="row-span-1 flex h-0 items-center gap-2 self-center">
-            {tenant.version === "v2" && canManage(tenant.role) && query.data && (
-              <EmployeeAssignmentOperation tenant={tenant} employee={id} assignments={query.data.items} />
-            )}
-            {!workspace && <Button
+            <Button
               ref={editButton}
               variant="outline"
               className="h-6 gap-1 px-2 text-xs"
@@ -225,16 +227,16 @@ export function EmployeeAssignments({
               }}
             >
               Изменить
-            </Button>}
+            </Button>
           </CardAction>
         )}
       </CardHeader>
       <CardContent className="space-y-2">
-        <RetryError error={query.error} retry={() => void query.refetch()} />
-        {workspace && <RetryError error={otherAssignments.error} retry={() => void otherAssignments.refetch()} />}
-        {!groups.size && (query.isPending || (workspace && query.isSuccess && otherAssignments.isPending)) ? (
+        {!hasPlaces && <RetryError error={query.error} retry={() => void query.refetch()} />}
+        {workspace && !hasPlaces && <RetryError error={otherAssignments.error} retry={() => void otherAssignments.refetch()} />}
+        {!hasPlaces && !groups.size && (query.isPending || (workspace && query.isSuccess && otherAssignments.isPending)) ? (
           <Busy />
-        ) : query.isSuccess && (!workspace || otherAssignments.isSuccess) && !groups.size ? (
+        ) : (hasPlaces || (query.isSuccess && (!workspace || otherAssignments.isSuccess))) && !groups.size ? (
           <p className="text-sm text-muted-foreground">
             Сотрудник не назначен ни в одно предприятие.
           </p>

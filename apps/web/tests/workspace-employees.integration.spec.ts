@@ -522,30 +522,30 @@ test("employees join an isolated enterprise by invitation with new and existing 
     await expect(worker.getByRole("link", { name: "Мастерская А", exact: true })).toBeVisible();
 
     await owner.goto(base + employeesPath + "/" + created.employee.id);
-    const dialog = owner.getByRole("dialog", { name: "Добавить назначение" });
+    const dialog = owner.getByRole("dialog", { name: "Назначить" });
     const openAdd = async (target: string) => {
       await ownerAssignments.getByRole("button", { name: "Действия", exact: true }).click();
-      await owner.getByRole("button", { name: "Добавить", exact: true }).click();
+      await owner.getByRole("menuitem", { name: /^Назначить/ }).click();
       await dialog.getByRole("combobox", { name: "Предприятие", exact: true }).click();
       await owner.getByRole("option", { name: target, exact: true }).click();
     };
-    const add = dialog.getByRole("button", { name: "Добавить назначение", exact: true });
+    const add = dialog.getByRole("button", { name: "Назначить", exact: true });
     const addWithoutDepartment = async (targetId: string, name: string) => {
       await openAdd(name);
       await expect(add).toBeEnabled();
-      await expect(dialog.getByRole("combobox", { name: "Отдел", exact: true })).toContainText("Без привязки к отделу");
+      await expect(dialog.getByText("Без отдела и должности")).toBeVisible();
       const saved = owner.waitForResponse(response => new URL(response.url()).pathname ===
         assignmentsPath.replace(/\/assignments$/, "/assignment-operations"));
       await add.press("Enter");
       const operation = await saved;
       expect(operation.status()).toBe(200);
-      expect(await operation.json()).toEqual({ state: "completed" });
+      expect(await operation.json()).toMatchObject({ state: "completed" });
       const operationKey = (await operation.request().allHeaders())["idempotency-key"];
       const replay = await request(owner, "POST", new URL(operation.url()).pathname, operation.request().postDataJSON(), operationKey);
       expect(replay.status()).toBe(200);
-      expect(await replay.json()).toEqual({ state: "completed" });
+      expect(await replay.json()).toMatchObject({ state: "completed" });
       await expect(dialog.getByRole("textbox", { name: "Ссылка-приглашение" })).toHaveCount(0);
-      await expect(dialog.getByText("Назначение добавлено.", { exact: true })).toBeVisible();
+      await expect(ownerAssignments.getByText("Назначение добавлено.", { exact: true })).toBeVisible();
       await owner.keyboard.press("Escape");
       await expect(owner.getByRole("dialog")).toBeHidden();
       await expect(ownerAssignments.getByRole("listitem").filter({ has: owner.getByRole("link", { name, exact: true }) }))
@@ -568,10 +568,12 @@ test("employees join an isolated enterprise by invitation with new and existing 
     await owner.screenshot({ path: test.info().outputPath("assignments-mobile-dark.png"), fullPage: true, animations: "disabled" });
 
     await openAdd("Мастерская Б");
-    await dialog.getByRole("combobox", { name: "Отдел", exact: true }).click();
+    await expect(add).toBeDisabled();
+    await dialog.getByRole("button", { name: "Добавить назначение" }).click();
+    await dialog.getByRole("combobox", { name: /Отдел/ }).click();
     await owner.getByRole("option", { name: "Чужой отдел", exact: true }).click();
     await add.click();
-    await expect(dialog.getByText("Назначение добавлено.", { exact: true })).toBeVisible();
+    await expect(ownerAssignments.getByText("Назначение добавлено.", { exact: true })).toBeVisible();
     await owner.keyboard.press("Escape");
     await owner.reload();
     await expect(ownerAssignments.getByText("Чужой отдел", { exact: true })).toBeVisible();
@@ -601,8 +603,9 @@ test("employees join an isolated enterprise by invitation with new and existing 
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская А", exact: true })).toBeVisible();
     await expect(ownerAssignments.getByRole("link", { name: "Мастерская Б", exact: true })).toBeVisible();
     await openAdd("Мастерская без отделов");
+    await expect(add).toBeEnabled();
     await add.press("Enter");
-    await expect(dialog.getByText("Назначение добавлено.", { exact: true })).toBeVisible();
+    await expect(ownerAssignments.getByText("Назначение добавлено.", { exact: true })).toBeVisible();
     await expect(dialog.getByRole("textbox", { name: "Ссылка-приглашение" })).toHaveCount(0);
     await owner.keyboard.press("Escape");
     await expect(owner.getByRole("dialog")).toBeHidden();
@@ -1244,5 +1247,244 @@ test("employee lists isolate contacts, count people and match a single assignmen
     await owner.screenshot({path:test.info().outputPath("former.png"), animations:"disabled"});
   } finally {
     await employee.close();
+  }
+});
+
+test("work transfers bind both periods, preserve independent work and replay safely", async ({ browser, baseURL }) => {
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
+  const { base, contexts, pageFor, request, create } = workspaceSession(browser, baseURL);
+  try {
+    const owner = await pageFor();
+    await register(owner, person("Владелец"), base + "/");
+    await namePersonalEcosystem(owner, "Кабинет владельца");
+    await expect(owner).toHaveURL(base + "/ecosystem/structure");
+    const company = async (name: string) => {
+      const { id } = await create(owner, "/api/v2/enterprises", { name });
+      return { id, url: "/api/v2/enterprises/" + id };
+    };
+    const a = await company("Исходное");
+    const b = await company("Второе");
+    const c = await company("Третье");
+    const get = async (url: string, page = owner) => {
+      const response = await request(page, "GET", url);
+      expect(response.status(), await response.text()).toBe(200);
+      return response.json();
+    };
+    const hire = async (accept: boolean) => {
+      const account = person("Анна");
+      const { employee, invitationUrl } = await create(owner, a.url + "/employees", {
+        ...account, role: "user", mode: "invite",
+      });
+      if (accept) await joinInvited(await pageFor(), base, invitationUrl, account);
+      const url = a.url + "/employees/" + employee.id;
+      return { url, periodId: (await get(url)).places[0].period.id };
+    };
+    const pending = await hire(false);
+    for (const kind of ["add", "transfer"]) {
+      const response = await request(owner, "POST", pending.url + "/assignment-operations",
+        { kind, periodId: pending.periodId, targetEnterpriseId: b.id }, randomUUID());
+      expect(response.status(), await response.text()).toBe(409);
+    }
+    const independent = person("Наталья");
+    const connected = await create(owner, a.url + "/employees", { ...independent, mode: "invite", role: "user" });
+    await joinInvited(await pageFor(), base, connected.invitationUrl, independent);
+    const waiting = await create(owner, b.url + "/employees", { ...independent, mode: "invite", role: "user" });
+    const independentPath = a.url + "/employees/" + connected.employee.id;
+    const sourcePeriod = (await get(independentPath)).places[0].period.id;
+    for (const kind of ["add", "transfer"]) {
+      const result = await request(owner, "POST", independentPath + "/assignment-operations",
+        { kind, periodId: sourcePeriod, targetEnterpriseId: b.id }, randomUUID());
+      expect(result.status(), await result.text()).toBe(409);
+    }
+    const token = new URLSearchParams(new URL(waiting.invitationUrl).hash.slice(1)).get("token");
+    expect((await request(owner, "POST", b.url + "/invitations/resolve", { token })).status()).toBe(200);
+    expect((await get(independentPath)).places[0].period).toMatchObject({ id: sourcePeriod, state: "open" });
+    const { url, periodId } = await hire(true);
+    const operations = url + "/assignment-operations";
+    const targets = () => get(url + "/assignment-targets");
+    const dep = await create(owner, b.url + "/departments", { name: "Продажи" });
+    const pos = await create(owner, b.url + "/positions", { name: "Менеджер" });
+    const add = { kind: "add", periodId, targetEnterpriseId: b.id };
+    const reject = async (input: object, status: number, key = randomUUID()) => {
+      const response = await request(owner, "POST", operations, input, key);
+      expect(response.status(), await response.text()).toBe(status);
+    };
+    expect(await targets()).toContainEqual(expect.objectContaining({ enterpriseId: b.id, canTransfer: true, previouslyEmployed: false }));
+    await reject({ ...add, periodId: randomUUID() }, 409);
+    await reject({ ...add, placements: [{}, {}] }, 422);
+    const placements = [{ positionId: pos.id }, { departmentId: dep.id, positionId: pos.id }];
+    await reject({ ...add, placements: [placements[0], placements[0]] }, 422);
+    const key = randomUUID();
+    const first = await create(owner, operations, { ...add, placements }, key);
+    expect(first).toMatchObject({ kind: "add", state: "completed", allowedActions: [] });
+    expect(await create(owner, operations, { ...add, placements }, key)).toEqual(first);
+    await reject(add, 409, key);
+    const second = first.places.find((p: { enterpriseId: string }) => p.enterpriseId === b.id);
+    const bCard = b.url + "/employees/" + second.employeeId;
+    const activeB = async () => (await get(bCard)).places.find((p: { enterpriseId: string }) => p.enterpriseId === b.id);
+    expect((await activeB()).assignments).toHaveLength(2);
+    expect(await targets()).toContainEqual(expect.objectContaining({ enterpriseId: b.id, canTransfer: false, targetPeriodId: second.periodId }));
+    expect(await get(url + "/assignment-targets?kind=transfer")).not.toContainEqual(expect.objectContaining({ enterpriseId: b.id }));
+    const transfer = { ...add, kind: "transfer" };
+    const rejectedKey = randomUUID();
+    await reject(transfer, 409, rejectedKey);
+    const extra = { ...add, placements: [{ departmentId: dep.id }] };
+    await reject(extra, 409);
+    await reject({ ...extra, targetPeriodId: randomUUID() }, 409);
+    await create(owner, operations, { ...extra, targetPeriodId: second.periodId });
+    expect((await activeB()).assignments).toHaveLength(3);
+    await create(owner, operations, { ...add, targetEnterpriseId: c.id });
+    await create(owner, bCard + "/dismissals", { periodId: second.periodId });
+    expect(await targets()).toContainEqual(expect.objectContaining({ enterpriseId: b.id, previouslyEmployed: true, canTransfer: true }));
+    await reject(transfer, 409, rejectedKey);
+    await reject({ ...extra, targetPeriodId: second.periodId }, 409);
+    const moveKey = randomUUID();
+    const moved = await create(owner, operations, transfer, moveKey);
+    expect(moved).toMatchObject({ kind: "transfer", state: "completed", version: 2, allowedActions: [] });
+    expect(await create(owner, operations, transfer, moveKey)).toEqual(moved);
+    expect(await get(a.url + "/employee-operations/" + moved.operationId)).toEqual(moved);
+    expect((await get(a.url + "/employee-operations")).items).toEqual([]);
+    const localReceipt = await get(b.url + "/employee-operations/" + moved.operationId);
+    expect(localReceipt.places).toHaveLength(1);
+    expect(localReceipt.places[0].enterpriseId).toBe(b.id);
+    const current = await activeB();
+    expect(current.period.id).not.toBe(second.periodId);
+    expect(current.assignments).toHaveLength(0);
+    expect(current.role).toBe("user");
+    expect((await get(bCard)).places).toContainEqual(expect.objectContaining({ enterpriseId: c.id, period: expect.objectContaining({ state: "open" }) }));
+    await create(owner, url + "/rehire", { previousPeriodId: periodId });
+    const d = await company("Свободное предприятие");
+    await reject({ ...transfer, targetEnterpriseId: d.id }, 409);
+    const reopened = (await get(url)).places.find((p: { enterpriseId: string }) => p.enterpriseId === a.id);
+    expect(reopened.period.id).not.toBe(periodId);
+    expect(reopened.period.state).toBe("open");
+    expect(await targets()).toContainEqual(expect.objectContaining({ enterpriseId: d.id, canTransfer: true }));
+    await reject({ ...extra, periodId: reopened.period.id, targetPeriodId: second.periodId }, 409);
+    expect((await activeB()).period.id).toBe(current.period.id);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});
+
+test("delegated hiring is scoped and dismissal rights are checked independently", async ({ browser, baseURL }) => {
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
+  const { base, contexts, pageFor, request, create } = workspaceSession(browser, baseURL);
+  try {
+    const owner = await pageFor();
+    await register(owner, person("Владелец"), base + "/");
+    await namePersonalEcosystem(owner, "Кабинет владельца");
+    await expect(owner).toHaveURL(base + "/ecosystem/structure");
+    const a = await create(owner, "/api/v2/enterprises", { name: "Первое" });
+    const b = await create(owner, "/api/v2/enterprises", { name: "Второе" });
+    const src = "/api/v2/enterprises/" + a.id;
+    const dst = "/api/v2/enterprises/" + b.id;
+    const job = await create(owner, dst + "/positions", { name: "Кадровик" });
+    const department = await create(owner, dst + "/departments", { name: "Продажи" });
+    const operator = person("Кадровик");
+    const { employee: staff, invitationUrl: staffUrl } = await create(owner, src + "/employees", {
+      ...operator, mode: "invite", role: "user",
+      additionalEmployments: [{ enterpriseId: b.id, role: "user", placements: [{ positionId: job.id }] }],
+    });
+    const actor = await pageFor();
+    await joinInvited(actor, base, staffUrl, operator, 2);
+    const anna = person("Анна");
+    const { employee, invitationUrl } = await create(owner, src + "/employees", {
+      ...anna, mode: "invite", role: "user",
+    });
+    await joinInvited(await pageFor(), base, invitationUrl, anna);
+    const path = src + "/employees/" + employee.id;
+    const periodId = (await (await request(owner, "GET", path)).json()).places[0].period.id;
+    await expect(actor).toHaveURL(base + "/ecosystem/structure");
+    const targets = async () => (await request(actor, "GET", path + "/assignment-targets")).json();
+    const send = async (input: object, status: number) => {
+      const response = await request(actor, "POST", path + "/assignment-operations",
+        { kind: "add", periodId, targetEnterpriseId: b.id, ...input }, randomUUID());
+      expect(response.status(), await response.text()).toBe(status);
+      return response.json();
+    };
+    expect(await targets()).toEqual([]);
+    await send({}, 403);
+    const policy = dst + "/positions/" + job.id + "/permissions";
+    const { version } = await (await request(owner, "GET", policy)).json();
+    expect((await request(owner, "PUT", policy, { permissions: ["hire"], previewVersion: version }, randomUUID())).ok()).toBe(true);
+    expect(await targets()).toEqual([expect.objectContaining({ enterpriseId: b.id, canTransfer: false })]);
+    await send({ kind: "transfer" }, 403);
+    await send({ placements: [{ departmentId: department.id }] }, 403);
+    const result = await send({}, 200);
+    expect(result.state).toBe("completed");
+    expect((await targets())[0].targetPeriodId).toBeTruthy();
+    const own = src + "/employees/" + staff.id;
+    const ownPeriod = (await (await request(owner, "GET", own)).json()).places.find((p: { enterpriseId: string }) => p.enterpriseId === a.id).period.id;
+    expect((await request(actor, "POST", own + "/assignment-operations", {
+      kind: "transfer", periodId: ownPeriod, targetEnterpriseId: b.id,
+    }, randomUUID())).status()).toBe(403);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});
+
+test("employee card reconciles a lost transfer response and offers a new period on return", async ({ browser, baseURL }) => {
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
+  const { base, contexts, pageFor, create } = workspaceSession(browser, baseURL);
+  try {
+    const page = await pageFor();
+    await register(page, person("Владелец"), base + "/");
+    await namePersonalEcosystem(page, "Кабинет владельца");
+    await expect(page).toHaveURL(base + "/ecosystem/structure");
+    const company = (name: string) => create(page, "/api/v2/enterprises", { name });
+    const a = await company("Север");
+    const b = await company("Балтика");
+    const c = await company("Вектор");
+    await company("Восток");
+    const elena = person("Елена");
+    const { employee, invitationUrl } = await create(page, "/api/v2/enterprises/" + a.id + "/employees", {
+      ...elena, mode: "invite", role: "user",
+      additionalEmployments: [{ enterpriseId: c.id, role: "admin" }],
+    });
+    await joinInvited(await pageFor(), base, invitationUrl, elena, 2);
+    const keys: string[] = [];
+    await page.route("**/assignment-operations", async route => {
+      const headers = await route.request().allHeaders();
+      keys.push(headers["idempotency-key"]);
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      if (keys.length === 1) return route.abort("connectionreset");
+      await route.fulfill({ response });
+    });
+    await page.goto(base + "/ecosystem/businesses/" + a.id + "/employees/" + employee.id);
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const transfer = async () => {
+      await button("Действия").press("Enter");
+      await page.getByRole("menuitem", { name: /^Перевести/ }).press("Enter");
+      await page.getByRole("combobox", { name: "Куда", exact: true }).click();
+      await expect(page.getByRole("option", { name: "Вектор" })).toHaveCount(0);
+    };
+    await transfer();
+    await page.getByRole("option", { name: "Балтика" }).click();
+    await expect(button("Перевести")).toBeEnabled();
+    await button("Перевести").press("Enter");
+    await expect(page.getByText("Ответ не получен")).toBeVisible();
+    await button("Проверить состояние").click();
+    await expect(page.getByText("Перевод оформлен.")).toBeVisible();
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    await page.reload();
+    const card = page.getByRole("region", { name: "Назначения и роли" });
+    await expect(card.getByRole("link", { name: "Балтика" })).toHaveCount(1);
+    await expect(card.getByRole("link", { name: "Север" })).toHaveCount(0);
+    await expect(card.getByText("Администратор")).toBeVisible();
+    await expect(card.getByText("Сотрудник не найден.")).toHaveCount(0);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await transfer();
+    await page.getByRole("option", { name: "Север" }).click();
+    const warning = page.getByText("Сотрудник ранее работал в этом предприятии.");
+    await expect(warning).toBeVisible();
+    await page.getByRole("combobox", { name: "Куда", exact: true }).click();
+    await page.getByRole("option", { name: "Восток" }).click();
+    await expect(warning).toHaveCount(0);
+    expect(keys).toHaveLength(2);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
   }
 });

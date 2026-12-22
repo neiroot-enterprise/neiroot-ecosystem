@@ -95,7 +95,7 @@ func (h employeeWorkspaceHTTP) readOtherAssignments(ctx context.Context, actor, 
 		switch {
 		case transfer != nil:
 			op, found, err := target.repo.AssignmentOperation(ctx, tenant, transfer.ID)
-			if err != nil || !found || op.Transfer != *transfer || op.State != app.TransferAwaitingAccount {
+			if err != nil || !found || !op.Transfer.Equal(*transfer) || op.State != app.TransferAwaitingAccount {
 				return err
 			}
 			employee = op.Employee

@@ -788,6 +788,24 @@ func (e GetDepartmentTreeV2ParamsStatus) Valid() bool {
 	}
 }
 
+// Defines values for ListAssignmentTargetsParamsKind.
+const (
+	Add      ListAssignmentTargetsParamsKind = "add"
+	Transfer ListAssignmentTargetsParamsKind = "transfer"
+)
+
+// Valid indicates whether the value is a known member of the ListAssignmentTargetsParamsKind enum.
+func (e ListAssignmentTargetsParamsKind) Valid() bool {
+	switch e {
+	case Add:
+		return true
+	case Transfer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetEnterpriseEmployeeAssignmentsV2ParamsStatus.
 const (
 	GetEnterpriseEmployeeAssignmentsV2ParamsStatusActive   GetEnterpriseEmployeeAssignmentsV2ParamsStatus = "active"
@@ -1735,19 +1753,14 @@ type WorkNameInterval struct {
 
 // WorkOperation Read the state even after a successful HTTP response. Pending operations are not completed.
 type WorkOperation struct {
-	AllowedActions []string           `json:"allowedActions"`
-	Kind           WorkOperationKind  `json:"kind"`
-	OperationId    openapi_types.UUID `json:"operationId"`
-	Places         *[]struct {
-		EmployeeId   *openapi_types.UUID `json:"employeeId,omitempty"`
-		EnterpriseId openapi_types.UUID  `json:"enterpriseId"`
-		PeriodId     *openapi_types.UUID `json:"periodId,omitempty"`
-		State        *string             `json:"state,omitempty"`
-	} `json:"places,omitempty"`
-	Reason              *string            `json:"reason,omitempty"`
-	State               WorkOperationState `json:"state"`
-	Version             int                `json:"version"`
-	WorkAccessSuspended *bool              `json:"workAccessSuspended,omitempty"`
+	AllowedActions      []string              `json:"allowedActions"`
+	Kind                WorkOperationKind     `json:"kind"`
+	OperationId         openapi_types.UUID    `json:"operationId"`
+	Places              *[]WorkOperationPlace `json:"places,omitempty"`
+	Reason              *string               `json:"reason,omitempty"`
+	State               WorkOperationState    `json:"state"`
+	Version             int                   `json:"version"`
+	WorkAccessSuspended *bool                 `json:"workAccessSuspended,omitempty"`
 }
 
 // WorkOperationKind defines model for WorkOperation.Kind.
@@ -1763,6 +1776,14 @@ type WorkOperationPage struct {
 	Limit         int             `json:"limit"`
 	Offset        int             `json:"offset"`
 	Total         int             `json:"total"`
+}
+
+// WorkOperationPlace defines model for WorkOperationPlace.
+type WorkOperationPlace struct {
+	EmployeeId   *openapi_types.UUID `json:"employeeId,omitempty"`
+	EnterpriseId openapi_types.UUID  `json:"enterpriseId"`
+	PeriodId     *openapi_types.UUID `json:"periodId,omitempty"`
+	State        *string             `json:"state,omitempty"`
 }
 
 // WorkOption defines model for WorkOption.
@@ -1979,6 +2000,15 @@ type WorkTransfer struct {
 
 // WorkTransferKind defines model for WorkTransfer.Kind.
 type WorkTransferKind string
+
+// WorkTransferTarget defines model for WorkTransferTarget.
+type WorkTransferTarget struct {
+	CanTransfer        bool                `json:"canTransfer"`
+	EnterpriseId       openapi_types.UUID  `json:"enterpriseId"`
+	Name               string              `json:"name"`
+	PreviouslyEmployed bool                `json:"previouslyEmployed"`
+	TargetPeriodId     *openapi_types.UUID `json:"targetPeriodId,omitempty"`
+}
 
 // InvitationPeriodId defines model for InvitationPeriodId.
 type InvitationPeriodId = openapi_types.UUID
@@ -2231,6 +2261,20 @@ type WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestorePreviewParams 
 	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
 }
 
+// WorkGetEnterprisesEnterpriseidEmployeeOperationsParams defines parameters for WorkGetEnterprisesEnterpriseidEmployeeOperations.
+type WorkGetEnterprisesEnterpriseidEmployeeOperationsParams struct {
+	Limit  *WorkQuerylimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *WorkQueryoffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidContinueParams defines parameters for WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidContinue.
+type WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidContinueParams struct {
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
 // WorkGetEnterprisesEnterpriseidEmployeesParams defines parameters for WorkGetEnterprisesEnterpriseidEmployees.
 type WorkGetEnterprisesEnterpriseidEmployeesParams struct {
 	Limit        *WorkQuerylimit        `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2281,10 +2325,31 @@ type CorrectPendingEmployeeNameParams struct {
 	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
 }
 
+// ApplyEnterpriseAssignmentOperationJSONBody defines parameters for ApplyEnterpriseAssignmentOperation.
+type ApplyEnterpriseAssignmentOperationJSONBody struct {
+	union json.RawMessage
+}
+
 // ApplyEnterpriseAssignmentOperationParams defines parameters for ApplyEnterpriseAssignmentOperation.
 type ApplyEnterpriseAssignmentOperationParams struct {
-	IdempotencyKey openapi_types.UUID `json:"Idempotency-Key"`
+	IdempotencyKey WorkHeaderIdempotencyKey `json:"Idempotency-Key"`
+
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
 }
+
+// ApplyEnterpriseAssignmentOperation200JSONResponseBody defines parameters for ApplyEnterpriseAssignmentOperation.
+type ApplyEnterpriseAssignmentOperation200JSONResponseBody struct {
+	union json.RawMessage
+}
+
+// ListAssignmentTargetsParams defines parameters for ListAssignmentTargets.
+type ListAssignmentTargetsParams struct {
+	Kind *ListAssignmentTargetsParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+}
+
+// ListAssignmentTargetsParamsKind defines parameters for ListAssignmentTargets.
+type ListAssignmentTargetsParamsKind string
 
 // GetEnterpriseEmployeeAssignmentsV2Params defines parameters for GetEnterpriseEmployeeAssignmentsV2.
 type GetEnterpriseEmployeeAssignmentsV2Params struct {
@@ -2630,6 +2695,9 @@ type WorkPutEnterprisesEnterpriseidDepartmentsDepartmentidPermissionsJSONRequest
 // WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestoreJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestore for application/json ContentType.
 type WorkPostEnterprisesEnterpriseidDepartmentsDepartmentidRestoreJSONRequestBody = WorkDepartmentRestore
 
+// WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidContinueJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidContinue for application/json ContentType.
+type WorkPostEnterprisesEnterpriseidEmployeeOperationsOperationidContinueJSONRequestBody = WorkDecision
+
 // CreateEnterpriseEmployeeV2JSONRequestBody defines body for CreateEnterpriseEmployeeV2 for application/json ContentType.
 type CreateEnterpriseEmployeeV2JSONRequestBody = CreateEnterpriseEmployeeInput
 
@@ -2643,7 +2711,7 @@ type AssignEnterpriseOwnerV2JSONRequestBody = EnterpriseEmployeeAssignmentRefere
 type CorrectPendingEmployeeNameJSONRequestBody = PendingEmployeeNameCorrection
 
 // ApplyEnterpriseAssignmentOperationJSONRequestBody defines body for ApplyEnterpriseAssignmentOperation for application/json ContentType.
-type ApplyEnterpriseAssignmentOperationJSONRequestBody = EnterpriseAssignmentOperationInput
+type ApplyEnterpriseAssignmentOperationJSONRequestBody ApplyEnterpriseAssignmentOperationJSONBody
 
 // UpdateEnterpriseEmployeeAssignmentsV2JSONRequestBody defines body for UpdateEnterpriseEmployeeAssignmentsV2 for application/json ContentType.
 type UpdateEnterpriseEmployeeAssignmentsV2JSONRequestBody UpdateEnterpriseEmployeeAssignmentsV2JSONBody
@@ -2825,6 +2893,130 @@ func (t SessionV2) MarshalJSON() ([]byte, error) {
 }
 
 func (t *SessionV2) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsEnterpriseAssignmentOperationInput returns the union data inside the ApplyEnterpriseAssignmentOperationJSONBody as a EnterpriseAssignmentOperationInput
+func (t ApplyEnterpriseAssignmentOperationJSONBody) AsEnterpriseAssignmentOperationInput() (EnterpriseAssignmentOperationInput, error) {
+	var body EnterpriseAssignmentOperationInput
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromEnterpriseAssignmentOperationInput overwrites any union data inside the ApplyEnterpriseAssignmentOperationJSONBody as the provided EnterpriseAssignmentOperationInput
+func (t *ApplyEnterpriseAssignmentOperationJSONBody) FromEnterpriseAssignmentOperationInput(v EnterpriseAssignmentOperationInput) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeEnterpriseAssignmentOperationInput performs a merge with any union data inside the ApplyEnterpriseAssignmentOperationJSONBody, using the provided EnterpriseAssignmentOperationInput
+func (t *ApplyEnterpriseAssignmentOperationJSONBody) MergeEnterpriseAssignmentOperationInput(v EnterpriseAssignmentOperationInput) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWorkTransfer returns the union data inside the ApplyEnterpriseAssignmentOperationJSONBody as a WorkTransfer
+func (t ApplyEnterpriseAssignmentOperationJSONBody) AsWorkTransfer() (WorkTransfer, error) {
+	var body WorkTransfer
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWorkTransfer overwrites any union data inside the ApplyEnterpriseAssignmentOperationJSONBody as the provided WorkTransfer
+func (t *ApplyEnterpriseAssignmentOperationJSONBody) FromWorkTransfer(v WorkTransfer) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWorkTransfer performs a merge with any union data inside the ApplyEnterpriseAssignmentOperationJSONBody, using the provided WorkTransfer
+func (t *ApplyEnterpriseAssignmentOperationJSONBody) MergeWorkTransfer(v WorkTransfer) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ApplyEnterpriseAssignmentOperationJSONBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ApplyEnterpriseAssignmentOperationJSONBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsEnterpriseAssignmentOperationResult returns the union data inside the ApplyEnterpriseAssignmentOperation200JSONResponseBody as a EnterpriseAssignmentOperationResult
+func (t ApplyEnterpriseAssignmentOperation200JSONResponseBody) AsEnterpriseAssignmentOperationResult() (EnterpriseAssignmentOperationResult, error) {
+	var body EnterpriseAssignmentOperationResult
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromEnterpriseAssignmentOperationResult overwrites any union data inside the ApplyEnterpriseAssignmentOperation200JSONResponseBody as the provided EnterpriseAssignmentOperationResult
+func (t *ApplyEnterpriseAssignmentOperation200JSONResponseBody) FromEnterpriseAssignmentOperationResult(v EnterpriseAssignmentOperationResult) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeEnterpriseAssignmentOperationResult performs a merge with any union data inside the ApplyEnterpriseAssignmentOperation200JSONResponseBody, using the provided EnterpriseAssignmentOperationResult
+func (t *ApplyEnterpriseAssignmentOperation200JSONResponseBody) MergeEnterpriseAssignmentOperationResult(v EnterpriseAssignmentOperationResult) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWorkOperation returns the union data inside the ApplyEnterpriseAssignmentOperation200JSONResponseBody as a WorkOperation
+func (t ApplyEnterpriseAssignmentOperation200JSONResponseBody) AsWorkOperation() (WorkOperation, error) {
+	var body WorkOperation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWorkOperation overwrites any union data inside the ApplyEnterpriseAssignmentOperation200JSONResponseBody as the provided WorkOperation
+func (t *ApplyEnterpriseAssignmentOperation200JSONResponseBody) FromWorkOperation(v WorkOperation) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWorkOperation performs a merge with any union data inside the ApplyEnterpriseAssignmentOperation200JSONResponseBody, using the provided WorkOperation
+func (t *ApplyEnterpriseAssignmentOperation200JSONResponseBody) MergeWorkOperation(v WorkOperation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ApplyEnterpriseAssignmentOperation200JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ApplyEnterpriseAssignmentOperation200JSONResponseBody) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

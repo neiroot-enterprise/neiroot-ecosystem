@@ -156,3 +156,16 @@ func (r WorkspaceEmployees) SaveContinueCommand(ctx context.Context, tenant, id 
 	_, err := r.DB.Q(ctx).Exec(ctx, `INSERT INTO ecosystem.employment_commands(tenant_id,actor,request_key,fingerprint,operation_id) VALUES($1,$2,$3,$4,$5)`, tenant, c.Executor, c.Key, continueFingerprint(id, c), id)
 	return err
 }
+
+// PendingTransferIDs selects only the source side. Visibility is checked before pagination.
+func (r WorkspaceEmployees) PendingTransferIDs(ctx context.Context, tenant string) ([]string, error) {
+	rows, err := r.DB.Q(ctx).Query(ctx, `SELECT a.operation_id::text FROM ecosystem.assignment_operations a
+ JOIN ecosystem.employment_operations e ON e.tenant_id=a.tenant_id AND e.id=a.operation_id
+ WHERE a.tenant_id=$1 AND e.kind='transfer' AND e.state='pending' AND a.target_employee_id IS NULL
+ ORDER BY a.updated_at DESC,a.operation_id`, tenant)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}

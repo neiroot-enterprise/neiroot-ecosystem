@@ -52,7 +52,7 @@ test('both directories share the status filter and dismissal can remain pending'
     assert.equal(params.find(p => p.name === 'status').schema.$ref, '#/components/schemas/WorkFilter');
     for (const name of ['departmentId', 'positionId']) assert.ok(params.some(p => p.name === name));
   }
-  assert.deepEqual(components.schemas.WorkFilter.enum, ['working','connected','pending','expired','revoked','error','suspended','dismissed','all']);
+  assert.deepEqual(components.schemas.WorkFilter.enum, ['working','connected','pending','expired','revoked','declined','error','suspended','dismissed','all']);
   assert.ok(paths[enterprise + '/{employeeId}/dismissals'].post.responses[202]);
 });
 
