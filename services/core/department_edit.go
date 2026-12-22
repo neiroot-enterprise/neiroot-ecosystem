@@ -175,3 +175,8 @@ func (c departmentEditor) ApplyRestore(ctx context.Context, tenant, subject, dep
 	repo := eco.WorkspaceEmployees{Repository: eco.Repository{DB: c.db}}
 	return repo.SaveRestoredAssignments(ctx, tenant, app.PlanRestoredAssignments(rows, choice.Mode))
 }
+
+func (c departmentEditor) SuspendDepartmentAssignments(ctx context.Context, tenant, department string) error {
+	repo := eco.WorkspaceEmployees{Repository: eco.Repository{DB: c.db}}
+	return repo.SuspendDepartmentAssignments(ctx, tenant, department)
+}

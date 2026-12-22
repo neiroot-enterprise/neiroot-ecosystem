@@ -1111,6 +1111,15 @@ type CreatedEnterprise struct {
 	Name string `json:"name"`
 }
 
+// DepartmentRestoreSummary defines model for DepartmentRestoreSummary.
+type DepartmentRestoreSummary struct {
+	ArchivedPositions   int     `json:"archivedPositions"`
+	Assignments         int     `json:"assignments"`
+	ClearBlocked        *string `json:"clearBlocked,omitempty"`
+	RestoredAssignments int     `json:"restoredAssignments"`
+	ResumeBlocked       *string `json:"resumeBlocked,omitempty"`
+}
+
 // Employee defines model for Employee.
 type Employee struct {
 	AccessState     string    `json:"accessState"`
@@ -1897,12 +1906,13 @@ type WorkPositionPage struct {
 
 // WorkPreview defines model for WorkPreview.
 type WorkPreview struct {
-	AllowedActions []string     `json:"allowedActions"`
-	BlockedReasons *[]string    `json:"blockedReasons,omitempty"`
-	Consequences   *[]string    `json:"consequences,omitempty"`
-	Rights         *[]WorkRight `json:"rights,omitempty"`
-	Version        int          `json:"version"`
-	Warnings       *[]string    `json:"warnings,omitempty"`
+	AllowedActions    []string                  `json:"allowedActions"`
+	BlockedReasons    *[]string                 `json:"blockedReasons,omitempty"`
+	Consequences      *[]string                 `json:"consequences,omitempty"`
+	DepartmentRestore *DepartmentRestoreSummary `json:"departmentRestore,omitempty"`
+	Rights            *[]WorkRight              `json:"rights,omitempty"`
+	Version           int                       `json:"version"`
+	Warnings          *[]string                 `json:"warnings,omitempty"`
 }
 
 // WorkPreviewInput Supply placement for an assignment preview or permissions and the department/position to edit. Core checks the combination and visibility.

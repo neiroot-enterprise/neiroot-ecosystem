@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+
+	"neiroot/internal/contracts"
 )
 
 type RestoreBranchRow struct {
@@ -13,19 +15,20 @@ type RestoreBranchRow struct {
 }
 
 type DepartmentRestorePreview struct {
-	legacyLinks    bool
-	Version        int64    `json:"version"`
-	AllowedActions []string `json:"allowedActions"`
-	Consequences   []string `json:"consequences"`
-	BlockedReasons []string `json:"blockedReasons,omitempty"`
-	Warnings       []string `json:"warnings,omitempty"`
+	legacyLinks       bool
+	DepartmentRestore contracts.DepartmentRestoreSummary `json:"departmentRestore"`
+	Version           int64                              `json:"version"`
+	AllowedActions    []string                           `json:"allowedActions"`
+	Consequences      []string                           `json:"consequences"`
+	BlockedReasons    []string                           `json:"blockedReasons,omitempty"`
+	Warnings          []string                           `json:"warnings,omitempty"`
 }
 
 // PreviewDepartmentRestore expects the tenant-scoped branch in stable department/assignment order.
 func PreviewDepartmentRestore(rows []RestoreBranchRow, owner bool, ownerEmployee string) DepartmentRestorePreview {
 	preview := DepartmentRestorePreview{AllowedActions: []string{}}
 	resume, clear := true, true
-	assignments, removedPositions, merged := 0, 0, 0
+	assignments, removedPositions, merged, duplicates := 0, 0, 0, 0
 	legacy := 0
 	type group struct{ department, period string }
 	withoutPosition := map[group]int{}
@@ -50,20 +53,28 @@ func PreviewDepartmentRestore(rows []RestoreBranchRow, owner bool, ownerEmployee
 		if row.Position == "" || row.ArchivedPosition {
 			key := group{row.Department, row.Period}
 			withoutPosition[key]++
+			if withoutPosition[key] > 1 {
+				duplicates++
+			}
 			if withoutPosition[key] == 2 {
 				merged++
 			}
 		}
 	}
+	preview.DepartmentRestore = contracts.DepartmentRestoreSummary{Assignments: assignments, ArchivedPositions: removedPositions, RestoredAssignments: assignments - duplicates}
 	if resume {
 		preview.AllowedActions = append(preview.AllowedActions, "resume")
 	} else {
-		preview.BlockedReasons = append(preview.BlockedReasons, "Вернуть владельца без архивной должности может только сам владелец.")
+		reason := "Вернуть владельца без архивной должности может только сам владелец."
+		preview.DepartmentRestore.ResumeBlocked = &reason
+		preview.BlockedReasons = append(preview.BlockedReasons, reason)
 	}
 	if clear {
 		preview.AllowedActions = append(preview.AllowedActions, "clear")
 	} else {
-		preview.BlockedReasons = append(preview.BlockedReasons, "Завершить назначение владельца на должность может только сам владелец.")
+		reason := "Завершить назначение владельца на должность может только сам владелец."
+		preview.DepartmentRestore.ClearBlocked = &reason
+		preview.BlockedReasons = append(preview.BlockedReasons, reason)
 	}
 	mergeNote := ""
 	if merged > 0 {

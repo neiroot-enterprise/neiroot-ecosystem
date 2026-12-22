@@ -32,6 +32,7 @@ type RestoreChoice struct {
 }
 
 type DepartmentCatalogAccess interface {
+	SuspendDepartmentAssignments(context.Context, string, string) error
 	ApplyRestore(context.Context, string, string, string, RestoreChoice) error
 	CatalogAccess
 	RestorePreview(context.Context, string, string, string) (DepartmentRestorePreview, error)
@@ -449,6 +450,11 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 				e.INN = *q.Input.INN
 			}
 			if q.Action == "archive" {
+				if departmentEdit && q.Kind == "departments" {
+					if err = s.DepartmentEditAccess.SuspendDepartmentAssignments(ctx, q.Tenant, e.ID); err != nil {
+						return err
+					}
+				}
 				e.Archived = true
 				e.EffectiveArchived = true
 			}

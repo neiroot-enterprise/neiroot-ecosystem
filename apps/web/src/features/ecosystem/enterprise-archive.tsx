@@ -84,7 +84,7 @@ export function EnterpriseRestoreDialog({ id, name, close, save }: Props & {
   </Dialog>;
 }
 
-export function EnterpriseArchiveDialog({ name, close, save }: Props & { save: () => Promise<unknown> }) {
+export function CatalogArchiveDialog({ name, close, save, department = false }: Props & { department?: boolean; save: () => Promise<unknown> }) {
   const cancel = useRef<HTMLButtonElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>();
@@ -101,11 +101,15 @@ export function EnterpriseArchiveDialog({ name, close, save }: Props & { save: (
   }
   return <AlertDialog open onOpenChange={open => { if (!open && !saving) close(); }}>
     <AlertDialogContent className="text-center text-sm gap-3 max-h-[92dvh] overflow-y-auto data-[size=default]:max-w-[min(24rem,calc(100%-2rem))]" initialFocus={cancel}>
-      <AlertDialogTitle className="[overflow-wrap:anywhere]">Архивировать предприятие «{name}»?</AlertDialogTitle>
-      <AlertDialogDescription className="text-foreground text-balance">Рабочие данные будут доступны только вам в режиме просмотра.</AlertDialogDescription>
-      <p className="text-muted-foreground text-balance">Периоды работы и назначения сохранятся.</p>
+      <AlertDialogTitle className="[overflow-wrap:anywhere]">Архивировать {department ? "отдел" : "предприятие"} «{name}»?</AlertDialogTitle>
+      <AlertDialogDescription className="text-foreground text-balance">{department
+        ? "Отдел и подотделы исчезнут из рабочих списков. Назначения и связанные с ними права приостановятся."
+        : "Рабочие данные будут доступны только вам в режиме просмотра."}</AlertDialogDescription>
+      <p className="text-muted-foreground text-balance">{department
+        ? "При восстановлении можно будет вернуть назначения или завершить их."
+        : "Периоды работы и назначения сохранятся."}</p>
       <ErrorMessage error={error} />
-      <div className="grid grid-cols-2 gap-2">
+      <div className={department ? "grid gap-2 sm:grid-cols-2" : "grid grid-cols-2 gap-2"}>
         <CatalogButton type="button" ref={cancel} disabled={saving} onClick={close}>Отмена</CatalogButton>
         <CatalogButton type="button" className="danger" disabled={saving} onClick={archive}>Архивировать</CatalogButton>
       </div>

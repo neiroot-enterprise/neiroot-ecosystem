@@ -349,3 +349,15 @@ func (r WorkspaceEmployees) SetDepartmentAssignment(ctx context.Context, tenant,
  WHERE tenant_id=$1 AND period_id=$2 AND department_id=$3 AND position_id IS NULL AND state='active'`, tenant, period, department)
 	return err
 }
+
+// The caller holds the catalog and employment locks. Independently archived
+// branches retain their own suspension and never join this operation.
+func (r WorkspaceEmployees) SuspendDepartmentAssignments(ctx context.Context, tenant, department string) error {
+	_, err := r.DB.Q(ctx).Exec(ctx, `WITH RECURSIVE branch(id) AS (
+ SELECT id FROM ecosystem.departments WHERE tenant_id=$1 AND id=$2 AND NOT archived
+ UNION ALL SELECT d.id FROM ecosystem.departments d JOIN branch b ON b.id=d.parent_id
+ WHERE d.tenant_id=$1 AND NOT d.archived
+ ) UPDATE ecosystem.work_assignments SET state='suspended', archive_operation_id=$3
+ WHERE tenant_id=$1 AND state='active' AND department_id IN (SELECT id FROM branch)`, tenant, department, platform.UUID())
+	return err
+}

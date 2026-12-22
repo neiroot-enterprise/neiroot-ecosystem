@@ -1139,3 +1139,123 @@ test("enterprise archive restores previous or basic access only in the selected 
     await Promise.all(contexts.map(context => context.close()));
   }
 });
+
+test("department archive previews merged assignments and clears only the restored branch", async ({ browser, baseURL }, info) => {
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
+  test.setTimeout(100_000);
+  const { base, contexts, pageFor, request, create } = workspaceSession(browser, baseURL);
+  try {
+    const owner = await pageFor();
+    await register(owner, person("Владелец"), base + "/");
+    await namePersonalEcosystem(owner, "Кабинет отделов");
+    await expect(owner).toHaveURL(base + "/ecosystem/structure");
+    const company = await create(owner, "/api/v2/enterprises", { name: "Филиал" });
+    const root = "/api/v2/enterprises/" + company.id;
+    const departments = root + "/departments";
+    const sales = await create(owner, departments, { name: "Продажи" });
+    const child = await create(owner, departments, { name: "Опт", parentId: sales.id });
+    const separate = await create(owner, departments, { name: "Розница", parentId: sales.id });
+    const job = await create(owner, root + "/positions", { name: "Координатор" });
+    const account = person("Анна");
+    const { employee } = await create(owner, root + "/employees", {
+      ...account, role: "user", mode: "password", password,
+    });
+    const path = root + "/employees/" + employee.id;
+    const read = async () => (await (await request(owner, "GET", path)).json()).places[0];
+    const periodId = (await read()).period.id;
+    const patch = await request(owner, "PATCH", path + "/assignments", {
+      periodId, add: [{ departmentId: sales.id }, { departmentId: sales.id, positionId: job.id },
+        { departmentId: child.id }, { departmentId: separate.id }],
+    }, randomUUID());
+    expect(patch.status(), await patch.text()).toBe(204);
+    const policy = departments + "/" + sales.id + "/permissions";
+    const { version } = await (await request(owner, "GET", policy)).json();
+    expect((await request(owner, "PUT", policy, { permissions: ["hire"], previewVersion: version }, randomUUID())).ok()).toBe(true);
+    const canHire = async () => (await (await request(owner, "GET", path + "/permissions")).json())
+      .some((right: {action:string}) => right.action === "hire");
+    expect(await canHire()).toBe(true);
+    const worker = await pageFor();
+    await worker.goto(base + "/");
+    await worker.locator("#username").fill(account.email);
+    await worker.locator("#password").fill(password);
+    await worker.locator("#kc-login").click();
+    await namePersonalEcosystem(worker, "Кабинет Анны");
+    await expect(worker).toHaveURL(base + "/ecosystem/structure");
+    const salesURL = departments + "/" + sales.id;
+    expect((await request(worker, "POST", salesURL + "/archive")).status()).toBe(403);
+    const archive = async (target: string) => {
+      const result = await request(owner, "POST", target + "/archive", undefined, randomUUID());
+      expect(result.ok(), await result.text()).toBe(true);
+    };
+    await archive(departments + "/" + separate.id);
+    await owner.goto(base + "/ecosystem/businesses/" + company.id);
+    const filter = async (name: string) => {
+      await owner.getByRole("combobox", { name: "Состояние" }).click();
+      await owner.getByRole("option", { name, exact: true }).click();
+    };
+    const dialog = owner.getByRole("dialog", { name: "Восстановить отдел" });
+    const confirm = dialog.getByRole("button", { name: "Восстановить", exact: true });
+    const show = async () => {
+      await owner.getByRole("button", { name: "Восстановить отдел Продажи" }).click();
+      await expect(dialog.getByRole("radio")).toHaveCount(2);
+      await expect(confirm).toBeDisabled();
+    };
+    const archiveSales = async () => {
+      await owner.getByRole("button", { name: "Действия отдела Продажи" }).click();
+      await owner.getByRole("menuitem", { name: "В архив", exact: true }).click();
+      const alert = owner.getByRole("alertdialog");
+      await expect(alert.getByRole("button", { name: "Отмена" })).toBeFocused();
+      await alert.screenshot({path: info.outputPath("archive.png"), animations:"disabled"});
+      await alert.getByRole("button", { name: "Архивировать" }).click();
+      await expect(alert).toBeHidden();
+      await filter("Архив");
+      await show();
+    };
+    await archiveSales();
+    expect(await canHire()).toBe(false);
+    expect((await request(worker, "POST", salesURL + "/restore-preview")).status()).toBe(403);
+    const initial = await create(owner, salesURL + "/restore-preview", undefined);
+    expect((await request(worker, "POST", salesURL + "/restore", {
+      mode: "resume", version: initial.version, name: "Продажи",
+    }, randomUUID())).status()).toBe(403);
+    await expect(dialog.getByText(/Назначений к восстановлению — 3/)).toBeVisible();
+    await dialog.getByRole("radio", { name: "С назначениями" }).press("Space");
+    await archive(root + "/positions/" + job.id);
+    await confirm.click();
+    await expect(dialog.getByText(/Назначений после объединения — 2 из 3/)).toBeVisible();
+    await expect(confirm).toBeDisabled();
+    await expect(dialog.getByRole("radio", {checked:true})).toHaveCount(0);
+    await owner.keyboard.press("Escape");
+    await show();
+    await dialog.getByRole("radio", { name: "С назначениями" }).click();
+    await dialog.screenshot({path: info.outputPath("merge.png"), animations:"disabled"});
+    await confirm.click();
+    await expect(dialog).toBeHidden();
+    const status = async (id: string) => (await (await request(owner,"GET",departments+"?status=all")).json()).items
+      .find((item: {id:string}) => item.id === id).effectiveArchived;
+    expect(await status(child.id)).toBe(false);
+    expect(await status(separate.id)).toBe(true);
+    expect(await canHire()).toBe(true);
+    const restored = await read();
+    expect(restored.assignments.filter((a: {department?:{id:string}}) => a.department?.id === sales.id)).toHaveLength(1);
+    await filter("Действующие");
+    await owner.setViewportSize({width:390,height:700});
+    await owner.getByRole("button",{name:"Включить тёмную тему"}).click();
+    await archiveSales();
+    await dialog.getByRole("radio", { name: "Без назначений" }).click();
+    await dialog.getByLabel("Наименование").fill("Сбыт");
+    await dialog.screenshot({path: info.outputPath("clear.png"), animations:"disabled"});
+    await confirm.click();
+    await expect(dialog).toBeHidden();
+    await filter("Действующие");
+    await expect(owner.getByText("Сбыт", {exact:true})).toBeVisible();
+    expect(await canHire()).toBe(false);
+    const cleared = await read();
+    expect(cleared).toMatchObject({role:"user",period:{id:periodId,state:"open"}});
+    expect(cleared.assignments.every((a: {department?:{id:string}}) => a.department?.id === separate.id)).toBe(true);
+    const preview = await create(owner, departments + "/" + separate.id + "/restore-preview", undefined);
+    expect(preview.departmentRestore.assignments).toBe(1);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});

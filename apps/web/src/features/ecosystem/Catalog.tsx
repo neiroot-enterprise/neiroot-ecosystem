@@ -1,6 +1,7 @@
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
-import { EnterpriseArchiveDialog, EnterpriseRestoreDialog } from "./enterprise-archive";
+import { CatalogArchiveDialog, EnterpriseRestoreDialog } from "./enterprise-archive";
 import { ArchiveRestore } from "lucide-react";
 import { containsPoint, holdDrag, reorderAnimation } from "@/shared/ui/hold-drag";
 import { refreshEmployeeAssignmentViews } from "./employee-assignment-queries";
@@ -143,7 +144,8 @@ export function NameDialog({title:heading,initial,organization=false,onDirty=noo
 }
 function ArchiveDialog({name,department,onSave,onClose}:{name:string;department?:boolean;onSave:()=>Promise<void>;onClose:()=>void}){
  const[error,setError]=useState<unknown>(),[saving,setSaving]=useState(false);
- return <Modal confirmation title="Архивировать?" onClose={()=>{if(!saving)onClose()}}><p>{department ? <span className="grid gap-2 text-center"><span>Отдел «{name}» и его подотделы исчезнут из рабочих списков.</span><span>При восстановлении можно вернуть назначения или завершить их.</span><span className="rounded-md bg-destructive/10 px-3 py-2 font-normal text-destructive">Если к моменту восстановления должность в архиве, отдел восстановится без неё и прав по этой должности.</span></span> : <>«{name}» и вложенная структура исчезнут из рабочих списков. Назначения сотрудников и связи сохранятся. Объект можно восстановить из архива.</>}</p><ErrorMessage error={error}/><div className="form-actions"><CatalogButton className="button danger" disabled={saving} onClick={async()=>{setSaving(true);try{await onSave()}catch(err){setError(err)}finally{setSaving(false)}}}>Архивировать</CatalogButton><CatalogButton className="button" disabled={saving} onClick={onClose}>Отмена</CatalogButton></div></Modal>;
+ if(department) return <CatalogArchiveDialog department name={name} close={onClose} save={onSave}/>;
+ return <Modal confirmation title="Архивировать?" onClose={()=>{if(!saving)onClose()}}><p>«{name}» и вложенная структура исчезнут из рабочих списков. Назначения сотрудников и связи сохранятся. Объект можно восстановить из архива.</p><ErrorMessage error={error}/><div className="form-actions"><CatalogButton className="button danger" disabled={saving} onClick={async()=>{setSaving(true);try{await onSave()}catch(err){setError(err)}finally{setSaving(false)}}}>Архивировать</CatalogButton><CatalogButton className="button" disabled={saving} onClick={onClose}>Отмена</CatalogButton></div></Modal>;
 }
 function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind: Kind; id: string; onDirty: Dirty }) {
   const path = `/${kind}/${id}`;
@@ -220,7 +222,7 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
           save={(data, key) => changeEnterpriseState('restore', data, key)} />
       )}
       {enterprise && dialog === 'archive' && (
-        <EnterpriseArchiveDialog name={item.name} close={() => setDialog(undefined)}
+        <CatalogArchiveDialog name={item.name} close={() => setDialog(undefined)}
           save={() => changeEnterpriseState('archive')} />
       )}
       {(dialog === 'edit' || (!enterprise && dialog === 'restore')) && (
@@ -271,6 +273,7 @@ export function departmentRows(all:Item[],status:string,collapsed:Set<string>){
 }
 
 function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:Item;onDirty:Dirty}){
+ const client=useQueryClient();
  const[status,setStatus]=useState(business.archived?'all':'active'),[expanded,setExpanded]=useState<Set<string>>(new Set()),[dragging,setDragging]=useState(''),[drop,setDrop]=useState<{id:string;zone:string}>();
  const[dialog,setDialog]=useState<{type:'create'|'rename'|'restore'|'archive'|'move'|'employees';item?:Item;parentId?:string}>();
  const query=useData<ItemList>(tenant,`/businesses/${business.id}/departments?status=all`),action=useAction(tenant);
@@ -492,11 +495,27 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
  {dragging?<p role="status" className="field-help">{targetName?`${positionLabel} «${targetName}». ${drop?.zone==='inside'?'Подотдел':byId.get(drop!.id)?.parentId?'На том же уровне':'Отдельный отдел предприятия'}`:'Выберите место для отдела'}</p>:notice&&<p role="status" className="success-note">{notice}</p>}
  {dialog?.type==='restore' && tenant.version==='v2' && <DepartmentRestoreDialog tenant={tenant} businessId={business.id} item={dialog.item!} onDirty={onDirty} onClose={()=>setDialog(undefined)}/>}
  {dialog&&!(dialog.type==='restore'&&tenant.version==='v2')&&['create','rename','restore'].includes(dialog.type)&&<NameDialog title={dialog.type==='create'?'Добавить отдел':dialog.type==='restore'?'Восстановить отдел: проверьте наименование':'Переименовать отдел'} initial={dialog.item} onDirty={onDirty} onClose={()=>setDialog(undefined)} onSave={async(data,key)=>{const type=dialog.type;await action.mutateAsync({path:`/businesses/${business.id}/departments${type==='create'?'':`/${dialog.item!.id}${type==='restore'?'/restore':''}`}`,method:type==='rename'?'PATCH':'POST',data:{...data,...(type==='create'?{parentId:dialog.parentId||null}:{})},key:type==='create'?key:undefined});if(type==='create')revealParent(dialog.parentId);setDialog(undefined)}}/>}
- {dialog?.type==='archive'&&<ArchiveDialog department={tenant.version==='v2'} name={dialog.item!.name} onClose={()=>setDialog(undefined)} onSave={async()=>{await action.mutateAsync({path:`/businesses/${business.id}/departments/${dialog.item!.id}/archive`});setDialog(undefined)}}/>}
+ {dialog?.type==='archive'&&<ArchiveDialog department={tenant.version==='v2'} name={dialog.item!.name} onClose={()=>setDialog(undefined)} onSave={async()=>{await action.mutateAsync({path:`/businesses/${business.id}/departments/${dialog.item!.id}/archive`});if(tenant.version==='v2')await refreshEmployeeAssignmentViews(client,business.id);setDialog(undefined)}}/>}
  {dialog?.type==='move'&&<MoveDialog item={dialog.item!} all={all} onClose={()=>setDialog(undefined)} onSave={async parent=>{await move(dialog.item!,parent,null);setDialog(undefined)}}/>}
  {dialog?.type==='employees'&&<Modal title={`Сотрудники отдела «${dialog.item!.name}»`} onClose={()=>setDialog(undefined)}><AssignmentPanel tenant={tenant} business={business} department={dialog.item}/></Modal>}
  </CatalogPanel>;
 }
+function DepartmentConsequences({summary,mode}: {
+ summary:components['schemas']['DepartmentRestoreSummary']; mode:'resume'|'clear';
+}) {
+ const {assignments,archivedPositions,restoredAssignments}=summary;
+ if(!assignments)return mode==='resume'?'Приостановленных назначений нет.':'Вернётся только структура отдела.';
+ if(mode==='clear')return <>Назначений к завершению — {assignments}. Все останутся в истории.</>;
+ const merged=assignments>restoredAssignments;
+ return <>
+  {merged ? `Назначений после объединения — ${restoredAssignments} из ${assignments}.` : `Назначений к восстановлению — ${assignments}.`}
+  {archivedPositions>0&&<span className="mt-1 block text-amber-800 dark:text-amber-300">
+   Назначений с архивной должностью — {archivedPositions}. Сотрудники вернутся без этих должностей и связанных с ними прав.
+  </span>}
+  {merged&&<span className="mt-1 block">В каждом отделе у сотрудника останется одно назначение без должности вместо нескольких.</span>}
+ </>;
+}
+
 function DepartmentRestoreDialog({tenant, businessId, item, onDirty, onClose}: {
  tenant: CatalogScope; businessId: string; item: Item; onDirty: Dirty; onClose: () => void;
 }) {
@@ -515,7 +534,8 @@ function DepartmentRestoreDialog({tenant, businessId, item, onDirty, onClose}: {
  const dirty = Boolean(mode) || name !== item.name;
  useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
  const close = () => { if (!action.isPending) { if (dirty) setDiscard(true); else onClose(); } };
- const details = preview.data;
+ const title=useRef<HTMLHeadingElement>(null);
+ const details = preview.isSuccess ? preview.data : undefined;
  const canSave = mode && preview.data?.allowedActions.includes(mode) && name.trim() && !action.isPending && !preview.isFetching && !preview.isError;
  async function save() {
   if (!canSave || !preview.data) return;
@@ -534,25 +554,50 @@ function DepartmentRestoreDialog({tenant, businessId, item, onDirty, onClose}: {
    }
   }
  }
- return <><Modal title="Восстановить отдел" onClose={close}>
-  <form onSubmit={event => {event.preventDefault(); void save();}}>
-   <label className="field">Наименование<CatalogInput required disabled={action.isPending} maxLength={200} value={name} onChange={event => setName(event.target.value)} /></label>
-   {preview.isPending && <Busy/>}
-   <QueryError error={preview.error} retry={() => void preview.refetch()}/>
-   {details && <fieldset className="grid gap-2" disabled={action.isPending}>
-    <legend>Как восстановить отдел?</legend>
-    <RadioGroup aria-label="Как восстановить отдел?" value={mode ?? null} onValueChange={value=>setMode(value as 'resume'|'clear')}>
-    {(['resume','clear'] as const).map((value, index) => <div key={value}>
-     <label className="flex items-center gap-2"><RadioGroupItem value={value} disabled={action.isPending || !details.allowedActions.includes(value)} />{value === 'resume' ? 'С назначениями' : 'Без назначений'}</label>
-     <p className="field-help whitespace-pre-line pl-6">{details.consequences?.[index]}</p>
-    </div>)}</RadioGroup>
-    {[...(details.blockedReasons ?? []), ...(details.warnings ?? [])].map(message => <p key={message}>{message}</p>)}
-   </fieldset>}
-   <ErrorMessage error={action.error}/>
-   <div className="form-actions"><CatalogButton className="button primary" disabled={!canSave}>Восстановить</CatalogButton>
-    <CatalogButton type="button" disabled={action.isPending} onClick={close}>Отмена</CatalogButton></div>
-  </form>
- </Modal>{discard && <Modal confirmation title="Отменить изменения?" onClose={() => setDiscard(false)}>
+ return <><Dialog open onOpenChange={open=>{if(!open)close();}}>
+  <DialogContent initialFocus={title} showCloseButton={!action.isPending} className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 text-sm sm:max-w-lg">
+   <DialogHeader className="px-4 pt-4 pb-3">
+    <DialogTitle ref={title} tabIndex={-1} className="pr-6 leading-6 outline-none">Восстановить отдел</DialogTitle>
+   </DialogHeader>
+   <form className="flex min-h-0 flex-col" onSubmit={event => {event.preventDefault(); void save();}}>
+    <div className="min-h-0 overflow-y-auto px-4 pb-4">
+     <label className="mb-3 grid gap-1.5 text-[13px] text-muted-foreground">Наименование
+      <CatalogInput required disabled={action.isPending || !details?.allowedActions.length} maxLength={200} value={name}
+       className="h-8 px-2 text-sm text-foreground" onChange={event => setName(event.target.value)} />
+     </label>
+     {preview.isPending && <Busy/>}
+     <QueryError error={preview.error} retry={() => void preview.refetch()}/>
+     {details && <>
+      <RadioGroup aria-label="Как восстановить отдел?" value={mode ?? null} onValueChange={value=>setMode(value as 'resume'|'clear')}>
+       {(['resume','clear'] as const).map((value,index)=>{
+        const locked=!details.allowedActions.includes(value);
+        const summary=details.departmentRestore;
+        const reason=value==='resume'?summary?.resumeBlocked:summary?.clearBlocked;
+        const label=value==='resume'?'С назначениями':'Без назначений';
+        return <label key={value} className={'flex gap-2.5 rounded-lg border px-3 py-2 transition-colors '+(locked?'bg-muted/50 cursor-not-allowed':mode===value?'cursor-pointer border-primary bg-accent':'cursor-pointer hover:bg-accent/70')}>
+         <RadioGroupItem value={value} className="mt-0.5" disabled={action.isPending||locked} aria-label={label} aria-describedby={value+'-summary'}/>
+         <span className="min-w-0">
+          <span className={'block font-medium '+(locked?'text-muted-foreground':'')}>{label}</span>
+          <span id={value+'-summary'} className="mt-0.5 block whitespace-pre-line text-[13px] leading-[1.4] text-muted-foreground">
+           {summary?<DepartmentConsequences summary={summary} mode={value}/>:details.consequences?.[index]}
+           {locked&&reason&&<span className="mt-1 block font-medium text-foreground">{reason}</span>}
+          </span>
+         </span>
+        </label>
+       })}
+      </RadioGroup>
+      {[...(!details.departmentRestore?details.blockedReasons??[]:[]),...(details.warnings??[])].map(message=><p className="mt-2" key={message}>{message}</p>)}
+      <p className="mt-3 text-[13px] leading-[1.45] text-muted-foreground">Восстановятся и подотделы, кроме тех, что архивировали отдельно.</p>
+     </>}
+     <ErrorMessage error={action.error}/>
+    </div>
+    <div className="grid shrink-0 grid-cols-2 gap-2 border-t px-4 py-3">
+     <CatalogButton type="button" disabled={action.isPending} onClick={close}>Отмена</CatalogButton>
+     <CatalogButton className="button primary" disabled={!canSave}>Восстановить</CatalogButton>
+    </div>
+   </form>
+  </DialogContent>
+ </Dialog>{discard && <Modal confirmation title="Отменить изменения?" onClose={() => setDiscard(false)}>
   <p>Отдел останется в архиве.</p><div className="form-actions"><CatalogButton onClick={onClose}>Отменить</CatalogButton>
   <CatalogButton onClick={() => setDiscard(false)}>Продолжить редактирование</CatalogButton></div></Modal>}</>;
 }

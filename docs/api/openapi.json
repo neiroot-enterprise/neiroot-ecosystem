@@ -14502,10 +14502,42 @@
           "permissions"
         ]
       },
+      "DepartmentRestoreSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assignments": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "archivedPositions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "restoredAssignments": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "resumeBlocked": {
+            "type": "string"
+          },
+          "clearBlocked": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "assignments",
+          "archivedPositions",
+          "restoredAssignments"
+        ]
+      },
       "WorkPreview": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "departmentRestore": {
+            "$ref": "#/components/schemas/DepartmentRestoreSummary"
+          },
           "version": {
             "type": "integer",
             "minimum": 1

@@ -2237,7 +2237,15 @@ export interface components {
             version: number;
             permissions: components["schemas"]["WorkPermission"][];
         };
+        DepartmentRestoreSummary: {
+            assignments: number;
+            archivedPositions: number;
+            restoredAssignments: number;
+            resumeBlocked?: string;
+            clearBlocked?: string;
+        };
         WorkPreview: {
+            departmentRestore?: components["schemas"]["DepartmentRestoreSummary"];
             version: number;
             allowedActions: string[];
             consequences?: string[];
