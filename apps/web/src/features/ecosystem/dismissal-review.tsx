@@ -1,13 +1,12 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
 import { api, APIError } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
 import { ScrollArea } from "@/shared/ui/scroll-area";
 import { Sheet, SheetContent, SheetHeader, SheetDescription, SheetTitle } from "@/shared/ui/sheet";
-import { AssignmentFooter, EmployeeCardButton, employeeSheetContentClassName } from "./employee-card-ui";
+import { EmployeeNoticeAction, AssignmentFooter, EmployeeCardButton, employeeSheetContentClassName } from "./employee-card-ui";
 import { refreshDismissal, type EmploymentNotice } from "./employee-dismissal";
 import { employeeAPI, type EmployeeScope } from "./employee-scope";
 import type { Workplace } from "./workplace-role";
@@ -30,11 +29,9 @@ export function DismissalReview({ tenant, place, name, request, onResult }: {
       <p className="font-semibold">{ready ? "Требуется решение по увольнению" : "Ожидаем результат перевода"}</p>
       <p>{ready ? "Рабочий доступ приостановлен до принятия решения." : "Рабочий доступ приостановлен. Период работы и назначения сохраняются."}</p>
       {manual && <p>Действует и ручная приостановка.</p>}
-      {ready && request.allowedActions.length > 0 && <button type="button"
-        className="inline-flex cursor-pointer items-center gap-1 rounded-xs py-1 font-medium underline underline-offset-4 hover:text-orange-700 hover:[-webkit-text-stroke:0.3px] hover:[&_svg]:stroke-[2.4] focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:text-orange-300"
-        onClick={() => setOpen(true)}>
-        Рассмотреть запрос<ChevronRight className="size-4" />
-      </button>}
+      {ready && request.allowedActions.length > 0 && <EmployeeNoticeAction onClick={() => setOpen(true)}>
+        Рассмотреть запрос
+      </EmployeeNoticeAction>}
     </div>
     {open && <DismissalSheet tenant={tenant} place={place} request={request} name={name}
       enterpriseName={place.name} onResult={onResult} onClose={() => setOpen(false)} />}

@@ -572,17 +572,18 @@ func (s employeeSession) assignOwner(ctx context.Context, input contracts.Enterp
 func (h employeeWorkspaceHTTP) runParticipationPublisher(ctx context.Context) {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
+	next := 0
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			h.publishParticipations(ctx)
+			next = h.publishParticipations(ctx, next)
 		}
 	}
 }
 
-func (h employeeWorkspaceHTTP) publishParticipations(ctx context.Context) {
+func (h employeeWorkspaceHTTP) publishParticipations(ctx context.Context, next int) int {
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	ids, err := h.workspaces.ReadyIDs(ctx)
@@ -590,16 +591,23 @@ func (h employeeWorkspaceHTTP) publishParticipations(ctx context.Context) {
 		if ctx.Err() == nil {
 			slog.Warn("participation outbox registry unavailable")
 		}
-		return
+		return next
 	}
-	for _, id := range ids {
+	// The shared four-second budget may expire before the end of a large registry.
+	// Resume at the next workspace rather than starving the tail indefinitely.
+	for range ids {
+		if ctx.Err() != nil {
+			break
+		}
+		id := ids[next%len(ids)]
+		next = (next + 1) % len(ids)
 		s, err := h.session(ctx, id)
 		if err != nil {
 			continue
 		}
 		err = s.members.PublishPending(ctx, id, h.workspaces.PublishParticipation)
 		h.syncInvitationRoutes(ctx, s)
-		h.resumeAssignmentOperations(ctx, id, s.repo)
+		h.resumeAssignmentOperations(ctx, s)
 		if !s.workspace.Archived {
 			var ids []uuid.UUID
 			scanErr := s.workspace.DB.Within(ctx, id, func(ctx context.Context) error { var err error; ids, err = s.repo.ReadyDismissals(ctx, id); return err })
@@ -619,8 +627,6 @@ func (h employeeWorkspaceHTTP) publishParticipations(ctx context.Context) {
 		if err != nil && ctx.Err() == nil {
 			slog.Warn("participation outbox postponed", "enterpriseId", id)
 		}
-		if ctx.Err() != nil {
-			return
-		}
 	}
+	return next
 }

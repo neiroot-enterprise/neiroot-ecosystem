@@ -15,6 +15,7 @@ type AssignmentOperation struct {
 	Actor, Employee                 string
 	TargetPeriod                    string
 	TargetPeriodClosed              bool
+	ManualOnly                      bool
 	RecordRejection                 bool
 	RejectionCode, RejectionMessage string
 	State                           app.TransferState
@@ -22,9 +23,9 @@ type AssignmentOperation struct {
 
 func (r WorkspaceEmployees) AssignmentOperation(ctx context.Context, tenant, id string) (AssignmentOperation, bool, error) {
 	var op AssignmentOperation
-	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT actor,request,coalesce(target_employee_id::text,''),state,coalesce(target_period_id::text,''),target_period_closed,record_rejection,rejection_code,rejection_message
+	err := r.DB.Q(ctx).QueryRow(ctx, `SELECT actor,request,coalesce(target_employee_id::text,''),state,coalesce(target_period_id::text,''),target_period_closed,record_rejection,rejection_code,rejection_message,manual_only
 		FROM ecosystem.assignment_operations WHERE tenant_id=$1 AND operation_id=$2`, tenant, id).
-		Scan(&op.Actor, &op.Transfer, &op.Employee, &op.State, &op.TargetPeriod, &op.TargetPeriodClosed, &op.RecordRejection, &op.RejectionCode, &op.RejectionMessage)
+		Scan(&op.Actor, &op.Transfer, &op.Employee, &op.State, &op.TargetPeriod, &op.TargetPeriodClosed, &op.RecordRejection, &op.RejectionCode, &op.RejectionMessage, &op.ManualOnly)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return op, false, nil
 	}
@@ -44,9 +45,11 @@ func (r WorkspaceEmployees) PendingAssignmentOperations(ctx context.Context, ten
 	rows, err := r.DB.Q(ctx).Query(ctx, `WITH next AS (
 		SELECT operation_id FROM ecosystem.assignment_operations
 		WHERE tenant_id=$1 AND target_employee_id IS NOT NULL AND state NOT IN ('completed','stopped')
-		ORDER BY updated_at,operation_id LIMIT 20 FOR UPDATE SKIP LOCKED
+		AND retry_at<=now() ORDER BY retry_at,operation_id LIMIT 20 FOR UPDATE SKIP LOCKED
 	)
-	UPDATE ecosystem.assignment_operations a SET updated_at=now()
+	UPDATE ecosystem.assignment_operations a SET
+ retry_at=now()+CASE WHEN a.manual_only THEN interval '30 minutes' WHEN a.state='target_assigned' THEN `+retryDelay+` ELSE interval '5 seconds' END,
+ retry_step=least(a.retry_step+1,5)
 	FROM next WHERE a.tenant_id=$1 AND a.operation_id=next.operation_id
 	RETURNING a.actor,a.request,a.state`, tenant)
 	if err != nil {
