@@ -1952,8 +1952,14 @@ test("subdepartment preview groups descendants and searches without restoring", 
       await archive(root.id);
     }
     await owner.goto(base + "/ecosystem/businesses/" + company.id);
-    await owner.getByRole("combobox", { name: "Состояние" }).click();
-    await owner.getByRole("option", {name: "Архив", exact: true}).click();
+    const addDepartment = owner.getByRole("button", { name: "Добавить отдел", exact: true });
+    await expect(addDepartment).toBeVisible();
+    for (const state of ["Архив", "Все", "Архив"]) {
+      await owner.getByRole("combobox", { name: "Состояние" }).click();
+      await owner.getByRole("option", { name: state, exact: true }).click();
+      if (state === "Архив") await expect(addDepartment).toHaveCount(0);
+      else await expect(addDepartment).toBeVisible();
+    }
     const dialog = owner.getByRole("dialog", { name: "Восстановить отдел" });
     for (const count of [0, 3, 4, 8, 9]) {
       await owner.getByRole("button", {name: "Восстановить отдел Группа " + count, exact:true}).click();

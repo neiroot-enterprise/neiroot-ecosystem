@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArchiveRestore, Plus, TextCursorInput } from "lucide-react";
 import { api } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
 import { ErrorMessage } from "@/shared/ui/components";
 import { Input } from "@/shared/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/shared/ui/dialog";
-import { EmployeeTooltip } from "./employee-tooltip";
+import { CatalogActionButton } from "./catalog-action-button";
 import type { CatalogObject } from "./work-permissions";
 
 const labels = {
@@ -16,23 +15,6 @@ const labels = {
   restore: "Восстановить из архива",
 };
 type Mode = keyof typeof labels;
-function ArchiveDown() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <rect width="20" height="5" x="2" y="3" rx="1" />
-      <path d="M4 8v11q0 2 2 2h2m12-13v11q0 2-2 2h-2M12 12v9m-3-3 3 3 3-3" />
-    </svg>
-  );
-}
-const icons = { create: Plus, update: TextCursorInput, archive: ArchiveDown, restore: ArchiveRestore };
 
 export function PositionActions({
   enterprise,
@@ -72,28 +54,20 @@ export function PositionActions({
   const actions: Mode[] = !item ? ["create"] : item.archived ? ["restore"] : ["update", "archive"];
   return (
     <div className="flex shrink-0">
-      {actions.map((action) => {
-        const Icon = icons[action];
-        return (
-          <EmployeeTooltip key={action} side="bottom" label={labels[action]}>
-            <Button
-              variant={item ? "ghost" : "outline"}
-              size="icon-sm"
-              className="[&_svg]:size-5"
-              aria-label={labels[action]}
-              disabled={disabled}
-              onClick={() => {
-                mutation.reset();
-                setName(item?.name ?? "");
-                setKey(crypto.randomUUID());
-                setMode(action);
-              }}
-            >
-              <Icon />
-            </Button>
-          </EmployeeTooltip>
-        );
-      })}
+      {actions.map(action => (
+        <CatalogActionButton
+          key={action}
+          action={action}
+          label={labels[action]}
+          disabled={disabled}
+          onClick={() => {
+            mutation.reset();
+            setName(item?.name ?? "");
+            setKey(crypto.randomUUID());
+            setMode(action);
+          }}
+        />
+      ))}
       <Dialog
         open={!!mode}
         onOpenChange={(open) => {

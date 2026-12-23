@@ -1,3 +1,4 @@
+import { CatalogActionButton } from "./catalog-action-button";
 import { RestoreSubdepartments } from "./restore-subdepartments";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
@@ -186,13 +187,15 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
           {canManage(tenant.role) && (
             <div className="catalog-actions">
               {item.archived ? (
-                <CatalogButton className="button primary" onClick={() => setDialog('restore')}>Восстановить</CatalogButton>
+                <CatalogActionButton action="restore" label="Восстановить" onClick={() => setDialog('restore')} />
               ) : (
                 <>
-                  <CatalogButton className="button" onClick={() => setDialog('edit')}>
-                    {organization ? 'Редактировать' : 'Переименовать'}
-                  </CatalogButton>
-                  <CatalogButton className="button danger" onClick={() => setDialog('archive')}>В архив</CatalogButton>
+                  <CatalogActionButton
+                    action={organization ? 'edit' : 'update'}
+                    label={organization ? 'Редактировать' : 'Переименовать'}
+                    onClick={() => setDialog('edit')}
+                  />
+                  <CatalogActionButton action="archive" label="В архив" onClick={() => setDialog('archive')} />
                 </>
               )}
             </div>
@@ -230,7 +233,7 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
         <NameDialog
           title={dialog === 'restore' ? 'Восстановить: проверьте наименование' : organization ? 'Изменить организацию' : 'Переименовать предприятие'}
           initial={item}
-          organization={organization}
+          organization={organization && dialog === 'edit'}
           onDirty={onDirty}
           onClose={() => setDialog(undefined)}
           onSave={async data => {
@@ -433,14 +436,14 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
  const positionLabel=drop?.zone==='inside'?'В отдел':drop?.zone==='after'?'После отдела':'Перед отделом';
  return <CatalogPanel className="panel catalog-panel department-panel">
  <div className="department-toolbar">
-  <div className="flex items-center gap-2 text-muted-foreground">
+  <div className="flex items-center gap-1.5 text-muted-foreground">
    <span className="department-status-label">Состояние:</span>
    <ArchiveFilter variant="inline" value={status} onChange={setStatus}/>
   </div>
-  {manage&&<CatalogButton className="button primary" onClick={()=>setDialog({type:'create'})}>Добавить отдел</CatalogButton>}
+  {manage&&status!=='archived'&&<CatalogButton className="button primary" onClick={()=>setDialog({type:'create'})}>Добавить отдел</CatalogButton>}
  </div>
  <QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={action.error}/>
- {query.isPending?<Busy/>:!rows.length?<p className="empty">{status==='archived'?'В архиве нет отделов':'Отделов пока нет'}</p>:<div className="department-tree-scroll" role="region" aria-label="Дерево отделов" tabIndex={0}><ul className="department-tree" aria-label="Иерархия отделов" style={{'--max-depth':rows.reduce((max,row)=>Math.max(max,row.depth),0)} as CSSProperties}>{rows.map(({item:d,depth,last,guides,hasChildren,hiddenParentPath},rowIndex)=>{
+ {query.isPending?<Busy/>:!rows.length?<p className="empty">{status==='archived'?'В архиве нет отделов':'Отделов пока нет'}</p>:<div className="department-tree-scroll" data-status={status} role="region" aria-label="Дерево отделов" tabIndex={0}><ul className="department-tree" aria-label="Иерархия отделов" style={{'--max-depth':rows.reduce((max,row)=>Math.max(max,row.depth),0)} as CSSProperties}>{rows.map(({item:d,depth,last,guides,hasChildren,hiddenParentPath},rowIndex)=>{
  const active=manage&&!d.effectiveArchived,peers=siblings(d),index=peers.findIndex(x=>x.id===d.id),parent=d.parentId?byId.get(d.parentId):undefined;
  // The last visible descendant ends one or more expanded branches.
  const ends:Item[]=[];
