@@ -7,13 +7,14 @@ import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
 const Select = SelectPrimitive.Root
 
-export function SelectField({ label, items, value, onValueChange, disabled, className }: {
+export function SelectField({ label, items, value, onValueChange, disabled, className, compactOptions }: {
   label: string
   items: { value: string; label: string }[]
   value: string
   onValueChange: (value: string) => void
   disabled?: boolean
   className?: string
+  compactOptions?: boolean
 }) {
   const id = React.useId()
   return (
@@ -24,8 +25,11 @@ export function SelectField({ label, items, value, onValueChange, disabled, clas
         <SelectTrigger id={id} size="sm" className="w-full min-w-0 text-foreground">
           <SelectValue className="min-w-0 truncate" />
         </SelectTrigger>
-        <SelectContent>
-          {items.map(item => (
+        <SelectContent
+          align={compactOptions ? "start" : "center"}
+          className={compactOptions ? "w-max min-w-[min(12rem,var(--available-width))] max-w-[min(24rem,var(--available-width))]" : undefined}
+        >
+          {items.filter(item => !compactOptions || value !== "" || item.value !== "" || items.length === 1).map(item => (
             <SelectItem key={item.value} value={item.value}>
               <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{item.label}</span>
             </SelectItem>

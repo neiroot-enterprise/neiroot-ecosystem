@@ -559,7 +559,10 @@ test("employees join an isolated enterprise by invitation with new and existing 
       expect(replay.status()).toBe(200);
       expect(await replay.json()).toMatchObject({ state: "completed" });
       await expect(dialog.getByRole("textbox", { name: "Ссылка-приглашение" })).toHaveCount(0);
-      await expect(ownerAssignments.getByText("Назначение добавлено.", { exact: true })).toBeVisible();
+      const notice = ownerAssignments.getByRole("status").filter({hasText: "Назначение добавлено."});
+      await expect(notice).toBeVisible();
+      await expect(notice).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await notice.screenshot({path: test.info().outputPath("added-" + owner.viewportSize()?.width + ".png")});
       await owner.keyboard.press("Escape");
       await expect(owner.getByRole("dialog")).toBeHidden();
       await expect(ownerAssignments.getByRole("listitem").filter({ has: owner.getByRole("link", { name, exact: true }) }))
@@ -585,7 +588,16 @@ test("employees join an isolated enterprise by invitation with new and existing 
     await expect(add).toBeDisabled();
     await dialog.getByRole("button", { name: "Добавить назначение" }).click();
     await dialog.getByRole("combobox", { name: /Отдел/ }).click();
-    await owner.getByRole("option", { name: "Чужой отдел", exact: true }).click();
+    await expect(owner.getByRole("option", { name: "Без отдела", exact: true })).toHaveCount(0);
+    const departmentOption = owner.getByRole("option", { name: "Чужой отдел", exact: true });
+    await departmentOption.click();
+    await expect(departmentOption).toHaveCount(0);
+    const draftDepartment = dialog.getByRole("combobox", { name: /Отдел/ });
+    await draftDepartment.click();
+    await expect(draftDepartment).toHaveAttribute("aria-expanded", "true");
+    await expect(owner.getByRole("option", { name: "Без отдела", exact: true })).toBeVisible();
+    await owner.keyboard.press("Escape");
+    await expect(draftDepartment).toContainText("Чужой отдел");
     await add.click();
     await expect(ownerAssignments.getByText("Назначение добавлено.", { exact: true })).toBeVisible();
     await owner.keyboard.press("Escape");
@@ -1247,6 +1259,14 @@ test("employee lists isolate contacts, count people and match a single assignmen
     await expect(owner.getByText("Всего сотрудников: 2")).toBeVisible();
     const visible = (text: string) => owner.getByText(text, {exact:true}).filter({visible:true});
     await expect(visible("Подключён")).toHaveCount(2);
+    const group = owner.locator("tbody").filter({has: visible("Подключён")});
+    const rows = group.locator("tr");
+    await expect(rows).toHaveCount(3);
+    for (const row of [rows.first(), rows.last()]) {
+      await row.hover();
+      await expect(group).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(row).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    }
     const table = owner.getByRole("table");
     expect(await table.evaluate(el => el.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
     await owner.screenshot({path:test.info().outputPath("working.png")});

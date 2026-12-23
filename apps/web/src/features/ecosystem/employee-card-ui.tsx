@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { SheetFooter } from "@/shared/ui/sheet";
 import type { ComponentProps, ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
@@ -43,4 +44,12 @@ export function AssignmentFooter({ children, notice }: { children: ReactNode; no
 export function EmployeeCardButton({ className, title, tooltipSide, ...props }: ComponentProps<typeof Button> & { tooltipSide?: "right" | "bottom" }) {
   const button = <Button {...props} size="default" className={cn(employeeCardButtonSize, className)} />;
   return title ? <EmployeeTooltip label={title} side={tooltipSide}>{button}</EmployeeTooltip> : button;
+}
+
+export function EmployeeNoticeAction({ children, onClick }: Pick<ComponentProps<"button">, "children" | "onClick">) {
+  return (
+    <button type="button" className="inline-flex cursor-pointer items-center gap-1 rounded-xs py-1 font-medium underline underline-offset-4 hover:text-orange-700 hover:[-webkit-text-stroke:0.3px] hover:[&_svg]:stroke-[2.4] focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:text-orange-300" onClick={onClick}>
+      {children}<ChevronRight aria-hidden className="size-4" />
+    </button>
+  );
 }
