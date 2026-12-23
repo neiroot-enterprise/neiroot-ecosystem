@@ -330,10 +330,14 @@ func (g batchContext) apply(ms []batchMember, cmd contracts.InvitationCommand, k
 			continue
 		}
 		var err error
+		version := m.inv.ID
+		if cmd.Action == "repeat" {
+			version = m.state
+		}
 		if cmd.Action == "cancel" {
-			_, err = m.s.revokeEmployeeInvitation(m.tx, m.ref.Period, key)
+			_, err = m.s.revokeEmployeeInvitation(m.tx, m.ref.Period, key, version)
 		} else {
-			_, err = m.s.reissueEmployeeInvitation(m.tx, m.ref.Period, key)
+			_, err = m.s.reissueEmployeeInvitation(m.tx, m.ref.Period, key, version)
 		}
 		if err != nil {
 			return err
@@ -389,6 +393,9 @@ func (h employeeWorkspaceHTTP) deliverGroup(ctx context.Context, s employeeSessi
 				places = append(places, contracts.InvitationPlace{EnterpriseId: m.s.tenant})
 			}
 			if len(active) == 0 {
+				if !claim && registration == nil && allInvitationsAccepted(ms) {
+					return platform.Fail(409, "invitation_group_accepted", "Все приглашения приняты.")
+				}
 				return platform.Fail(410, "invitation_expired", "Нет действующих приглашений. Обратитесь к отправителю.")
 			}
 			yes := true
@@ -474,4 +481,81 @@ func (h employeeWorkspaceHTTP) claimGroup(w http.ResponseWriter, r *http.Request
 		return nil, platform.Fail(410, "invitation_expired", "Ссылка больше не действует.")
 	}
 	return nil, err
+}
+
+func allInvitationsAccepted(ms []batchMember) bool {
+	for _, m := range ms {
+		if m.state != "accepted" || m.inv.Revoked || m.inv.AcceptedBy == "" {
+			return false
+		}
+	}
+	return len(ms) > 0
+}
+
+// The public resolver reports completion only. Read names separately under
+// the signed-in identity, with no partial result for mixed groups.
+func (h employeeWorkspaceHTTP) invitationReceipt(w http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
+	w.Header().Set("Cache-Control", "no-store")
+	var input contracts.TokenInput
+	if err := platform.Decode(w, r, &input); err != nil {
+		return nil, err
+	}
+	missing := platform.Fail(404, "invitation_not_found", "Приглашение не найдено.")
+	if len(input.Token) != 64 || s.actor.Subject == "" || s.workspace.Archived {
+		return nil, missing
+	}
+	ctx := r.Context()
+	hash := fmt.Sprintf("%x", sha256.Sum256([]byte(input.Token)))
+	var names []string
+	err := h.workspaces.WithinInvitationBatch(ctx, s.tenant, "", hash, nil, func(b *batch) error {
+		if b == nil {
+			return nil
+		}
+		return (batchContext{h, b}).withMembers(ctx, false, false, func(ms []batchMember) error {
+			if !allInvitationsAccepted(ms) {
+				return missing
+			}
+			for _, m := range ms {
+				if m.inv.AcceptedBy != s.actor.Subject {
+					return missing
+				}
+				_, employee, err := m.s.members.Membership(m.tx, m.s.tenant, s.actor.Subject)
+				if err != nil {
+					return err
+				}
+				if employee != m.ref.Employee {
+					return missing
+				}
+				names = append(names, m.s.workspace.Name)
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(names) > 0 {
+		return names, nil
+	}
+	err = s.workspace.DB.Within(ctx, s.tenant, func(tx context.Context) error {
+		inv, err := s.members.Lookup(tx, hash, false)
+		if err != nil {
+			return err
+		}
+		if inv.TenantID != s.tenant || inv.Revoked || inv.AcceptedBy != s.actor.Subject {
+			return missing
+		}
+		_, employee, err := s.members.Membership(tx, s.tenant, s.actor.Subject)
+		if err != nil {
+			return err
+		}
+		if employee != inv.EmployeeID {
+			return missing
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return []string{s.workspace.Name}, nil
 }

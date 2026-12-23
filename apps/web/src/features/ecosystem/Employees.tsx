@@ -1,5 +1,5 @@
 import { useInvitationCopy, InvitationCopyButton } from "./invitation-copy";
-import { InvitationGroupCard } from "./invitation-group";
+import { InvitationGroupCard, InvitationGroupError, InvitationChangedNotice, invitationChanged } from "./invitation-group";
 import { ContactWarning, useEmployeeContactMatch } from "./employee-contact-match";
 import { isLocalPreview } from "@/shared/lib/local-preview";
 import { HiringBlocks, useHiring, useHiringAccess } from "./employee-hiring";
@@ -1070,9 +1070,10 @@ export function EmployeeCard({
   }, [personalDirty, assignmentDirty, onDirty]);
   const client = useQueryClient();
   const [role, setRole] = useState<"user" | "admin">("user");
-  const [confirm, setConfirm] = useState<"renew" | "revoke" | null>(null);
-  const renewing = confirm === "renew";
-  const renewalKey = useRef("");
+  const [confirm, setConfirm] = useState<{
+    action: "renew" | "revoke"; key: string; version?: string;
+  } | null>(null);
+  const renewing = confirm?.action === "renew";
   const query = useQuery({
     queryKey: ["employee", tenant.id, id],
     queryFn: () =>
@@ -1151,12 +1152,20 @@ export function EmployeeCard({
       await update();
     },
   });
+  const changePath = (version?: string) => invitationPath + periodQuery +
+    (period && version ? "&invitationVersion=" + encodeURIComponent(version) : "");
+  const refreshOnConflict = async (error: unknown) => {
+    if (!invitationChanged(error)) return;
+    await update();
+    await client.resetQueries({ queryKey: invitationKey });
+    setConfirm(null);
+  };
   const invite = useMutation({
-    mutationFn: ({ key }: { key: string; renew: boolean }) =>
-      api<{ invitationUrl: string; expiresAt?: string }>(
-        invitationPath + periodQuery,
-        { method: "POST", headers: { "Idempotency-Key": key } },
-      ),
+    mutationFn: ({ key, version }: { key: string; version?: string; renew: boolean }) =>
+      api<components["schemas"]["InvitationLink"]>(changePath(version), {
+        method: "POST", headers: { "Idempotency-Key": key },
+      }),
+    onError: refreshOnConflict,
     onSuccess: async (data, action) => {
       await client.cancelQueries({ queryKey: invitationKey });
       client.setQueryData(invitationKey, data);
@@ -1165,16 +1174,23 @@ export function EmployeeCard({
     },
   });
   const revoke = useMutation({
-    mutationFn: () =>
-      api<void>(invitationPath + periodQuery, {
-        method: "DELETE", headers: { "Idempotency-Key": crypto.randomUUID() },
+    mutationFn: ({ key, version }: { key: string; version?: string }) =>
+      api<void>(changePath(version), {
+        method: "DELETE", headers: { "Idempotency-Key": key },
       }),
+    onError: refreshOnConflict,
     onSuccess: async () => {
       setConfirm(null);
-      client.removeQueries({ queryKey: ["employee-invitation", tenant.id, id] });
+      client.removeQueries({ queryKey: invitationKey });
       await update();
     },
   });
+  const conflict = invitationChanged(invite.error) || invitationChanged(revoke.error);
+  const askConfirmation = (action: "renew" | "revoke") => {
+    invite.reset();
+    revoke.reset();
+    setConfirm({ action, key: crypto.randomUUID(), version: invitation.data?.version });
+  };
   if (query.isPending) return <Busy />;
   if (query.error instanceof APIError && query.error.status === 404 && notice?.kind === "dismissal" && notice.completed && notice.enterprise === tenant.id) {
     return <section className="mx-auto max-w-3xl space-y-4">
@@ -1277,7 +1293,7 @@ export function EmployeeCard({
         {notice && !(former && notice.completed) && <p role="status" className={notice.completed ? "text-sm text-primary" : "text-sm text-foreground"}>{notice.message}</p>}
         <EmployeeAssignments onEmploymentResult={result => setResultNotice(result.message ? { ...result, card } : undefined)} name={employee.fullName} places={tenant.version === "v2" ? employee.places : undefined} tenant={tenant} id={id} onDirty={setAssignmentDirty} />
         <ErrorMessage error={correction.error}/>
-        {former ? null : checkGroup && group.isPending ? <Busy /> : checkGroup && group.error ? <ErrorMessage error={group.error}/> :
+        {former ? null : checkGroup && group.isPending ? <Busy /> : checkGroup && group.error ? <InvitationGroupError error={group.error}/> :
           grouped && group.data ? <InvitationGroupCard key={groupPath} copyError={!!invitationCopy.copyError} group={group.data} path={groupPath}
             copy={<InvitationCopyButton {...invitationCopy} tooltipSide="bottom" />}
             corrected={!!correction.data?.invitationReplaced && correction.data.invitationUrl===group.data.invitationUrl}
@@ -1295,23 +1311,22 @@ export function EmployeeCard({
                     type="button" variant="ghost" className={assignmentPencilClassName + " px-0"}
                     aria-label="Обновить ссылку" title="Обновить ссылку" tooltipSide="bottom"
                     disabled={invite.isPending}
-                    onClick={() => {
-                      renewalKey.current = crypto.randomUUID();
-                      invite.reset();
-                      setConfirm("renew");
-                    }}
+                    onClick={() => askConfirmation("renew")}
                   >
                     <RefreshCw aria-hidden="true" />
                   </EmployeeCardButton>
                 )}
-                <EmployeeCardButton variant="ghost" className={employeeRemoveButtonClassName} aria-label="Отменить приглашение" title="Отменить приглашение" tooltipSide="bottom" onClick={() => { revoke.reset(); setConfirm("revoke"); }}>
+                <EmployeeCardButton variant="ghost" className={employeeRemoveButtonClassName} aria-label="Отменить приглашение" title="Отменить приглашение" tooltipSide="bottom" disabled={!!period && !invitation.data?.version} onClick={() => askConfirmation("revoke")}>
                   <EmployeeRemoveIcon />
                 </EmployeeCardButton>
               </CardAction>
             )}
             {mayManage && employee.role !== "owner" && employee.accessState !== "active" && employee.invitationState !== "pending" && employee.invitationState !== "awaiting_source" && (
               <CardAction className="row-span-1 flex h-0 items-center self-center">
-                <EmployeeCardButton variant="outline" className="h-6 gap-1 px-2 text-xs" disabled={invite.isPending} onClick={() => invite.mutate({ key: crypto.randomUUID(), renew: false } )}>
+                <EmployeeCardButton variant="outline" className="h-6 gap-1 px-2 text-xs" disabled={invite.isPending} onClick={() => {
+                  revoke.reset();
+                  invite.mutate({ key: crypto.randomUUID(), version: employee.invitationState || "none", renew: false });
+                }}>
                   {invite.isPending ? "Готовим…" : employee.invitationState ? "Пригласить повторно" : "Пригласить"}
                 </EmployeeCardButton>
               </CardAction>
@@ -1322,6 +1337,9 @@ export function EmployeeCard({
             employee.role !== "owner" &&
             employee.accessState !== "active" ? (
               <>
+                {conflict && employee.invitationState && (
+                  employee.invitationState !== "pending" || (invitation.data && !invitation.error)
+                ) && <InvitationChangedNotice state={employee.invitationState} />}
                 {employee.invitationState === "pending" ? (
                   invitation.isPending ? (
                     <Busy text="Загрузка ссылки…" />
@@ -1343,7 +1361,7 @@ export function EmployeeCard({
                       hideActions
                     />
                   ) : null
-                ) : employee.invitationState === "expired" ? (
+                ) : conflict && employee.invitationState ? null : employee.invitationState === "expired" ? (
                   <ContactWarning>Срок действия приглашения истёк. Вы можете пригласить сотрудника повторно.</ContactWarning>
                 ) : (
                   <p className="text-sm text-muted-foreground">
@@ -1356,25 +1374,25 @@ export function EmployeeCard({
                           : "Приглашение ещё не создано."}
                   </p>
                 )}
-                {!invitation.error && invitation.data && employee.invitationState === "pending" && (
+                {!conflict && !invitation.error && invitation.data && employee.invitationState === "pending" && (
                   (correction.data?.invitationReplaced && correction.data.invitationUrl === invitation.data.invitationUrl) ||
                   (invite.variables?.renew && invite.data?.invitationUrl === invitation.data.invitationUrl)
                 ) && (
                   <Alert role="status" className="border-0 bg-[#fff3e5] px-3 py-2.5 text-[#a34409] dark:bg-[#382718] dark:text-[#ffb875]">
                     <Check aria-hidden="true" />
-                    <AlertTitle className="font-semibold">Ссылка-приглашение обновлена</AlertTitle>
+                    <AlertTitle className="font-semibold">Ссылка обновлена</AlertTitle>
                     <AlertDescription className="text-[#604b39] dark:text-[#ebd7c6]">
                       Прежняя ссылка недействительна. Отправьте сотруднику новую ссылку.
                     </AlertDescription>
                   </Alert>
                 )}
-                {!invite.variables?.renew && <ErrorMessage error={invite.error} />}
+                {!conflict && !invite.variables?.renew && <ErrorMessage error={invite.error} />}
                 {invitationCopy.copyError && <p className="text-sm text-destructive" role="alert">Выделите и скопируйте ссылку вручную.</p>}
               </>
             ) : employee.accessState === "active" ? (
-              <p className="text-sm text-muted-foreground">
-                Сотрудник уже подключён к экосистеме.
-              </p>
+              conflict ? <InvitationChangedNotice state="accepted" /> : (
+                <p className="text-sm text-muted-foreground">Сотрудник подключён к экосистеме.</p>
+              )
             ) : (
               <p className="text-sm text-muted-foreground">
                 У вас нет прав для управления приглашением.
@@ -1394,9 +1412,11 @@ export function EmployeeCard({
         confirmLabel={renewing ? "Обновить" : "Отменить"}
         destructive
         pending={renewing ? invite.isPending : revoke.isPending}
-        onConfirm={() => renewing
-          ? invite.mutate({ key: renewalKey.current, renew: true })
-          : revoke.mutate()}
+        onConfirm={() => {
+          if (!confirm) return;
+          if (renewing) invite.mutate({ ...confirm, renew: true });
+          else revoke.mutate(confirm);
+        }}
       >
         <ErrorMessage error={renewing ? invite.error : revoke.error} />
       </EmployeeConfirmationSheet>

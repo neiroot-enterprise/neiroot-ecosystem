@@ -72,7 +72,7 @@ func (s *Service) DecideInvitation(ctx context.Context, p security.Principal, te
 			if inv.ID != id {
 				continue
 			}
-			locked, err := s.lockInvitation(ctx, inv)
+			locked, err := s.lockInvitation(ctx, inv, accept)
 			if err != nil {
 				return err
 			}

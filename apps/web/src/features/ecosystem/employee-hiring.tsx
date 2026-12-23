@@ -1,3 +1,4 @@
+import { permissions } from "./work-permissions";
 import { AssignmentSummary } from "./assignment-summary";
 import { WorkAssignmentEditor, type HiringRow } from "./work-assignment-editor";
 import { useState } from "react";
@@ -133,7 +134,7 @@ export function HiringBlocks({hiring, name}: {hiring:Hiring; name:string}) {
             </div>
           </div>
         </div>
-        {!access ? hiring.loading ? <Busy/> : <p role="alert">Нет права принимать сотрудников в выбранное предприятие.</p> : <>
+        {!access ? hiring.loading ? <Busy/> : <p role="alert">В выбранном предприятии необходимо право «{permissions.hire}».</p> : <>
           <div className="flex items-center gap-1.5">
             <h4 className="font-medium">Отделы и должности</h4>
           </div>

@@ -40,6 +40,7 @@ type Repository interface {
 	Revoke(context.Context, string, string) error
 	LockOwner(context.Context, string) error
 	LockGrant(context.Context, string, string) error
+	LockGrantForActivation(context.Context, string, string) error
 }
 type Transactions interface {
 	Within(context.Context, string, func(context.Context) error) error
@@ -385,7 +386,7 @@ func (s *Service) Accept(ctx context.Context, p security.Principal, token string
 		return tenant, invitationEmailMismatch()
 	}
 	err = s.Tx.Within(ctx, inv.TenantID, func(ctx context.Context) error {
-		locked, err := s.lockInvitation(ctx, inv)
+		locked, err := s.lockInvitation(ctx, inv, true)
 		if err != nil {
 			return err
 		}

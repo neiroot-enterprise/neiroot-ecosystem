@@ -22,7 +22,8 @@ type inboxFixture struct {
 func (f *inboxFixture) Within(ctx context.Context, _ string, fn func(context.Context) error) error {
 	return fn(ctx)
 }
-func (f *inboxFixture) LockGrant(context.Context, string, string) error { return nil }
+func (f *inboxFixture) LockGrant(context.Context, string, string) error              { return nil }
+func (f *inboxFixture) LockGrantForActivation(context.Context, string, string) error { return nil }
 func (f *inboxFixture) Lookup(context.Context, string, bool) (Invitation, error) {
 	return f.current, nil
 }

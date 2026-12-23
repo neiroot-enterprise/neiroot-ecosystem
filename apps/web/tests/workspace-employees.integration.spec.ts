@@ -32,7 +32,7 @@ async function namePersonalEcosystem(page: Page, name: string) {
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
 }
 
-async function joinInvited(page: Page, base: string, url: string, account: ReturnType<typeof person>, count = 1) {
+async function joinInvited(page: Page, base: string, url: string, account: ReturnType<typeof person>, count = 1, readGroup?: () => Promise<void>) {
   await page.goto(url);
   await page.locator('input[name="password"]').fill(password);
   await page.locator('input[name="confirmPassword"]').fill(password);
@@ -47,7 +47,11 @@ async function joinInvited(page: Page, base: string, url: string, account: Retur
     const accept = page.getByRole("button", { name: "Принять", exact: true });
     for (let remaining = count; remaining > 0; remaining--) {
       await expect(accept).toHaveCount(remaining);
+      const decision = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/accept"));
+      const reads = readGroup && page.waitForRequest(r => r.method() === "POST" && r.url().endsWith("/accept")).then(readGroup);
       await accept.first().click();
+      const [response] = await Promise.all([decision, reads]);
+      expect(response.ok(), "Accept invitation while reading group").toBe(true);
     }
     await expect(accept).toHaveCount(0);
   }
@@ -224,9 +228,18 @@ test("employees join an isolated enterprise by invitation with new and existing 
     const refresh = await request(owner, "POST", invitationPath + "/refresh" + periodQuery, undefined, randomUUID());
     expect(refresh.status()).toBe(200);
     expect((await refresh.json()).invitationUrl).toBe(invitation.invitationUrl);
-    expect((await request(owner, "DELETE", invitationPath + periodQuery, undefined, randomUUID())).status()).toBe(204);
+    const version = (await refresh.json()).version;
+    expect(version).toBeTruthy();
+    const seen = invitationPath + periodQuery + "&invitationVersion=" + encodeURIComponent(version);
+    expect((await request(owner, "DELETE", invitationPath + periodQuery, undefined, randomUUID())).status()).toBe(409);
+    expect((await request(owner, "DELETE", seen, undefined, randomUUID())).status()).toBe(204);
+    const stale = await request(owner, "POST", seen, undefined, randomUUID());
+    expect(stale.status()).toBe(409);
+    expect((await stale.json()).code).toBe("invitation_changed");
     expect((await request(owner, "POST", invitationPath + "/refresh" + periodQuery, undefined, randomUUID())).status()).toBe(410);
-    const issued = await create(owner, invitationPath + periodQuery, undefined);
+    const issued = await create(owner, invitationPath + periodQuery + "&invitationVersion=revoked", undefined);
+    expect(issued.version).not.toBe(version);
+    expect((await request(owner, "DELETE", seen, undefined, randomUUID())).status()).toBe(409);
     expect(issued.invitationUrl).not.toBe(invitation.invitationUrl);
     const invitationUrl = new URL(issued.invitationUrl);
     const token = new URLSearchParams(invitationUrl.hash.slice(1)).get("token");
@@ -668,7 +681,11 @@ test("period assignments preserve access boundaries and independent grants", asy
     const other=await create(owner,aPath+"/positions",{name:"Наставник"})
     const regular=person("Анна")
     const {employee,invitationUrl}=await create(owner,aPath+"/employees",{...regular,role:"user",mode:"invite"})
-    await joinInvited(await pageFor(),base,invitationUrl,regular)
+    const singleRecipient = await pageFor()
+    await joinInvited(singleRecipient,base,invitationUrl,regular)
+    await singleRecipient.goto(invitationUrl)
+    await expect(singleRecipient.getByRole("heading", { name: "Приглашение принято", exact: true })).toBeVisible()
+    await expect(singleRecipient.getByRole("status")).toContainText("«Мастерская А»")
     const path=aPath+"/employees/"+employee.id
     const read=async()=> (await (await request(owner,"GET",path)).json()).places.find((p:{enterpriseId:string})=>p.enterpriseId===a.id)
     const periodId=(await read()).period.id
@@ -710,7 +727,20 @@ test("period assignments preserve access boundaries and independent grants", asy
     const multi = await create(owner, aPath + "/employees", {
       ...elena, role:"user", mode:"invite", additionalEmployments:[{enterpriseId:b.id,role:"user"}],
     })
-    await joinInvited(await pageFor(),base,multi.invitationUrl,elena,2)
+    const recipient = await pageFor()
+    await joinInvited(recipient,base,multi.invitationUrl,elena,2)
+    await recipient.goto(multi.invitationUrl)
+    await expect(recipient.getByRole("heading", { name: "Все приглашения приняты" })).toBeVisible()
+    await expect(recipient.getByRole("status")).toContainText("«Мастерская А» и «Мастерская Б»")
+    const receiptToken = new URLSearchParams(new URL(multi.invitationUrl).hash.slice(1)).get("token")
+    const hidden = await request(owner, "POST", aPath + "/invitations/receipt", { token: receiptToken })
+    expect(hidden.status()).toBe(404)
+    const visitor = await pageFor()
+    await visitor.goto(multi.invitationUrl)
+    await expect(visitor.getByRole("button", { name: "Войти", exact: true })).toBeVisible()
+    await expect(visitor.locator("body")).not.toContainText("Мастерская А")
+    await recipient.getByRole("button", { name: "В личную экосистему" }).click()
+    await expect(recipient).toHaveURL(base + "/ecosystem/structure")
     await owner.goto(base + employeesPath + "/" + multi.employee.id)
     const secondPencil = owner.getByRole("button", { name: "Изменить роль и назначения в «Мастерская Б»" })
     await secondPencil.click()
@@ -1072,7 +1102,7 @@ test("pending contacts replace the invitation; old links remain invalid", async 
   expect(patch.status()).toBe(200);
   const replaced = await patch.json();
   expect(replaced.invitationReplaced).toBe(true);
-  await expect(page.getByText("Ссылка-приглашение обновлена",{exact:true})).toBeVisible();
+  await expect(page.getByText("Ссылка обновлена",{exact:true})).toBeVisible();
   expect((await resolve(initial.invitationUrl)).ok()).toBe(false);
   expect((await (await resolve(replaced.invitationUrl)).json()).email).toBe(corrected.email);
   const renew = page.getByRole("button", { name: "Обновить ссылку", exact: true });
@@ -1082,10 +1112,24 @@ test("pending contacts replace the invitation; old links remain invalid", async 
   await page.keyboard.press("Escape");
   expect((await resolve(replaced.invitationUrl)).status()).toBe(200);
   await renew.click();
+  const otherTab = await page.context().newPage();
+  await otherTab.goto(list+"/"+initial.employee.id);
+  await otherTab.getByRole("button", { name: "Отменить приглашение", exact: true }).click();
+  const staleDialog = otherTab.getByRole("alertdialog", { name: "Отменить приглашение?" });
+  await expect(staleDialog).toBeVisible();
   const rotation = page.waitForResponse(r => r.request().method() === "POST" &&
     new URL(r.url()).pathname.endsWith("/invitation"));
   await confirmation.getByRole("button", { name: "Обновить" }).click();
   const rotated = await (await rotation).json();
+  await staleDialog.getByRole("button", { name: "Отменить", exact: true }).click();
+  await expect(staleDialog).toBeHidden();
+  const connection = otherTab.getByRole("region", { name: "Подключение сотрудника" });
+  await expect(connection.getByText("Ссылка обновлена", { exact: true })).toBeVisible();
+  await expect(connection.getByRole("status")).toHaveCount(1);
+  await expect.poll(() => connection.evaluate((node, link) =>
+    Array.from(node.querySelectorAll("input,textarea")).some(field =>
+      (field as HTMLInputElement).value === link), rotated.invitationUrl)).toBe(true);
+  await otherTab.close();
   expect((await resolve(replaced.invitationUrl)).status()).toBe(410);
   expect((await resolve(rotated.invitationUrl)).status()).toBe(200);
   await page.getByRole("button",{name:"Отменить приглашение"}).click();
@@ -1170,7 +1214,16 @@ test("employee lists isolate contacts, count people and match a single assignmen
     const regular = { ...person("Анна"), email: "anna-" + randomUUID().slice(0,8) + "@example.test" };
     const invitation = await create(owner,local, {...regular,role:"user",mode:"invite",additionalEmployments:[{enterpriseId:b.id,role:"user"}],
       placements:[{departmentId:first.id,positionId:position.id},{departmentId:second.id}]});
-    await joinInvited(employee, base, invitation.invitationUrl, regular, 2);
+    const groupPath = local + "/" + invitation.employee.id + "/invitation-group";
+    await joinInvited(employee, base, invitation.invitationUrl, regular, 2, async () => {
+      // The sender may refresh the group while the recipient is accepting either invitation.
+      for (let i = 0; i < 4; i++) {
+        const response = await owner.request.get(base + groupPath);
+        expect(response.status()).toBe(200);
+        expect((await response.json()).places).toHaveLength(2);
+      }
+    });
+    expect((await get(groupPath)).places.map((place: {state: string}) => place.state)).toEqual(["accepted", "accepted"]);
     await create(owner,local,{...person("Илья"),email:"ilya-" + randomUUID().slice(0,8) + "@example.test",role:"user",mode:"invite"});
     for (const offset of [0, 1]) {
       const result = await get(list + "?limit=1&offset=" + offset);

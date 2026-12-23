@@ -1334,6 +1334,9 @@ type InvitationGroup struct {
 type InvitationLink struct {
 	ExpiresAt     *time.Time `json:"expiresAt,omitempty"`
 	InvitationURL string     `json:"invitationUrl"`
+
+	// Version Identifier of the current single enterprise invitation for conditional updates in v2.
+	Version string `json:"version,omitempty"`
 }
 
 // InvitationLoginInput defines model for InvitationLoginInput.
@@ -2121,6 +2124,9 @@ type InvitationPeriodId = openapi_types.UUID
 // InvitationRetryKey defines model for InvitationRetryKey.
 type InvitationRetryKey = string
 
+// InvitationVersion defines model for InvitationVersion.
+type InvitationVersion = string
+
 // WorkHeaderIdempotencyKey defines model for WorkHeaderIdempotencyKey.
 type WorkHeaderIdempotencyKey = string
 
@@ -2505,6 +2511,9 @@ type RevokeEnterpriseInvitationV2Params struct {
 	// PeriodId Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed.
 	PeriodId *InvitationPeriodId `form:"periodId,omitempty" json:"periodId,omitempty"`
 
+	// InvitationVersion Required for changes in an open employment period. Send the version of the active link seen at confirmation. For POST without an active link send the observed state (revoked, declined, expired or none). A stale version returns 409 invitation_changed.
+	InvitationVersion *InvitationVersion `form:"invitationVersion,omitempty" json:"invitationVersion,omitempty"`
+
 	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
 	XCSRFToken string `json:"X-CSRF-Token"`
 
@@ -2522,6 +2531,9 @@ type GetEnterpriseInvitationLinkV2Params struct {
 type ReissueEnterpriseInvitationV2Params struct {
 	// PeriodId Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed.
 	PeriodId *InvitationPeriodId `form:"periodId,omitempty" json:"periodId,omitempty"`
+
+	// InvitationVersion Required for changes in an open employment period. Send the version of the active link seen at confirmation. For POST without an active link send the observed state (revoked, declined, expired or none). A stale version returns 409 invitation_changed.
+	InvitationVersion *InvitationVersion `form:"invitationVersion,omitempty" json:"invitationVersion,omitempty"`
 
 	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
 	XCSRFToken     string                   `json:"X-CSRF-Token"`
@@ -2567,6 +2579,12 @@ type AcceptEnterpriseInvitationV2Params struct {
 
 // ClaimInvitationGroupParams defines parameters for ClaimInvitationGroup.
 type ClaimInvitationGroupParams struct {
+	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
+	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
+}
+
+// ReadInvitationReceiptParams defines parameters for ReadInvitationReceipt.
+type ReadInvitationReceiptParams struct {
 	// XCSRFToken The server session CSRF token. The BFF checks the request Origin.
 	XCSRFToken WorkHeaderXCSRFToken `json:"X-CSRF-Token"`
 }
@@ -2883,6 +2901,9 @@ type AcceptEnterpriseInvitationV2JSONRequestBody = TokenInput
 
 // ClaimInvitationGroupJSONRequestBody defines body for ClaimInvitationGroup for application/json ContentType.
 type ClaimInvitationGroupJSONRequestBody = TokenInput
+
+// ReadInvitationReceiptJSONRequestBody defines body for ReadInvitationReceipt for application/json ContentType.
+type ReadInvitationReceiptJSONRequestBody = TokenInput
 
 // RegisterEnterpriseInviteeV2JSONRequestBody defines body for RegisterEnterpriseInviteeV2 for application/json ContentType.
 type RegisterEnterpriseInviteeV2JSONRequestBody = EnterpriseInvitationRegistration

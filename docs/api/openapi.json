@@ -7901,6 +7901,9 @@
             "$ref": "#/components/parameters/InvitationPeriodId"
           },
           {
+            "$ref": "#/components/parameters/InvitationVersion"
+          },
+          {
             "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
           }
         ],
@@ -7972,6 +7975,9 @@
           },
           {
             "$ref": "#/components/parameters/InvitationPeriodId"
+          },
+          {
+            "$ref": "#/components/parameters/InvitationVersion"
           },
           {
             "$ref": "#/components/parameters/InvitationRetryKey"
@@ -8084,7 +8090,7 @@
       "post": {
         "operationId": "resolveEnterpriseInvitationV2",
         "summary": "Check an invitation link",
-        "description": "Public lookup by enterprise ID and invitation secret. Returns contact fields for the registration form. The token must match an invitation in the workspace and is supplied only in the JSON body.",
+        "description": "Public lookup by enterprise ID and invitation secret. HTTP 409 with invitation_accepted or invitation_group_accepted indicates completion without returning enterprise names. Returns contact fields for the registration form. The token must match an invitation in the workspace and is supplied only in the JSON body.",
         "parameters": [
           {
             "name": "enterpriseId",
@@ -11190,6 +11196,67 @@
         }
       }
     },
+    "/api/v2/enterprises/{enterpriseId}/invitations/receipt": {
+      "post": {
+        "operationId": "readInvitationReceipt",
+        "description": "Read enterprise names only for the authenticated recipient of a fully accepted invitation. Does not grant access or consume the link.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkPathenterpriseId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Names in invitation order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Work400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Work401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Work403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Work404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Work409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Work422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Work503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenInput"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/enterprises/{enterpriseId}/invitations/claim": {
       "post": {
         "operationId": "claimInvitationGroup",
@@ -12862,6 +12929,9 @@
             "$ref": "#/components/parameters/WorkQueryPeriodId"
           },
           {
+            "$ref": "#/components/parameters/InvitationVersion"
+          },
+          {
             "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
           },
           {
@@ -12915,6 +12985,9 @@
           },
           {
             "$ref": "#/components/parameters/WorkQueryPeriodId"
+          },
+          {
+            "$ref": "#/components/parameters/InvitationVersion"
           },
           {
             "$ref": "#/components/parameters/WorkHeaderIdempotencyKey"
@@ -13637,6 +13710,12 @@
           "invitationUrl"
         ],
         "properties": {
+          "version": {
+            "description": "Identifier of the current single enterprise invitation for conditional updates in v2.",
+            "type": "string",
+            "x-go-type-skip-optional-pointer": true,
+            "x-omitempty": true
+          },
           "expiresAt": {
             "type": "string",
             "format": "date-time"
@@ -16776,6 +16855,14 @@
           "format": "uuid"
         },
         "description": "Expected open period from the original card. Never substitute a later period after rehire."
+      },
+      "InvitationVersion": {
+        "name": "invitationVersion",
+        "in": "query",
+        "description": "Required for changes in an open employment period. Send the version of the active link seen at confirmation. For POST without an active link send the observed state (revoked, declined, expired or none). A stale version returns 409 invitation_changed.",
+        "schema": {
+          "type": "string"
+        }
       },
       "InvitationPeriodId": {
         "name": "periodId",

@@ -425,6 +425,7 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 		}))
 		r.Get(employeePath+"/invitation-group", h.action(200, false, false, h.invitationGroup))
 		r.Post(employeePath+"/invitation-group", h.action(200, false, false, h.invitationGroup))
+		r.Post("/invitations/receipt", h.action(200, false, false, h.invitationReceipt))
 		r.Post("/invitations/claim", h.action(204, false, false, h.claimGroup))
 		r.Get(employeePath+"/invitation", h.action(200, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
 			return s.withInvitationPeriod(r.Context(), r.URL.Query().Get("periodId"), func(ctx context.Context) (any, error) {
@@ -439,14 +440,14 @@ func (h employeeWorkspaceHTTP) protected(r chi.Router) {
 			if len(key) < 16 || len(key) > 100 {
 				return nil, platform.Fail(400, "idempotency_required", "Необходим ключ повторной отправки.")
 			}
-			result, err := s.reissueEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"), key)
+			result, err := s.reissueEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"), key, r.URL.Query().Get("invitationVersion"))
 			if err == nil {
 				h.syncInvitationRoutes(r.Context(), s)
 			}
 			return result, err
 		}))
 		r.Delete(employeePath+"/invitation", h.action(204, false, false, func(_ http.ResponseWriter, r *http.Request, s employeeSession) (any, error) {
-			return s.revokeEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"), r.Header.Get("Idempotency-Key"))
+			return s.revokeEmployeeInvitation(r.Context(), r.URL.Query().Get("periodId"), r.Header.Get("Idempotency-Key"), r.URL.Query().Get("invitationVersion"))
 		}))
 		r.Get("/invitation-declines/{invitationId:[0-9a-f-]{36}}", h.action(200, false, false, h.invitationDecline))
 		r.Post("/invitations/{invitationId}/accept", h.action(200, false, true, h.teamDecision(true)))
@@ -547,7 +548,7 @@ func (s employeeSession) invitation(ctx context.Context, refresh bool) (contract
 	if err != nil {
 		return contracts.InvitationLink{}, err
 	}
-	return contracts.InvitationLink{InvitationURL: platform.EmployeeInvitationURL(s.settings.PublicURL, true, s.tenant, inv.Token), ExpiresAt: &inv.ExpiresAt}, nil
+	return contracts.InvitationLink{InvitationURL: platform.EmployeeInvitationURL(s.settings.PublicURL, true, s.tenant, inv.Token), ExpiresAt: &inv.ExpiresAt, Version: inv.ID}, nil
 }
 
 func (s employeeSession) assignOwner(ctx context.Context, input contracts.EnterpriseEmployeeAssignmentReference) (contracts.Employee, error) {

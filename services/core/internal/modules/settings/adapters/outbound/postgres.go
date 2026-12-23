@@ -140,6 +140,17 @@ func (r *Repository) CurrentInvitation(ctx context.Context, tenant, employee str
 	}
 	return i, nil
 }
+
+// Reserve the lock mode required by Activate before locking the employee row.
+// Group management takes SHARE on memberships before that same row. Waiting
+// until UPDATE would allow both transactions to hold a lock the other needs.
+func (r *Repository) LockGrantForActivation(ctx context.Context, tenant, employee string) error {
+	if _, err := r.DB.Q(ctx).Exec(ctx, "LOCK TABLE settings.memberships IN ROW EXCLUSIVE MODE"); err != nil {
+		return err
+	}
+	return r.LockGrant(ctx, tenant, employee)
+}
+
 func (r *Repository) LockGrant(ctx context.Context, tenant, employee string) error {
 	var id string
 	err := r.DB.Q(ctx).QueryRow(ctx, "SELECT employee_id::text FROM settings.memberships WHERE tenant_id=$1 AND employee_id=$2 FOR UPDATE", tenant, employee).Scan(&id)

@@ -91,7 +91,7 @@ import {
   CreateEmployee,
   EmployeeCard,
 } from "@/features/ecosystem/Employees";
-import { InvalidInvitationCard, InvitationRegistration, isInvalidInvitation } from "@/features/ecosystem/InvitationRegistration";
+import { AcceptedInvitationCard, InvalidInvitationCard, InvitationRegistration, isInvalidInvitation } from "@/features/ecosystem/InvitationRegistration";
 import { EmployeeConfirmationSheet } from "@/features/ecosystem/employee-confirmation-sheet";
 import { legacyWorkspaceLocation, modules, type Module } from "./navigation-model";
 import { NavigationMenu } from "./navigation-menu";
@@ -827,7 +827,7 @@ export function Invite({
   onboarding,
   nameReady = false,
 }: {
-  session?: { authenticated: boolean; email?: string; firstName?: string; lastName?: string; fullName?: string };
+  session?: { authenticated: boolean; subject?: string; email?: string; firstName?: string; lastName?: string; fullName?: string };
   onAccepted: () => Promise<void>;
   workspace?: boolean;
   onboarding?: (enterpriseName?: string, grouped?: boolean) => ReactNode;
@@ -963,6 +963,20 @@ export function Invite({
     openLogin(createdLogin ?? undefined);
   }, [createdLogin, returningLogin, token, openLogin]);
 
+  if (workspace && enterpriseId && token && query.error instanceof APIError &&
+    (query.error.code === "invitation_accepted" || query.error.code === "invitation_group_accepted")) {
+    return (
+      <FullPage>
+        <AcceptedInvitationCard grouped={query.error.code === "invitation_group_accepted"}
+          root={root} token={token} subject={session?.authenticated ? session.subject : undefined}
+          onContinue={async () => {
+            try { sessionStorage.removeItem(storageKey); } catch { /* Storage is optional. */ }
+            await onAccepted();
+          }} />
+      </FullPage>
+    );
+  }
+
   if (workspace && token && (isInvalidInvitation(query.error) || isInvalidInvitation(accept.error))) {
     return <FullPage><InvalidInvitationCard /></FullPage>;
   }
@@ -999,9 +1013,9 @@ export function Invite({
   }
 
   return (
-    <FullPage>
+    <FullPage dynamicHeight={!token}>
       <Card className="w-full max-w-lg">
-        <CardHeader className={showConfirmationSummary || accountMismatch || namingInvitation ? "justify-items-center wrap-anywhere text-center" : undefined}>
+        <CardHeader className={!token || showConfirmationSummary || accountMismatch || namingInvitation ? "justify-items-center wrap-anywhere text-center" : undefined}>
           <Brand className={showConfirmationSummary ? "mb-3" : undefined} />
           {showInvitationDetails && <CardTitle className="pt-5 text-2xl">Приглашение в команду</CardTitle>}
           {showConfirmationSummary && (
@@ -1019,7 +1033,7 @@ export function Invite({
         <CardContent className={accountMismatch ? "space-y-4 wrap-anywhere text-center" : "space-y-4"}>
           {!token ? (
             <>
-              <FieldDescription>Откройте исходную ссылку, которую вам отправили.</FieldDescription>
+              <FieldDescription className="text-center text-balance">Откройте исходную ссылку, которую вам отправили.</FieldDescription>
               <Link className={buttonVariants({ variant: "outline", className: "w-full" })} to="/">
                 {session?.authenticated ? "В личную экосистему" : "На главную"}
               </Link>
@@ -1114,9 +1128,9 @@ export function Invite({
   );
 }
 
-export function FullPage({ children }: { children: ReactNode }) {
+export function FullPage({ children, dynamicHeight = false }: { children: ReactNode; dynamicHeight?: boolean }) {
   return (
-    <div className="grid min-h-svh place-items-center bg-muted/35 p-4">
+    <div className={`grid place-items-center bg-muted/35 p-4 ${dynamicHeight ? "min-h-dvh" : "min-h-svh"}`}>
       {children}
     </div>
   );

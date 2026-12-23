@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Check, Clock3, RefreshCw } from "lucide-react";
-import { api } from "@/shared/api/client";
+import { TriangleAlert, Check, Clock3, RefreshCw } from "lucide-react";
+import { api, APIError } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { ErrorMessage, InvitationLink } from "@/shared/ui/components";
 import { EmployeeCardButton, EmployeeRemoveIcon, assignmentPencilClassName, employeeRemoveButtonClassName } from "./employee-card-ui";
+import { permissions } from "./work-permissions";
 import { EmployeeConfirmationSheet } from "./employee-confirmation-sheet";
 
 type Group = components["schemas"]["InvitationGroup"];
@@ -21,21 +22,81 @@ const statuses: Record<string, [string,string]> = {
   pending: ["Ожидает ответа","bg-sky-500/10 text-sky-700 dark:text-sky-300"],
 };
 
+export function invitationChanged(error: unknown) {
+  return error instanceof APIError && error.code === "invitation_changed";
+}
+
+const changeMessages: Record<string, [string, string]> = {
+  revoked: ["Приглашение отменено", "При необходимости пригласите сотрудника повторно."],
+  pending: ["Ссылка обновлена", "Используйте новую ссылку, указанную в карточке сотрудника."],
+  accepted: ["Приглашение принято", "Сотрудник подключён к предприятию."],
+  declined: ["Сотрудник отклонил приглашение", "При необходимости пригласите сотрудника повторно."],
+  expired: ["Срок действия приглашения истёк", "При необходимости пригласите сотрудника повторно."],
+};
+
+export function InvitationChangedNotice({ state }: { state: string }) {
+  const [title, description] = changeMessages[state] ?? ["Данные обновлены", "Проверьте статусы приглашений по предприятиям."];
+  const accepted = state === "accepted";
+  const Icon = accepted ? Check : TriangleAlert;
+  return (
+    <Alert role="status" className={accepted
+      ? "border-0 bg-green-500/10 text-primary"
+      : "border-0 bg-[#fff3e5] text-[#a34409] dark:bg-[#382718] dark:text-[#ffb875]"}>
+      <Icon aria-hidden="true" />
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription className="text-inherit">{description}</AlertDescription>
+    </Alert>
+  );
+}
+
+function groupChange(previous: Group, current: Group) {
+  const states = new Map(previous.places.map(place => [place.enterpriseId, place.state]));
+  const changed = current.places.filter(place => states.get(place.enterpriseId) !== place.state);
+  if (changed.length && changed.every(place => place.state === changed[0].state)) return changed[0].state;
+  if (current.invitationUrl && current.invitationUrl !== previous.invitationUrl) return "pending";
+  return "mixed";
+}
+
 function InvitationStatus({state}: Pick<Place, "state">) {
   const [label, color] = statuses[state] ?? statuses.revoked;
   return <span className={"shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium " + color}>{label}</span>;
 }
 
+export function InvitationGroupError({ error }: { error: unknown }) {
+  if (!(error instanceof APIError && error.status === 403 && error.code === "hire_forbidden")) {
+    return <ErrorMessage error={error} />;
+  }
+  return (
+    <Card id="employee-connection" role="region" aria-labelledby="employee-connection-title" className="gap-2">
+      <CardHeader>
+        <CardTitle><h2 id="employee-connection-title">Подключение сотрудника</h2></CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Alert role="status" className="border-0 bg-[#fff3e5] text-[#a34409] dark:bg-[#382718] dark:text-[#ffb875]">
+          <TriangleAlert aria-hidden="true" />
+          <AlertTitle>Управление приглашением недоступно</AlertTitle>
+          <AlertDescription className="text-inherit">
+            Для управления общей ссылкой необходимо право «{permissions.hire}» в каждом из выбранных предприятий.
+          </AlertDescription>
+        </Alert>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function InvitationGroupCard({group, path, copy, corrected, refresh, copyError}:{
   copyError: boolean; group: Group; path: string; copy: ReactNode; corrected: boolean; refresh: () => Promise<void>;
 }) {
-  const [dialog, setDialog] = useState<{command:Command; choices:Place[]; key:string}>();
+  const [dialog, setDialog] = useState<{previous:Group; command:Command; choices:Place[]; key:string}>();
   const mutation = useMutation({
     mutationFn: ({command,key}:NonNullable<typeof dialog>) => api<Group>(path,{
       method:"POST",headers:{"Idempotency-Key":key},body:JSON.stringify(command),
     }),
     onSuccess: () => setDialog(undefined),
-    onSettled: refresh,
+    onSettled: async (_, error) => {
+      await refresh();
+      if (invitationChanged(error)) setDialog(undefined);
+    },
   });
   const pending = group.places.filter(p=>p.state==="pending");
   const expired = group.places.filter(p=>p.state==="expired");
@@ -44,7 +105,7 @@ export function InvitationGroupCard({group, path, copy, corrected, refresh, copy
   const open = (action:Command["action"], choices:Place[]) => {
     mutation.reset();
     const selected = action === "repeat" ? expired : choices;
-    setDialog({choices,key:crypto.randomUUID(),command:{action,version:group.version!,enterpriseIds:selected.map(p=>p.enterpriseId)}});
+    setDialog({previous:group,choices,key:crypto.randomUUID(),command:{action,version:group.version!,enterpriseIds:selected.map(p=>p.enterpriseId)}});
   };
   const cancel = (label:string,places:Place[]) => <EmployeeCardButton type="button" className={employeeRemoveButtonClassName}
     variant="ghost" title={label} aria-label={label} tooltipSide="bottom" onClick={()=>open("cancel",places)}><EmployeeRemoveIcon/></EmployeeCardButton>;
@@ -53,6 +114,8 @@ export function InvitationGroupCard({group, path, copy, corrected, refresh, copy
   const renew=action==="renew";
   const targets=dialog?.choices.map(p=>"«"+p.name+"»").join(", ");
   const count=expired.length;
+  const showExpiry = !pending.length && count > 0;
+  const change = invitationChanged(mutation.error) && mutation.variables && groupChange(mutation.variables.previous, group);
   const noun=({one:"приглашение",few:"приглашения",many:"приглашений"} as Record<string,string>)[new Intl.PluralRules("ru").select(count)];
   return <Card id="employee-connection" role="region" aria-labelledby="employee-connection-title" tabIndex={-1} className="scroll-mt-3 gap-2 outline-none">
     <CardHeader>
@@ -65,15 +128,16 @@ export function InvitationGroupCard({group, path, copy, corrected, refresh, copy
       </CardAction>}
     </CardHeader>
     <CardContent className="space-y-2">
+      {change && !showExpiry && <InvitationChangedNotice state={change} />}
       {group.invitationUrl && <>
         <InvitationLink url={group.invitationUrl} expiresAt={group.expiresAt} variant="inline" hideActions />
         {copyError && <p className="text-sm text-destructive" role="alert">Выделите и скопируйте ссылку вручную.</p>}
-        {(renewed||corrected) && <Alert role="status" className="border-0 bg-[#fff3e5] text-[#a34409] dark:bg-[#382718] dark:text-[#ffb875]">
-          <Check/><AlertTitle>Ссылка-приглашение обновлена</AlertTitle>
+        {!invitationChanged(mutation.error) && (renewed||corrected) && <Alert role="status" className="border-0 bg-[#fff3e5] text-[#a34409] dark:bg-[#382718] dark:text-[#ffb875]">
+          <Check/><AlertTitle>Ссылка обновлена</AlertTitle>
           <AlertDescription>Прежняя ссылка недействительна. Отправьте сотруднику новую ссылку.</AlertDescription>
         </Alert>}
       </>}
-      {!pending.length && count>0 && <Alert role="status" className="border-0 bg-[#fff3e5] text-[#a34409] dark:bg-[#382718] dark:text-[#ffb875]">
+      {showExpiry && <Alert role="status" className="border-0 bg-[#fff3e5] text-[#a34409] dark:bg-[#382718] dark:text-[#ffb875]">
         <Clock3/><AlertTitle>Срок действия приглашения истёк {new Date(Math.max(...expired.map(p=>Date.parse(p.expiresAt)))).toLocaleString("ru-RU")}</AlertTitle>
         <AlertDescription className="text-inherit">Без ответа {count} {noun}. Пригласите сотрудника повторно.</AlertDescription>
       </Alert>}

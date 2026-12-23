@@ -133,6 +133,10 @@ test("the employee card returns to the list it was opened from", async ({ page }
   await page.route("**/api/v2/me/ecosystem/name", route => route.fulfill({
     json: { name: "Тестовая экосистема" },
   }));
+  await page.route("**/api/v2/me/employees/filter-options?*", route => route.fulfill({ json: {
+    statuses: ["working"], departments: [], positions: [],
+    enterprises: enterprises.map(({ id, name }) => ({ id, enterpriseId: id, name })),
+  } }));
   await page.route("**/api/v2/me/employees?*", (route) => {
     const selected = new URL(route.request().url()).searchParams.get("enterpriseId");
     const search = new URL(route.request().url()).searchParams.get("search")?.toLowerCase() ?? "";
@@ -162,7 +166,7 @@ test("the employee card returns to the list it was opened from", async ({ page }
     await page.route(`${apiPath}/${employee.id}/assignment-targets?*`, route => route.fulfill({ json: [
       { enterpriseId: enterprises[0].id, name: enterprises[0].name, canTransfer: true, previouslyEmployed: false },
     ] }));
-    await page.route(`${apiPath}/filter-options`, route => route.fulfill({ json: { departments: [], positions: [] } }));
+    await page.route(`${apiPath}/filter-options*`, route => route.fulfill({ json: { statuses: ["working"], departments: [], positions: [] } }));
     await page.route(`${apiPath}/${employee.id}/assignments?*`, route => route.fulfill({ json: { items: [] } }));
     await page.route(`${apiPath}/${employee.id}/assignments/other-enterprises`, route => route.fulfill({ json: { items: [] } }));
   }

@@ -9,7 +9,41 @@ import (
 	"neiroot/internal/platform"
 )
 
-func (s employeeSession) reissueEmployeeInvitation(ctx context.Context, expectedPeriod, key string) (contracts.InvitationLink, error) {
+// The caller holds the enterprise write lock. Serialize with acceptance and
+// compare the displayed link only after checking for an idempotent retry.
+func (s employeeSession) checkInvitationVersion(ctx context.Context, expected string, cancel bool) error {
+	if err := s.members.LockGrant(ctx, s.tenant, s.employee); err != nil {
+		return err
+	}
+	grants, err := s.members.Grants(ctx, s.tenant, []string{s.employee})
+	if err != nil {
+		return err
+	}
+	state := grants[s.employee].InvitationState
+	if state == "pending" {
+		current, err := s.members.CurrentInvitation(ctx, s.tenant, s.employee)
+		if err != nil {
+			return err
+		}
+		if expected == current.ID {
+			return nil
+		}
+	} else if !cancel {
+		switch state {
+		case "":
+			if expected == "none" {
+				return nil
+			}
+		case "expired", "revoked", "declined":
+			if expected == state {
+				return nil
+			}
+		}
+	}
+	return platform.Fail(409, "invitation_changed", "Приглашение изменилось. Обновите карточку.")
+}
+
+func (s employeeSession) reissueEmployeeInvitation(ctx context.Context, expectedPeriod, key, version string) (contracts.InvitationLink, error) {
 	var result contracts.InvitationLink
 	err := s.workspace.DB.Within(ctx, s.tenant, func(ctx context.Context) error {
 		if _, err := s.authorizeHire(ctx, s.actor.Subject, false); err != nil {
@@ -29,7 +63,7 @@ func (s employeeSession) reissueEmployeeInvitation(ctx context.Context, expected
 		if awaitsSource {
 			return platform.Fail(409, "source_invitation_required", "Сотрудник подключится по приглашению из исходной карточки.")
 		}
-		fingerprint := "issue-invitation:" + s.employee + ":" + period
+		fingerprint := "issue-invitation:" + s.employee + ":" + period + ":" + version
 		if key != "" {
 			var saved string
 			found, err := s.repo.ReadEmploymentCommand(ctx, s.tenant, s.actor.Subject, key, fingerprint, &saved)
@@ -38,6 +72,11 @@ func (s employeeSession) reissueEmployeeInvitation(ctx context.Context, expected
 			}
 			if found {
 				result, err = s.savedInvitationLink(ctx, saved)
+				return err
+			}
+		}
+		if period != "" && key != "" {
+			if err := s.checkInvitationVersion(ctx, version, false); err != nil {
 				return err
 			}
 		}
@@ -59,7 +98,7 @@ func (s employeeSession) reissueEmployeeInvitation(ctx context.Context, expected
 		if err = s.members.ShowReturningInvitation(ctx, s.tenant, inv.ID); err != nil {
 			return err
 		}
-		result = contracts.InvitationLink{InvitationURL: platform.EmployeeInvitationURL(s.settings.PublicURL, true, s.tenant, inv.Token), ExpiresAt: &inv.ExpiresAt}
+		result = contracts.InvitationLink{InvitationURL: platform.EmployeeInvitationURL(s.settings.PublicURL, true, s.tenant, inv.Token), ExpiresAt: &inv.ExpiresAt, Version: inv.ID}
 		if key != "" {
 			return s.repo.SaveEmploymentCommand(ctx, s.tenant, s.actor.Subject, key, "issue_invitation", fingerprint, inv.ID)
 		}
@@ -116,7 +155,7 @@ func (s employeeSession) savedInvitationLink(ctx context.Context, id string) (co
 	if err != nil {
 		return contracts.InvitationLink{}, err
 	}
-	return contracts.InvitationLink{InvitationURL: link, ExpiresAt: &inv.ExpiresAt}, nil
+	return contracts.InvitationLink{InvitationURL: link, ExpiresAt: &inv.ExpiresAt, Version: inv.ID}, nil
 }
 
 func (s employeeSession) refreshEmployeeInvitation(ctx context.Context, period, key string) (any, error) {
@@ -140,12 +179,12 @@ func (s employeeSession) refreshEmployeeInvitation(ctx context.Context, period, 
 		if err != nil {
 			return nil, err
 		}
-		link := contracts.InvitationLink{InvitationURL: platform.EmployeeInvitationURL(s.settings.PublicURL, true, s.tenant, inv.Token), ExpiresAt: &inv.ExpiresAt}
+		link := contracts.InvitationLink{InvitationURL: platform.EmployeeInvitationURL(s.settings.PublicURL, true, s.tenant, inv.Token), ExpiresAt: &inv.ExpiresAt, Version: inv.ID}
 		return link, s.repo.SaveEmploymentCommand(ctx, s.tenant, s.actor.Subject, key, "refresh_invitation", fingerprint, inv.ID)
 	})
 }
 
-func (s employeeSession) revokeEmployeeInvitation(ctx context.Context, period, key string) (any, error) {
+func (s employeeSession) revokeEmployeeInvitation(ctx context.Context, period, key, version string) (any, error) {
 	return s.withInvitationPeriod(ctx, period, func(ctx context.Context) (any, error) {
 		// The legacy request for a card without an employment period has no key.
 		if key == "" && period == "" {
@@ -154,11 +193,16 @@ func (s employeeSession) revokeEmployeeInvitation(ctx context.Context, period, k
 		if len(key) < 16 || len(key) > 100 {
 			return nil, platform.Fail(400, "idempotency_required", "Необходим ключ повторной отправки.")
 		}
-		fingerprint := "revoke-invitation:" + s.employee + ":" + period
+		fingerprint := "revoke-invitation:" + s.employee + ":" + period + ":" + version
 		var receipt struct{}
 		found, err := s.repo.ReadEmploymentCommand(ctx, s.tenant, s.actor.Subject, key, fingerprint, &receipt)
 		if err != nil || found {
 			return nil, err
+		}
+		if period != "" {
+			if err := s.checkInvitationVersion(ctx, version, true); err != nil {
+				return nil, err
+			}
 		}
 		if err := s.settings.Revoke(ctx, s.actor, s.tenant, s.employee); err != nil {
 			return nil, err

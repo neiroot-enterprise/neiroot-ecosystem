@@ -34,7 +34,7 @@ type InvitationProfiles interface {
 func (s *Service) resolveWorkspaceInvitation(ctx context.Context, inv Invitation) (contracts.EnterpriseInvitation, error) {
 	var result contracts.EnterpriseInvitation
 	err := s.Tx.Within(ctx, inv.TenantID, func(ctx context.Context) error {
-		locked, err := s.lockInvitation(ctx, inv)
+		locked, err := s.lockInvitation(ctx, inv, false)
 		if err != nil {
 			return err
 		}
@@ -67,8 +67,12 @@ func (s *Service) resolveWorkspaceInvitation(ctx context.Context, inv Invitation
 	return result, err
 }
 
-func (s *Service) lockInvitation(ctx context.Context, inv Invitation) (Invitation, error) {
-	if err := s.Repo.LockGrant(ctx, inv.TenantID, inv.EmployeeID); err != nil {
+func (s *Service) lockInvitation(ctx context.Context, inv Invitation, activating bool) (Invitation, error) {
+	lock := s.Repo.LockGrant
+	if activating {
+		lock = s.Repo.LockGrantForActivation
+	}
+	if err := lock(ctx, inv.TenantID, inv.EmployeeID); err != nil {
 		return Invitation{}, err
 	}
 	return s.Repo.Lookup(ctx, inv.Hash, true)
@@ -106,7 +110,7 @@ func (s *Service) RegisterInvitee(ctx context.Context, input contracts.Enterpris
 func (s *Service) prepareInvitee(ctx context.Context, inv Invitation, profile employee.Employee) (InvitationRegistration, error) {
 	var registration InvitationRegistration
 	err := s.Tx.Within(ctx, inv.TenantID, func(ctx context.Context) error {
-		locked, err := s.lockInvitation(ctx, inv)
+		locked, err := s.lockInvitation(ctx, inv, false)
 		if err != nil {
 			return err
 		}
@@ -138,7 +142,7 @@ func (s *Service) prepareInvitee(ctx context.Context, inv Invitation, profile em
 func (s *Service) provisionInvitee(ctx context.Context, inv Invitation, reservation InvitationRegistration, password string) error {
 	var rejected error
 	err := s.Tx.Within(ctx, inv.TenantID, func(ctx context.Context) error {
-		locked, err := s.lockInvitation(ctx, inv)
+		locked, err := s.lockInvitation(ctx, inv, false)
 		if err != nil {
 			return err
 		}

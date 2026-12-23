@@ -3,7 +3,8 @@ import { api, APIError } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { Alert } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
-import { Eye, EyeOff } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { CircleCheck, Eye, EyeOff } from "lucide-react";
 import { formatPhone, normalizePhone } from "@/shared/lib/phone";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Brand, ErrorMessage } from "@/shared/ui/components";
@@ -17,6 +18,46 @@ export function isInvalidInvitation(error: unknown) {
   return error instanceof APIError && [
     "invitation_revoked", "invitation_expired", "invitation_not_found", "invitation_inactive",
   ].includes(error.code);
+}
+
+export function AcceptedInvitationCard({ grouped, root, token, subject, onContinue }: {
+  grouped: boolean;
+  root: string;
+  token: string;
+  subject?: string;
+  onContinue: () => Promise<void>;
+}) {
+  const receipt = useQuery({
+    queryKey: ["invitation-receipt", subject, root, token],
+    enabled: !!subject,
+    queryFn: () => api<string[]>(root + "/receipt", { method: "POST", body: JSON.stringify({ token }) }),
+    retry: false,
+    gcTime: 0,
+  });
+  const names = receipt.data?.map(name => `«${name}»`);
+  const description = names?.length
+    ? `Вы подключены к ${grouped ? "предприятиям" : "предприятию"} ${new Intl.ListFormat("ru").format(names)}.`
+    : subject
+      ? "Список ваших предприятий доступен в личной экосистеме."
+      : "Войдите, чтобы перейти в личную экосистему.";
+  return (
+    <Card className="w-full max-w-lg items-center px-4 py-5 text-center">
+      <Brand />
+      <h1 className="flex items-center justify-center gap-2 text-xl leading-[26px] font-semibold tracking-tight text-balance">
+        <CircleCheck aria-hidden="true" className="size-6 shrink-0 text-primary" />
+        {grouped ? "Все приглашения приняты" : "Приглашение принято"}
+      </h1>
+      <p className="max-w-full text-balance wrap-anywhere text-muted-foreground" role="status">
+        {receipt.isLoading ? "Загрузка…" : description}
+      </p>
+      <Button className="w-full" onClick={() => {
+        if (subject) void onContinue();
+        else window.location.assign("/api/auth/login?returnTo=/invite");
+      }}>
+        {subject ? "В личную экосистему" : "Войти"}
+      </Button>
+    </Card>
+  );
 }
 
 export function InvalidInvitationCard() {

@@ -1071,7 +1071,7 @@ export interface paths {
         put?: never;
         /**
          * Check an invitation link
-         * @description Public lookup by enterprise ID and invitation secret. Returns contact fields for the registration form. The token must match an invitation in the workspace and is supplied only in the JSON body.
+         * @description Public lookup by enterprise ID and invitation secret. HTTP 409 with invitation_accepted or invitation_group_accepted indicates completion without returning enterprise names. Returns contact fields for the registration form. The token must match an invitation in the workspace and is supplied only in the JSON body.
          */
         post: operations["resolveEnterpriseInvitationV2"];
         delete?: never;
@@ -1763,6 +1763,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/enterprises/{enterpriseId}/invitations/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Read enterprise names only for the authenticated recipient of a fully accepted invitation. Does not grant access or consume the link. */
+        post: operations["readInvitationReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/enterprises/{enterpriseId}/invitations/claim": {
         parameters: {
             query?: never;
@@ -2110,6 +2127,8 @@ export interface components {
             expiresAt: string;
         };
         InvitationLink: {
+            /** @description Identifier of the current single enterprise invitation for conditional updates in v2. */
+            version?: string;
             /** Format: date-time */
             expiresAt?: string;
             invitationUrl: string;
@@ -2978,6 +2997,8 @@ export interface components {
         WorkPathdepartmentId: string;
         /** @description Expected open period from the original card. Never substitute a later period after rehire. */
         WorkQueryPeriodId: string;
+        /** @description Required for changes in an open employment period. Send the version of the active link seen at confirmation. For POST without an active link send the observed state (revoked, declined, expired or none). A stale version returns 409 invitation_changed. */
+        InvitationVersion: string;
         /** @description Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed. */
         InvitationPeriodId: string;
         /** @description Required with periodId. Reuse the same key when retrying the same command. Legacy requests for cards without employment periods may omit it. */
@@ -8961,6 +8982,8 @@ export interface operations {
             query?: {
                 /** @description Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed. */
                 periodId?: components["parameters"]["InvitationPeriodId"];
+                /** @description Required for changes in an open employment period. Send the version of the active link seen at confirmation. For POST without an active link send the observed state (revoked, declined, expired or none). A stale version returns 409 invitation_changed. */
+                invitationVersion?: components["parameters"]["InvitationVersion"];
             };
             header: {
                 /** @description The server session CSRF token. The BFF checks the request Origin. */
@@ -8998,6 +9021,8 @@ export interface operations {
             query?: {
                 /** @description Send the open period ID from the original card. Legacy cards without employment periods omit this parameter. A mismatched period returns 409 period_changed. */
                 periodId?: components["parameters"]["InvitationPeriodId"];
+                /** @description Required for changes in an open employment period. Send the version of the active link seen at confirmation. For POST without an active link send the observed state (revoked, declined, expired or none). A stale version returns 409 invitation_changed. */
+                invitationVersion?: components["parameters"]["InvitationVersion"];
             };
             header: {
                 /** @description The server session CSRF token. The BFF checks the request Origin. */
@@ -10818,6 +10843,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvitationGroup"];
+                };
+            };
+            400: components["responses"]["Work400"];
+            401: components["responses"]["Work401"];
+            403: components["responses"]["Work403"];
+            404: components["responses"]["Work404"];
+            409: components["responses"]["Work409"];
+            422: components["responses"]["Work422"];
+            503: components["responses"]["Work503"];
+        };
+    };
+    readInvitationReceipt: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The server session CSRF token. The BFF checks the request Origin. */
+                "X-CSRF-Token": components["parameters"]["WorkHeaderXCSRFToken"];
+            };
+            path: {
+                enterpriseId: components["parameters"]["WorkPathenterpriseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenInput"];
+            };
+        };
+        responses: {
+            /** @description Names in invitation order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
             400: components["responses"]["Work400"];
