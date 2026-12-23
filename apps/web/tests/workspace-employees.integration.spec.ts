@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
 import { expect, test, type Browser, type BrowserContext, type Dialog, type Page } from "@playwright/test";
 
@@ -2121,5 +2122,70 @@ test("enterprise names are unique in the owner's active catalog, including concu
     expect(results.map(r => r.status()).sort()).toEqual([200, 409]);
   } finally {
     await Promise.all(contexts.map(context => context.close()));
+  }
+});
+
+test("revoked transfer authority stays manual after restoration, even on a scheduled reconciliation", async ({ browser, baseURL }) => {
+  const compose = process.env.NEIROOT_TEST_COMPOSE_ARGS;
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1" || !compose, "Requires isolated Compose with SQL fault injection");
+  const { base, contexts, pageFor, request, create } = workspaceSession(browser, baseURL);
+  try {
+    const owner = await pageFor();
+    await register(owner, person("Владелец"), base + "/");
+    await namePersonalEcosystem(owner, "Кабинет владельца");
+    await expect(owner).toHaveURL(base + "/ecosystem/structure");
+    const a = await create(owner, "/api/v2/enterprises", { name: "Север" });
+    const b = await create(owner, "/api/v2/enterprises", { name: "Балтика" });
+    const sql = (enterprise: string, input: string) => execFileSync("docker", [
+      ...JSON.parse(compose!), "exec", "-T", "postgres", "psql", "-U", "postgres",
+      "-d", "enterprise_" + enterprise.replaceAll("-", ""), "-At", "-v", "ON_ERROR_STOP=1",
+    ], { cwd: "../..", input, encoding: "utf8" }).trim();
+    const src = "/api/v2/enterprises/" + a.id + "/employees";
+    const operator = person("Руководитель");
+    const admin = await create(owner, src, {
+      ...operator, mode: "invite", role: "admin", additionalEmployments: [{ enterpriseId: b.id, role: "admin" }],
+    });
+    const actor = await pageFor();
+    await joinInvited(actor, base, admin.invitationUrl, operator, 2);
+    const anna = person("Анна");
+    const worker = await create(owner, src, { ...anna, mode: "invite", role: "user" });
+    await joinInvited(await pageFor(), base, worker.invitationUrl, anna);
+    const period = async (id: string) => (await (await request(owner, "GET", src + "/" + id)).json())
+      .places.find((p: {enterpriseId: string}) => p.enterpriseId === a.id).period.id;
+    const periodId = await period(worker.employee.id);
+    const managerPeriod = await period(admin.employee.id);
+    const role = async (role: string) => expect((await request(owner, "PATCH", src + "/" + admin.employee.id + "/role",
+      { role, periodId: managerPeriod })).status()).toBe(204);
+    const path = src + "/" + worker.employee.id + "/assignment-operations";
+    const body = { kind: "transfer", targetEnterpriseId: b.id, periodId };
+    const key = randomUUID();
+    sql(a.id, `CREATE FUNCTION fail_source() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.kind='transfer' AND NEW.state='completed' THEN RAISE EXCEPTION 'fixture'; END IF; RETURN NEW; END $$;
+      CREATE TRIGGER fault BEFORE UPDATE ON ecosystem.employment_operations FOR EACH ROW EXECUTE FUNCTION fail_source();`);
+    let receipt;
+    try {
+      const partial = await request(actor, "POST", path, body, key);
+      expect(partial.status()).toBe(202);
+      receipt = await partial.json();
+      expect(receipt.state).toBe("target_assigned");
+      await role("user");
+    } finally {
+      sql(a.id, "DROP TRIGGER fault ON ecosystem.employment_operations; DROP FUNCTION fail_source()");
+    }
+    const target = "ecosystem.assignment_operations WHERE state='target_assigned'";
+    await expect.poll(() => sql(b.id, "SELECT manual_only FROM " + target), { timeout: 50000 }).toBe("t");
+    await role("admin");
+    sql(b.id, "UPDATE ecosystem.assignment_operations SET retry_at=now() WHERE manual_only");
+    await expect.poll(() => sql(b.id, "SELECT manual_only AND retry_at>now()+interval '29 min' FROM " + target),
+      { timeout: 45000 }).toBe("t");
+    await request(actor, "POST", path, body, key);
+    expect(sql(a.id, "SELECT state FROM ecosystem.employment_operations WHERE kind='transfer'")).toBe("pending");
+    const action = "/api/v2/enterprises/" + a.id + "/employee-operations/" + receipt.operationId + "/continue";
+    const confirmed = await create(owner, action, {version: receipt.version});
+    expect(confirmed.state).toBe("completed");
+    expect(sql(a.id, "SELECT completed_by<>initiator FROM ecosystem.employment_operations WHERE kind='transfer'")).toBe("t");
+    expect(sql(b.id, "SELECT count(*) FROM ecosystem.assignment_operations WHERE state='completed'")).toBe("1");
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
   }
 });
