@@ -255,7 +255,9 @@ export function WorkAssignmentEditor({ existingAssignments, inlineDraft, canEdit
     if (!editing) return;
     if (adding && list.current) list.current.scrollTop = 0;
     form.current?.scrollIntoView({ block: "nearest" });
-    form.current?.querySelector("button")?.focus({ preventScroll: true });
+    if (!(inlineDraft && !hiring && adding && pointerMode)) {
+      form.current?.querySelector("button")?.focus({ preventScroll: true });
+    }
   }, [index, editing, adding]);
   function validate() {
     if (empty) return adding ? "" : "Выберите отдел или должность.";
@@ -334,7 +336,7 @@ export function WorkAssignmentEditor({ existingAssignments, inlineDraft, canEdit
   const fields = (
     <>
       <div className="flex min-h-8 items-center justify-between gap-2">
-        {place.role && <h4 className="font-medium">Назначения</h4>}
+        {(inlineDraft || place.role) && <h4 className="font-medium">Назначения</h4>}
         {!blocked && (!adding || inserting) && (
           <Action label="Добавить назначение" run={() => edit(rows.length)}>
             <Plus />
