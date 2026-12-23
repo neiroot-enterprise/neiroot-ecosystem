@@ -91,21 +91,15 @@ export function EnterpriseRestoreDialog({ id, name, close, save }: Props & {
           <CatalogButton disabled={preview.isFetching} onClick={() => void preview.refetch()}>Повторить</CatalogButton>
         </> : <>
           {rename && <div className="mb-4">
-            <div id="enterprise-name-warning" aria-live="polite">
-              {candidate && !pending && taken && !availability.isError &&
-                <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-                  Это название уже занято. Укажите другое.
-                </p>}
-            </div>
             <label htmlFor="enterprise-restore-name" className="mb-1 block text-sm font-medium">Новое название предприятия</label>
             <CatalogInput id="enterprise-restore-name" value={draft ?? name} maxLength={200} disabled={saving}
-              aria-describedby="enterprise-name-warning enterprise-name-status" aria-invalid={!pending && !!taken}
+              aria-describedby="enterprise-name-status" aria-invalid={!pending && !availability.isError && !!taken}
               onChange={event => { setDraft(event.target.value); setError(undefined); }} />
-            <div id="enterprise-name-status" aria-live="polite" className="mt-1 empty:mt-0 text-[13px] text-muted-foreground">
+            <div id="enterprise-name-status" aria-live="polite" className="mt-1 text-[13px] text-muted-foreground">
               {!candidate ? "Введите название." : pending ? "Проверяем название…" : availability.isError ?
                 <><ErrorMessage error={availability.error} /><CatalogButton type="button" onClick={() => void availability.refetch()}>Повторить</CatalogButton></> :
                 free ? <><span className="text-primary">Название свободно.</span>{!mode && " Выберите полномочия сотрудников."}</> :
-                null}
+                taken ? <span className="text-destructive">Это название уже занято. Попробуйте другое.</span> : null}
             </div>
           </div>}
           <RadioGroup value={mode} onValueChange={value => choose(value as Restore["mode"])} aria-label="Полномочия сотрудников">

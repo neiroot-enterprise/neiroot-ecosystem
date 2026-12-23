@@ -2041,7 +2041,8 @@ test("enterprise names are unique in the owner's active catalog, including concu
     const input = dialog.getByLabel("Новое название предприятия");
     const confirm = dialog.getByRole("button", { name: "Восстановить" });
     await expect(input).toHaveValue("Север 2");
-    const warning = dialog.getByText("Это название уже занято. Укажите другое.", { exact: true });
+    const warning = dialog.getByText("Это название уже занято. Попробуйте другое.", { exact: true });
+    await expect(input).toHaveAccessibleDescription("Это название уже занято. Попробуйте другое.");
     await expect(warning).toBeVisible();
     await expect(dialog.getByText(/связанной организации/)).toHaveCount(0);
     await input.fill("Север2");
