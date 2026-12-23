@@ -258,6 +258,8 @@ export function EmployeeAssignmentOperation({ tenant, places, name, onDirty, dis
   const [control, setControl] = useState(false);
   const [rehire, setRehire] = useState(false);
   const [dismiss, setDismiss] = useState(false);
+  // A partial list can default to a different workplace and close the wrong period.
+  const transferBlocked = targets.some(q => q.isPending || q.isFetching || q.isError);
   const canAssign = !!options.length && !loading && !reads.some(q => q.isError);
   const actor = access.data;
   return <>
@@ -267,7 +269,7 @@ export function EmployeeAssignmentOperation({ tenant, places, name, onDirty, dis
         <DropdownMenuContent align="end" className="w-72 max-w-[90vw]">
           {canAssign && <DropdownMenuItem onClick={() => start("add")} className="items-start gap-3 p-2"><Plus className="mt-1 text-primary"/>
             <span>Назначить<span className="block text-xs text-muted-foreground">Добавить место работы или назначение</span></span></DropdownMenuItem>}
-          {canAssign && !!movable.length && <DropdownMenuItem onClick={() => start("transfer")} className="items-start gap-3 p-2"><ArrowRightLeft className="mt-1 text-primary"/>
+          {canAssign && !!movable.length && <DropdownMenuItem disabled={transferBlocked} onClick={() => start("transfer")} className="items-start gap-3 p-2"><ArrowRightLeft className="mt-1 text-primary"/>
             <span>Перевести<span className="block text-xs text-muted-foreground">Завершить работу в одном предприятии и начать в другом</span></span></DropdownMenuItem>}
         {rehirePlaces.length > 0 && <DropdownMenuItem className="items-start gap-3 p-2" onClick={() => setRehire(true)}>
           <UserPlus className="mt-1 text-primary" />

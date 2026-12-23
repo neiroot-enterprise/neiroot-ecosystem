@@ -1460,11 +1460,31 @@ test("employee card reconciles a lost transfer response and offers a new period 
       if (keys.length === 1) return route.abort("connectionreset");
       await route.fulfill({ response });
     });
+    // The other workplace answers first. It must not become the transfer origin.
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/" + a.id + "/employees/*/assignment-targets?kind=add", async route => {
+      await gate;
+      await route.continue();
+    }, { times: 1 });
+    const otherTargets = page.waitForResponse(r => r.url().includes(c.id + "/employees/") && r.url().includes("/assignment-targets"));
     await page.goto(base + "/ecosystem/businesses/" + a.id + "/employees/" + employee.id);
+    await otherTargets;
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const transfer = async (source: string) => {
       await button("Действия").press("Enter");
-      await page.getByRole("menuitem", { name: /^Перевести/ }).press("Enter");
+      if (source === "Север") {
+        await expect(page.getByRole("menuitem", { name: /^Назначить/ })).toBeVisible();
+        try {
+          await expect(page.getByRole("menuitem", { name: /^Перевести/ })).toBeDisabled({ timeout: 1500 });
+        } finally {
+          release();
+        }
+      }
+      const move = page.getByRole("menuitem", { name: /^Перевести/ });
+      await expect(move).toBeEnabled();
+      await move.press("Enter");
+      if (source === "Север") await expect(page.getByRole("combobox", { name: "Откуда", exact: true })).toContainText(source);
       await page.getByRole("combobox", { name: "Откуда", exact: true }).click();
       await page.getByRole("option", { name: source, exact: true }).click();
       await page.getByRole("combobox", { name: "Куда", exact: true }).click();
