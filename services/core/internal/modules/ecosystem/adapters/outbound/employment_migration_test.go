@@ -9,8 +9,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"neiroot/internal/platform"
+	"neiroot/internal/platform/storage"
 )
 
 // Use the same isolated cluster as TestEnterpriseRealPostgres. Never migrate
@@ -162,7 +164,80 @@ func TestEmploymentMigration(t *testing.T) {
 	exec("INSERT INTO ecosystem.work_name_history(tenant_id,id,position_id,name) SELECT tenant_id,gen_random_uuid(),id,name FROM ecosystem.positions")
 	count(2, "SELECT count(*) FROM ecosystem.work_name_history")
 	exec("UPDATE ecosystem.work_assignments SET state='ended',ended_at=now() WHERE state<>'ended'")
+	// A due transfer must not churn on every publisher tick. Use PostgreSQL's
+	// transaction timestamp to verify the entire schedule without sleeps.
+	poolConfig, err := pgxpool.ParseConfig(os.Getenv("ENTERPRISE_TEST_REGISTRY_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	poolConfig.ConnConfig.Database = name
+	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	repo := WorkspaceEmployees{Repository: Repository{DB: &storage.DB{Pool: pool}}}
+	if err = repo.DB.Within(ctx, tenant, func(tx context.Context) error {
+		q := repo.DB.Q(tx)
+		var id string
+		if err := q.QueryRow(tx, `INSERT INTO ecosystem.assignment_operations(tenant_id,operation_id,actor,request,state,target_employee_id,target_period_id)
+        SELECT tenant_id,gen_random_uuid(),'actor','{}','target_assigned',employee_id,id FROM ecosystem.employment_periods RETURNING operation_id::text`).Scan(&id); err != nil {
+			return err
+		}
+		for i, delay := range []int{5, 15, 60, 300, 900, 1800, 1800} {
+			var seconds int
+			if err := q.QueryRow(tx, `SELECT extract(epoch from retry_at-now())::int FROM ecosystem.assignment_operations WHERE operation_id=$1`, id).Scan(&seconds); err != nil {
+				return err
+			}
+			if seconds != delay {
+				t.Fatalf("step %d: %ds instead of %ds", i, seconds, delay)
+			}
+			pending, err := repo.PendingAssignmentOperations(tx, tenant)
+			if err != nil {
+				return err
+			}
+			if len(pending) != 0 {
+				t.Fatal("retried before deadline")
+			}
+			if _, err = q.Exec(tx, "UPDATE ecosystem.assignment_operations SET retry_at=now() WHERE operation_id=$1", id); err != nil {
+				return err
+			}
+			pending, err = repo.PendingAssignmentOperations(tx, tenant)
+			if err != nil {
+				return err
+			}
+			if len(pending) != 1 {
+				t.Fatal("missed due transfer")
+			}
+		}
+		return repo.RequireTransferDecision(tx, tenant, id)
+	}); err != nil {
+		t.Fatal(err)
+	}
 	exec("UPDATE ecosystem.employment_periods SET is_open=false,ended_at=now()")
+	count(1, "SELECT count(*) FROM ecosystem.transfer_outbox")
+	exec("SET app.tenant_id='10000000-0000-4000-8000-000000000002'")
+	count(0, "SELECT count(*) FROM ecosystem.transfer_outbox")
+	exec("SET app.tenant_id='" + tenant + "'")
+	if err = repo.DB.Within(ctx, tenant, func(tx context.Context) error {
+		signals, err := repo.TransferSignals(tx, tenant)
+		if err != nil {
+			return err
+		}
+		if len(signals) != 1 {
+			t.Fatal("missing period closure signal")
+		}
+		for range 2 {
+			if err := repo.WakeTransfer(tx, tenant, tenant, signals[0]); err != nil {
+				return err
+			}
+		}
+		return repo.AckTransferSignal(tx, tenant, signals[0])
+	}); err != nil {
+		t.Fatal(err)
+	}
+	count(0, "SELECT count(*) FROM ecosystem.transfer_outbox")
+	count(1, "SELECT count(*) FROM ecosystem.assignment_operations WHERE manual_only AND retry_at<=now()")
 	reject("23503", assign)
 	exec(period)
 	count(1, "SELECT count(*) FROM ecosystem.employment_periods WHERE NOT is_open AND started_at IS NULL")

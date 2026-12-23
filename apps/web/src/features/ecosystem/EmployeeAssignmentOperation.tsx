@@ -7,12 +7,13 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import { ArrowRightLeft, ChevronDown, CircleCheck, Clock3, Info, Plus, TriangleAlert } from "lucide-react";
 import { api, APIError } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
+import { Alert, AlertTitle } from "@/shared/ui/alert";
 import { SelectField } from "@/shared/ui/select";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
 import { CardAction } from "@/shared/ui/card";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuItem, DropdownMenuContent } from "@/shared/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/shared/ui/sheet";
-import { AssignmentFooter, employeeSheetContentClassName, EmployeeCardButton as Button } from "./employee-card-ui";
+import { EmployeeNoticeAction, AssignmentFooter, employeeSheetContentClassName, EmployeeCardButton as Button } from "./employee-card-ui";
 import { type EmployeeScope } from "./employee-scope";
 import { refreshEmployeeAssignmentViews, workspaceAssignmentKey } from "./employee-assignment-queries";
 import { WorkAssignmentEditor } from "./work-assignment-editor";
@@ -59,6 +60,7 @@ function Note({ warning, children }: { warning?: boolean; children: ReactNode })
 
 export function EmployeeAssignmentOperation({ tenant, places, name, onDirty, dismissible, rehirePlaces, onResult }: Props) {
   const client = useQueryClient();
+  const noticeTrigger = useRef<HTMLButtonElement | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const [kind, setKind] = useState<Command["kind"]>();
@@ -67,7 +69,7 @@ export function EmployeeAssignmentOperation({ tenant, places, name, onDirty, dis
   const [choice, setChoice] = useState<Target>();
   const [confirm, setConfirm] = useState(false);
   const [uncertain, setUncertain] = useState<Attempt>();
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<{ text: string; success: boolean }>();
   const active = places.filter(p => p.period?.state === "open" && p.connected !== false);
   const reads = useQueries({ queries: active.map(p => ({
     queryKey: [...workspaceAssignmentKey, tenant.subject, p.enterpriseId, p.employeeId, "operations", p.period?.id],
@@ -156,8 +158,11 @@ export function EmployeeAssignmentOperation({ tenant, places, name, onDirty, dis
     },
     onSuccess: async operation => {
       if (operation.state === "completed" || operation.state === "stopped" || operation.state === "cancelled") {
-        setMessage(operation.state !== "completed" ? "Операция остановлена." :
-          operation.kind === "add" ? "Назначение добавлено." : "Перевод оформлен.");
+        setMessage({
+          success: operation.state === "completed",
+          text: operation.state !== "completed" ? "Операция остановлена." :
+            operation.kind === "add" ? "Назначение добавлено." : "Перевод оформлен.",
+        });
         close();
       } else {
         setResume({source: resume?.source ?? origin!, operation});
@@ -171,15 +176,16 @@ export function EmployeeAssignmentOperation({ tenant, places, name, onDirty, dis
       if (e instanceof APIError && [403,404,409].includes(e.status)) {
         if (resume) {
           close();
-          setMessage("Состояние операции или доступ изменились. Проверьте карточку.");
+          setMessage({ text: "Состояние операции или доступ изменились. Проверьте карточку.", success: false });
         }
         await refresh();
       }
     },
   });
   function start(action: Command["kind"]) {
+    noticeTrigger.current = null;
     save.reset();
-    setMessage("");
+    setMessage(undefined);
     setKind(action);
     setOrigin(action === "transfer" ? from.find(p => p.enterpriseId === tenant.id) ?? from[0] : undefined);
   }
@@ -293,13 +299,18 @@ export function EmployeeAssignmentOperation({ tenant, places, name, onDirty, dis
     {rehire && <EmployeeRehire tenant={tenant} places={rehirePlaces} name={name} onClose={() => setRehire(false)} onResult={onResult} />}
     <EmployeeDismissal tenant={tenant} places={dismissible} name={name} open={dismiss} onClose={() => setDismiss(false)} onResult={onResult} />
     {failed && <div className="col-span-full"><ErrorMessage error={failed.error}/><Button variant="outline" onClick={() => failed.refetch()}>Повторить</Button></div>}
-    {message && <p role="status" className="col-span-full text-primary">{message}</p>}
+    {message && <Alert role="status" className={message.success
+      ? "col-span-full mt-2 border-0 bg-green-500/10 text-primary"
+      : "col-span-full mt-2 border-0 bg-[#fff3e5] text-[#a34409] dark:bg-[#382718] dark:text-[#ffb875]"}>
+      {message.success ? <CircleCheck aria-hidden /> : <TriangleAlert aria-hidden />}
+      <AlertTitle>{message.text}</AlertTitle>
+    </Alert>}
     {pending.map(item => {
       const target = destinationFor(item, places);
       const ready = canContinue(item.operation);
       return <div key={item.operation.operationId}
-        className="col-span-full mt-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-400/40 bg-amber-500/10 p-3">
-        <div className="flex min-w-40 flex-1 items-center gap-2 text-[13px] leading-[18px] text-amber-900 dark:text-amber-200">
+        className="col-span-full mt-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-amber-900 dark:text-amber-200">
+        <div className="flex min-w-40 flex-1 items-center gap-2 text-[13px] leading-[18px]">
           <Clock3 className="size-4 shrink-0"/>
           <div className="wrap-anywhere"><strong>Перевод не завершён</strong>
             <p className="mt-1">{ready
@@ -308,13 +319,18 @@ export function EmployeeAssignmentOperation({ tenant, places, name, onDirty, dis
               : "Результат пока неизвестен. Проверьте состояние перевода из «" + item.source.name + "»."}</p>
           </div>
         </div>
-        <Button variant="outline" onClick={() => {save.reset();setMessage("");setResume(item);}}>
+        <EmployeeNoticeAction onClick={event => {
+          noticeTrigger.current = event.currentTarget;
+          save.reset();
+          setMessage(undefined);
+          setResume(item);
+        }}>
           {ready ? "Продолжить перевод" : "Проверить состояние"}
-        </Button>
+        </EmployeeNoticeAction>
       </div>;
     })}
     <Sheet open={!!kind || !!resume} onOpenChange={v => {if (!v) cancel();}}>
-      <SheetContent side="right" showCloseButton={false} initialFocus={title} finalFocus={trigger}
+      <SheetContent side="right" showCloseButton={false} initialFocus={title} finalFocus={() => noticeTrigger.current?.isConnected ? noticeTrigger.current : trigger.current}
         className={employeeSheetContentClassName + " gap-0 overflow-hidden text-sm"}>
         <SheetHeader className="shrink-0 gap-0 pb-3">
           <SheetTitle ref={title} tabIndex={-1} className="text-center leading-6 outline-none">{label}</SheetTitle>

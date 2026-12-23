@@ -547,6 +547,7 @@ func (w *assignmentWorkspaces) CompleteSource(ctx context.Context, actor string,
 func (w *assignmentWorkspaces) completeSource(ctx context.Context, actor string, transfer app.Transfer, command *app.ContinueTransfer) error {
 	src, dst := w.source, w.target
 	var stopped, targetClosed bool
+	var denied error
 	err := dst.workspace.DB.Within(ctx, dst.tenant, func(targetCtx context.Context) error {
 		if err := dst.repo.Lock(targetCtx, dst.tenant, "assignment-op:"+transfer.ID); err != nil {
 			return err
@@ -567,13 +568,28 @@ func (w *assignmentWorkspaces) completeSource(ctx context.Context, actor string,
 		if target.State != app.TransferTargetAssigned && target.State != app.TransferCompleted {
 			return platform.Fail(409, "transfer_pending", "Перевод ожидает оформления в целевом предприятии.")
 		}
+		// A closed target must stop even a transfer awaiting a human decision.
+		// Lock the exact period until the source transaction has committed.
+		open, err := dst.repo.LockTransferTargetPeriod(targetCtx, dst.tenant, target)
+		if err != nil {
+			return err
+		}
+		if open && command == nil {
+			// Skipping PrepareTarget must not bypass the archive guard.
+			if err := dst.settings.CheckMutation(); err != nil {
+				return err
+			}
+		}
+		if open && command == nil && target.ManualOnly {
+			return platform.Fail(409, "transfer_manual_only", "Продолжите перевод из карточки сотрудника.")
+		}
 		outcome := app.TransferCompleted
 		err = src.workspace.DB.Within(ctx, src.tenant, func(ctx context.Context) error {
-			if command == nil {
+			if command == nil && open {
 				if err := src.lockTransferAccess(ctx, actor, transfer.SourceEmployee); err != nil {
 					return err
 				}
-			} else {
+			} else if command != nil {
 				replay, err := src.checkContinue(ctx, *command, transfer)
 				if err != nil {
 					return err
@@ -601,10 +617,6 @@ func (w *assignmentWorkspaces) completeSource(ctx context.Context, actor string,
 			if op.State == app.TransferStopped {
 				outcome, targetClosed = op.State, op.TargetPeriodClosed
 				return nil
-			}
-			open, err := dst.repo.LockTransferTargetPeriod(targetCtx, dst.tenant, target)
-			if err != nil {
-				return err
 			}
 			if !open {
 				if err := src.repo.StopSourceEmploymentOperation(ctx, src.tenant, transfer.ID); err != nil {
@@ -648,6 +660,13 @@ func (w *assignmentWorkspaces) completeSource(ctx context.Context, actor string,
 			op.State = app.TransferCompleted
 			return src.repo.SaveAssignmentOperation(ctx, src.tenant, op)
 		})
+		// Persist the latch under the same target lock. An unauthorised
+		// manual caller must never change the initiator's retry policy.
+		var failure *platform.Error
+		if command == nil && errors.As(err, &failure) && failure.Status == 403 {
+			denied = err
+			return dst.repo.RequireTransferDecision(targetCtx, dst.tenant, transfer.ID)
+		}
 		if err != nil {
 			return err
 		}
@@ -655,6 +674,9 @@ func (w *assignmentWorkspaces) completeSource(ctx context.Context, actor string,
 		target.State, target.TargetPeriodClosed = outcome, targetClosed
 		return dst.repo.SaveAssignmentOperation(targetCtx, dst.tenant, target)
 	})
+	if err == nil && denied != nil {
+		return denied
+	}
 	if err == nil && stopped {
 		return stoppedTransferError(targetClosed)
 	}
@@ -713,7 +735,9 @@ func deliverCompletedTransfer(ctx context.Context, source employeeSession, targe
 	return true, err
 }
 
-func (h employeeWorkspaceHTTP) resumeAssignmentOperations(ctx context.Context, tenant string, repo ecosystemPG.WorkspaceEmployees) {
+func (h employeeWorkspaceHTTP) resumeAssignmentOperations(ctx context.Context, target employeeSession) {
+	tenant, repo := target.tenant, target.repo
+	h.publishTransferSignals(ctx, target)
 	var pending []ecosystemPG.AssignmentOperation
 	err := repo.DB.Within(ctx, tenant, func(ctx context.Context) error {
 		var err error
@@ -733,7 +757,13 @@ func (h employeeWorkspaceHTTP) resumeAssignmentOperations(ctx context.Context, t
 		}
 		delivered, deliveryErr := deliverCompletedTransfer(ctx, source, repo, tenant, op)
 		if deliveryErr == nil && !delivered {
-			_, _ = h.advanceAssignmentOperation(ctx, source, op.Actor, op.Transfer)
+			if op.State == app.TransferTargetAssigned && !op.Transfer.KeepSource {
+				// B has a receipt. Do not prepare it or require hire rights again.
+				spaces := assignmentWorkspaces{source: source, target: target}
+				_ = spaces.CompleteSource(ctx, op.Actor, op.Transfer)
+			} else {
+				_, _ = h.advanceAssignmentOperation(ctx, source, op.Actor, op.Transfer)
+			}
 		}
 		source.workspace.DB.Pool.Close()
 	}
@@ -774,6 +804,43 @@ func (h employeeWorkspaceHTTP) linkAssignmentsAfterAcceptance(ctx context.Contex
 		if waiting {
 			// A temporary failure leaves the target operation for the publisher.
 			_, _ = h.advanceAssignmentOperation(ctx, source, link.Actor, link.Transfer)
+		}
+	}
+}
+
+// Commit the destination wake-up before acknowledging the outbox message.
+// Duplicate delivery can only move a deadline forward, never clear manual_only.
+func (h employeeWorkspaceHTTP) publishTransferSignals(ctx context.Context, src employeeSession) {
+	var signals []ecosystemPG.TransferSignal
+	if err := src.workspace.DB.Within(ctx, src.tenant, func(tx context.Context) error {
+		var err error
+		signals, err = src.repo.TransferSignals(tx, src.tenant)
+		return err
+	}); err != nil {
+		return
+	}
+	for _, signal := range signals {
+		if ctx.Err() != nil {
+			return
+		}
+		dst := src
+		if signal.Destination != src.tenant {
+			var err error
+			dst, err = h.session(ctx, signal.Destination)
+			if err != nil {
+				continue
+			}
+		}
+		err := dst.workspace.DB.Within(ctx, dst.tenant, func(tx context.Context) error {
+			return dst.repo.WakeTransfer(tx, dst.tenant, src.tenant, signal)
+		})
+		if signal.Destination != src.tenant {
+			dst.workspace.DB.Pool.Close()
+		}
+		if err == nil {
+			_ = src.workspace.DB.Within(ctx, src.tenant, func(tx context.Context) error {
+				return src.repo.AckTransferSignal(tx, src.tenant, signal)
+			})
 		}
 	}
 }

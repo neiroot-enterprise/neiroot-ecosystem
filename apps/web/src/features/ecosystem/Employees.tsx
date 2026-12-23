@@ -578,9 +578,13 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
                 <Table className={cn("table-fixed", work ? "min-w-[940px] [&_td]:px-1 [&_th]:px-1 2xl:[&_td]:px-2 2xl:[&_th]:px-2" : "min-w-[800px]")}>
                   {columns}
                   <TableHeader className="h-0 [&_th]:h-0 [&_th]:p-0 [&_tr]:border-0">{headings(true)}</TableHeader>
-                  <TableBody>
-                    {table.getRowModel().rows.map((row) => work && row.original.places?.length ? workRow(row.original) : (
-                      <TableRow key={row.id} className="h-12">
+                  {table.getRowModel().rows.map(row => work && row.original.places?.length ? (
+                    <TableBody key={row.id} className="hover:bg-muted/50 [&>tr:hover]:bg-transparent">
+                      {workRow(row.original)}
+                    </TableBody>
+                  ) : (
+                    <TableBody key={row.id} className="[&:not(:last-child)>tr]:border-b">
+                      <TableRow className="h-12">
                         {row.getAllCells().filter(cell => isColumnVisible(cell.column.id)).map((cell) => (
                           <TableCell
                             key={cell.id}
@@ -590,8 +594,8 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
                           </TableCell>
                         ))}
                       </TableRow>
-                    ))}
-                  </TableBody>
+                    </TableBody>
+                  ))}
                 </Table>
               </div>
               <div className="grid gap-3 p-(--card-spacing) md:hidden">

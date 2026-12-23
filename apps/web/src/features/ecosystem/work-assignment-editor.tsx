@@ -294,6 +294,7 @@ export function WorkAssignmentEditor({ existingAssignments, inlineDraft, canEdit
     >
       <SelectField
         disabled={save.isPending}
+        compactOptions
         className={inlineLayout}
         label="Отдел:"
         value={value.departmentId ?? ""}
@@ -308,6 +309,7 @@ export function WorkAssignmentEditor({ existingAssignments, inlineDraft, canEdit
       />
       <SelectField
         disabled={save.isPending}
+        compactOptions
         className={inlineLayout}
         label="Должность:"
         value={value.positionId ?? ""}
@@ -441,12 +443,14 @@ export function WorkAssignmentEditor({ existingAssignments, inlineDraft, canEdit
   if (inlineDraft) {
     return inlineDraft(
       <div ref={list} onPointerDownCapture={() => setPointerMode(true)}
-        onKeyDownCapture={(event) => {
+        onKeyDown={(event) => {
           setPointerMode(false);
-          if (editing && event.key === "Escape" && event.target instanceof Element && !event.target.closest('[role="listbox"]')) {
-            event.stopPropagation();
-            select(-1);
-          }
+          // Escape from a portalled popup belongs to the select, not the draft.
+          if (!editing || event.key !== "Escape" || event.defaultPrevented ||
+              !event.currentTarget.contains(event.target as Node) ||
+              event.currentTarget.querySelector('[aria-expanded="true"]')) return;
+          event.stopPropagation();
+          select(-1);
         }}>
         {fields}
         {error && <p role="alert" className="text-destructive">{error}</p>}
