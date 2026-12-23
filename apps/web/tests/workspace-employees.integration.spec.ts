@@ -1925,3 +1925,69 @@ test("department archive previews merged assignments and clears only the restore
     await Promise.all(contexts.map(context => context.close()));
   }
 });
+
+test("subdepartment preview groups descendants and searches without restoring", async ({ browser, baseURL }) => {
+  test.skip(process.env.NEIROOT_TEST_ISOLATED_WORKSPACES !== "1", "Requires a disposable Compose cluster");
+  test.setTimeout(100_000);
+  const { base, contexts, pageFor, request, create } = workspaceSession(browser, baseURL);
+  try {
+    const owner = await pageFor();
+    await register(owner, person("Владелец"), base + "/");
+    await namePersonalEcosystem(owner, "Кабинет подотделов");
+    await expect(owner).toHaveURL(base + "/ecosystem/structure");
+    const company = await create(owner, "/api/v2/enterprises", { name: "Филиал" });
+    const path = "/api/v2/enterprises/" + company.id + "/departments";
+    const add = (name: string, parentId?: string) => create(owner, path, {name, parentId});
+    const archive = async (id: string) => {
+      expect((await request(owner, "POST", path + "/" + id + "/archive")).ok()).toBe(true);
+    };
+    for (const count of [0, 3, 4, 8, 9]) {
+      const root = await add("Группа " + count);
+      for (let i = 0; i < count; i++) await add("Отдел " + i, root.id);
+      if (count === 9) {
+        const separate = await add("Розница", root.id);
+        await add("Север", separate.id);
+        await archive(separate.id);
+      }
+      await archive(root.id);
+    }
+    await owner.goto(base + "/ecosystem/businesses/" + company.id);
+    await owner.getByRole("combobox", { name: "Состояние" }).click();
+    await owner.getByRole("option", {name: "Архив", exact: true}).click();
+    const dialog = owner.getByRole("dialog", { name: "Восстановить отдел" });
+    for (const count of [0, 3, 4, 8, 9]) {
+      await owner.getByRole("button", {name: "Восстановить отдел Группа " + count, exact:true}).click();
+      await expect(dialog.getByRole("radio")).toHaveCount(2);
+      await expect(dialog.getByText("Подотделы", { exact:true })).toHaveCount(count ? 1 : 0);
+      const group = dialog.getByRole("button", {name:/Восстановятся/});
+      await expect(group).toHaveCount(count > 3 ? 1 : 0);
+      if (count > 3) {
+        await expect(group).toHaveAttribute("aria-expanded", "false");
+        await group.press("Enter");
+      }
+      await expect(dialog.getByText(/^Отдел \d+$/)).toHaveCount(count);
+      const search = dialog.getByPlaceholder("Найти подотдел");
+      await expect(search).toHaveCount(count >= 9 ? 1 : 0);
+      if (count === 9) {
+        await expect(dialog.getByText("Розница › Север")).toBeVisible();
+        await dialog.getByRole("radio", {name:"С назначениями"}).click();
+        await search.fill("отдел 7");
+        await search.press("Enter");
+        await expect(dialog.getByText(/^Отдел \d+$/)).toHaveCount(1);
+        await expect(dialog.getByText("Розница › Север")).toBeVisible();
+        await search.fill("Несуществующий");
+        await expect(dialog.getByText("Ничего не найдено")).toBeVisible();
+        await dialog.getByRole("button", {name:"Восстановить",exact:true}).click();
+        await expect(dialog).toBeHidden();
+        const all = (await (await request(owner,"GET",path+"?status=all")).json()).items;
+        expect(all.find((d:{name:string})=>d.name==="Север").effectiveArchived).toBe(true);
+        expect(all.find((d:{name:string})=>d.name==="Отдел 8").effectiveArchived).toBe(false);
+      } else {
+        await owner.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+      }
+    }
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});

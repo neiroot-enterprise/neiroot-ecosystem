@@ -2826,7 +2826,14 @@ export interface components {
             targetPeriodId?: string;
             canTransfer: boolean;
         };
+        RestoreSubdepartment: {
+            id: string;
+            path: string[];
+            remainsArchived: boolean;
+        };
         DepartmentRestoreSummary: {
+            /** @description Descendants in tree order, excluding the selected department. Paths are relative to that department. */
+            subdepartments?: components["schemas"]["RestoreSubdepartment"][];
             assignments: number;
             archivedPositions: number;
             restoredAssignments: number;

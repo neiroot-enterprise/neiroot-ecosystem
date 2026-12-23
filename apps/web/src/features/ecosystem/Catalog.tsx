@@ -1,3 +1,4 @@
+import { RestoreSubdepartments } from "./restore-subdepartments";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
@@ -560,7 +561,7 @@ function DepartmentRestoreDialog({tenant, businessId, item, onDirty, onClose}: {
     <DialogTitle ref={title} tabIndex={-1} className="pr-6 leading-6 outline-none">Восстановить отдел</DialogTitle>
    </DialogHeader>
    <form className="flex min-h-0 flex-col" onSubmit={event => {event.preventDefault(); void save();}}>
-    <div className="min-h-0 overflow-y-auto px-4 pb-4">
+    <div className="min-h-0 overflow-y-auto [scrollbar-gutter:stable] px-4 pb-4">
      <label className="mb-3 grid gap-1.5 text-[13px] text-muted-foreground">Наименование
       <CatalogInput required disabled={action.isPending || !details?.allowedActions.length} maxLength={200} value={name}
        className="h-8 px-2 text-sm text-foreground" onChange={event => setName(event.target.value)} />
@@ -587,7 +588,7 @@ function DepartmentRestoreDialog({tenant, businessId, item, onDirty, onClose}: {
        })}
       </RadioGroup>
       {[...(!details.departmentRestore?details.blockedReasons??[]:[]),...(details.warnings??[])].map(message=><p className="mt-2" key={message}>{message}</p>)}
-      <p className="mt-3 text-[13px] leading-[1.45] text-muted-foreground">Восстановятся и подотделы, кроме тех, что архивировали отдельно.</p>
+      <RestoreSubdepartments key={details.version} items={details.departmentRestore?.subdepartments} />
      </>}
      <ErrorMessage error={action.error}/>
     </div>

@@ -16472,10 +16472,27 @@
           "canTransfer"
         ]
       },
+      "RestoreSubdepartment": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "path": { "type": "array", "items": { "type": "string" } },
+          "remainsArchived": { "type": "boolean" }
+        },
+        "required": ["id", "path", "remainsArchived"]
+      },
       "DepartmentRestoreSummary": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "subdepartments": {
+            "type": "array",
+            "description": "Descendants in tree order, excluding the selected department. Paths are relative to that department.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreSubdepartment"
+            }
+          },
           "assignments": {
             "type": "integer",
             "minimum": 0

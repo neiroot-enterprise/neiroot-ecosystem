@@ -5,8 +5,10 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"sort"
 
 	"neiroot/internal/contracts"
+	"neiroot/services/core/internal/modules/ecosystem/domain"
 )
 
 type RestoreBranchRow struct {
@@ -94,4 +96,39 @@ func PreviewDepartmentRestore(rows []RestoreBranchRow, owner bool, ownerEmployee
 	digest := sha256.Sum256(payload)
 	preview.Version = int64(binary.BigEndian.Uint64(digest[:8])>>12) + 1
 	return preview
+}
+
+// Use the complete locked catalog for display. Assignment processing still
+// reads only the branch being restored, excluding independently archived trees.
+func restoreSubdepartments(c domain.Catalog, root domain.CatalogItem) []contracts.RestoreSubdepartment {
+	children := make(map[string][]domain.CatalogItem)
+	for _, d := range c.Departments {
+		if d.BusinessID == root.BusinessID && d.ParentID != nil {
+			children[*d.ParentID] = append(children[*d.ParentID], d)
+		}
+	}
+	result := []contracts.RestoreSubdepartment{}
+	seen := map[string]bool{root.ID: true}
+	var visit func(string, []string, bool)
+	visit = func(id string, path []string, archived bool) {
+		items := children[id]
+		sort.Slice(items, func(i, j int) bool {
+			if items[i].Position == items[j].Position {
+				return items[i].ID < items[j].ID
+			}
+			return items[i].Position < items[j].Position
+		})
+		for _, d := range items {
+			if seen[d.ID] {
+				continue
+			}
+			seen[d.ID] = true
+			names := append(path[:len(path):len(path)], d.Name)
+			remains := archived || d.Archived
+			result = append(result, contracts.RestoreSubdepartment{Id: d.ID, Path: names, RemainsArchived: remains})
+			visit(d.ID, names, remains)
+		}
+	}
+	visit(root.ID, nil, false)
+	return result
 }
