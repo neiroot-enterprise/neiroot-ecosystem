@@ -1,3 +1,5 @@
+import { CatalogActionButton } from "./catalog-action-button";
+import { RestoreSubdepartments } from "./restore-subdepartments";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
@@ -185,13 +187,15 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
           {canManage(tenant.role) && (
             <div className="catalog-actions">
               {item.archived ? (
-                <CatalogButton className="button primary" onClick={() => setDialog('restore')}>Восстановить</CatalogButton>
+                <CatalogActionButton action="restore" label="Восстановить" onClick={() => setDialog('restore')} />
               ) : (
                 <>
-                  <CatalogButton className="button" onClick={() => setDialog('edit')}>
-                    {organization ? 'Редактировать' : 'Переименовать'}
-                  </CatalogButton>
-                  <CatalogButton className="button danger" onClick={() => setDialog('archive')}>В архив</CatalogButton>
+                  <CatalogActionButton
+                    action={organization ? 'edit' : 'update'}
+                    label={organization ? 'Редактировать' : 'Переименовать'}
+                    onClick={() => setDialog('edit')}
+                  />
+                  <CatalogActionButton action="archive" label="В архив" onClick={() => setDialog('archive')} />
                 </>
               )}
             </div>
@@ -229,7 +233,7 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
         <NameDialog
           title={dialog === 'restore' ? 'Восстановить: проверьте наименование' : organization ? 'Изменить организацию' : 'Переименовать предприятие'}
           initial={item}
-          organization={organization}
+          organization={organization && dialog === 'edit'}
           onDirty={onDirty}
           onClose={() => setDialog(undefined)}
           onSave={async data => {
@@ -432,14 +436,14 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
  const positionLabel=drop?.zone==='inside'?'В отдел':drop?.zone==='after'?'После отдела':'Перед отделом';
  return <CatalogPanel className="panel catalog-panel department-panel">
  <div className="department-toolbar">
-  <div className="flex items-center gap-2 text-muted-foreground">
+  <div className="flex items-center gap-1.5 text-muted-foreground">
    <span className="department-status-label">Состояние:</span>
    <ArchiveFilter variant="inline" value={status} onChange={setStatus}/>
   </div>
-  {manage&&<CatalogButton className="button primary" onClick={()=>setDialog({type:'create'})}>Добавить отдел</CatalogButton>}
+  {manage&&status!=='archived'&&<CatalogButton className="button primary" onClick={()=>setDialog({type:'create'})}>Добавить отдел</CatalogButton>}
  </div>
  <QueryError error={query.error} retry={()=>void query.refetch()}/><ErrorMessage error={action.error}/>
- {query.isPending?<Busy/>:!rows.length?<p className="empty">{status==='archived'?'В архиве нет отделов':'Отделов пока нет'}</p>:<div className="department-tree-scroll" role="region" aria-label="Дерево отделов" tabIndex={0}><ul className="department-tree" aria-label="Иерархия отделов" style={{'--max-depth':rows.reduce((max,row)=>Math.max(max,row.depth),0)} as CSSProperties}>{rows.map(({item:d,depth,last,guides,hasChildren,hiddenParentPath},rowIndex)=>{
+ {query.isPending?<Busy/>:!rows.length?<p className="empty">{status==='archived'?'В архиве нет отделов':'Отделов пока нет'}</p>:<div className="department-tree-scroll" data-status={status} role="region" aria-label="Дерево отделов" tabIndex={0}><ul className="department-tree" aria-label="Иерархия отделов" style={{'--max-depth':rows.reduce((max,row)=>Math.max(max,row.depth),0)} as CSSProperties}>{rows.map(({item:d,depth,last,guides,hasChildren,hiddenParentPath},rowIndex)=>{
  const active=manage&&!d.effectiveArchived,peers=siblings(d),index=peers.findIndex(x=>x.id===d.id),parent=d.parentId?byId.get(d.parentId):undefined;
  // The last visible descendant ends one or more expanded branches.
  const ends:Item[]=[];
@@ -476,7 +480,7 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
   <GripVertical className="size-4"/>
  </Button>}
  {d.effectiveArchived&&<CatalogStatusBadge archived label="Архив" />}
- {tenant.version==='v2' && d.effectiveArchived ? (manage&&d.archived&&!business.archived&&(!parent||!parent.effectiveArchived)&&<Tooltip><TooltipTrigger render={<Button type="button" variant="ghost" size="icon-sm" aria-label={`Восстановить отдел ${d.name}`} onClick={()=>setDialog({type:'restore',item:d})}/>}><ArchiveRestore/></TooltipTrigger><TooltipContent>Восстановить отдел</TooltipContent></Tooltip>) : <ActionsMenu label={`Действия отдела ${d.name}`} actions={[
+ {tenant.version==='v2' && d.effectiveArchived ? (manage&&d.archived&&!business.archived&&(!parent||!parent.effectiveArchived)&&<Tooltip><TooltipTrigger render={<Button type="button" variant="ghost" size="icon-sm" aria-label={`Восстановить отдел ${d.name}`} onClick={()=>setDialog({type:'restore',item:d})}/>}><ArchiveRestore/></TooltipTrigger><TooltipContent side="left">Восстановить отдел</TooltipContent></Tooltip>) : <ActionsMenu label={`Действия отдела ${d.name}`} actions={[
  ...(tenant.version==='v2'?[]:[{label:'Сотрудники',onSelect:()=>setDialog({type:'employees',item:d})}]),
  ...(active?[
  {label:'Добавить подотдел',onSelect:()=>setDialog({type:'create',parentId:d.id})},
@@ -560,7 +564,7 @@ function DepartmentRestoreDialog({tenant, businessId, item, onDirty, onClose}: {
     <DialogTitle ref={title} tabIndex={-1} className="pr-6 leading-6 outline-none">Восстановить отдел</DialogTitle>
    </DialogHeader>
    <form className="flex min-h-0 flex-col" onSubmit={event => {event.preventDefault(); void save();}}>
-    <div className="min-h-0 overflow-y-auto px-4 pb-4">
+    <div className="min-h-0 overflow-y-auto [scrollbar-gutter:stable] px-4 pb-4">
      <label className="mb-3 grid gap-1.5 text-[13px] text-muted-foreground">Наименование
       <CatalogInput required disabled={action.isPending || !details?.allowedActions.length} maxLength={200} value={name}
        className="h-8 px-2 text-sm text-foreground" onChange={event => setName(event.target.value)} />
@@ -587,7 +591,7 @@ function DepartmentRestoreDialog({tenant, businessId, item, onDirty, onClose}: {
        })}
       </RadioGroup>
       {[...(!details.departmentRestore?details.blockedReasons??[]:[]),...(details.warnings??[])].map(message=><p className="mt-2" key={message}>{message}</p>)}
-      <p className="mt-3 text-[13px] leading-[1.45] text-muted-foreground">Восстановятся и подотделы, кроме тех, что архивировали отдельно.</p>
+      <RestoreSubdepartments key={details.version} items={details.departmentRestore?.subdepartments} />
      </>}
      <ErrorMessage error={action.error}/>
     </div>

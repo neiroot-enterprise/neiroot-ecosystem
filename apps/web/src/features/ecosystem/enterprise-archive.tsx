@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, APIError } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
@@ -6,7 +6,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescripti
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
-import { CatalogButton } from "./catalog-ui";
+import { CatalogButton, CatalogInput } from "./catalog-ui";
 
 type Restore = components["schemas"]["WorkEnterpriseRestore"];
 type Props = { name: string; close: () => void };
@@ -25,16 +25,38 @@ export function EnterpriseRestoreDialog({ id, name, close, save }: Props & {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>();
   const keys = useRef(new Map<string, string>());
+  const [draft, setDraft] = useState<string>();
+  const [checked, setChecked] = useState("");
+  const candidate = (draft ?? name).trim().replace(/\s+/gu, " ");
+  const endpoint = "/api/v2/enterprises/" + id + "/restore-preview";
   const preview = useQuery({
     queryKey: ["enterprise-restore-preview", id],
     queryFn: ({ signal }) => api<components["schemas"]["WorkPreview"]>(
-      "/api/v2/enterprises/" + id + "/restore-preview", { method: "POST", signal }),
+      endpoint, { method: "POST", signal }),
     retry: false, gcTime: 0, staleTime: Infinity,
   });
+  const rename = draft !== undefined || !!preview.data?.enterpriseNameTaken;
+  useEffect(() => {
+    if (draft === undefined || !candidate) return;
+    const timer = window.setTimeout(() => setChecked(candidate), 300);
+    return () => window.clearTimeout(timer);
+  }, [candidate, draft]);
+  const availability = useQuery({
+    queryKey: ["enterprise-restore-name", id, checked],
+    queryFn: ({ signal }) => api<components["schemas"]["WorkPreview"]>(endpoint, {
+      method: "POST", body: JSON.stringify({ name: checked }), signal,
+    }),
+    enabled: draft !== undefined && !!checked && candidate === checked && !saving,
+    retry: false, gcTime: 0, refetchOnWindowFocus: false,
+  });
+  const pending = draft !== undefined && (candidate !== checked || availability.isFetching);
+  const taken = draft === undefined ? preview.data?.enterpriseNameTaken : availability.data?.enterpriseNameTaken;
+  const free = !pending && !!candidate && taken === false && !availability.isError;
   const ready = !saving && !preview.isFetching && preview.isSuccess;
+  const canRestore = ready && (!rename || free);
   async function restore() {
-    if (!ready || !mode || !preview.data?.allowedActions.includes(mode)) return;
-    const data = { mode, version: preview.data.version };
+    if (!canRestore || !mode || !preview.data?.allowedActions.includes(mode)) return;
+    const data: Restore = { mode, version: preview.data.version, ...(rename ? { name: candidate } : {}) };
     const payload = JSON.stringify(data);
     const key = keys.current.get(payload) ?? crypto.randomUUID();
     keys.current.set(payload, key);
@@ -44,6 +66,11 @@ export function EnterpriseRestoreDialog({ id, name, close, save }: Props & {
       await save(data, key);
       close();
     } catch (reason) {
+      if (reason instanceof APIError && reason.code === "enterprise_name_taken") {
+        if (draft === undefined) setDraft(name);
+        else void availability.refetch();
+        return;
+      }
       setError(reason);
       if (reason instanceof APIError && [403, 409].includes(reason.status)) {
         choose(null);
@@ -63,6 +90,18 @@ export function EnterpriseRestoreDialog({ id, name, close, save }: Props & {
           <ErrorMessage error={preview.error} />
           <CatalogButton disabled={preview.isFetching} onClick={() => void preview.refetch()}>Повторить</CatalogButton>
         </> : <>
+          {rename && <div className="mb-4">
+            <label htmlFor="enterprise-restore-name" className="mb-1 block text-sm font-medium">Новое название предприятия</label>
+            <CatalogInput id="enterprise-restore-name" value={draft ?? name} maxLength={200} disabled={saving}
+              aria-describedby="enterprise-name-status" aria-invalid={!pending && !availability.isError && !!taken}
+              onChange={event => { setDraft(event.target.value); setError(undefined); }} />
+            <div id="enterprise-name-status" aria-live="polite" className="mt-1 text-[13px] text-muted-foreground">
+              {!candidate ? "Введите название." : pending ? "Проверяем название…" : availability.isError ?
+                <><ErrorMessage error={availability.error} /><CatalogButton type="button" onClick={() => void availability.refetch()}>Повторить</CatalogButton></> :
+                free ? <><span className="text-primary">Название свободно.</span>{!mode && " Выберите полномочия сотрудников."}</> :
+                taken ? <span className="text-destructive">Это название уже занято. Попробуйте другое.</span> : null}
+            </div>
+          </div>}
           <RadioGroup value={mode} onValueChange={value => choose(value as Restore["mode"])} aria-label="Полномочия сотрудников">
             {options.map(([value, label, description]) => <label key={value}
               className={"flex cursor-pointer gap-2.5 rounded-lg border px-3 py-2 transition-colors " +
@@ -78,7 +117,7 @@ export function EnterpriseRestoreDialog({ id, name, close, save }: Props & {
       </div>
       <div className="grid grid-cols-2 gap-2 border-t px-4 py-3">
         <CatalogButton type="button" disabled={saving} onClick={close}>Отмена</CatalogButton>
-        <CatalogButton type="button" className="primary" disabled={!ready || !mode || !preview.data?.allowedActions.includes(mode)} onClick={restore}>Восстановить</CatalogButton>
+        <CatalogButton type="button" className="primary" disabled={!canRestore || !mode || !preview.data?.allowedActions.includes(mode)} onClick={restore}>Восстановить</CatalogButton>
       </div>
     </DialogContent>
   </Dialog>;

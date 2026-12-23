@@ -1,4 +1,4 @@
-<mxfile host="app.diagrams.net"><diagram name="Текущая реализация — Ядро (Core) · восстановление предприятия" id="enterprise-restore"><mxGraphModel background="#182331" page="1" pageScale="1" pageWidth="1430" pageHeight="830" adaptiveColors="none">
+<mxfile host="app.diagrams.net"><diagram name="Текущая реализация — Ядро (Core) · восстановление предприятия" id="enterprise-restore"><mxGraphModel background="#182331" page="1" pageScale="1" pageWidth="1430" pageHeight="886" adaptiveColors="none">
   <root>
     <mxCell id="0" />
     <mxCell id="1" parent="0" />
@@ -11,7 +11,7 @@
     <mxCell id="purpose" parent="1" vertex="1" value="Возврат предприятия из архива владельцем с сохранением прежних полномочий или переходом на базовый доступ." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
       <mxGeometry as="geometry" x="24" y="64" width="1382" height="35" />
     </mxCell>
-    <mxCell id="tech" parent="1" vertex="1" value="API v2 · Core сверяет версию, сохраняет результат в рабочей базе и затем открывает предприятие в общем реестре." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
+    <mxCell id="tech" parent="1" vertex="1" value="API v2 · Core проверяет версию и резервирует название в реестре. При совпадении полномочия не меняются." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
       <mxGeometry as="geometry" x="24" y="103" width="1382" height="40" />
     </mxCell>
     <mxCell id="web" parent="1" vertex="1" value="Клиент через BFF" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
@@ -20,7 +20,7 @@
     <mxCell id="lane-web" parent="1" edge="1" value="" style="strokeColor=#6D89A5;endArrow=none;dashed=1;">
       <mxGeometry as="geometry" relative="1">
         <mxPoint as="sourcePoint" x="160" y="206" />
-        <mxPoint as="targetPoint" x="160" y="668" />
+        <mxPoint as="targetPoint" x="160" y="724" />
       </mxGeometry>
     </mxCell>
     <mxCell id="core" parent="1" vertex="1" value="Ядро (Core)" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
@@ -29,7 +29,7 @@
     <mxCell id="lane-core" parent="1" edge="1" value="" style="strokeColor=#6D89A5;endArrow=none;dashed=1;">
       <mxGeometry as="geometry" relative="1">
         <mxPoint as="sourcePoint" x="515" y="206" />
-        <mxPoint as="targetPoint" x="515" y="668" />
+        <mxPoint as="targetPoint" x="515" y="724" />
       </mxGeometry>
     </mxCell>
     <mxCell id="a" parent="1" vertex="1" value="PostgreSQL · общий реестр" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
@@ -38,7 +38,7 @@
     <mxCell id="lane-a" parent="1" edge="1" value="" style="strokeColor=#6D89A5;endArrow=none;dashed=1;">
       <mxGeometry as="geometry" relative="1">
         <mxPoint as="sourcePoint" x="875" y="206" />
-        <mxPoint as="targetPoint" x="875" y="668" />
+        <mxPoint as="targetPoint" x="875" y="724" />
       </mxGeometry>
     </mxCell>
     <mxCell id="b" parent="1" vertex="1" value="PostgreSQL · рабочая база" style="html=1;whiteSpace=wrap;fontFamily=Arial;fillColor=#B5C6D8;strokeColor=#48627C;fontColor=#171B1E;fontSize=17;fontStyle=1;">
@@ -47,7 +47,7 @@
     <mxCell id="lane-b" parent="1" edge="1" value="" style="strokeColor=#6D89A5;endArrow=none;dashed=1;">
       <mxGeometry as="geometry" relative="1">
         <mxPoint as="sourcePoint" x="1240" y="206" />
-        <mxPoint as="targetPoint" x="1240" y="668" />
+        <mxPoint as="targetPoint" x="1240" y="724" />
       </mxGeometry>
     </mxCell>
     <mxCell id="request" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
@@ -88,17 +88,17 @@
     </mxCell>
     <mxCell id="resume" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
       <mxGeometry as="geometry" relative="1">
-        <mxPoint as="sourcePoint" x="515" y="574" />
-        <mxPoint as="targetPoint" x="1240" y="574" />
+        <mxPoint as="sourcePoint" x="515" y="630" />
+        <mxPoint as="targetPoint" x="1240" y="630" />
       </mxGeometry>
     </mxCell>
     <mxCell id="notes" parent="1" vertex="1" value="При повторе с тем же ключом рабочая база возвращает результат команды. Версия архива защищает от открытия после повторного архивирования." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
-      <mxGeometry as="geometry" x="24" y="670" width="1382" height="35" />
+      <mxGeometry as="geometry" x="24" y="726" width="1382" height="35" />
     </mxCell>
-    <mxCell id="request-label" parent="1" vertex="1" value="Предпросмотр или подтверждение режима" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+    <mxCell id="request-label" parent="1" vertex="1" value="Название и режим восстановления" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="166" y="210" width="343" height="39" />
     </mxCell>
-    <mxCell id="source-label" parent="1" vertex="1" value="Заблокировать запись архива владельца" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+    <mxCell id="source-label" parent="1" vertex="1" value="Проверить архив и занятость названия" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="257" width="348" height="39" />
     </mxCell>
     <mxCell id="target-label" parent="1" vertex="1" value="Проверить владение и открыть текущие рабочие данные" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
@@ -110,23 +110,32 @@
     <mxCell id="invite-label" parent="1" vertex="1" value="Вычислить версию и последствия двух режимов" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="521" y="422" width="713" height="39" />
     </mxCell>
-    <mxCell id="wait-label" parent="1" vertex="1" value="Предпросмотр или отказ без изменений" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+    <mxCell id="wait-label" parent="1" vertex="1" value="Предпросмотр · занято ли название" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
       <mxGeometry as="geometry" x="166" y="474" width="343" height="39" />
     </mxCell>
-    <mxCell id="resume-label" parent="1" vertex="1" value="Подтверждение · применить режим и сохранить результат команды" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
-      <mxGeometry as="geometry" x="521" y="530" width="713" height="39" />
+    <mxCell id="resume-label" parent="1" vertex="1" value="Применить режим и сохранить результат команды" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="521" y="586" width="713" height="39" />
     </mxCell>
     <mxCell id="assignment-read" parent="1" vertex="1" value="&lt;b&gt;Два режима восстановления&lt;/b&gt;&lt;br&gt;Возврат прежних полномочий сохраняет роли и назначения. Базовый доступ завершает назначения и снимает дополнительные роли. Открытые периоды, история, владение и настройки прав сохраняются." style="html=1;whiteSpace=wrap;fontFamily=Arial;text;strokeColor=none;align=left;verticalAlign=middle;fontColor=#C9D7E5;fontSize=17;">
-      <mxGeometry as="geometry" x="24" y="725" width="1382" height="82" />
+      <mxGeometry as="geometry" x="24" y="781" width="1382" height="82" />
     </mxCell>
   <mxCell id="preview" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
       <mxGeometry as="geometry" relative="1">
-        <mxPoint as="sourcePoint" x="515" y="633" />
-        <mxPoint as="targetPoint" x="875" y="633" />
+        <mxPoint as="sourcePoint" x="515" y="689" />
+        <mxPoint as="targetPoint" x="875" y="689" />
       </mxGeometry>
     </mxCell>
-    <mxCell id="preview-label" parent="1" vertex="1" value="Открыть предприятие после записи" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
-      <mxGeometry as="geometry" x="521" y="589" width="343" height="39" />
+    <mxCell id="preview-label" parent="1" vertex="1" value="Сохранить имя и открыть предприятие" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="521" y="645" width="343" height="39" />
+    </mxCell>
+    <mxCell id="claim" parent="1" edge="1" value="" style="html=1;whiteSpace=wrap;fontFamily=Arial;strokeColor=#6D89A5;strokeWidth=2;endArrow=block;fontColor=#F1F5F9;fontSize=15;labelBackgroundColor=#182331;">
+      <mxGeometry as="geometry" relative="1">
+        <mxPoint as="sourcePoint" x="515" y="574" />
+        <mxPoint as="targetPoint" x="875" y="574" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="claim-label" parent="1" vertex="1" value="Подтверждение · занять название" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=bottom;fontFamily=Arial;fontSize=15;fontColor=#F1F5F9;">
+      <mxGeometry as="geometry" x="521" y="530" width="343" height="39" />
     </mxCell>
     </root>
 </mxGraphModel></diagram></mxfile>

@@ -2445,6 +2445,7 @@ export interface components {
             permissions: components["schemas"]["WorkPermission"][];
         };
         WorkPreview: {
+            enterpriseNameTaken?: boolean;
             departmentRestore?: components["schemas"]["DepartmentRestoreSummary"];
             version: number;
             allowedActions: string[];
@@ -2685,6 +2686,7 @@ export interface components {
             placement?: components["schemas"]["WorkPlacement"];
         };
         WorkEnterpriseRestore: {
+            name?: string;
             /** @enum {string} */
             mode: "resume" | "basic";
             version: number;
@@ -2845,7 +2847,14 @@ export interface components {
             targetPeriodId?: string;
             canTransfer: boolean;
         };
+        RestoreSubdepartment: {
+            id: string;
+            path: string[];
+            remainsArchived: boolean;
+        };
         DepartmentRestoreSummary: {
+            /** @description Descendants in tree order, excluding the selected department. Paths are relative to that department. */
+            subdepartments?: components["schemas"]["RestoreSubdepartment"][];
             assignments: number;
             archivedPositions: number;
             restoredAssignments: number;
@@ -11074,7 +11083,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RestoreCatalogInput"];
+            };
+        };
         responses: {
             /** @description Confirmed result */
             200: {

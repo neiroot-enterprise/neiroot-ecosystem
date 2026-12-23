@@ -38,6 +38,8 @@ func writeEnterpriseError(w http.ResponseWriter, r *http.Request, err error) {
 		err = platform.Fail(http.StatusUnauthorized, "unauthenticated", "Войдите в аккаунт.")
 	case errors.Is(err, app.ErrEnterpriseOnboardingRequired):
 		err = platform.Fail(http.StatusForbidden, "onboarding_required", "Сначала задайте название личной экосистемы.")
+	case errors.Is(err, app.ErrEnterpriseNameTaken):
+		err = platform.Fail(409, "enterprise_name_taken", "В вашей экосистеме уже есть действующее предприятие с таким названием.")
 	case errors.Is(err, app.ErrEnterpriseKeyConflict):
 		err = platform.Fail(http.StatusConflict, "idempotency_conflict", "Название изменилось. Откройте форму заново и повторите сохранение.")
 	case errors.As(err, &invalidName):

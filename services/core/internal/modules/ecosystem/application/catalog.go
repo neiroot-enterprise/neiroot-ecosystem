@@ -425,8 +425,14 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 					if !departmentEdit {
 						return catalogError(503, "catalog_unavailable", "Предварительный просмотр восстановления недоступен.")
 					}
-					result, err = s.DepartmentEditAccess.RestorePreview(ctx, q.Tenant, q.Subject, q.ID)
-					return err
+					preview, err := s.DepartmentEditAccess.RestorePreview(ctx, q.Tenant, q.Subject, q.ID)
+					if err != nil {
+						return err
+					}
+					descendants := restoreSubdepartments(c, e)
+					preview.DepartmentRestore.Subdepartments = &descendants
+					result = preview
+					return nil
 				}
 				if q.Restore != nil {
 					if err := s.DepartmentEditAccess.ApplyRestore(ctx, q.Tenant, q.Subject, q.ID, *q.Restore); err != nil {
@@ -437,7 +443,11 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 				e.EffectiveArchived = false
 			}
 			if q.Input.Name != nil {
-				name, nameErr := domain.Name(*q.Input.Name)
+				validate := domain.Name
+				if q.Kind == "businesses" {
+					validate = domain.EnterpriseName
+				}
+				name, nameErr := validate(*q.Input.Name)
 				if nameErr != nil {
 					return catalogError(422, "invalid_name", nameErr.Error())
 				}

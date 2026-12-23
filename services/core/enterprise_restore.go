@@ -13,6 +13,13 @@ func (h employeeWorkspaceHTTP) enterpriseRestore(confirm bool) employeeAction {
 		var choice contracts.WorkEnterpriseRestore
 
 		key := r.Header.Get("Idempotency-Key")
+		if !confirm && r.ContentLength != 0 {
+			var input contracts.RestoreCatalogInput
+			if err := platform.Decode(w, r, &input); err != nil {
+				return nil, err
+			}
+			choice.Name = input.Name
+		}
 		if confirm {
 			if err := platform.Decode(w, r, &choice); err != nil {
 				return nil, err

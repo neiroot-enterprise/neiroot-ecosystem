@@ -11536,6 +11536,16 @@
             "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreCatalogInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Confirmed result",
@@ -15012,6 +15022,9 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "enterpriseNameTaken": {
+            "type": "boolean"
+          },
           "departmentRestore": {
             "$ref": "#/components/schemas/DepartmentRestoreSummary"
           },
@@ -15967,6 +15980,11 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
           "mode": {
             "type": "string",
             "enum": [
@@ -16551,10 +16569,27 @@
           "canTransfer"
         ]
       },
+      "RestoreSubdepartment": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "path": { "type": "array", "items": { "type": "string" } },
+          "remainsArchived": { "type": "boolean" }
+        },
+        "required": ["id", "path", "remainsArchived"]
+      },
       "DepartmentRestoreSummary": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "subdepartments": {
+            "type": "array",
+            "description": "Descendants in tree order, excluding the selected department. Paths are relative to that department.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreSubdepartment"
+            }
+          },
           "assignments": {
             "type": "integer",
             "minimum": 0

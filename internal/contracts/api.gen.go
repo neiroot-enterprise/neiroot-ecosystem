@@ -1147,6 +1147,9 @@ type DepartmentRestoreSummary struct {
 	ClearBlocked        *string `json:"clearBlocked,omitempty"`
 	RestoredAssignments int     `json:"restoredAssignments"`
 	ResumeBlocked       *string `json:"resumeBlocked,omitempty"`
+
+	// Subdepartments Descendants in tree order, excluding the selected department. Paths are relative to that department.
+	Subdepartments *[]RestoreSubdepartment `json:"subdepartments,omitempty"`
 }
 
 // Employee defines model for Employee.
@@ -1517,6 +1520,13 @@ type RestoreCatalogInput struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// RestoreSubdepartment defines model for RestoreSubdepartment.
+type RestoreSubdepartment struct {
+	Id              string   `json:"id"`
+	Path            []string `json:"path"`
+	RemainsArchived bool     `json:"remainsArchived"`
+}
+
 // Role defines model for Role.
 type Role string
 
@@ -1747,6 +1757,7 @@ type WorkDisplayStatus string
 // WorkEnterpriseRestore defines model for WorkEnterpriseRestore.
 type WorkEnterpriseRestore struct {
 	Mode    WorkEnterpriseRestoreMode `json:"mode"`
+	Name    *string                   `json:"name,omitempty"`
 	Version int                       `json:"version"`
 }
 
@@ -1978,13 +1989,14 @@ type WorkPositionPage struct {
 
 // WorkPreview defines model for WorkPreview.
 type WorkPreview struct {
-	AllowedActions    []string                  `json:"allowedActions"`
-	BlockedReasons    *[]string                 `json:"blockedReasons,omitempty"`
-	Consequences      *[]string                 `json:"consequences,omitempty"`
-	DepartmentRestore *DepartmentRestoreSummary `json:"departmentRestore,omitempty"`
-	Rights            *[]WorkRight              `json:"rights,omitempty"`
-	Version           int                       `json:"version"`
-	Warnings          *[]string                 `json:"warnings,omitempty"`
+	AllowedActions      []string                  `json:"allowedActions"`
+	BlockedReasons      *[]string                 `json:"blockedReasons,omitempty"`
+	Consequences        *[]string                 `json:"consequences,omitempty"`
+	DepartmentRestore   *DepartmentRestoreSummary `json:"departmentRestore,omitempty"`
+	EnterpriseNameTaken *bool                     `json:"enterpriseNameTaken,omitempty"`
+	Rights              *[]WorkRight              `json:"rights,omitempty"`
+	Version             int                       `json:"version"`
+	Warnings            *[]string                 `json:"warnings,omitempty"`
 }
 
 // WorkPreviewInput Supply placement for an assignment preview or permissions and the department/position to edit. Core checks the combination and visibility.
@@ -2925,6 +2937,9 @@ type WorkPutEnterprisesEnterpriseidPositionsPositionidPermissionsJSONRequestBody
 
 // WorkPostEnterprisesEnterpriseidRestoreJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidRestore for application/json ContentType.
 type WorkPostEnterprisesEnterpriseidRestoreJSONRequestBody = WorkEnterpriseRestore
+
+// WorkPostEnterprisesEnterpriseidRestorePreviewJSONRequestBody defines body for WorkPostEnterprisesEnterpriseidRestorePreview for application/json ContentType.
+type WorkPostEnterprisesEnterpriseidRestorePreviewJSONRequestBody = RestoreCatalogInput
 
 // SetPersonalEcosystemNameJSONRequestBody defines body for SetPersonalEcosystemName for application/json ContentType.
 type SetPersonalEcosystemNameJSONRequestBody = PersonalEcosystemName

@@ -122,6 +122,9 @@ func (r *Repository) CatalogPut(ctx context.Context, t, kind string, e domain.Ca
 	default:
 		return platform.Fail(422, "invalid_kind", "Неизвестный справочник.")
 	}
+	if enterpriseNameConflict(err) {
+		return nameConflictError()
+	}
 	if err != nil && isUnique(err) {
 		return platform.Fail(409, "catalog_conflict", "Наименование уже занято на этом уровне или ИНН уже существует, в том числе в архиве.")
 	}

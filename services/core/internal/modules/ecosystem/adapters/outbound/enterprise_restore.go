@@ -5,11 +5,12 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"neiroot/internal/platform"
+	app "neiroot/services/core/internal/modules/ecosystem/application"
 )
 
 // Hold the registry row until the workspace result is durable. The callback
 // uses its own DB transaction, never the registry transaction's context.
-func (s EmployeeWorkspaces) RestoreRegistry(ctx context.Context, tenant, issuer, subject string, apply func(bool, string) (bool, error)) error {
+func (s EmployeeWorkspaces) RestoreRegistry(ctx context.Context, tenant, issuer, subject string, name *string, apply func(app.RestoreRegistryEntry) error) error {
 	tx, err := s.Registry.Pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -20,23 +21,32 @@ func (s EmployeeWorkspaces) RestoreRegistry(ctx context.Context, tenant, issuer,
 		return err
 	}
 	var archived bool
-	var epoch string
-	err = tx.QueryRow(ctx, `SELECT archived,xmin::text FROM ecosystem.enterprise_registry WHERE id=$1 AND ecosystem_id=$2 AND node_id=$3 FOR UPDATE`, tenant, personal, s.Node).Scan(&archived, &epoch)
+	var epoch, current string
+	err = tx.QueryRow(ctx, `SELECT archived,xmin::text,name FROM ecosystem.enterprise_registry WHERE id=$1 AND ecosystem_id=$2 AND node_id=$3 FOR UPDATE`, tenant, personal, s.Node).Scan(&archived, &epoch, &current)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return platform.Fail(403, "forbidden", "Восстановить предприятие может только владелец.")
 	}
 	if err != nil {
 		return err
 	}
-	activate, err := apply(archived, epoch)
-	if err != nil {
+	if name != nil {
+		current = *name
+	}
+	var taken bool
+	if err = tx.QueryRow(ctx, takenNameSQL, personal, current).Scan(&taken); err != nil {
 		return err
 	}
-	if activate {
-		_, err = tx.Exec(ctx, `UPDATE ecosystem.enterprise_registry SET archived=false WHERE id=$1 AND ecosystem_id=$2`, tenant, personal)
-		if err != nil {
-			return err
+	// The unique index arbitrates concurrent claims. The registry update is
+	// invisible until the workspace commit succeeds and rolls back on error.
+	activate := func() error {
+		_, err := tx.Exec(ctx, `UPDATE ecosystem.enterprise_registry SET archived=false,name=$3 WHERE id=$1 AND ecosystem_id=$2`, tenant, personal, current)
+		if enterpriseNameConflict(err) {
+			return nameConflictError()
 		}
+		return err
+	}
+	if err = apply(app.RestoreRegistryEntry{Archived: archived, Epoch: epoch, NameTaken: taken, Activate: activate}); err != nil {
+		return err
 	}
 	return tx.Commit(ctx)
 }
