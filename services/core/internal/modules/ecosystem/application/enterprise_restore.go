@@ -8,11 +8,21 @@ import (
 	"fmt"
 	"neiroot/internal/contracts"
 	"neiroot/internal/platform"
+	"neiroot/services/core/internal/modules/ecosystem/domain"
 )
+
+// RestoreRegistryEntry lives only within the locked registry transaction.
+// Activate stages the name and archive flag until the workspace commit succeeds.
+type RestoreRegistryEntry struct {
+	Archived  bool
+	Epoch     string
+	NameTaken bool
+	Activate  func() error
+}
 
 type EnterpriseRestore struct {
 	Tx       Transactions
-	Registry func(context.Context, string, string, string, func(bool, string) (bool, error)) error
+	Registry func(context.Context, string, string, string, *string, func(RestoreRegistryEntry) error) error
 	Work     interface {
 		CatalogLock(context.Context, string, string, bool) error
 		Owns(context.Context, string, string, string) (bool, error)
@@ -37,9 +47,15 @@ type enterpriseRestoreReceipt struct {
 
 func (service EnterpriseRestore) Execute(ctx context.Context, tenant, issuer, actor, key string, choice contracts.WorkEnterpriseRestore, confirm bool) (contracts.WorkPreview, error) {
 	var preview contracts.WorkPreview
-	err := service.Registry(ctx, tenant, issuer, actor, func(archived bool, epoch string) (bool, error) {
-		activate := false
-		err := service.Tx.Within(ctx, tenant, func(ctx context.Context) error {
+	if choice.Name != nil {
+		name, err := domain.EnterpriseName(*choice.Name)
+		if err != nil {
+			return preview, platform.Fail(422, "invalid_name", err.Error())
+		}
+		choice.Name = &name
+	}
+	err := service.Registry(ctx, tenant, issuer, actor, choice.Name, func(entry RestoreRegistryEntry) error {
+		return service.Tx.Within(ctx, tenant, func(ctx context.Context) error {
 			if err := service.Work.CatalogLock(ctx, tenant, "", true); err != nil {
 				return err
 			}
@@ -51,6 +67,9 @@ func (service EnterpriseRestore) Execute(ctx context.Context, tenant, issuer, ac
 				return platform.Fail(403, "forbidden", "Восстановить предприятие может только владелец.")
 			}
 			fp := fmt.Sprintf("enterprise-restore:%s:%d", choice.Mode, choice.Version)
+			if choice.Name != nil {
+				fp += fmt.Sprintf(":%x", sha256.Sum256([]byte(*choice.Name)))
+			}
 			var receipt enterpriseRestoreReceipt
 			if confirm {
 				found, err := service.Work.ReadEmploymentCommand(ctx, tenant, actor, key, fp, &receipt)
@@ -58,11 +77,13 @@ func (service EnterpriseRestore) Execute(ctx context.Context, tenant, issuer, ac
 					return err
 				}
 				if found {
-					activate = archived && receipt.Epoch == epoch
+					if entry.Archived && receipt.Epoch == entry.Epoch {
+						return entry.Activate()
+					}
 					return nil
 				}
 			}
-			if !archived {
+			if !entry.Archived {
 				return platform.Fail(409, "not_archived", "Предприятие уже действует.")
 			}
 			if err := service.Work.LockEmploymentFacts(ctx); err != nil {
@@ -82,17 +103,21 @@ func (service EnterpriseRestore) Execute(ctx context.Context, tenant, issuer, ac
 			if err != nil {
 				return err
 			}
-			data, _ := json.Marshal([]any{tenant, epoch, facts, periods, roles})
+			data, _ := json.Marshal([]any{tenant, entry.Epoch, facts, periods, roles})
 			digest := sha256.Sum256(data)
 			consequences := []string{"Возврат прежних полномочий сохранит роли и назначения.", "Базовый доступ сохранит периоды работы, завершит назначения и снимет дополнительные роли. Назначения потребуется вернуть вручную."}
-			preview = contracts.WorkPreview{Version: int(binary.BigEndian.Uint64(digest[:8])>>12) + 1, AllowedActions: []string{"resume", "basic"}, Consequences: &consequences}
+			preview = contracts.WorkPreview{EnterpriseNameTaken: &entry.NameTaken, Version: int(binary.BigEndian.Uint64(digest[:8])>>12) + 1, AllowedActions: []string{"resume", "basic"}, Consequences: &consequences}
 			if !confirm {
 				return nil
 			}
 			if choice.Version != preview.Version {
 				return platform.Fail(409, "preview_changed", "Данные изменились. Повторите предпросмотр.")
 			}
-			receipt.Epoch = epoch
+			// Claim the name before committing any changes in the workspace.
+			if err := entry.Activate(); err != nil {
+				return err
+			}
+			receipt.Epoch = entry.Epoch
 			if choice.Mode == "basic" {
 				receipt.AssignmentHistory = json.RawMessage(facts)
 				if err := service.Work.EndEnterpriseAssignments(ctx, tenant); err != nil {
@@ -102,10 +127,9 @@ func (service EnterpriseRestore) Execute(ctx context.Context, tenant, issuer, ac
 					return err
 				}
 			}
-			activate = true
+
 			return service.Work.SaveEmploymentCommand(ctx, tenant, actor, key, "enterprise_restore", fp, receipt)
 		})
-		return activate, err
 	})
 	return preview, err
 }

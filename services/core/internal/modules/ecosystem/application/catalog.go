@@ -443,7 +443,11 @@ func (s *CatalogService) Execute(ctx context.Context, q CatalogCommand) (any, er
 				e.EffectiveArchived = false
 			}
 			if q.Input.Name != nil {
-				name, nameErr := domain.Name(*q.Input.Name)
+				validate := domain.Name
+				if q.Kind == "businesses" {
+					validate = domain.EnterpriseName
+				}
+				name, nameErr := validate(*q.Input.Name)
 				if nameErr != nil {
 					return catalogError(422, "invalid_name", nameErr.Error())
 				}

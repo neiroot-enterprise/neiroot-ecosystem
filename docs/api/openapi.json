@@ -11469,6 +11469,16 @@
             "$ref": "#/components/parameters/WorkHeaderXCSRFToken"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreCatalogInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Confirmed result",
@@ -14933,6 +14943,9 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "enterpriseNameTaken": {
+            "type": "boolean"
+          },
           "departmentRestore": {
             "$ref": "#/components/schemas/DepartmentRestoreSummary"
           },
@@ -15888,6 +15901,11 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
           "mode": {
             "type": "string",
             "enum": [

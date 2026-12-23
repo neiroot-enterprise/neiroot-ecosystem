@@ -11,6 +11,7 @@ var (
 	ErrEnterpriseIdentityRequired   = errors.New("enterprise creation requires a verified identity")
 	ErrEnterpriseOnboardingRequired = errors.New("personal onboarding is incomplete")
 	ErrInvalidEnterpriseKey         = errors.New("invalid enterprise operation key")
+	ErrEnterpriseNameTaken          = errors.New("enterprise name taken")
 	ErrEnterpriseKeyConflict        = errors.New("enterprise operation key already used with a different name")
 )
 
@@ -46,7 +47,7 @@ func (s EnterpriseService) Create(ctx context.Context, issuer, subject, key, nam
 	if issuer == "" || subject == "" {
 		return Enterprise{}, ErrEnterpriseIdentityRequired
 	}
-	name, err := domain.Name(name)
+	name, err := domain.EnterpriseName(name)
 	if err != nil {
 		return Enterprise{}, &InvalidEnterpriseNameError{cause: err}
 	}

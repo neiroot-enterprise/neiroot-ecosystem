@@ -480,7 +480,7 @@ function DepartmentTree({tenant,business,onDirty}:{tenant:CatalogScope;business:
   <GripVertical className="size-4"/>
  </Button>}
  {d.effectiveArchived&&<CatalogStatusBadge archived label="Архив" />}
- {tenant.version==='v2' && d.effectiveArchived ? (manage&&d.archived&&!business.archived&&(!parent||!parent.effectiveArchived)&&<Tooltip><TooltipTrigger render={<Button type="button" variant="ghost" size="icon-sm" aria-label={`Восстановить отдел ${d.name}`} onClick={()=>setDialog({type:'restore',item:d})}/>}><ArchiveRestore/></TooltipTrigger><TooltipContent>Восстановить отдел</TooltipContent></Tooltip>) : <ActionsMenu label={`Действия отдела ${d.name}`} actions={[
+ {tenant.version==='v2' && d.effectiveArchived ? (manage&&d.archived&&!business.archived&&(!parent||!parent.effectiveArchived)&&<Tooltip><TooltipTrigger render={<Button type="button" variant="ghost" size="icon-sm" aria-label={`Восстановить отдел ${d.name}`} onClick={()=>setDialog({type:'restore',item:d})}/>}><ArchiveRestore/></TooltipTrigger><TooltipContent side="left">Восстановить отдел</TooltipContent></Tooltip>) : <ActionsMenu label={`Действия отдела ${d.name}`} actions={[
  ...(tenant.version==='v2'?[]:[{label:'Сотрудники',onSelect:()=>setDialog({type:'employees',item:d})}]),
  ...(active?[
  {label:'Добавить подотдел',onSelect:()=>setDialog({type:'create',parentId:d.id})},

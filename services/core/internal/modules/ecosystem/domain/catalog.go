@@ -36,6 +36,11 @@ type Catalog struct {
 	OrganizationLinks []OrganizationLink
 }
 
+// EnterpriseName keeps word boundaries while removing redundant whitespace.
+func EnterpriseName(value string) (string, error) {
+	return Name(strings.Join(strings.Fields(value), " "))
+}
+
 func Name(value string) (string, error) {
 	value = strings.TrimSpace(value)
 	if len([]rune(value)) < 1 || len([]rune(value)) > 200 {

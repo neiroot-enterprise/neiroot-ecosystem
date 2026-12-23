@@ -2426,6 +2426,7 @@ export interface components {
             permissions: components["schemas"]["WorkPermission"][];
         };
         WorkPreview: {
+            enterpriseNameTaken?: boolean;
             departmentRestore?: components["schemas"]["DepartmentRestoreSummary"];
             version: number;
             allowedActions: string[];
@@ -2666,6 +2667,7 @@ export interface components {
             placement?: components["schemas"]["WorkPlacement"];
         };
         WorkEnterpriseRestore: {
+            name?: string;
             /** @enum {string} */
             mode: "resume" | "basic";
             version: number;
@@ -11020,7 +11022,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RestoreCatalogInput"];
+            };
+        };
         responses: {
             /** @description Confirmed result */
             200: {
