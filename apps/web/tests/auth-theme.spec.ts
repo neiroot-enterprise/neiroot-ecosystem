@@ -1,3 +1,4 @@
+import { checkPhoneInput } from "./phone-input";
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {createHash,randomUUID} from 'node:crypto';
@@ -12,6 +13,7 @@ async function logout(page:Page){
 test('Auth theme: immediate phone prefix and numeric email on login',async({page})=>{
  await page.goto(base+'/api/auth/login');
  const login=page.locator('#username');
+ await checkPhoneInput(login);
  await login.clear();
  for(const digit of '0123456789'){
   await login.pressSequentially(digit);
@@ -541,4 +543,39 @@ test('Changing language keeps the deadline and an invitation keeps its own sign-
  expect(new URL(page.url()).searchParams.has('neiroot_login_until')).toBe(false);
  await page.clock.fastForward('00:11:00');
  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('Auth theme: international phone during registration', async ({page}) => {
+ await page.goto(base+'/api/auth/login');
+ await page.getByRole('link',{name:'Зарегистрироваться',exact:true}).click();
+ await page.locator('#lastName').fill('Тест');
+ await page.locator('#firstName').fill('Иван');
+ await page.getByRole('button',{name:'Далее',exact:true}).click();
+ const phone=page.locator('#username');
+ await expect(phone).toHaveValue('+7');
+ await phone.press('End');
+ await phone.pressSequentially('+49');
+ await expect(phone).toHaveValue('+49');
+ await checkPhoneInput(phone);
+});
+
+test('Credential error clears on editing either field and returns after another rejection', async ({page}) => {
+ const username = page.locator('#username');
+ const password = page.locator('#password');
+ const error = page.locator('#input-error-username');
+ await page.goto(base+'/api/auth/login');
+ await username.fill(`missing-${randomUUID()}@example.test`);
+ for (const field of [password, username]) {
+  await password.fill('IncorrectSyntheticPassword!42');
+  await page.locator('#kc-login').click();
+  await expect(error).toContainText('Неправильное имя пользователя или пароль');
+  await field.focus();
+  await expect(error).toBeVisible();
+  await field.press('x');
+  await expect(error).toBeHidden();
+  await expect(username).not.toHaveAttribute('aria-invalid','true');
+  await expect(username.locator('..')).not.toHaveClass(/pf-m-error/);
+  await expect(username.locator('..').locator('.pf-m-status')).toHaveCount(0);
+  await expect(username.locator('..')).not.toHaveCSS('border-color', 'rgb(180, 35, 24)');
+ }
 });

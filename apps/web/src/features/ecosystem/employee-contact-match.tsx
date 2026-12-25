@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
-import { normalizePhone } from "@/shared/lib/phone";
+import { isCompletePhone, normalizePhone } from "@/shared/lib/phone";
 import { TriangleAlert } from "lucide-react";
 
 import { employeeAPI, enterpriseEmployeesPage, type EmployeeScope } from "./employee-scope";
@@ -13,7 +13,7 @@ export function useEmployeeContactMatch(tenant: EmployeeScope, selected: string[
   const number = normalizePhone(phone);
   const address = email.trim();
   const body = JSON.stringify({
-    phone: /^\+7\d{10}$/.test(number) ? number : undefined,
+    phone: isCompletePhone(number) ? number : undefined,
     email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address) ? address : undefined,
   });
   const path = employeeAPI(tenant) + "/contact-matches";

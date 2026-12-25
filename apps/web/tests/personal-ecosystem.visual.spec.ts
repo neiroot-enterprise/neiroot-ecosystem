@@ -1,3 +1,4 @@
+import { checkPhoneInput } from "./phone-input";
 import { holdRow } from "./hold-drag";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -334,7 +335,7 @@ for (const mobile of [false, true]) {
     await mockSession(page, () => "Тестовая экосистема");
     await page.route("**/api/v2/me/ecosystem/name", route => route.fulfill({ json: { name: "Тестовая экосистема" } }));
     await page.route(`${apiPath}/access`, route => route.fulfill({ json: {
-      role: "owner", name: "Мастерская А", employeeId: "", archived: false,
+      role: "owner", name: "Мастерская А", employeeId: "", archived: false, canHire: true,
     } }));
     let attempts = 0;
     await page.route(apiPath, route => {
@@ -347,7 +348,17 @@ for (const mobile of [false, true]) {
       const invitationUrl = "https://example.test/invite#synthetic";
       return route.fulfill({ status: 201, json: { employee, invitationUrl } });
     });
-    await page.route(cardApi, route => route.fulfill({ json: employee }));
+    const contactPhones: string[] = [];
+    await page.route(`${apiPath}/contact-matches`, route => {
+      contactPhones.push(route.request().postDataJSON().phone);
+      return route.fulfill({ json: { state: "none" } });
+    });
+    await page.route(cardApi, route => route.fulfill({ json: {
+      ...employee, places: [{ enterpriseId, name: "Мастерская А", assignments: [], allowedActions: [], employeeId: employee.id, period: { state: "open", id: "test-period" } }],
+    } }));
+    await page.route(`${cardApi}/invitation-group`, route => route.fulfill({ json: { grouped: false } }));
+    await page.route(`${cardApi}/assignment-targets?*`, route => route.fulfill({ json: [] }));
+    await page.route(`**/api/v2/enterprises/${enterpriseId}/employee-operations?*`, route => route.fulfill({ json: { items: [], total: 0 } }));
     await page.route(`${cardApi}/assignments?*`, route => route.fulfill({ json: { items: [] } }));
     await page.route(`${cardApi}/assignments/other-enterprises`, route => route.fulfill({ json: { items: [] } }));
 
@@ -359,9 +370,17 @@ for (const mobile of [false, true]) {
     await surname.fill(employee.lastName);
     await page.getByLabel("Имя *", { exact: true }).fill(employee.firstName);
     const phone = page.getByLabel("Телефон *", { exact: true });
+    await phone.focus();
+    await phone.evaluate((input: HTMLInputElement) => input.setSelectionRange(2, 2));
+    await phone.pressSequentially("+49");
+    await expect(phone).toHaveValue("+49");
+    await checkPhoneInput(phone);
+    await expect.poll(() => contactPhones).toContain("+375291234567");
+    await expect(phone).toHaveAttribute("aria-invalid", "false");
     await phone.fill(employee.phone.slice(0, -1));
     await phone.press("Tab");
     await expect(phone).toHaveAttribute("aria-invalid", "true");
+    await phone.press("ControlOrMeta+ArrowRight");
     await phone.press("1");
     await expect(phone).toHaveAttribute("aria-invalid", "false");
     await phone.press("Backspace");
@@ -447,6 +466,7 @@ for (const mobile of [false, true]) {
     await expect(page.getByRole("heading", { name: employee.fullName })).toBeVisible();
     await expect(warning).toHaveCount(0);
     expect(attempts).toBe(2);
+    await checkPhoneInput(page.locator("#employee-personal-phone"));
   });
 }
 
@@ -1579,4 +1599,16 @@ test("employee menus fit long labels and owner assignments display department na
   await page.goto("/account/profile");
   await page.getByRole("tab", { name: "История работы" }).click();
   await checkOption("Предприятие", company);
+});
+
+test("international phone in invitation registration", async ({ page }) => {
+  await page.route("**/api/v2/session", route => route.fulfill({ json: { authenticated: false } }));
+  await page.route("**/api/v2/enterprises/sample/invitations/resolve", route => route.fulfill({ json: {
+    enterpriseName: "Мастерская", expiresAt: "2030-01-01T00:00:00Z",
+    firstName: "Анна", lastName: "Тестова", email: "anna@example.test", phone: "+79990000001",
+  } }));
+  await page.goto("/invite#enterpriseId=sample&token=synthetic");
+  const phone = page.locator('input[name="phone"]');
+  await expect(phone).toHaveValue("+7 (999) 000-00-01");
+  await checkPhoneInput(phone);
 });

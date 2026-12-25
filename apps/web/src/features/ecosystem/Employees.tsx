@@ -48,7 +48,7 @@ import {
   canManage,
   type CreateEmployeeResult,
 } from "@/shared/api/client";
-import { formatPhone, normalizePhone } from "@/shared/lib/phone";
+import { formatPhone, normalizePhone, isCompletePhone, phoneInputValue } from "@/shared/lib/phone";
 import { cn } from "@/shared/lib/utils";
 import { Busy, ErrorMessage, InvitationLink } from "@/shared/ui/components";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
@@ -753,18 +753,15 @@ const employeeSchema = z
     phone: z
       .string()
       .transform(normalizePhone)
-      .pipe(z.string().regex(/^\+7\d{10}$/, "Формат номера: +7 (999) 000-00-00")),
+      .refine(isCompletePhone, {
+        error: issue => !issue.input || String(issue.input).startsWith("+7")
+          ? "Формат номера: +7 (999) 000-00-00"
+          : "Укажите номер с кодом страны, от 8 до 15 цифр",
+      }),
     email: z.string().trim().email("Укажите корректный email").max(254),
     role: z.enum(["user", "admin"]),
   });
 type EmployeeFields = z.infer<typeof employeeSchema>;
-
-function formatEmployeePhoneInput(value: string) {
-  const digits = value.replace(/[^0-9]/g, "");
-  const hasPrefix = value.trimStart().startsWith("+7") || (digits.length === 11 && /^[78]/.test(digits));
-  const nationalNumber = hasPrefix ? digits.slice(1) : digits;
-  return formatPhone("+7" + nationalNumber.slice(0, 10));
-}
 
 export function CreateEmployee({
   tenant,
@@ -922,26 +919,20 @@ export function CreateEmployee({
                     aria-describedby={match.hasPhone ? "contact-match" : undefined}
                     className={cn("h-8 px-2 py-0 text-sm font-medium focus-visible:ring-2", match.hasPhone && "border-orange-500 focus-visible:border-orange-500 focus-visible:ring-orange-400/30")}
                     type="tel"
-                    inputMode="numeric"
+                    inputMode="tel"
                     autoComplete="tel"
                     placeholder="+7"
                     aria-invalid={!!errors.phone}
                     {...form.register("phone", {
                       onChange: (event) => {
-                        const input = event.nativeEvent as InputEvent;
-                        if (!input.inputType?.startsWith("delete") && event.target.value !== "+") {
-                          const inserted = input.data ?? "";
-                          const fullNumber = /^[78]\d{10}$/.test(inserted.replace(/\D/g, ""));
-                          form.setValue("phone", formatEmployeePhoneInput(fullNumber ? inserted : event.target.value), {
-                            shouldDirty: true,
-                          });
-                        }
+                        const next = phoneInputValue(event.target, event.nativeEvent as InputEvent);
+                        if (next !== event.target.value) form.setValue("phone", next, { shouldDirty: true });
                         if (form.getFieldState("phone").isTouched || form.formState.isSubmitted) {
                           void form.trigger("phone");
                         }
                       },
                       onBlur: (event) =>
-                        form.setValue("phone", formatEmployeePhoneInput(event.target.value), {
+                        form.setValue("phone", formatPhone(event.target.value), {
                           // При отправке проверяем всю форму сразу, чтобы подсказка не сдвинула кнопку во время клика.
                           shouldValidate: !(event.relatedTarget instanceof HTMLButtonElement && event.relatedTarget.type === "submit"),
                           shouldDirty: true,

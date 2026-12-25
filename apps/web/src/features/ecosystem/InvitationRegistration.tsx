@@ -5,7 +5,7 @@ import { Alert } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { CircleCheck, Eye, EyeOff } from "lucide-react";
-import { formatPhone, normalizePhone } from "@/shared/lib/phone";
+import { formatPhone, normalizePhone, phoneInputValue } from "@/shared/lib/phone";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Brand, ErrorMessage } from "@/shared/ui/components";
 import { Field, FieldDescription, FieldLabel } from "@/shared/ui/field";
@@ -72,10 +72,6 @@ export function InvalidInvitationCard() {
       </Alert>
     </Card>
   );
-}
-
-function displayPhone(value: string) {
-  return /^\+7\d{10}$/.test(normalizePhone(value)) ? formatPhone(value) : value;
 }
 
 const fields = [
@@ -173,10 +169,11 @@ export function InvitationRegistration({ invitation, token, root, onLogin, login
                   <Input id={`${id}-${field.name}`} name={field.name} className="sm:h-8"
                     type={"type" in field ? field.type : "text"} autoComplete={field.autoComplete}
                     maxLength={field.maxLength} required={required} disabled={submitting}
-                    defaultValue={field.name === "phone" && value ? displayPhone(value) : value}
-                    onBlur={field.name === "phone" ? event => {
+                    defaultValue={field.name === "phone" && value ? formatPhone(value) : value}
+                    onChange={field.name === "phone" ? event => {
                       const input = event.currentTarget;
-                      input.value = displayPhone(input.value);
+                      const next = phoneInputValue(input, event.nativeEvent as InputEvent);
+                      if (input.value !== next) input.value = next;
                     } : undefined} />
                 </Field>
               );
