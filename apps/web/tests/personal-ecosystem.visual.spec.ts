@@ -29,6 +29,9 @@ async function mockSession(page: Page, readName: () => string | null) {
   await page.route("**/api/v2/me/profile/photo", route => route.fulfill({ json: { photo: "" } }));
   await page.route("**/api/v2/me/navigation", route => route.fulfill({ json: defaultNavigation }));
   await page.route("**/api/v2/me/employees?*", route => route.fulfill({ json: { items: [], total: 0 } }));
+  await page.route("**/api/v2/me/employees/filter-options?*", route => route.fulfill({ json: {
+    statuses: ["working"], departments: [], positions: [],
+  } }));
   await page.route("**/api/v2/session", (route) => route.fulfill({ json: account }));
   await page.route("**/api/v2/me/ecosystem", (route) => route.fulfill({
     json: { id: "synthetic-ecosystem", name: readName(), enterprises: [] },
@@ -1435,6 +1438,11 @@ test("employee filters preserve search and commit mobile changes only on apply",
     name, id: "a0000000-0000-0000-0000-00000000000" + i, role: "owner",
   }));
   await page.route("**/api/v2/me/ecosystem", route => route.fulfill({ json: { id: "team", name: "Команда", enterprises } }));
+  for (const enterprise of enterprises) {
+    await page.route(`**/api/v2/enterprises/${enterprise.id}/employees/access`, route => route.fulfill({
+      json: { role: enterprise.role, name: enterprise.name, archived: false, canHire: true },
+    }));
+  }
   await page.route("**/api/v2/me/employees/filter-options?*", route => {
     const company = new URL(route.request().url()).searchParams.get("enterpriseId");
     return route.fulfill({ json: {
@@ -1520,4 +1528,55 @@ test("profile compares periods independently and filters across pages", async ({
   await expect(periods).toHaveCount(10);
   await expect(page.getByText("Без назначений")).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Предприятие" })).toBeVisible();
+});
+
+test("employee menus fit long labels and owner assignments display department names", async ({ page }) => {
+  await mockSession(page, () => "Команда");
+  await page.route("**/api/v2/me/ecosystem/name", route => route.fulfill({ json: { name: "Команда" } }));
+  const id = "a0000000-0000-0000-0000-000000000001";
+  const department = { id: "b0000000-0000-0000-0000-000000000001", name: "Отдел снабжения и логистики" };
+  const company = "Производство " + "А".repeat(75);
+  const api = `**/api/v2/enterprises/${id}/employees`;
+  await page.route(api + "/access", route => route.fulfill({ json: { role: "owner", name: "Мастерская", archived: false } }));
+  await page.route(api + "?*", route => route.fulfill({ json: { items: [], total: 0 } }));
+  await page.route(api + "/departments", route => route.fulfill({ json: { items: [department] } }));
+  await page.route("**/employees/filter-options?*", route => route.fulfill({ json: {
+    statuses: ["working", "declined", "suspended"], departments: [], positions: [],
+  } }));
+  await page.route("**/api/v2/me/employment-history?*", route => route.fulfill({ json: {
+    items: [], total: 0, enterprises: [{ id, name: company }, { id: "other", name: "Студия" }],
+  } }));
+
+  async function checkOption(label: string, text: string) {
+    const field = page.getByRole("combobox", { name: label, exact: true });
+    const option = page.getByRole("option", { name: text, exact: true });
+    await field.press("Enter");
+    await expect(option).toBeVisible();
+    await expect.poll(() => option.evaluate(item => {
+      const popup = item.closest('[data-slot="select-content"]')!;
+      const box = popup.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(item.firstElementChild!);
+      const rightEdge = item.getBoundingClientRect().right - parseFloat(getComputedStyle(item).paddingRight);
+      return box.left >= 0 && box.right <= innerWidth && popup.scrollWidth <= popup.clientWidth &&
+        [...range.getClientRects()].every(rect => rect.right <= rightEdge + 1);
+    })).toBe(true);
+    return option;
+  }
+
+  for (const path of ["/ecosystem/employees", `/ecosystem/businesses/${id}/employees`]) {
+    await page.goto(path);
+    await checkOption("Статус", "Приглашение отклонено");
+    await page.keyboard.press("Escape");
+  }
+  await page.getByRole("button", { name: "Назначить себя" }).click();
+  const field = page.getByRole("combobox", { name: "Отдел для назначения" }).locator('[data-slot="select-value"]');
+  await expect(field).toHaveText("Без отдела");
+  const option = await checkOption("Отдел для назначения", department.name);
+  await option.click();
+  await expect(field).toHaveText(department.name);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/account/profile");
+  await page.getByRole("tab", { name: "История работы" }).click();
+  await checkOption("Предприятие", company);
 });

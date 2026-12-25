@@ -90,6 +90,12 @@ function AssignOwner({ tenant }: { tenant: EmployeeScope }) {
     queryFn: ({ signal }) => api<components["schemas"]["CatalogList"]>(`${employeeAPI(tenant)}/departments`, { signal }),
     enabled: open,
   });
+  const items = [
+    { value: "enterprise", label: "Без отдела" },
+    ...(departments.data?.items ?? [])
+      .filter(item => !item.effectiveArchived)
+      .map(item => ({ value: item.id, label: item.name })),
+  ];
   const save = useMutation({
     mutationFn: () => api(`${employeeAPI(tenant)}/owner/assignments`, {
       method: "PUT",
@@ -104,13 +110,15 @@ function AssignOwner({ tenant }: { tenant: EmployeeScope }) {
     },
   });
   return open ? (
-    <form className="flex flex-wrap items-center gap-2" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
-      <Select value={department} onValueChange={value => setDepartment(value ?? "enterprise")}>
-        <SelectTrigger aria-label="Отдел для назначения"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="enterprise">Без отдела</SelectItem>
-          {departments.data?.items.filter(item => !item.effectiveArchived).map(item =>
-            <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
+    <form className="flex min-w-0 max-w-full flex-wrap items-center gap-2" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
+      <Select items={items} value={department} onValueChange={value => setDepartment(value ?? "enterprise")}>
+        <SelectTrigger aria-label="Отдел для назначения" className="min-w-0 max-w-full">
+          <SelectValue className="min-w-0 truncate block!" />
+        </SelectTrigger>
+        <SelectContent fitContent>
+          {items.map(item => (
+            <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+          ))}
         </SelectContent>
       </Select>
       <Button type="submit" disabled={save.isPending}>Назначить</Button>

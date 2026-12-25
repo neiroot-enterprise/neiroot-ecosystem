@@ -36,8 +36,8 @@ export function WorkFilterSelect({ label, value, items, change, mobile }: {
     items.filter(item => ["dismissed", "all"].includes(item.value)),
   ] : [items];
   return <Select items={items} value={value} onValueChange={next => { if (next !== null) change(next); }}>
-    <SelectTrigger aria-label={label} size="sm" className={mobile ? "w-full data-[size=sm]:h-11" : "max-w-full sm:max-w-52"}><SelectValue /></SelectTrigger>
-    <SelectContent>{groups.map((group, i) => group.length ? <SelectGroup key={i} className={i ? "border-t" : ""}>
+    <SelectTrigger aria-label={label} size="sm" className={mobile ? "w-full data-[size=sm]:h-11" : "max-w-full sm:max-w-52"}><SelectValue className="min-w-0 truncate block!" /></SelectTrigger>
+    <SelectContent fitContent>{groups.map((group, i) => group.length ? <SelectGroup key={i} className={i ? "border-t" : ""}>
       {group.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
     </SelectGroup> : null)}</SelectContent>
   </Select>;

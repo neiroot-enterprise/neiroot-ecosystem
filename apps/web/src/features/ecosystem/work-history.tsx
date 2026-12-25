@@ -151,8 +151,8 @@ export function WorkHistory({ subject, place }: { subject?: string; place?: Work
       {choices.length > 1 && <Select items={items} value={filter} onValueChange={v => {
         if (v) { setOptions(choices); setFilter(v); changePage(0); }
       }}>
-        <SelectTrigger aria-label="Предприятие" size="sm" className="min-w-[178px] max-w-full"><SelectValue /></SelectTrigger>
-        <SelectContent>{items.map(i => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}</SelectContent>
+        <SelectTrigger aria-label="Предприятие" size="sm" className="min-w-[178px] max-w-full"><SelectValue className="min-w-0 truncate block!" /></SelectTrigger>
+        <SelectContent fitContent>{items.map(i => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}</SelectContent>
       </Select>}
     </div>
     {rows}{pages}
