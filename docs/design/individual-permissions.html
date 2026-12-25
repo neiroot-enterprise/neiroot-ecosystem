@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Макет · Индивидуальные права</title>
+<style>
+:root{color-scheme:light;--bg:#f6f7f8;--fg:#171a1f;--sub:#59645e;--line:#e1e5e9;--card:white;--green:#2f7d4a;--on:#fff;--soft:#e8f4ec;--red:#b42318;--rose:#fcece9;--amber:#884500;--tint:#fff4db}
+.dark{color-scheme:dark;--bg:#111512;--fg:#f3f5f3;--sub:#aab4ad;--line:#343f37;--card:#171c18;--green:#65b77e;--on:#0d2013;--soft:#20382a;--red:#ff948b;--rose:#412321;--amber:#ffd492;--tint:#3a2c15}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 Onest,system-ui,sans-serif;overflow-wrap:anywhere}
+button,select,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:32px;padding:5px 10px;max-width:100%}
+button{font-weight:550;cursor:pointer;font-size:13px}button:hover:enabled{border-color:var(--green)}button:disabled{opacity:.52;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.primary{color:var(--on);background:var(--green);border-color:transparent}.link{color:var(--green);padding:4px 0;background:none;border-color:transparent}
+main{width:min(100%,1080px);margin:auto;padding:28px 32px}.bar,.row,footer,nav,.identity{display:flex;align-items:center;gap:8px}
+.bar,.row{justify-content:space-between}.bar{flex-wrap:wrap;margin-bottom:24px}.bar small{font-weight:600;letter-spacing:.1em;color:var(--sub)}
+.card,.sheet,dialog{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card{max-width:660px}.card .row{flex-wrap:wrap}h1,h2,h3,p{margin:0}h1{font-size:22px;margin-bottom:18px}h2{font-size:16px;font-weight:600}h3{font-size:14px;font-weight:600}
+small,.sub,time{color:var(--sub);font-size:13px}.company{color:var(--green);font-weight:550}.card .identity{margin:14px 0}
+.pill{display:inline-block;font-size:12px;line-height:20px;padding:0 8px;border-radius:20px;font-weight:550;background:var(--bg);color:var(--sub)}
+.ok{background:var(--soft);color:var(--green)}.no{background:var(--rose);color:var(--red)}
+aside{position:fixed;inset:0;background:rgb(18 25 21 / 32%);display:flex;justify-content:flex-end}
+[hidden]{display:none!important}.sheet{width:min(100%,383px);padding:0 16px;border-radius:12px 0 0 12px;display:flex;flex-direction:column;box-shadow:-10px 0 34px #101e1712}
+header{padding:16px 0 12px}header h2{text-align:center;outline:none;font-size:16px}header .company{font-size:16px;margin-top:3px}
+header .row{margin-top:13px}.small{font-size:12px;padding:3px 8px;min-height:27px}
+nav{border-bottom:1px solid var(--line);gap:20px}nav button{padding:6px 0 9px;border:none;border-bottom:2px solid transparent;border-radius:0;color:var(--sub)}
+nav [aria-pressed=true]{color:var(--green);border-color:var(--green)}
+section{flex:1;overflow:auto;scrollbar-width:thin;padding:14px 2px 18px;margin:0 -2px}
+footer{padding:16px 0;border-top:1px solid var(--line)}footer>*{flex:1}
+label{display:block;font-size:13px;font-weight:500}label select,label input{display:block;width:100%;margin-top:6px;font-size:14px;font-weight:400}
+.item{border-bottom:1px solid var(--line);padding:13px 0}.item:last-child{border:0}.item h3{margin:4px 0}.item .sub{margin-top:4px}
+.item .row{align-items:flex-start}.item .row .pill{flex-shrink:0}.item .link{min-height:24px;padding:2px 0}
+.box{padding:12px;border-radius:10px;background:var(--bg);margin:10px 0}.box label+label{margin-top:12px}
+.notice{background:var(--tint);color:var(--amber);border-radius:9px;padding:10px 12px;font-size:13px;margin:10px 0}
+.notice b{display:block;margin-bottom:4px}.group{margin-top:15px}.group:first-child{margin-top:0}
+.group h3{margin-bottom:4px}.setting{padding:9px 0;border-top:1px solid var(--line)}.setting .row{align-items:center}
+.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{flex:1;padding:5px;white-space:nowrap;font-size:12px}
+.actions [aria-pressed=true]{background:var(--soft);color:var(--green);border-color:var(--green)}
+.actions [data-value=deny][aria-pressed=true]{background:var(--rose);color:var(--red);border-color:var(--red)}
+.event{border-left:1px solid var(--line);margin-left:5px;padding:0 0 20px 17px;position:relative}
+.event:before{content:'';position:absolute;left:-5px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px var(--card)}
+.event h3{margin:4px 0}.event .sub{margin:3px 0}.date{font-weight:600;margin:0 0 14px}
+dialog{color:var(--fg);width:min(360px,calc(100% - 24px));padding:20px}dialog::backdrop{background:#101a1666}dialog p{margin:12px 0}dialog footer{border:0;padding:4px 0 0}
+#demo{margin-top:24px;max-width:480px}#demo button{margin:10px 5px 0 0}
+@media(max-width:639px){main{padding:16px}.sheet{width:100%;border:0;border-radius:0}nav{gap:16px}.bar{margin-bottom:16px}}
+
+.scope{border-bottom:1px solid var(--line)}
+.scope:last-of-type{margin-bottom:8px}
+.scopeTitle{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;padding:13px 0;font-size:14px;border:0}
+.scopeTitle span{color:var(--sub);font-size:16px}
+.scope .setting{border:0;padding:7px 0 13px}
+.setting{display:flex;width:100%;text-align:left;align-items:center;justify-content:space-between;gap:12px;border:0;border-bottom:1px solid var(--line);border-radius:0;font:inherit;padding:10px 0}
+.setting:hover:enabled{background:var(--bg)}.setting small{display:block;margin-top:3px}
+.arrow{font-size:20px;color:var(--sub)}
+.event p{margin:4px 0}.event .link{min-height:26px;padding:0}
+.event .box p{margin:0 0 6px}.event .box p:last-child{margin:0}
+[data-act=reset]{margin-top:14px;color:var(--sub)}
+
+.setting{align-items:flex-start;gap:8px}
+.status{flex:none;font-size:12px;font-weight:550;padding:6px 9px;border-radius:8px;white-space:nowrap;display:inline-flex;align-items:center;gap:7px;border:0}
+.status.allow{background:var(--soft);color:var(--green)}
+.status.deny{background:var(--tint);color:var(--amber)}
+.status.none{background:var(--bg);color:var(--sub)}
+button.status{gap:10px;padding:8px 12px}
+.status svg{width:16px;height:16px}
+.status[aria-expanded=true] svg{transform:rotate(180deg)}
+.choices{position:fixed;z-index:5;width:220px;max-width:95vw;background:var(--card);padding:4px;border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 12px #11251818}
+.pick{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;text-align:left;padding:15px 0;border:none;font-size:14px;font-weight:450}
+.pick[aria-expanded=true]{font-weight:600}
+.pick svg{flex:none;color:var(--green)}
+.pick[aria-expanded=true] svg{transform:rotate(180deg)}
+.addrow{border-bottom:1px solid var(--line)}
+.pair{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 12px}
+.pair label,.pair button{position:relative;display:flex;align-items:center;gap:8px;min-height:34px;font-size:13px;font-weight:450;margin:0;padding:0;color:var(--fg);cursor:pointer}
+.pair label:last-child,.pair button{flex:none;color:var(--green);font-weight:550}
+.pair label:after{content:"";flex:none;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-right:5px}
+.pair label:focus-within{outline:2px solid var(--green);outline-offset:2px;border-radius:4px}
+.pair select{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.pair label:has(select:disabled){color:var(--sub);cursor:default}
+.pair label.forbid{color:var(--amber)}
+footer button{height:36px;white-space:nowrap;display:flex;align-items:center;justify-content:center}
+footer .primary:disabled{background:var(--bg);border-color:var(--line);color:var(--sub);opacity:.7}
+dialog{margin:auto;text-align:center;inset:0}
+
+
+.choices button{width:100%;text-align:left;background:none;border:0;display:flex;align-items:center;justify-content:space-between;min-height:36px;font-weight:450}
+.choices button:hover,.choices [aria-pressed=true]{background:var(--bg)}
+.choices button:last-child{border-top:1px solid var(--line);border-radius:0}
+.choices [aria-pressed=true]:after{content:"✓"}
+.controls{flex:none;display:flex;flex-direction:column;align-items:end}
+.controls .remove{font-size:12px;color:var(--sub);min-height:28px}
+.controls .remove:hover{text-decoration:underline}
+</style>
+<main>
+<div class="bar"><small>МАКЕТ · ШАГ 10</small><button id="theme">Сменить тему</button></div>
+<h1>Анна Воронова</h1>
+<div class="card">
+<h2>Назначения и роли</h2>
+<div class="identity"><span class="company">Мастерская</span><span class="pill">Пользователь</span></div>
+<p><span class="sub">Отдел</span>　Продажи</p><p><span class="sub">Должность</span>　Менеджер</p>
+<button class="link" id="expand" aria-expanded="true">⌄　Полномочия в предприятии</button>
+<div id="detail">
+<h3>Создание и приглашение сотрудников</h3><div class="sub">Должность «Менеджер»</div>
+<div class="row item"><button class="link" data-open="rights">Индивидуальные права　›</button></div>
+</div></div>
+<div id="demo"><h2>Состояния макета</h2><p class="sub">Примеры на вымышленных данных. Действия не меняют права сотрудников.</p>
+<button data-open="edit">Добавление</button><button data-open="history">История</button><button data-open="rehire">Повторный приём</button><button data-open="grant">Делегирование</button><button data-open="contract">Партнёрский контракт</button><button data-open="conflict">Устаревшая версия</button></div>
+</main>
+<aside hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="title">
+<header><h2 tabindex="-1" id="title">Индивидуальные права</h2>
+<div class="row"><span class="sub">Анна Воронова</span><span class="pill" id="mode">Макет</span></div><div class="company">Мастерская</div></header>
+<nav aria-label="Разделы панели"><button data-tab="rights">Настройки</button><button data-tab="history">История</button></nav>
+<section></section><footer id="footer"></footer></div></aside>
+<dialog aria-labelledby="confirmation"><h2 id="confirmation"></h2><div id="message"></div><footer><button id="cancel">Отмена</button><button class="primary" id="confirm">Сбросить</button></footer></dialog>
+<script>
+const $=q=>document.querySelector(q), sheet=$('aside'), body=$('section'), footer=$('#footer'), modal=$('dialog')
+const actions=['Создавать и переименовывать подотделы','Перемещать подотделы и менять их порядок','Управление назначениями в отделе и подотделах','Создание и приглашение сотрудников','Увольнение сотрудников','Управление назначениями в предприятии']
+const scopes=['Продажи','Продажи / Розница','Продажи / Оптовые продажи','Логистика','Всё предприятие']
+const verbs=['создавать и переименовывать подотделы','перемещать подотделы и менять их порядок','управлять назначениями в отделе и подотделах','создавать и приглашать сотрудников','увольнять сотрудников','управлять назначениями в предприятии']
+const places=['Продажи','Розница','Оптовые продажи','Логистика','Всё предприятие']
+const words={allow:'Разрешено',deny:'Запрещено',none:'По общим правилам'}
+const base=[[0,0,'allow'],[1,0,'deny'],[0,2,'deny'],[2,1,'allow',true],[4,4,'deny',true]]
+let expanded=0,snapshot, initial, entries, page, chosen=0, area=0, reason='', origin, last, dirty=false
+const pill=v=>'<span class="pill '+(v==='allow'?'ok':v==='deny'?'no':'')+'">'+words[v]+'</span>'
+const btn=(a,t,c='')=>'<button class="'+c+'" data-act="'+a+'">'+t+'</button>'
+function ask(title,html,label,fn,cancel='Отмена'){
+ $('#cancel').textContent=cancel
+ $('#confirmation').textContent=title;$('#message').innerHTML=html;$('#confirm').textContent=label
+ $('#confirm').onclick=()=>{modal.close();fn()};modal.showModal();$('#cancel').focus()
+}
+$('#cancel').onclick=()=>modal.close()
+$('#theme').onclick=()=>document.documentElement.classList.toggle('dark')
+$('#expand').onclick=e=>{const el=$('#detail');el.hidden=!el.hidden;e.currentTarget.setAttribute('aria-expanded',!el.hidden)}
+function close(){sheet.hidden=true;$('main').inert=false;last.focus()}
+function leave(fn){if(dirty)ask('Выйти без сохранения?','<p>Изменения будут потеряны.</p>','Выйти',fn,'Остаться');else fn()}
+function openPanel(p,trigger){
+ expanded=0;last=trigger;entries=base.map(row=>row.slice());chosen=0;area=0;reason='';origin=p;dirty=false
+ if(p==='edit'){chosen=-1;area=0}
+ if(p==='contract'){chosen=2;area=0;entries=entries.filter(e=>e[0]!==2)}
+ if(p==='rehire'){entries=entries.slice(0,2);dirty=true}
+ initial=structuredClone(entries);snapshot={entries:structuredClone(entries),dirty};$('main').inert=true;sheet.hidden=false;render(p)
+}
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openPanel(b.dataset.open,b))
+function options(values,sel,filter=()=>true){return values.map((v,i)=>filter(i)?'<option value="'+i+'" '+(i===sel?'selected':'')+'>'+v+'</option>':'').join('')}
+function record(){return entries.find(e=>e[0]===chosen&&e[1]===area)}
+function effective(chosenIndex=chosen,areaIndex=area){
+ const chosen=chosenIndex,area=areaIndex
+ const direct=entries.find(e=>e[0]===chosen&&e[1]===area), ancestor=([1,2].includes(area)&&entries.find(e=>e[0]===chosen&&e[1]===0))||entries.find(e=>e[0]===chosen&&e[1]===4)
+ if(origin==='contract'&&chosen===2&&area===1)return ['allow','Партнёрский контракт']
+ if(direct)return [direct[2],'Индивидуальная настройка']
+ if(ancestor)return [ancestor[2],'По правилу «'+scopes[ancestor[1]]+'»']
+ return chosen===3?['allow','Должность «Менеджер»']:['deny','Нет действующего разрешения']
+}
+function editorStart(){
+ snapshot={entries:structuredClone(entries),dirty};render('edit')
+}
+const lastScope=new Map()
+function addList(){
+ return '<p class="sub">Какое действие настроить?</p>'+verbs.map((verb,i)=>{
+   const open=chosen===i
+   const title=verb[0].toUpperCase()+verb.slice(1)
+   const head='<button class="pick" data-pick="'+i+'" aria-expanded="'+open+'" aria-controls="fields'+i+'">'+title+'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>'
+   let fields=''
+   if(open){
+     const old=snapshot.entries.find(e=>e[0]===i&&e[1]===area)
+     const current=record()?.[2]||''
+     const empty=area===-1
+     const scopeChoices=options(scopes,area,k=>i===2?k!==4:i>=3?k===4:true)
+     fields='<label>'+(empty?'Где действует':scopes[area])+'<select aria-label="Где действует" id="area">'+(empty?'<option value="-1" disabled selected>Где действует</option>':'')+scopeChoices+'</select></label>'
+     const label=current?words[current]:'Выбрать право'
+     const choices={allow:'Разрешить',deny:'Запретить'}
+     if(old?.[3])fields+='<small>'+label+' · Только чтение</small>'
+     else fields+='<label class="'+(current==='deny'?'forbid':'')+'">'+label+'<select aria-label="Право" id="effect" '+(empty?'disabled':'')+'>'+(current?'':'<option value="" selected disabled hidden>Выбрать право</option>')+Object.entries(choices).map(([v,t])=>'<option value="'+v+'" '+(v===current?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'
+   }
+   return '<div class="addrow">'+head+'<div class="pair" id="fields'+i+'" '+(open?'':'hidden')+'>'+fields+'</div></div>'
+ }).join('')
+}
+function editor(){
+ const r=record(),v=r?.[2]||'none',[state,source]=effective()
+ const locked=r?.[3]
+ return '<h3>'+actions[chosen]+'</h3>'+(chosen===1?'<p class="sub">Например, поменять местами «Розницу» и «Оптовые продажи» в списке отделов.</p>':'')+
+ '<div class="box"><label>Где действует<select id="area">'+options(scopes,area,i=>chosen===2?i!==4:chosen>=3?i===4:true)+'</select></label><p class="sub">'+(area===4?'Действует во всём предприятии.':'Учитываются вложенные подотделы.')+'</p></div>'+
+ '<h3>Индивидуальная настройка</h3>'+(locked?'<p class="sub">Установил владелец. Только просмотр.</p>':'')+
+ '<div class="actions group">'+Object.entries({allow:'Разрешить',deny:'Запретить'}).map(([k,t])=>'<button data-value="'+k+'" aria-pressed="'+(v===k)+'" '+(locked?'disabled':'')+'>'+t+'</button>').join('')+'</div>'+
+ '<div class="item"><div class="row"><h3>Итоговый доступ'+(origin==='contract'&&chosen===2&&area===0?' · Продажи':'')+'</h3>'+pill(state)+'</div><p class="sub">'+source+'</p></div>'+
+ (chosen===0&&area===0&&entries.some(e=>e[0]===0&&e[1]===2)?'<div class="item"><div class="row"><h3>Оптовые продажи</h3>'+pill(entries.find(e=>e[0]===0&&e[1]===2)[2])+'</div><p class="sub">Отдельная настройка подотдела</p></div>':'')+
+ (origin==='contract'&&chosen===2&&area===0&&v==='deny'?'<div class="row"><h3>Розница</h3>'+pill('allow')+'</div><div class="notice"><b>Доступ сохранится</b>Сотрудник имеет это право по действующему партнёрскому контракту.<br>Индивидуальный запрет не отменяет полномочия по контракту.<br>Область действия — розница.</div>':'')
+}
+function list(){
+ const rowsToShow=initial.map(([a,s])=>entries.find(e=>e[0]===a&&e[1]===s)||[a,s,'none'])
+ rowsToShow.push(...entries.filter(([a,s])=>!initial.some(e=>e[0]===a&&e[1]===s)))
+ if(!rowsToShow.length)return '<p class="sub group">Индивидуальных настроек нет.</p>'
+ return [0,2,1,3,4].map(scope=>{
+   const rows=rowsToShow.filter(e=>e[1]===scope)
+   if(!rows.length)return ''
+   return '<div class="scope"><button class="scopeTitle" data-scope="'+scope+'" aria-expanded="'+(scope===expanded)+'" aria-controls="group'+scope+'">'+places[scope]+'<span aria-hidden="true">'+(scope===expanded?'−':'+')+'</span></button><div id="group'+scope+'" '+(scope===expanded?'':'hidden')+'>'+rows.map(([a,s,value,locked])=>{
+     const exceptions=entries.filter(e=>s===0&&e[0]===a&&[1,2].includes(e[1])&&e[2]!==value).map(e=>'«'+places[e[1]]+'»')
+     const id=a+','+s
+     const label=value==='none'?'Изменить':words[value]
+     let note=exceptions.length&&value!=='none'?'<small>Кроме подотдела '+exceptions.join(', ')+'</small>':''
+     if(locked)note+='<small>Только для чтения · Настроил владелец</small>'
+     if(value==='none'){
+       const [result,why]=effective(a,s)
+       note+='<small>После сохранения '+(result==='allow'?'доступ будет':'доступа не будет')+'. '+why+'</small>'
+     }
+     if(origin==='contract'&&a===2&&s===0&&value==='deny')note+='<small>В «Рознице» доступ сохраняется по контракту</small>'
+     const control=locked?'<span class="status '+value+'">'+label+'</span>':
+       '<button class="status '+value+'" data-row="'+id+'" aria-label="'+label+' · '+actions[a]+'" aria-expanded="false" aria-controls="pick-'+a+'-'+s+'">'+label+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'
+     const choices=locked?'':'<div class="choices" id="pick-'+a+'-'+s+'" hidden>'+
+       Object.entries({allow:'Разрешить',deny:'Запретить'}).map(([v,t])=>
+       '<button data-inline="'+id+'" data-value="'+v+'" aria-pressed="'+(value===v)+'">'+t+'</button>').join('')+'</div>'
+     const remove=locked||value==='none'?'':'<button class="link remove" data-inline="'+id+'" data-value="none">'+(value==='allow'?'Убрать разрешение':'Снять запрет')+'</button>'
+     return '<div class="setting"><span>'+actions[a]+note+'</span><div class="controls">'+control+choices+remove+'</div></div>'
+   }).join('')+'</div></div>'
+ }).join('')
+}
+function changeText(a,s,from,to){
+ const verb=to==='none'?(from==='deny'?'Снять запрет':'Снять разрешение'):to==='allow'?'Разрешить':'Запретить'
+ return '<div class="item"><h3>'+scopes[s]+'</h3><p>'+verb+' '+verbs[a]+'</p></div>'
+}
+function changes(){
+ const before=origin==='rehire'?[]:initial
+ const all=new Set([...before,...entries].map(([a,s])=>a+','+s))
+ return Array.from(all).map(id=>{
+   const [a,s]=id.split(',').map(Number)
+   const lookup=rows=>rows.find(e=>e[0]===a&&e[1]===s)?.[2]||'none'
+   const from=lookup(before),to=lookup(entries)
+   if(from===to)return ''
+   return changeText(a,s,from,to)
+ }).join('')
+}
+function history(){
+ const events=[
+ ['19 декабря 2026','14:25','Ольга Соколова запретила Анне создавать и переименовывать подотделы в «Оптовых продажах».',
+ 'Раньше Анна могла это делать по разрешению отдела «Продажи». Теперь в «Оптовых продажах» действует отдельный запрет.',
+ 'Администратор · Ольга Соколова','Изменения структуры согласует руководитель отдела.'],
+ ['','10:15','Ольга Соколова разрешила Анне создавать и переименовывать подотделы в отделе «Продажи».',
+ 'Раньше у Анны не было такого права. Разрешение распространилось и на подотделы.',
+ 'Администратор · Ольга Соколова'],
+ ['18 декабря 2026','16:40','После перевода Анны система сняла её разрешение создавать и переименовывать подотделы в отделе «Закупки».',
+ 'Разрешение было связано с работой в «Закупках». После перевода в этом отделе у Анны не осталось назначений.',
+ 'Система · Перевод']
+ ]
+ return events.map(([d,t,text,detail,by,why],i)=>(d?'<p class="date">'+d+'</p>':'')+
+ '<article class="event"><time>'+t+'</time><p>'+text+'</p>'+
+ '<button class="link" data-detail="'+i+'" aria-expanded="false" aria-controls="info'+i+'">Подробнее</button>'+
+ '<div class="box" id="info'+i+'" hidden><p>'+detail+'</p>'+(why?'<p><b>Причина</b><br>'+why+'</p>':'')+'<small>'+by+'</small></div></article>').join('')
+}
+function render(p,focus=''){
+ if(p==='edit'&&page!=='edit')lastScope.clear()
+ page=p;$('#title').textContent=p==='edit'?'Добавить право':p==='history'?'История изменений':p==='grant'?'Управление правами':p==='preview'?'Проверка изменений':'Индивидуальные права'
+ $('#mode').textContent=dirty?'Черновик':'Макет'
+ $('nav').hidden=!['rights','history'].includes(p)
+ document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===p))
+ let html='',foot=btn('close','Закрыть')
+ if(p==='history')html=history()
+ if(['rights','rehire'].includes(p)){
+ html=(p==='rehire'?'<div class="box">Показаны прежние настройки прав сотрудника. При необходимости измените их перед сохранением.<p class="group">Настройки начнут действовать после сохранения.</p></div>':'')+
+ '<div class="row"><span class="sub">По подразделениям</span>'+btn('add','+ Добавить','link')+'</div>'+list()
+ if(p==='rights')html+=btn('reset','Сбросить','link')
+ foot=btn('close','Отмена')+btn('preview','Далее','primary')
+ }
+ if(p==='edit'||p==='contract'){html=p==='edit'?addList():editor();foot=btn('back','Назад')+btn('done','Готово','primary')}
+ if(p==='grant'){html='<h3>Делегирование</h3><div class="box"><label><input id="grant" type="checkbox" style="display:inline;width:auto;min-height:0;margin:0 7px 0 0">Продажи и все подотделы</label></div><p class="sub">Руководитель сможет менять индивидуальные настройки сотрудников в этой ветви. Передать полномочие другим руководителям он не сможет.</p>';foot=btn('close','Отмена')+btn('preview','Далее','primary')}
+ if(p==='conflict')html='<div class="notice"><b>Настройки изменились</b>Проверьте актуальные права перед сохранением.</div>'+btn('reload','Обновить','link')
+ if(p==='preview'){
+ html='<h3>Изменения</h3>'+(origin==='grant'?'<div class="box">Управление правами · Продажи и подотделы</div>':changes())+'<label class="group">Причина (необязательно)<input id="reason"></label>'
+ foot=btn('back','Назад')+btn('save','Сохранить','primary')
+ }
+ body.innerHTML=html;footer.innerHTML=foot
+ if($('[data-act=reset]'))$('[data-act=reset]').disabled=dirty||!entries.some(e=>!e[3])
+ if($('#reason')){$('#reason').value=reason;$('#reason').oninput=e=>reason=e.target.value}
+ if(p==='edit'){
+   $('[data-act=done]').disabled=JSON.stringify([...entries].sort())===JSON.stringify([...snapshot.entries].sort())
+   if($('#effect'))$('#effect').onchange=e=>{
+     entries=entries.filter(row=>row[0]!==chosen||row[1]!==area)
+     if(e.target.value)entries.push([chosen,area,e.target.value])
+     dirty=origin==='rehire'?entries.length>0:JSON.stringify([...entries].sort())!==JSON.stringify([...initial].sort())
+     render('edit','#effect')
+   }
+ }
+ if($('#area'))$('#area').onchange=e=>{area=+e.target.value;lastScope.set(chosen,area);render(p,'#area')}
+ if($('#grant')){$('#grant').checked=dirty;$('#grant').onchange=e=>{dirty=e.target.checked;$('[data-act=preview]').disabled=!dirty}}
+ if($('[data-act=preview]'))$('[data-act=preview]').disabled=!dirty
+ if(p==='preview')body.querySelectorAll('button').forEach(b=>b.remove())
+ if(p!=='edit'||!focus)body.scrollTop=0;($(focus||'#title')||$('[data-act=add]')||$('#title')).focus()
+}
+sheet.onclick=e=>{
+ const b=e.target.closest('button');if(!b)return
+ const d=b.dataset
+ if(d.pick!==undefined){
+   chosen=chosen===+d.pick?-1:+d.pick
+   area=chosen>=3?4:(lastScope.get(chosen)??-1)
+   if(chosen===2&&area===4)area=0
+   render('edit','[data-pick="'+d.pick+'"]')
+   if(chosen>=0)$('#fields'+chosen).scrollIntoView({block:'nearest'})
+   return
+ }
+ if(d.scope!==undefined){
+   expanded=expanded===+d.scope?null:+d.scope
+   return render(page,'[data-scope="'+d.scope+'"]')
+ }
+ if(d.detail!==undefined){
+   const info=$('#info'+d.detail)
+   info.hidden=!info.hidden;b.setAttribute('aria-expanded',!info.hidden)
+   b.textContent=info.hidden?'Подробнее':'Скрыть'
+   return
+ }
+ if(d.tab)return render(d.tab,'[data-tab='+d.tab+']')
+ if(d.row){
+   const menu=document.getElementById(b.getAttribute('aria-controls'))
+   menu.hidden=!menu.hidden
+   b.setAttribute('aria-expanded',!menu.hidden)
+   if(!menu.hidden){
+     const r=b.getBoundingClientRect(),h=menu.offsetHeight
+     menu.style.left=(r.right-menu.offsetWidth)+'px'
+     menu.style.top=(r.bottom+h+4<=innerHeight?r.bottom+4:r.top-h-4)+'px'
+   }
+   return
+ }
+ if(d.value){
+ if(d.inline)[chosen,area]=d.inline.split(',').map(Number)
+ const r=record();if(r?.[3])return
+ if(r)entries.splice(entries.indexOf(r),1)
+ if(d.value!=='none')entries.push([chosen,area,d.value])
+ dirty=(origin==='rehire'?entries.length>0:JSON.stringify([...entries].sort())!==JSON.stringify([...initial].sort()))
+ if(d.inline){
+   const top=body.scrollTop
+   render(page,'[data-row="'+d.inline+'"]')
+   body.scrollTop=top
+   return
+ }
+ return render(page,'[data-value='+d.value+']')
+ }
+ const home=()=>render(['grant','rehire'].includes(origin)?origin:'rights')
+ switch(d.act){
+ case 'close':return leave(close)
+ case 'add':chosen=-1;area=expanded??0;return editorStart()
+ case 'back':if(page==='edit'||page==='contract'){entries=snapshot.entries;dirty=snapshot.dirty}return home()
+ case 'done':expanded=area>=0?area:entries.at(-1)?.[1];return home()
+ case 'preview':return render('preview')
+ case 'save':return ask('Предпросмотр макета','<p>В приложении здесь выполняется проверка прав и сохранение. Макет не отправляет данные.</p>','Закрыть',close)
+ case 'reload':dirty=false;entries=base.map(e=>e.slice());return render('rights')
+ case 'reset':return ask('Сбросить индивидуальные права?','<p>Будут сняты 3 индивидуальные настройки.</p><p>Будут сохранены 2 индивидуальные настройки.</p><p>У вас недостаточно полномочий для сброса всех настроек.</p>','Сбросить',()=>{entries=entries.filter(e=>e[3]);initial=structuredClone(entries);expanded=entries[0]?.[1];render('rights');$('#mode').textContent='Пример сброса'})
+ }
+}
+function closeChoices(target){
+ const control=$('[data-row][aria-expanded=true]')
+ if(!control)return false
+ const menu=document.getElementById(control.getAttribute('aria-controls'))
+ if(target&&(control.contains(target)||menu.contains(target)))return false
+ menu.hidden=true;control.setAttribute('aria-expanded','false')
+ if(!target)control.focus()
+ return true
+}
+body.addEventListener('scroll',()=>closeChoices(document.body))
+window.addEventListener('resize',()=>closeChoices(document.body))
+document.addEventListener('click',e=>closeChoices(e.target),true)
+document.addEventListener('focusin',e=>closeChoices(e.target))
+document.onkeydown=e=>{
+ if(sheet.hidden||modal.open)return
+ if(e.key==='Escape'){e.preventDefault();if(!closeChoices())leave(close)}
+ if(e.key==='Tab'){
+ const a=[...sheet.querySelectorAll('button:enabled,input,select')].filter(el=>el.offsetWidth)
+ if(e.shiftKey&&(document.activeElement===a[0]||document.activeElement===$('#title'))){e.preventDefault();a.at(-1).focus()}
+ else if(!e.shiftKey&&document.activeElement===a.at(-1)){e.preventDefault();a[0].focus()}
+ }
+}
+const preset=new URLSearchParams(location.search)
+if(preset.has('dark'))document.documentElement.classList.add('dark')
+if(['history','edit','rights','rehire','grant','conflict','contract'].includes(preset.get('view')))openPanel(preset.get('view'),$('[data-open=rights]'))
+</script></html>
