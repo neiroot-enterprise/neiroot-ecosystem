@@ -6,6 +6,8 @@
 
 [Философия и концепция Neiroot Ecosystem](philosophy/index.md) — назначение личной экосистемы, правила участия в предприятиях и развитие отраслевых сервисов.
 
+[Партнёрские контракты — материалы обсуждения шага 9](work/partner-contracts.md).
+
 [Проект API доступа к предприятиям](api/enterprise-access-v2.md).
 
 [Сотрудники и полномочия — проект API этапа 2](api/employee-access-design.md) · [Индивидуальные права — данные, расчёт и проект API шага 10](api/individual-permissions.md).
