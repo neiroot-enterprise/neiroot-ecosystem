@@ -27,10 +27,10 @@ export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
   const enterprise = enterprises.find((e) => e.id === enterpriseId);
   if (!enterprises.length) return <p>Нет доступных предприятий.</p>;
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-2">
+      <div className="space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Права доступа</h1>
-        <div className="flex min-w-0 items-center gap-1 text-sm">
+        <div className="flex min-w-0 items-center gap-2 text-sm">
           <span className="text-muted-foreground">Предприятие:</span>
           {enterprises.length === 1 && enterprise ? (
             <span className="wrap-anywhere">{enterprise.name}</span>
@@ -55,16 +55,12 @@ export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
             >
               <SelectTrigger
                 aria-label="Предприятие"
-                className="min-w-0 border-0 bg-transparent px-0 dark:bg-transparent dark:hover:bg-transparent data-[size=default]:h-8 disabled:cursor-default disabled:opacity-50 data-disabled:cursor-default data-disabled:opacity-50"
+                size="sm"
+                className="w-48 min-w-0 max-w-96 disabled:cursor-default data-disabled:cursor-default sm:w-fit sm:min-w-48"
               >
-                <SelectValue placeholder="Выберите предприятие" />
+                <SelectValue className="min-w-0 truncate block!" placeholder="Выберите предприятие" />
               </SelectTrigger>
-              <SelectContent
-                align="end"
-                side="bottom"
-                collisionAvoidance={{ side: "none" }}
-                className="w-max max-w-[calc(100vw-2rem)] min-w-(--anchor-width)"
-              >
+              <SelectContent align="start" fitContent>
                 {enterprises.map((e) => (
                   <SelectItem
                     key={e.id}
