@@ -28,9 +28,9 @@ export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
   if (!enterprises.length) return <p>Нет доступных предприятий.</p>;
   return (
     <div className="space-y-2">
-      <div className="flex flex-col items-start gap-2">
+      <div className="flex flex-col items-start gap-1">
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Права доступа</h1>
-        <div className="-ml-1.5 min-w-0 max-w-full text-lg font-medium sm:max-w-96">
+        <div className="-ml-1.5 flex min-w-0 max-w-full text-lg leading-6 font-medium sm:max-w-96">
           {enterprises.length === 1 && enterprise ? (
             <span className="block pl-1.5 wrap-anywhere">
               <span className="sr-only">Предприятие: </span>
@@ -58,7 +58,7 @@ export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
               <SelectTrigger
                 aria-label="Предприятие"
                 size="sm"
-                className="max-w-full gap-1 border-0 bg-transparent px-1.5 py-0 text-lg font-medium text-primary enabled:hover:bg-accent enabled:hover:text-accent-foreground aria-expanded:bg-accent disabled:cursor-default data-disabled:cursor-default dark:bg-transparent dark:hover:bg-transparent dark:enabled:hover:bg-accent dark:aria-expanded:bg-accent"
+                className="-my-1 max-w-full gap-1 border-0 bg-transparent px-1.5 py-0 text-lg leading-6 font-medium text-primary enabled:hover:bg-accent enabled:hover:text-accent-foreground aria-expanded:bg-accent disabled:cursor-default data-disabled:cursor-default dark:bg-transparent dark:hover:bg-transparent dark:enabled:hover:bg-accent dark:aria-expanded:bg-accent"
               >
                 <SelectValue className="min-w-0 truncate block!" placeholder="Выберите предприятие" />
               </SelectTrigger>
