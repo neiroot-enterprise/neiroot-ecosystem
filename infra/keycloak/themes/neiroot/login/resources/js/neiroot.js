@@ -335,15 +335,35 @@ document.addEventListener('DOMContentLoaded', () => {
   const login = document.querySelector('#kc-form-login');
   if (login) {
     enableLoginRenewal(login);
-    // Clear only the credential error from the previous attempt, never session alerts.
     const error = login.querySelector('#input-error-username');
     if (error) {
+      const message = document.querySelector('#neiroot-credential-message');
+      const username = login.querySelector('#username:not([type="hidden"])');
+      const password = login.querySelector('#password');
+      const source = error.closest('#input-error-container-username');
+      const target = login.querySelector('#input-error-container-password');
+      const shared = message && username && password && source && target && !target.textContent.trim();
+      const fields = shared ? [username, password] : [username].filter(Boolean);
+      if (shared) {
+        error.querySelector('.kc-feedback-text').textContent = message.textContent;
+        target.replaceChildren(...source.childNodes);
+        error.setAttribute('role', 'alert');
+        for (const field of fields) {
+          field.setAttribute('aria-invalid', 'true');
+          field.setAttribute('aria-describedby', [field.getAttribute('aria-describedby'), error.id].filter(Boolean).join(' '));
+        }
+      }
       const clearError = event => {
         if (!event.target.matches('#username, #password')) return;
         login.removeEventListener('input', clearError);
-        error.closest('#input-error-container-username')?.replaceChildren();
-        for (const field of login.querySelectorAll('#username, #password')) {
+        error.closest('[id^="input-error-container-"]')?.replaceChildren();
+        for (const field of fields) {
           field.removeAttribute('aria-invalid');
+          if (shared) {
+            const remaining = field.getAttribute('aria-describedby').split(' ').filter(id => id !== error.id);
+            if (remaining.length) field.setAttribute('aria-describedby', remaining.join(' '));
+            else field.removeAttribute('aria-describedby');
+          }
           const control = field.closest('.pf-v5-c-form-control.pf-m-error');
           control?.querySelector('.pf-v5-c-form-control__icon.pf-m-status')?.remove();
           control?.classList.remove('pf-m-error');

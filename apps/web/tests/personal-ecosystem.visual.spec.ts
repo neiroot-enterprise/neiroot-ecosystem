@@ -1614,7 +1614,17 @@ test("employee menus fit long labels and owner assignments display department na
   const department = { id: "b0000000-0000-0000-0000-000000000001", name: "Отдел снабжения и логистики" };
   const company = "Производство " + "А".repeat(75);
   const api = `**/api/v2/enterprises/${id}/employees`;
-  await page.route(api + "/access", route => route.fulfill({ json: { role: "owner", name: "Мастерская", archived: false } }));
+  let assigned = false;
+  await page.route(`**/api/v2/enterprises/${id}`, route => route.fulfill({ json: { id, name: "Мастерская", archived: false } }));
+  await page.route(api + "/access", route => route.fulfill({ json: {
+    role: "owner", name: "Мастерская", archived: false, employeeId: assigned ? "owner-card" : "",
+  } }));
+  await page.route(api + "/owner/assignments", route => {
+    expect(route.request().method()).toBe("PUT");
+    expect(route.request().postDataJSON()).toEqual({ departmentId: department.id });
+    assigned = true;
+    return route.fulfill({ json: { id: "owner-card" } });
+  });
   await page.route(api + "?*", route => route.fulfill({ json: { items: [], total: 0 } }));
   await page.route(api + "/departments", route => route.fulfill({ json: { items: [department] } }));
   await page.route("**/employees/filter-options?*", route => route.fulfill({ json: {
@@ -1652,6 +1662,14 @@ test("employee menus fit long labels and owner assignments display department na
   const option = await checkOption("Отдел для назначения", department.name);
   await option.click();
   await expect(field).toHaveText(department.name);
+  await page.getByRole("button", { name: "Назначить", exact: true }).click();
+  const assign = page.getByRole("button", { name: "Назначить себя" });
+  await expect(field).toHaveCount(0);
+  await expect(assign).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("Всего сотрудников: 0")).toBeVisible();
+  await expect(assign).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Должности", exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/account/profile");
   await page.getByRole("tab", { name: "История работы" }).click();

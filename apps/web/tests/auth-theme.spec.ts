@@ -450,7 +450,7 @@ for (const width of [1280,390]) {
   await page.locator('#password').fill('IncorrectSyntheticPassword!42');
   await page.locator('#kc-login').click();
   const error=page.locator('#input-error-username');
-  await expect(error).toContainText('Неправильное имя пользователя или пароль');
+  await expect(error).toContainText('Неверный телефон, email или пароль.');
   await expect(page.locator('#kc-header-wrapper')).toBeVisible();
   const control=page.locator('#username').locator('..');
   await expect(control).toHaveCSS('outline-style','none');
@@ -460,10 +460,12 @@ for (const width of [1280,390]) {
   await expect(error.locator('.kc-feedback-text')).toHaveCSS('color','rgb(180, 35, 24)');
   const icon=await error.evaluate(e=>({width:getComputedStyle(e,'::before').width,mask:getComputedStyle(e,'::before').maskImage,gap:getComputedStyle(e).gap}));
   expect(icon.width).toBe('16px');expect(icon.mask).toContain('data:image/svg+xml');expect(icon.gap).toBe('8px');
-  const fieldBox=(await control.boundingBox())!,errorBox=(await error.boundingBox())!;
+  const passwordControl = page.locator('.pf-v5-c-input-group:has(#password)');
+  await expect(passwordControl).toHaveCSS('border-color','rgb(180, 35, 24)');
+  await expect(page.locator('#input-error-container-username')).toBeEmpty();
+  await expect(page.locator('#input-error-container-password [role="alert"]')).toHaveCount(1);
+  const fieldBox=(await passwordControl.boundingBox())!,errorBox=(await error.boundingBox())!;
   expect(errorBox.y-fieldBox.y-fieldBox.height).toBe(8);
-  const nextGroup=(await page.locator('#password').locator('xpath=ancestor::div[contains(@class,"pf-v5-c-form__group")]').boundingBox())!;
-  expect(nextGroup.y-errorBox.y-errorBox.height).toBe(20);
   await expect(page.locator('#neiroot-login-error')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:`test-results/login-reference-error-${width}.png`,fullPage:true});
@@ -568,12 +570,19 @@ test('Credential error clears on editing either field and returns after another 
  for (const field of [password, username]) {
   await password.fill('IncorrectSyntheticPassword!42');
   await page.locator('#kc-login').click();
-  await expect(error).toContainText('Неправильное имя пользователя или пароль');
+  await expect(error).toContainText('Неверный телефон, email или пароль.');
+  for (const input of [username, password]) {
+   await expect(input).toHaveAttribute('aria-invalid','true');
+   await expect(input).toHaveAttribute('aria-describedby',/input-error-username/);
+  }
   await field.focus();
   await expect(error).toBeVisible();
   await field.press('x');
   await expect(error).toBeHidden();
-  await expect(username).not.toHaveAttribute('aria-invalid','true');
+  for (const input of [username, password]) {
+   await expect(input).not.toHaveAttribute('aria-invalid','true');
+   await expect(input).not.toHaveAttribute('aria-describedby',/input-error-username/);
+  }
   await expect(username.locator('..')).not.toHaveClass(/pf-m-error/);
   await expect(username.locator('..').locator('.pf-m-status')).toHaveCount(0);
   await expect(username.locator('..')).not.toHaveCSS('border-color', 'rgb(180, 35, 24)');

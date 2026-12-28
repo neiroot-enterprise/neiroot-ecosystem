@@ -68,7 +68,7 @@ export function WorkspaceEmployees({ enterpriseId, employeeId, subject, access }
       {employeeId === "new" ? <CreateEmployee tenant={tenant} onDirty={setDirty} />
         : employeeId ? <EmployeeCard key={employeeId} tenant={tenant} id={employeeId} onDirty={setDirty} />
         : role === "owner" ? <Employees tenant={tenant}
-            toolbar={!archived && <AssignOwner tenant={tenant} />}
+            toolbar={!archived && !own && <AssignOwner tenant={tenant} />}
             renderInEnterprise={list => <CatalogPage kind="businesses"
               tenant={{ id: subject, name, role, version: "v2" }} employeeTab={list} />} />
         : <Employees tenant={tenant} toolbar={

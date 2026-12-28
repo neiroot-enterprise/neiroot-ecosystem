@@ -169,6 +169,10 @@ test("employees join an isolated enterprise by invitation with new and existing 
     await owner.getByRole("button", { name: "Назначить себя" }).click();
     await owner.getByRole("button", { name: "Назначить", exact: true }).click();
     await expect(owner.getByText("Всего сотрудников: 1")).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Назначить себя" })).toHaveCount(0);
+    await owner.reload();
+    await expect(owner.getByText("Всего сотрудников: 1")).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Назначить себя" })).toHaveCount(0);
     const own = (await (await request(owner, "GET", aPath + "/employees/access")).json()).employeeId;
     await owner.getByRole("link", { name: "Тест Иван", exact: true }).click();
     const ownerAssignments = owner.getByRole("region", { name: "Назначения и роли" });

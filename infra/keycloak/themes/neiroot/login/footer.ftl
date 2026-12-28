@@ -3,4 +3,11 @@
   <#if auth?has_content && auth.showUsername() && !auth.showResetCredentials()>
     <span hidden id="neiroot-restart" data-url="${url.loginRestartFlowUrl}"></span>
   </#if>
+  <#-- Only a rejected credential pair belongs to both inputs. -->
+  <#if messagesPerField?? && messagesPerField.existsError('username', 'password')>
+    <#assign reason = messagesPerField.getFirstError('username', 'password')>
+    <#if reason == msg('invalidUserMessage') || reason == msg('invalidUsernameOrPasswordMessage')>
+      <span hidden id="neiroot-credential-message">${msg('neirootCredentialError')}</span>
+    </#if>
+  </#if>
 </#macro>
