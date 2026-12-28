@@ -283,7 +283,7 @@ test('Auth theme: narrow screen, Base Nova fields, language and back to login',a
  expect(await page.getByRole('button',{name:'Зарегистрироваться',exact:true}).evaluate(e=>getComputedStyle(e).backgroundColor)).toBe('rgb(47, 125, 74)');
  await page.locator('#username').fill('+79990000000');await expect(page.locator('#username')).toHaveValue('+7 (999) 000-00-00');
  await page.locator('#username').press('Backspace');await expect(page.locator('#username')).toHaveValue('+7 (999) 000-00-0');
- await page.locator('#username').fill('+442079460123');await expect(page.locator('#username')).toHaveValue('+442079460123');
+ await page.locator('#username').fill('+442079460123');await expect(page.locator('#username')).toHaveValue('+44 20 7946 0123');
  await page.screenshot({path:'test-results/registration-step2-mobile.png',fullPage:true});
  await page.getByRole('link',{name:/Назад к логину/}).click();await expect(page.locator('#kc-login')).toBeVisible();
  await expect(page.locator('#kc-header-wrapper')).toBeVisible();
