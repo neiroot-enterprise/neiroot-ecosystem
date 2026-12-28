@@ -175,6 +175,81 @@ function showCreatedAccount(form) {
   }
 }
 
+function enableLoginValidation(login, clearPreviousError) {
+  const hints = document.querySelector('#neiroot-login-validation')?.dataset;
+  const username = login.querySelector('#username:not([type="hidden"]):not([readonly]):not(:disabled)');
+  const password = login.querySelector('#password');
+  if (!hints || !password) return;
+
+  const validate = field => {
+    if (field === password) {
+      if (!field.value) return hints.password;
+      return Array.from(field.value).length < 8 ? hints.shortPassword : '';
+    }
+    const value = field.value.trim();
+    if (!value) return hints.username;
+    if (/^[+\d\s()-]+$/.test(value)) {
+      const phone = window.NeirootPhone;
+      return phone && !phone.isCompletePhone(phone.normalizePhone(value)) ? hints.phone : '';
+    }
+    const [local, domain, extra] = value.split('@');
+    const valid = value.length <= 254 && extra === undefined &&
+      /^[^\s.]+(?:\.[^\s.]+)*$/.test(local) && domain?.includes('.') &&
+      domain.split('.').every(label => /^[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?$/u.test(label));
+    return valid ? '' : hints.email;
+  };
+
+  const fields = [username, password].filter(Boolean);
+  const errors = new Map();
+  let submitted = false;
+  function update(field) {
+    const message = validate(field);
+    let error = errors.get(field);
+    if (!message) {
+      if (error) {
+        field.removeAttribute('aria-invalid');
+        field.removeAttribute('aria-errormessage');
+        error.remove();
+        errors.delete(field);
+      }
+      return true;
+    }
+    if (!error) {
+      const container = login.querySelector('#input-error-container-' + field.id);
+      if (!container) return true;
+      error = document.createElement('div');
+      error.id = 'input-error-local-' + field.id;
+      error.setAttribute('role', 'alert');
+      const text = document.createElement('span');
+      text.className = 'kc-feedback-text';
+      error.append(text);
+      container.append(error);
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-errormessage', error.id);
+      errors.set(field, error);
+    }
+    if (error.textContent !== message) error.firstElementChild.textContent = message;
+    return false;
+  }
+
+  login.addEventListener('input', event => {
+    if (submitted && fields.includes(event.target)) update(event.target);
+  });
+  // Check before renewal and before Keycloak disables the submit button.
+  login.addEventListener('submit', event => {
+    submitted = true;
+    clearPreviousError();
+    const invalid = fields.filter(field => !update(field));
+    if (!invalid.length) {
+      if (username?.value.includes('@')) username.value = username.value.trim();
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    invalid[0].focus();
+  }, true);
+}
+
 // Only the form deadline is retained across Keycloak language changes and failed attempts.
 // Credentials stay in the original inputs and are sent once by the browser to Keycloak.
 function enableLoginRenewal(form) {
@@ -333,7 +408,49 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const login = document.querySelector('#kc-form-login');
-  if (login) enableLoginRenewal(login);
+  if (login) {
+    let clearPreviousError;
+    const error = login.querySelector('#input-error-username');
+    if (error) {
+      const message = document.querySelector('#neiroot-credential-message');
+      const username = login.querySelector('#username:not([type="hidden"])');
+      const password = login.querySelector('#password');
+      const source = error.closest('#input-error-container-username');
+      const target = login.querySelector('#input-error-container-password');
+      const shared = message && username && password && source && target && !target.textContent.trim();
+      const fields = shared ? [username, password] : [username].filter(Boolean);
+      if (shared) {
+        error.querySelector('.kc-feedback-text').textContent = message.textContent;
+        target.replaceChildren(...source.childNodes);
+        error.setAttribute('role', 'alert');
+        for (const field of fields) {
+          field.setAttribute('aria-invalid', 'true');
+          field.setAttribute('aria-describedby', [field.getAttribute('aria-describedby'), error.id].filter(Boolean).join(' '));
+        }
+      }
+      const clearError = event => {
+        if (event && !event.target.matches('#username, #password')) return;
+        clearPreviousError = undefined;
+        login.removeEventListener('input', clearError);
+        error.closest('[id^="input-error-container-"]')?.replaceChildren();
+        for (const field of fields) {
+          field.removeAttribute('aria-invalid');
+          if (shared) {
+            const remaining = field.getAttribute('aria-describedby').split(' ').filter(id => id !== error.id);
+            if (remaining.length) field.setAttribute('aria-describedby', remaining.join(' '));
+            else field.removeAttribute('aria-describedby');
+          }
+          const control = field.closest('.pf-v5-c-form-control.pf-m-error');
+          control?.querySelector('.pf-v5-c-form-control__icon.pf-m-status')?.remove();
+          control?.classList.remove('pf-m-error');
+        }
+      };
+      clearPreviousError = clearError;
+      login.addEventListener('input', clearError);
+    }
+    enableLoginValidation(login, () => clearPreviousError?.());
+    enableLoginRenewal(login);
+  }
 
   const form = document.querySelector('#kc-register-form');
   const phone = document.querySelector('input[name="username"]');
@@ -341,51 +458,19 @@ document.addEventListener('DOMContentLoaded', () => {
     phone.autocomplete = form ? 'tel' : 'username';
     phone.placeholder = '+7';
     const normalize = () => { if (!phone.value.includes('@')) phone.value = phone.value.replace(/[\s()-]/g, ''); };
-    const format = () => {
-      if (/[a-zа-я@]/i.test(phone.value)) return;
-      const raw = phone.value.replace(/[\s()-]/g, '');
-      if (raw.startsWith('+') && !raw.startsWith('+7') && raw !== '+') return;
-      let digits = raw.replace(/\D/g, '');
-      if (digits.startsWith('8')) digits = '7' + digits.slice(1);
-      if (!digits.startsWith('7')) digits = '7' + digits;
-      if (digits.length > 11) return;
-      const n = digits.slice(1, 11);
-      phone.value = '+7' + (n.length ? ' (' + n.slice(0, 3) : '') + (n.length >= 3 ? ')' : '') + (n.length > 3 ? ' ' + n.slice(3, 6) : '') + (n.length > 6 ? '-' + n.slice(6, 8) : '') + (n.length > 8 ? '-' + n.slice(8, 10) : '');
-    };
     if (form) { phone.inputMode = 'tel'; if (!phone.value) phone.value = '+7'; }
-    // Keep typed digits separate from the mask: 7/8 may be a prefix or part of an email.
-    let masked = '';
-    let typed = '';
-    phone.addEventListener('input', event => {
-      if (form) {
-        if (!event.inputType?.startsWith('delete')) format();
-        return;
-      }
-      const value = phone.value;
-      let raw = value;
-      if (masked && value.startsWith(masked)) {
-        raw = typed + value.slice(masked.length);
-      } else if (masked && value.startsWith('+7 (')) {
-        const prefix = typed.length === 11 ? typed[0] : '';
-        raw = prefix + value.slice(4).replace(/[ ()-]/g, '');
-        // Backspace after a closing parenthesis must also remove a digit.
-        if (event.inputType === 'deleteContentBackward' && raw === typed && masked.startsWith(value)) {
-          raw = raw.slice(0, -1);
-        }
-      }
-      masked = '';
-      if (/^\d{1,10}$/.test(raw) || /^[78]\d{10}$/.test(raw)) {
-        typed = raw;
-        phone.value = '+7' + raw.slice(-10);
-        format();
-        masked = phone.value;
-      } else if (raw !== value) {
-        phone.value = raw;
-      } else if (value.startsWith('+7') && !event.inputType?.startsWith('delete')) {
-        format();
-      }
-    });
-    phone.addEventListener('blur', () => { if (phone.value && !phone.value.includes('@')) format(); });
+    if (window.NeirootPhone) {
+      const { formatPhone, phoneInputValue } = window.NeirootPhone;
+      phone.addEventListener('input', event => {
+        const next = phoneInputValue(phone, event, !!login);
+        if (next !== phone.value) phone.value = next;
+      });
+      const format = () => {
+        if (!phone.value.includes('@')) phone.value = formatPhone(phone.value);
+      };
+      format();
+      phone.addEventListener('blur', format);
+    }
     phone.form?.addEventListener('submit', normalize);
   }
   document.querySelectorAll('input[type="password"]').forEach(input => { input.placeholder = document.documentElement.lang.startsWith('ru') ? 'Введите пароль' : 'Enter password'; });

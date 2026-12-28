@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { EmployeeRow } from "./employee-directory";
 import { isLocalPreview } from "@/shared/lib/local-preview";
-import { formatPhone } from "@/shared/lib/phone";
+import { formatPhone, phoneInputValue } from "@/shared/lib/phone";
 import { PersonalDataCard, PersonalDataField, PersonalDataValue } from "@/shared/ui/person-card";
 import { Input } from "@/shared/ui/input";
 import { EmployeeCardButton } from "./employee-card-ui";
@@ -91,7 +91,9 @@ export function EmployeePersonalData({
                     }}
                     onFocus={event => { lastInput.current = event.currentTarget; }}
                     onChange={event => {
-                      const nextValue = event.currentTarget.value;
+                      const nextValue = key === "phone"
+                        ? phoneInputValue(event.currentTarget, event.nativeEvent as InputEvent)
+                        : event.currentTarget.value;
                       setChanges(previous => {
                         const next = { ...previous };
                         if (nextValue === value) delete next[key];

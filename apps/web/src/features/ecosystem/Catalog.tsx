@@ -12,7 +12,7 @@ import { TableColumnMenu, useTableColumns } from '@/shared/ui/table-column-menu'
 import { ListHeader } from '@/shared/ui/list-header';
 import { SelectField, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { ListPagination } from '@/shared/ui/list-pagination';
-import {Fragment,useEffect,useRef,useState,type CSSProperties,type PointerEvent} from 'react';
+import {Fragment,useEffect,useRef,useState,type CSSProperties,type ReactNode,type PointerEvent} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {Link,Navigate,useLocation,useNavigate} from 'react-router-dom';
 import {api,APIError,canManage,type Tenant,type EmployeeList} from '../../shared/api/client';
@@ -56,9 +56,9 @@ function useAction(tenant:CatalogScope){
 }
 function QueryError({error,retry}:{error:unknown;retry:()=>void}){return error?<><ErrorMessage error={error}/><CatalogButton className="button" onClick={retry}>Повторить</CatalogButton></>:null}
 
-export function CatalogPage({tenant,kind,hasWorkplaces=false,onDirty=noop}:{hasWorkplaces?:boolean;tenant:CatalogScope;kind:Kind;onDirty?:Dirty}){
+export function CatalogPage({tenant,kind,hasWorkplaces=false,onDirty=noop,employeeTab}:{employeeTab?:ReactNode;hasWorkplaces?:boolean;tenant:CatalogScope;kind:Kind;onDirty?:Dirty}){
  const location=useLocation(),id=location.pathname.split('/')[3];
- return <div className="enterprise-ui">{id?<CatalogCard key={`${kind}:${id}`} tenant={tenant} kind={kind} id={id} onDirty={onDirty}/>:<CatalogList hasWorkplaces={hasWorkplaces} key={kind} tenant={tenant} kind={kind} onDirty={onDirty}/>}</div>;
+ return <div className="enterprise-ui">{id?<CatalogCard employeeTab={employeeTab} key={`${kind}:${id}`} tenant={tenant} kind={kind} id={id} onDirty={onDirty}/>:<CatalogList hasWorkplaces={hasWorkplaces} key={kind} tenant={tenant} kind={kind} onDirty={onDirty}/>}</div>;
 }
 function CatalogList({tenant,kind,onDirty,hasWorkplaces}:{hasWorkplaces:boolean;tenant:CatalogScope;kind:Kind;onDirty:Dirty}){
  const navigate=useNavigate();const[search,setSearch]=useState(''),[status,setStatus]=useState('active'),[offset,setOffset]=useState(0),[creating,setCreating]=useState(false),[pageSize,setPageSize]=useState(25);
@@ -149,11 +149,12 @@ function ArchiveDialog({name,department,onSave,onClose}:{name:string;department?
  if(department) return <CatalogArchiveDialog department name={name} close={onClose} save={onSave}/>;
  return <Modal confirmation title="Архивировать?" onClose={()=>{if(!saving)onClose()}}><p>«{name}» и вложенная структура исчезнут из рабочих списков. Назначения сотрудников и связи сохранятся. Объект можно восстановить из архива.</p><ErrorMessage error={error}/><div className="form-actions"><CatalogButton className="button danger" disabled={saving} onClick={async()=>{setSaving(true);try{await onSave()}catch(err){setError(err)}finally{setSaving(false)}}}>Архивировать</CatalogButton><CatalogButton className="button" disabled={saving} onClick={onClose}>Отмена</CatalogButton></div></Modal>;
 }
-function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind: Kind; id: string; onDirty: Dirty }) {
+function CatalogCard({ tenant, kind, id, onDirty, employeeTab }: { employeeTab?: ReactNode; tenant: CatalogScope; kind: Kind; id: string; onDirty: Dirty }) {
   const path = `/${kind}/${id}`;
   const query = useData<Item>(tenant, path);
   const action = useAction(tenant);
-  const [tab, setTab] = useState('departments');
+  const { state } = useLocation();
+  const [tab, setTab] = useState(state?.enterpriseTab === 'organizations' ? 'organizations' : 'departments');
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<'edit' | 'archive' | 'restore'>();
   const client = useQueryClient();
@@ -202,21 +203,22 @@ function CatalogCard({ tenant, kind, id, onDirty }: { tenant: CatalogScope; kind
           )}
         </div>
         {organization ? <RelationPanel tenant={tenant} item={item} kind={kind} /> : (
-          <Tabs value={tab} onValueChange={(value) => {
-            if (value === 'employees' && tenant.version === 'v2') navigate(enterpriseEmployeesPage(id));
+          <Tabs value={employeeTab ? 'employees' : tab} onValueChange={(value) => {
+            if (value === 'employees' && enterprise) navigate(enterpriseEmployeesPage(id), { state: { enterpriseTab: value } });
+            else if (employeeTab) navigate(`/ecosystem/businesses/${id}`, { state: { enterpriseTab: value } });
             else setTab(String(value));
           }}>
             <TabsList aria-label="Карточка предприятия">
-              <TabsTrigger value="departments">Отделы</TabsTrigger>
-              <TabsTrigger value="employees">Сотрудники</TabsTrigger>
-              <TabsTrigger value="organizations">Организации</TabsTrigger>
+              <TabsTrigger value="departments" autoFocus={state?.enterpriseTab === "departments"}>Отделы</TabsTrigger>
+              <TabsTrigger value="employees" autoFocus={state?.enterpriseTab === "employees"}>Сотрудники</TabsTrigger>
+              <TabsTrigger value="organizations" autoFocus={state?.enterpriseTab === "organizations"}>Организации</TabsTrigger>
             </TabsList>
             <TabsContent value="departments">
               <DepartmentTree key={item.id} tenant={tenant} business={item} onDirty={onDirty} />
             </TabsContent>
-            {tenant.version !== 'v2' && (
-              <TabsContent value="employees"><AssignmentPanel tenant={tenant} business={item} /></TabsContent>
-            )}
+            <TabsContent value="employees">
+              {enterprise ? employeeTab : <AssignmentPanel tenant={tenant} business={item} />}
+            </TabsContent>
             <TabsContent value="organizations"><RelationPanel tenant={tenant} item={item} kind={kind} /></TabsContent>
           </Tabs>
         )}

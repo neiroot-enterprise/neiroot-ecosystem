@@ -1,3 +1,4 @@
+import { checkPhoneInput } from "./phone-input";
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {createHash,randomUUID} from 'node:crypto';
@@ -12,6 +13,7 @@ async function logout(page:Page){
 test('Auth theme: immediate phone prefix and numeric email on login',async({page})=>{
  await page.goto(base+'/api/auth/login');
  const login=page.locator('#username');
+ await checkPhoneInput(login);
  await login.clear();
  for(const digit of '0123456789'){
   await login.pressSequentially(digit);
@@ -281,7 +283,7 @@ test('Auth theme: narrow screen, Base Nova fields, language and back to login',a
  expect(await page.getByRole('button',{name:'Зарегистрироваться',exact:true}).evaluate(e=>getComputedStyle(e).backgroundColor)).toBe('rgb(47, 125, 74)');
  await page.locator('#username').fill('+79990000000');await expect(page.locator('#username')).toHaveValue('+7 (999) 000-00-00');
  await page.locator('#username').press('Backspace');await expect(page.locator('#username')).toHaveValue('+7 (999) 000-00-0');
- await page.locator('#username').fill('+442079460123');await expect(page.locator('#username')).toHaveValue('+442079460123');
+ await page.locator('#username').fill('+442079460123');await expect(page.locator('#username')).toHaveValue('+44 20 7946 0123');
  await page.screenshot({path:'test-results/registration-step2-mobile.png',fullPage:true});
  await page.getByRole('link',{name:/Назад к логину/}).click();await expect(page.locator('#kc-login')).toBeVisible();
  await expect(page.locator('#kc-header-wrapper')).toBeVisible();
@@ -448,7 +450,7 @@ for (const width of [1280,390]) {
   await page.locator('#password').fill('IncorrectSyntheticPassword!42');
   await page.locator('#kc-login').click();
   const error=page.locator('#input-error-username');
-  await expect(error).toContainText('Неправильное имя пользователя или пароль');
+  await expect(error).toContainText('Неверный телефон, email или пароль.');
   await expect(page.locator('#kc-header-wrapper')).toBeVisible();
   const control=page.locator('#username').locator('..');
   await expect(control).toHaveCSS('outline-style','none');
@@ -458,10 +460,12 @@ for (const width of [1280,390]) {
   await expect(error.locator('.kc-feedback-text')).toHaveCSS('color','rgb(180, 35, 24)');
   const icon=await error.evaluate(e=>({width:getComputedStyle(e,'::before').width,mask:getComputedStyle(e,'::before').maskImage,gap:getComputedStyle(e).gap}));
   expect(icon.width).toBe('16px');expect(icon.mask).toContain('data:image/svg+xml');expect(icon.gap).toBe('8px');
-  const fieldBox=(await control.boundingBox())!,errorBox=(await error.boundingBox())!;
+  const passwordControl = page.locator('.pf-v5-c-input-group:has(#password)');
+  await expect(passwordControl).toHaveCSS('border-color','rgb(180, 35, 24)');
+  await expect(page.locator('#input-error-container-username')).toBeEmpty();
+  await expect(page.locator('#input-error-container-password [role="alert"]')).toHaveCount(1);
+  const fieldBox=(await passwordControl.boundingBox())!,errorBox=(await error.boundingBox())!;
   expect(errorBox.y-fieldBox.y-fieldBox.height).toBe(8);
-  const nextGroup=(await page.locator('#password').locator('xpath=ancestor::div[contains(@class,"pf-v5-c-form__group")]').boundingBox())!;
-  expect(nextGroup.y-errorBox.y-errorBox.height).toBe(20);
   await expect(page.locator('#neiroot-login-error')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:`test-results/login-reference-error-${width}.png`,fullPage:true});
@@ -542,3 +546,127 @@ test('Changing language keeps the deadline and an invitation keeps its own sign-
  await page.clock.fastForward('00:11:00');
  await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('Auth theme: international phone during registration', async ({page}) => {
+ await page.goto(base+'/api/auth/login');
+ await page.getByRole('link',{name:'Зарегистрироваться',exact:true}).click();
+ await page.locator('#lastName').fill('Тест');
+ await page.locator('#firstName').fill('Иван');
+ await page.getByRole('button',{name:'Далее',exact:true}).click();
+ const phone=page.locator('#username');
+ await expect(phone).toHaveValue('+7');
+ await phone.press('End');
+ await phone.pressSequentially('+49');
+ await expect(phone).toHaveValue('+49');
+ await checkPhoneInput(phone);
+});
+
+test('Credential error clears on editing either field and returns after another rejection', async ({page}) => {
+ const username = page.locator('#username');
+ const password = page.locator('#password');
+ const error = page.locator('#input-error-username');
+ await page.goto(base+'/api/auth/login');
+ await username.fill(`missing-${randomUUID()}@example.test`);
+ for (const field of [password, username]) {
+  await password.fill('IncorrectSyntheticPassword!42');
+  await page.locator('#kc-login').click();
+  await expect(error).toContainText('Неверный телефон, email или пароль.');
+  for (const input of [username, password]) {
+   await expect(input).toHaveAttribute('aria-invalid','true');
+   await expect(input).toHaveAttribute('aria-describedby',/input-error-username/);
+  }
+  await field.focus();
+  await expect(error).toBeVisible();
+  await field.press('x');
+  await expect(error).toBeHidden();
+  for (const input of [username, password]) {
+   await expect(input).not.toHaveAttribute('aria-invalid','true');
+   await expect(input).not.toHaveAttribute('aria-describedby',/input-error-username/);
+  }
+  await expect(username.locator('..')).not.toHaveClass(/pf-m-error/);
+  await expect(username.locator('..').locator('.pf-m-status')).toHaveCount(0);
+  await expect(username.locator('..')).not.toHaveCSS('border-color', 'rgb(180, 35, 24)');
+ }
+});
+
+for (const width of [1280, 390, 320]) {
+ test(`Login validates fields independently at ${width}px`, async ({page}, testInfo) => {
+  await page.setViewportSize({width,height:844});
+  await page.goto(base+'/api/auth/login');
+  const login = page.locator('#username');
+  const password = page.locator('#password');
+  const submit = page.locator('#kc-login');
+  const loginError = page.locator('#input-error-local-username');
+  const passwordError = page.locator('#input-error-local-password');
+  let posts = 0;
+  page.on('request', request => { if (request.method() === 'POST') posts++; });
+  await submit.click();
+  await expect(login).toBeFocused();
+  await expect(loginError).toHaveText('Введите телефон или email');
+  await expect(passwordError).toHaveText('Введите пароль');
+  await expect(submit).toBeEnabled();
+  await expect(login).toHaveAttribute('aria-errormessage','input-error-local-username');
+  await expect(password).toHaveAttribute('aria-errormessage','input-error-local-password');
+  const card = page.locator('.pf-v5-c-login__main');
+  await card.screenshot({path:testInfo.outputPath('empty.png')});
+  await login.fill('user@');
+  await expect(loginError).toHaveText('Укажите корректный email');
+  await login.fill('9test@example.test');
+  await expect(loginError).toHaveCount(0);
+  await expect(login).not.toHaveAttribute('aria-invalid','true');
+  await expect(passwordError).toBeVisible();
+  await login.press('Enter');
+  await expect(password).toBeFocused();
+  const shortPassword = 'Введите не менее 8 символов';
+  await password.fill('1234567');
+  await password.press('Enter');
+  await expect(passwordError).toHaveText(shortPassword);
+  await expect(loginError).toHaveCount(0);
+  await login.fill('+74456');
+  await submit.click();
+  await expect(loginError).toHaveText('Введите номер полностью');
+  await expect(passwordError).toHaveText(shortPassword);
+  expect(await passwordError.locator('.kc-feedback-text').evaluate(text =>
+   text.scrollWidth <= text.clientWidth && text.clientHeight <= parseFloat(getComputedStyle(text).lineHeight)
+  )).toBe(true);
+  await card.screenshot({path:testInfo.outputPath('short-password.png')});
+  await password.press('End');
+  await password.press('8');
+  await expect(passwordError).toHaveCount(0);
+  await expect(loginError).toBeVisible();
+  await password.press('Backspace');
+  await expect(passwordError).toHaveText(shortPassword);
+  await password.fill('12345678');
+  await expect(passwordError).toHaveCount(0);
+  await login.fill('+7918123456');
+  await submit.click();
+  await expect(loginError).toHaveText('Введите номер полностью');
+  await expect(password).not.toHaveAttribute('aria-invalid','true');
+  await expect(passwordError).toHaveCount(0);
+  await page.locator('.neiroot-theme-toggle').click();
+  await card.screenshot({path:testInfo.outputPath('phone-dark.png')});
+  await login.press('End');
+  await login.press('7');
+  await expect(loginError).toHaveCount(0);
+  await login.press('Backspace');
+  await expect(loginError).toHaveText('Введите номер полностью');
+  for (const address of ['test@invalid', 'a..b@example.test', 'a@-example.test']) {
+   await login.fill(address);
+   await submit.click();
+   await expect(loginError).toHaveText('Укажите корректный email');
+  }
+  await login.fill('+375291234567');
+  await expect(loginError).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(posts).toBe(0);
+  await login.fill(`missing-${randomUUID()}@example.test`);
+  await password.press('Enter');
+  await expect(page.locator('#input-error-username')).toHaveText('Неверный телефон, email или пароль.');
+  expect(posts).toBe(1);
+  await submit.click();
+  await expect(passwordError).toHaveText('Введите пароль');
+  await expect(login).not.toHaveAttribute('aria-invalid','true');
+  await expect(page.locator('#input-error-username')).toHaveCount(0);
+  expect(posts).toBe(1);
+ });
+}

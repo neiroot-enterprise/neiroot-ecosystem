@@ -27,13 +27,15 @@ export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
   const enterprise = enterprises.find((e) => e.id === enterpriseId);
   if (!enterprises.length) return <p>Нет доступных предприятий.</p>;
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-2">
+      <div className="flex flex-col items-start gap-1">
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Права доступа</h1>
-        <div className="flex min-w-0 items-center gap-1 text-sm">
-          <span className="text-muted-foreground">Предприятие:</span>
+        <div className="-ml-1.5 flex min-w-0 max-w-full text-lg leading-6 font-medium sm:max-w-96">
           {enterprises.length === 1 && enterprise ? (
-            <span className="wrap-anywhere">{enterprise.name}</span>
+            <span className="block pl-1.5 wrap-anywhere">
+              <span className="sr-only">Предприятие: </span>
+              {enterprise.name}
+            </span>
           ) : (
             <Select
               items={enterprises.map((e) => ({ label: e.name, value: e.id }))}
@@ -55,16 +57,12 @@ export function WorkAccess({ enterprises }: { enterprises: Enterprise[] }) {
             >
               <SelectTrigger
                 aria-label="Предприятие"
-                className="min-w-0 border-0 bg-transparent px-0 dark:bg-transparent dark:hover:bg-transparent data-[size=default]:h-8 disabled:cursor-default disabled:opacity-50 data-disabled:cursor-default data-disabled:opacity-50"
+                size="sm"
+                className="-my-1 max-w-full gap-1 border-0 bg-transparent px-1.5 py-0 text-lg leading-6 font-medium text-primary enabled:hover:bg-accent enabled:hover:text-accent-foreground aria-expanded:bg-accent disabled:cursor-default data-disabled:cursor-default dark:bg-transparent dark:hover:bg-transparent dark:enabled:hover:bg-accent dark:aria-expanded:bg-accent"
               >
-                <SelectValue placeholder="Выберите предприятие" />
+                <SelectValue className="min-w-0 truncate block!" placeholder="Выберите предприятие" />
               </SelectTrigger>
-              <SelectContent
-                align="end"
-                side="bottom"
-                collisionAvoidance={{ side: "none" }}
-                className="w-max max-w-[calc(100vw-2rem)] min-w-(--anchor-width)"
-              >
+              <SelectContent align="start" fitContent>
                 {enterprises.map((e) => (
                   <SelectItem
                     key={e.id}

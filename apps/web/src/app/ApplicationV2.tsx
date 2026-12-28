@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Network } from "lucide-react";
 import { CatalogPage, NameDialog } from "@/features/ecosystem/Catalog";
-import { WorkspaceEmployees } from "@/features/ecosystem/WorkspaceEmployees";
+import { useWorkspaceEmployeeAccess, WorkspaceEmployees } from "@/features/ecosystem/WorkspaceEmployees";
 import { declineEventRoute, InvitationDeclineTarget } from "@/features/ecosystem/InvitationDeclineTarget";
 import { TeamInvitations } from "@/features/ecosystem/TeamInvitations";
 import { Employees } from "@/features/ecosystem/Employees";
@@ -207,6 +207,7 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
   const redirect = legacyWorkspaceLocation(location);
   const isEnterpriseCard = path.startsWith("/ecosystem/businesses/");
   const employees = /^\/ecosystem\/businesses\/([0-9a-f-]{36})\/employees(?:\/([0-9a-f-]{36}|new))?$/.exec(path);
+  const employeeAccess = useWorkspaceEmployeeAccess(account.subject, employees?.[1]);
   const ecosystemKey = ["personal-ecosystem", account.subject] as const;
   const ecosystemNameKey = [...ecosystemKey, "name"] as const;
   const ecosystem = useQuery({
@@ -262,7 +263,8 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
   }
 
   const [moduleId, pathSection = ""] = path.split("/").filter(Boolean);
-  const sectionId = employees ? "employees" : pathSection;
+  const enterpriseTab = employees && !employees[2] && employeeAccess.data?.role === "owner";
+  const sectionId = employees && !enterpriseTab ? "employees" : pathSection;
   const selected = modules.find((module) => module.id === moduleId);
   const section = selected?.sections.find(([id]) => id === sectionId);
   const declineEvent = declineEventRoute.exec(path);
@@ -302,7 +304,7 @@ function PersonalWorkspace({ account, onLogout, logoutError }: {
                   </CardContent>
                 </Card>
               </section>
-            ) : employees ? <WorkspaceEmployees key={employees[1]} enterpriseId={employees[1]} employeeId={employees[2]} subject={account.subject} />
+            ) : employees ? <WorkspaceEmployees access={employeeAccess} key={employees[1]} enterpriseId={employees[1]} employeeId={employees[2]} subject={account.subject} />
             : selected?.id === "ecosystem" && section?.[0] === "employees" && personal ? <Employees directory={{ subject: account.subject, enterprises: personal.enterprises }} />
             : selected?.id === "ecosystem" && section?.[0] === "structure" && personal ? <Structure ecosystem={personal} subject={account.subject} />
             : selected?.id === "ecosystem" && (section?.[0] === "businesses" || section?.[0] === "organizations") ? (

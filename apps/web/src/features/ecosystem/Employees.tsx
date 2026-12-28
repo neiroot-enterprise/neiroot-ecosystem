@@ -15,7 +15,7 @@ import { initials, PersonCardHeader } from "@/shared/ui/person-card";
 import { TableColumnMenu, useTableColumns } from '@/shared/ui/table-column-menu';
 import { ListHeader } from '@/shared/ui/list-header';
 import { ListPagination } from '@/shared/ui/list-pagination';
-import { createContext, useContext, useEffect, useMemo, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { createContext, useContext, useEffect, useMemo, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCreateAtom, useSelector } from "@tanstack/react-store";
@@ -48,7 +48,7 @@ import {
   canManage,
   type CreateEmployeeResult,
 } from "@/shared/api/client";
-import { formatPhone, normalizePhone } from "@/shared/lib/phone";
+import { formatPhone, normalizePhone, isCompletePhone, phoneInputValue } from "@/shared/lib/phone";
 import { cn } from "@/shared/lib/utils";
 import { Busy, ErrorMessage, InvitationLink } from "@/shared/ui/components";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
@@ -353,9 +353,12 @@ const employeeToggleColumns = [
 type EmployeesProps = (
   | { tenant: EmployeeScope; directory?: never }
   | { directory: EmployeeDirectory; tenant?: never }
-) & { toolbar?: import("react").ReactNode };
+) & {
+  toolbar?: ReactNode;
+  renderInEnterprise?: (list: ReactNode) => ReactNode;
+};
 
-export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
+export function Employees({ tenant, directory, toolbar, renderInEnterprise }: EmployeesProps) {
   const page = tenant ? employeePage(tenant) : employeeDirectoryPage;
   const showEnterprise = !!directory;
   const { state, search: directorySearch } = useLocation();
@@ -386,7 +389,7 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
     () => employeeColumns(page, showEnterprise),
     [page, showEnterprise],
   );
-  const columnSettings = useTableColumns("employees");
+  const columnSettings = useTableColumns(renderInEnterprise ? "enterprise-employees" : "employees", renderInEnterprise ? ["enterprise"] : []);
   const isColumnVisible = (id: string) =>
     !employeeToggleColumns.some(column => column.id === id && columnSettings.hidden.includes(id));
   const paginationAtom = useCreateAtom<PaginationState>({
@@ -486,7 +489,17 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   const pageCount = table.getPageCount();
   const headerScroll = useRef<HTMLDivElement>(null);
   const bodyScroll = useRef<HTMLDivElement>(null);
-  const columns = work ? <colgroup><col style={{width:"15%"}} />{visible.map(c => <col key={c.id} style={{width: c.id === "position" ? "11%" : c.id === "phone" ? "14%" : c.id === "enterprise" ? "15%" : c.id === "email" ? "15%" : c.id === "status" ? "16%" : undefined}} />)}<col className="w-12" /></colgroup> : (
+  const compact = renderInEnterprise && hidden.includes("enterprise");
+  const widths = compact
+    ? { position: "13%", phone: "17%", enterprise: "15%", email: "18%", status: "16%" }
+    : { position: "11%", phone: "14%", enterprise: "15%", email: "15%", status: "16%" };
+  const columns = work ? (
+    <colgroup>
+      <col style={{ width: compact ? "18%" : "15%" }} />
+      {visible.map(({ id }) => <col key={id} style={{ width: id === "department" ? undefined : widths[id] }} />)}
+      <col className="w-12" />
+    </colgroup>
+  ) : (
     <colgroup>
       <col />
       {showEnterprise && <col className="w-[18%]" />}
@@ -508,17 +521,11 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
       ))}
     </TableRow>
   ));
-  return (
-    <EmployeeDirectoryQuery.Provider value={search}>
-    <ScrollArea
-      className="h-[calc(100dvh-3.5rem)] min-h-0"
-      contentClassName="mx-auto w-full max-w-[1440px] p-4"
-      viewportProps={{ ref: scrollViewport, role: "region", "aria-label": "Прокрутка списка сотрудников" }}
-    >
-    <section data-employee-list className="space-y-4">
-      {toolbar}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+  const list = (
+    <section data-employee-list className={renderInEnterprise ? "min-w-0" : "space-y-4"}>
+      {!renderInEnterprise && toolbar}
+      <div className={renderInEnterprise ? "flex justify-end [&:has(>div:empty)]:hidden" : "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"}>
+        {!renderInEnterprise && <div>
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
             Сотрудники
           </h1>
@@ -527,8 +534,9 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
               ? `Команда ${tenant.version === "v2" ? "предприятия" : "экосистемы"} «${tenant.name}»`
               : "Сотрудники доступных вам предприятий."}
           </p>
-        </div>
+        </div>}
         <div className="flex flex-wrap gap-2">
+        {renderInEnterprise && toolbar}
         {(policyEnterprises.length>0 || tenant?.version==="v2" && canManage(tenant.role) && !tenant.archived) && <Link className={buttonVariants({variant:"outline"})} to={policyPath(tenant?.id ?? policyEnterprises.find(e=>e.id===selected?.id)?.id ?? policyEnterprises[0]?.id, "positions")}>Должности</Link>}
         {canCreate && (
           <Link className={buttonVariants()} to={`${page}/new`}>
@@ -623,6 +631,15 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
         )}
       </Card>
     </section>
+  );
+  return (
+    <EmployeeDirectoryQuery.Provider value={search}>
+    <ScrollArea
+      className="h-[calc(100dvh-3.5rem)] min-h-0"
+      contentClassName="mx-auto w-full max-w-[1440px] p-4"
+      viewportProps={{ ref: scrollViewport, role: "region", "aria-label": "Прокрутка списка сотрудников" }}
+    >
+      {renderInEnterprise ? renderInEnterprise(list) : list}
     </ScrollArea>
     </EmployeeDirectoryQuery.Provider>
   );
@@ -753,18 +770,15 @@ const employeeSchema = z
     phone: z
       .string()
       .transform(normalizePhone)
-      .pipe(z.string().regex(/^\+7\d{10}$/, "Формат номера: +7 (999) 000-00-00")),
+      .refine(isCompletePhone, {
+        error: issue => !issue.input || String(issue.input).startsWith("+7")
+          ? "Формат номера: +7 (999) 000-00-00"
+          : "Укажите номер с кодом страны, от 8 до 15 цифр",
+      }),
     email: z.string().trim().email("Укажите корректный email").max(254),
     role: z.enum(["user", "admin"]),
   });
 type EmployeeFields = z.infer<typeof employeeSchema>;
-
-function formatEmployeePhoneInput(value: string) {
-  const digits = value.replace(/[^0-9]/g, "");
-  const hasPrefix = value.trimStart().startsWith("+7") || (digits.length === 11 && /^[78]/.test(digits));
-  const nationalNumber = hasPrefix ? digits.slice(1) : digits;
-  return formatPhone("+7" + nationalNumber.slice(0, 10));
-}
 
 export function CreateEmployee({
   tenant,
@@ -922,26 +936,20 @@ export function CreateEmployee({
                     aria-describedby={match.hasPhone ? "contact-match" : undefined}
                     className={cn("h-8 px-2 py-0 text-sm font-medium focus-visible:ring-2", match.hasPhone && "border-orange-500 focus-visible:border-orange-500 focus-visible:ring-orange-400/30")}
                     type="tel"
-                    inputMode="numeric"
+                    inputMode="tel"
                     autoComplete="tel"
                     placeholder="+7"
                     aria-invalid={!!errors.phone}
                     {...form.register("phone", {
                       onChange: (event) => {
-                        const input = event.nativeEvent as InputEvent;
-                        if (!input.inputType?.startsWith("delete") && event.target.value !== "+") {
-                          const inserted = input.data ?? "";
-                          const fullNumber = /^[78]\d{10}$/.test(inserted.replace(/\D/g, ""));
-                          form.setValue("phone", formatEmployeePhoneInput(fullNumber ? inserted : event.target.value), {
-                            shouldDirty: true,
-                          });
-                        }
+                        const next = phoneInputValue(event.target, event.nativeEvent as InputEvent);
+                        if (next !== event.target.value) form.setValue("phone", next, { shouldDirty: true });
                         if (form.getFieldState("phone").isTouched || form.formState.isSubmitted) {
                           void form.trigger("phone");
                         }
                       },
                       onBlur: (event) =>
-                        form.setValue("phone", formatEmployeePhoneInput(event.target.value), {
+                        form.setValue("phone", formatPhone(event.target.value), {
                           // При отправке проверяем всю форму сразу, чтобы подсказка не сдвинула кнопку во время клика.
                           shouldValidate: !(event.relatedTarget instanceof HTMLButtonElement && event.relatedTarget.type === "submit"),
                           shouldDirty: true,

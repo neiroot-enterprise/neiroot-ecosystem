@@ -169,6 +169,10 @@ test("employees join an isolated enterprise by invitation with new and existing 
     await owner.getByRole("button", { name: "Назначить себя" }).click();
     await owner.getByRole("button", { name: "Назначить", exact: true }).click();
     await expect(owner.getByText("Всего сотрудников: 1")).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Назначить себя" })).toHaveCount(0);
+    await owner.reload();
+    await expect(owner.getByText("Всего сотрудников: 1")).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Назначить себя" })).toHaveCount(0);
     const own = (await (await request(owner, "GET", aPath + "/employees/access")).json()).employeeId;
     await owner.getByRole("link", { name: "Тест Иван", exact: true }).click();
     const ownerAssignments = owner.getByRole("region", { name: "Назначения и роли" });
@@ -1693,7 +1697,8 @@ test("dismissal requires a fresh selection and closes only the chosen workplace"
     await expect(department).toBeVisible();
     await expect(department).not.toBeFocused();
     await department.press("Escape");
-    await add.press("Enter");
+    await expect(add).toBeFocused();
+    await owner.keyboard.press("Enter");
     await expect(department).toBeFocused();
     await expect(accept).toBeEnabled();
     const saved = owner.waitForResponse(response => response.url().endsWith("/rehire"));
