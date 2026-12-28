@@ -1697,7 +1697,8 @@ test("dismissal requires a fresh selection and closes only the chosen workplace"
     await expect(department).toBeVisible();
     await expect(department).not.toBeFocused();
     await department.press("Escape");
-    await add.press("Enter");
+    await expect(add).toBeFocused();
+    await owner.keyboard.press("Enter");
     await expect(department).toBeFocused();
     await expect(accept).toBeEnabled();
     const saved = owner.waitForResponse(response => response.url().endsWith("/rehire"));

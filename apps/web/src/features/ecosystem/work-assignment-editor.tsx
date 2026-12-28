@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, TriangleAlert, Undo2 } from "lucide-react";
 import { api, APIError, canManage, roleNames } from "@/shared/api/client";
@@ -75,11 +75,13 @@ async function catalogs(tenant: EmployeeScope, signal: AbortSignal) {
   };
 }
 function Action({
+  ref,
   label,
   run,
   children,
   remove = false,
 }: {
+  ref?: Ref<HTMLButtonElement>;
   label: string;
   run: () => void;
   children: ReactNode;
@@ -88,6 +90,7 @@ function Action({
   return (
     <Button
       variant="ghost"
+      ref={ref}
       title={label}
       aria-label={label}
       tooltipSide="bottom"
@@ -103,6 +106,8 @@ export function WorkAssignmentEditor({ existingAssignments, inlineDraft, canEdit
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLDivElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const restoreAddFocus = useRef(false);
   const list = useRef<HTMLDivElement>(null);
   const client = useQueryClient();
   const [pointerMode, setPointerMode] = useState(false);
@@ -252,10 +257,18 @@ export function WorkAssignmentEditor({ existingAssignments, inlineDraft, canEdit
     save.reset();
   }
   useLayoutEffect(() => {
+    if (restoreAddFocus.current && !editing) {
+      // Return focus before the sheet schedules its fallback for a removed field.
+      restoreAddFocus.current = false;
+      addButton.current?.focus({ preventScroll: true });
+    }
     if (!editing) return;
     if (adding && list.current) list.current.scrollTop = 0;
     form.current?.scrollIntoView({ block: "nearest" });
-    if (!(inlineDraft && !hiring && adding && pointerMode)) {
+    if (inlineDraft && !hiring && adding && pointerMode) {
+      // The clicked button disappears. Keep focus inside the sheet without selecting a field.
+      form.current?.focus({ preventScroll: true });
+    } else {
       form.current?.querySelector("button")?.focus({ preventScroll: true });
     }
   }, [index, editing, adding]);
@@ -292,6 +305,7 @@ export function WorkAssignmentEditor({ existingAssignments, inlineDraft, canEdit
   const editor = (
     <div
       ref={form}
+      tabIndex={inlineDraft && !hiring ? -1 : undefined}
       className="relative grid gap-1 py-2 pr-7 text-sm leading-5 [&_label]:text-muted-foreground"
     >
       <SelectField
@@ -340,7 +354,7 @@ export function WorkAssignmentEditor({ existingAssignments, inlineDraft, canEdit
       <div className="flex min-h-8 items-center justify-between gap-2">
         {(inlineDraft || place.role) && <h4 className="font-medium">Назначения</h4>}
         {!blocked && (!adding || inserting) && (
-          <Action label="Добавить назначение" run={() => edit(rows.length)}>
+          <Action ref={addButton} label="Добавить назначение" run={() => edit(rows.length)}>
             <Plus />
           </Action>
         )}
@@ -452,6 +466,7 @@ export function WorkAssignmentEditor({ existingAssignments, inlineDraft, canEdit
               !event.currentTarget.contains(event.target as Node) ||
               event.currentTarget.querySelector('[aria-expanded="true"]')) return;
           event.stopPropagation();
+          restoreAddFocus.current = adding && !hiring;
           select(-1);
         }}>
         {fields}
