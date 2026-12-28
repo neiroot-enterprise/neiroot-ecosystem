@@ -589,7 +589,7 @@ test('Credential error clears on editing either field and returns after another 
  }
 });
 
-for (const width of [1280, 390]) {
+for (const width of [1280, 390, 320]) {
  test(`Login validates fields independently at ${width}px`, async ({page}, testInfo) => {
   await page.setViewportSize({width,height:844});
   await page.goto(base+'/api/auth/login');
@@ -617,7 +617,26 @@ for (const width of [1280, 390]) {
   await expect(passwordError).toBeVisible();
   await login.press('Enter');
   await expect(password).toBeFocused();
-  await password.fill('synthetic');
+  const shortPassword = 'Введите не менее 8 символов';
+  await password.fill('1234567');
+  await password.press('Enter');
+  await expect(passwordError).toHaveText(shortPassword);
+  await expect(loginError).toHaveCount(0);
+  await login.fill('+74456');
+  await submit.click();
+  await expect(loginError).toHaveText('Введите номер полностью');
+  await expect(passwordError).toHaveText(shortPassword);
+  expect(await passwordError.locator('.kc-feedback-text').evaluate(text =>
+   text.scrollWidth <= text.clientWidth && text.clientHeight <= parseFloat(getComputedStyle(text).lineHeight)
+  )).toBe(true);
+  await card.screenshot({path:testInfo.outputPath('short-password.png')});
+  await password.press('End');
+  await password.press('8');
+  await expect(passwordError).toHaveCount(0);
+  await expect(loginError).toBeVisible();
+  await password.press('Backspace');
+  await expect(passwordError).toHaveText(shortPassword);
+  await password.fill('12345678');
   await expect(passwordError).toHaveCount(0);
   await login.fill('+7918123456');
   await submit.click();

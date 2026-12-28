@@ -2,6 +2,7 @@
   <span hidden id="neiroot-login-validation"
     data-username="${msg('neirootUsernameRequired')}"
     data-password="${msg('neirootPasswordRequired')}"
+    data-short-password="${msg('neirootPasswordTooShort')}"
     data-phone="${msg('neirootPhoneIncomplete')}"
     data-email="${msg('neirootEmailInvalid')}"></span>
   <#-- Expose Keycloak's own restart URL without parsing the parent button's inline script. -->

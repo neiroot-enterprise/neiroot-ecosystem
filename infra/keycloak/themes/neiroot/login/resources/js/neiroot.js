@@ -182,7 +182,10 @@ function enableLoginValidation(login, clearPreviousError) {
   if (!hints || !password) return;
 
   const validate = field => {
-    if (field === password) return field.value ? '' : hints.password;
+    if (field === password) {
+      if (!field.value) return hints.password;
+      return Array.from(field.value).length < 8 ? hints.shortPassword : '';
+    }
     const value = field.value.trim();
     if (!value) return hints.username;
     if (/^[+\d\s()-]+$/.test(value)) {
