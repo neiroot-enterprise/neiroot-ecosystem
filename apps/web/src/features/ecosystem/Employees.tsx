@@ -15,7 +15,7 @@ import { initials, PersonCardHeader } from "@/shared/ui/person-card";
 import { TableColumnMenu, useTableColumns } from '@/shared/ui/table-column-menu';
 import { ListHeader } from '@/shared/ui/list-header';
 import { ListPagination } from '@/shared/ui/list-pagination';
-import { createContext, useContext, useEffect, useMemo, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { createContext, useContext, useEffect, useMemo, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCreateAtom, useSelector } from "@tanstack/react-store";
@@ -353,9 +353,12 @@ const employeeToggleColumns = [
 type EmployeesProps = (
   | { tenant: EmployeeScope; directory?: never }
   | { directory: EmployeeDirectory; tenant?: never }
-) & { toolbar?: import("react").ReactNode };
+) & {
+  toolbar?: ReactNode;
+  renderInEnterprise?: (list: ReactNode) => ReactNode;
+};
 
-export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
+export function Employees({ tenant, directory, toolbar, renderInEnterprise }: EmployeesProps) {
   const page = tenant ? employeePage(tenant) : employeeDirectoryPage;
   const showEnterprise = !!directory;
   const { state, search: directorySearch } = useLocation();
@@ -386,7 +389,7 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
     () => employeeColumns(page, showEnterprise),
     [page, showEnterprise],
   );
-  const columnSettings = useTableColumns("employees");
+  const columnSettings = useTableColumns(renderInEnterprise ? "enterprise-employees" : "employees", renderInEnterprise ? ["enterprise"] : []);
   const isColumnVisible = (id: string) =>
     !employeeToggleColumns.some(column => column.id === id && columnSettings.hidden.includes(id));
   const paginationAtom = useCreateAtom<PaginationState>({
@@ -486,7 +489,17 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
   const pageCount = table.getPageCount();
   const headerScroll = useRef<HTMLDivElement>(null);
   const bodyScroll = useRef<HTMLDivElement>(null);
-  const columns = work ? <colgroup><col style={{width:"15%"}} />{visible.map(c => <col key={c.id} style={{width: c.id === "position" ? "11%" : c.id === "phone" ? "14%" : c.id === "enterprise" ? "15%" : c.id === "email" ? "15%" : c.id === "status" ? "16%" : undefined}} />)}<col className="w-12" /></colgroup> : (
+  const compact = renderInEnterprise && hidden.includes("enterprise");
+  const widths = compact
+    ? { position: "13%", phone: "17%", enterprise: "15%", email: "18%", status: "16%" }
+    : { position: "11%", phone: "14%", enterprise: "15%", email: "15%", status: "16%" };
+  const columns = work ? (
+    <colgroup>
+      <col style={{ width: compact ? "18%" : "15%" }} />
+      {visible.map(({ id }) => <col key={id} style={{ width: id === "department" ? undefined : widths[id] }} />)}
+      <col className="w-12" />
+    </colgroup>
+  ) : (
     <colgroup>
       <col />
       {showEnterprise && <col className="w-[18%]" />}
@@ -508,17 +521,11 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
       ))}
     </TableRow>
   ));
-  return (
-    <EmployeeDirectoryQuery.Provider value={search}>
-    <ScrollArea
-      className="h-[calc(100dvh-3.5rem)] min-h-0"
-      contentClassName="mx-auto w-full max-w-[1440px] p-4"
-      viewportProps={{ ref: scrollViewport, role: "region", "aria-label": "Прокрутка списка сотрудников" }}
-    >
-    <section data-employee-list className="space-y-4">
-      {toolbar}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+  const list = (
+    <section data-employee-list className={renderInEnterprise ? "min-w-0" : "space-y-4"}>
+      {!renderInEnterprise && toolbar}
+      <div className={renderInEnterprise ? "flex justify-end [&:has(>div:empty)]:hidden" : "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"}>
+        {!renderInEnterprise && <div>
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
             Сотрудники
           </h1>
@@ -527,8 +534,9 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
               ? `Команда ${tenant.version === "v2" ? "предприятия" : "экосистемы"} «${tenant.name}»`
               : "Сотрудники доступных вам предприятий."}
           </p>
-        </div>
+        </div>}
         <div className="flex flex-wrap gap-2">
+        {renderInEnterprise && toolbar}
         {(policyEnterprises.length>0 || tenant?.version==="v2" && canManage(tenant.role) && !tenant.archived) && <Link className={buttonVariants({variant:"outline"})} to={policyPath(tenant?.id ?? policyEnterprises.find(e=>e.id===selected?.id)?.id ?? policyEnterprises[0]?.id, "positions")}>Должности</Link>}
         {canCreate && (
           <Link className={buttonVariants()} to={`${page}/new`}>
@@ -623,6 +631,15 @@ export function Employees({ tenant, directory, toolbar }: EmployeesProps) {
         )}
       </Card>
     </section>
+  );
+  return (
+    <EmployeeDirectoryQuery.Provider value={search}>
+    <ScrollArea
+      className="h-[calc(100dvh-3.5rem)] min-h-0"
+      contentClassName="mx-auto w-full max-w-[1440px] p-4"
+      viewportProps={{ ref: scrollViewport, role: "region", "aria-label": "Прокрутка списка сотрудников" }}
+    >
+      {renderInEnterprise ? renderInEnterprise(list) : list}
     </ScrollArea>
     </EmployeeDirectoryQuery.Provider>
   );

@@ -1,27 +1,33 @@
 import { CirclePause } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useBlocker } from "react-router-dom";
 import { APIError, api } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { Busy, ErrorMessage } from "@/shared/ui/components";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { CatalogPage } from "./Catalog";
 import { CreateEmployee, EmployeeCard, Employees } from "./Employees";
 import { refreshEmployeeAssignmentViews } from "./employee-assignment-queries";
 import { EmployeeConfirmationSheet } from "./employee-confirmation-sheet";
 import { employeeAPI, enterpriseEmployeesPage, type EmployeeScope } from "./employee-scope";
 
 type Access = components["schemas"]["EnterpriseEmployeeAccess"];
-export function WorkspaceEmployees({ enterpriseId, employeeId, subject }: { enterpriseId: string; employeeId?: string; subject: string }) {
-  const page = enterpriseEmployeesPage(enterpriseId);
-  const scope = { version: "v2" as const, id: enterpriseId };
-  const access = useQuery({
+export function useWorkspaceEmployeeAccess(subject: string, enterpriseId?: string) {
+  return useQuery({
     queryKey: ["employee-access", subject, enterpriseId],
     refetchInterval: 10_000,
     retry: false,
-    queryFn: ({ signal }) => api<Access>(`${employeeAPI(scope)}/access`, { signal }),
+    queryFn: enterpriseId ? ({ signal }) => api<Access>(`${employeeAPI({ version: "v2", id: enterpriseId })}/access`, { signal }) : skipToken,
   });
+}
+
+export function WorkspaceEmployees({ enterpriseId, employeeId, subject, access }: {
+  enterpriseId: string; employeeId?: string; subject: string; access: ReturnType<typeof useWorkspaceEmployeeAccess>;
+}) {
+  const page = enterpriseEmployeesPage(enterpriseId);
+  const scope = { version: "v2" as const, id: enterpriseId };
   const [dirty, setDirtyState] = useState(false);
   const dirtyRef = useRef(false);
   const setDirty = useCallback((value: boolean) => {
@@ -61,12 +67,13 @@ export function WorkspaceEmployees({ enterpriseId, employeeId, subject }: { ente
     <>
       {employeeId === "new" ? <CreateEmployee tenant={tenant} onDirty={setDirty} />
         : employeeId ? <EmployeeCard key={employeeId} tenant={tenant} id={employeeId} onDirty={setDirty} />
-        : <Employees tenant={tenant} toolbar={<div className="flex flex-wrap items-center justify-between gap-3">
-          <Link className={buttonVariants({ variant: "ghost" })} to={role === "owner" ? `/ecosystem/businesses/${enterpriseId}` : "/ecosystem/employees"}>
-            {role === "owner" ? "К карточке предприятия" : "К списку сотрудников"}
-          </Link>
-          {role === "owner" && !archived && <AssignOwner tenant={tenant} />}
-        </div>} />}
+        : role === "owner" ? <Employees tenant={tenant}
+            toolbar={!archived && <AssignOwner tenant={tenant} />}
+            renderInEnterprise={list => <CatalogPage kind="businesses"
+              tenant={{ id: subject, name, role, version: "v2" }} employeeTab={list} />} />
+        : <Employees tenant={tenant} toolbar={
+            <Link className={buttonVariants({ variant: "ghost" })} to="/ecosystem/employees">К списку сотрудников</Link>
+          } />}
       <EmployeeConfirmationSheet
         open={blocker.state === "blocked"}
         onOpenChange={open => { if (!open && blocker.state === "blocked") blocker.reset(); }}

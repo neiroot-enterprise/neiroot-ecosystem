@@ -8,14 +8,16 @@ import {
 } from './dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 
-export function useTableColumns(table: string) {
+export function useTableColumns(table: string, defaultHidden: string[] = []) {
   const key = `neiroot-table-columns:${table}`;
   const [hidden, setHidden] = useState<string[]>(() => {
     try {
-      const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
-      return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : [];
+      const stored = localStorage.getItem(key);
+      if (stored === null) return defaultHidden;
+      const saved: unknown = JSON.parse(stored);
+      return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : defaultHidden;
     } catch {
-      return [];
+      return defaultHidden;
     }
   });
 

@@ -1,6 +1,7 @@
 /* Catalog layout uses the shared theme for enterprises and organizations. */
 .enterprise-ui { min-width: 0; font-size: .875rem; line-height: 1.25rem; }
 .enterprise-ui section { display: grid; gap: 1rem; min-width: 0; }
+.enterprise-ui section[data-employee-list] { gap: .75rem; }
 .enterprise-ui section.catalog-directory { gap: .5rem; }
 .enterprise-ui .section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
 .enterprise-ui h1 { font-size: 1.5rem; line-height: 2rem; font-weight: 600; overflow-wrap: anywhere; }
@@ -11,7 +12,7 @@
 .enterprise-ui .catalog-toolbar .field:first-child { flex: 1; min-width: 10rem; }
 .enterprise-ui .catalog-actions, .enterprise-ui .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .enterprise-ui .form-actions { justify-content: flex-end; margin-top: 1rem; }
-.enterprise-ui form { display: grid; gap: 1rem; }
+.enterprise-ui form:not([data-employee-list] form) { display: grid; gap: 1rem; }
 .enterprise-ui .field { display: grid; gap: .5rem; min-width: 0; color: var(--muted-foreground); }
 .enterprise-ui .field input { color: var(--foreground); }
 .enterprise-ui :is(select, a, [tabindex]:not([data-slot="tabs-trigger"])):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

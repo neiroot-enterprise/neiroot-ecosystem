@@ -154,8 +154,18 @@ test("the employee card returns to the list it was opened from", async ({ page }
   for (const [index, enterprise] of enterprises.entries()) {
     const employee = employees[index];
     const apiPath = `**/api/v2/enterprises/${enterprise.id}/employees`;
+    const catalog = `**/api/v2/enterprises/${enterprise.id}`;
+    await page.route(catalog, route => route.fulfill({ json: { ...enterprise, archived: false } }));
+    for (const section of ["departments", "organizations"]) {
+      await page.route(`${catalog}/${section}?*`, route => route.fulfill({ json: { items: [], total: 0 } }));
+    }
+    const place = {
+      enterpriseId: enterprise.id, name: enterprise.name, employeeId: employee.id, displayStatus: "connected",
+      contacts: [{ id: "phone", kind: "phone", value: employee.phone }, { id: "email", kind: "email", value: employee.email }],
+      assignments: [{ id: "assignment", department: { name: "Продажи" }, position: { name: "Менеджер" } }],
+    };
     await page.route(`${apiPath}?*`, route => route.fulfill({
-      json: { items: [employee], total: 1, limit: 25, offset: 0 },
+      json: { items: [{ ...employee, places: [place] }], total: 1, limit: 25, offset: 0 },
     }));
     await page.route(`${apiPath}/access`, route => route.fulfill({
       json: { role: enterprise.role, name: enterprise.name, employeeId: "", archived: false, canAssign: true, canHire: true },
@@ -243,12 +253,59 @@ test("the employee card returns to the list it was opened from", async ({ page }
   await expect(page.getByRole("link", { name: ivan.fullName, exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: anna.fullName, exact: true })).toHaveCount(0);
 
-  await page.goto(workspacePath);
-  await page.getByRole("link", { name: ivan.fullName, exact: true }).click();
+  const tab = page.getByRole("tab", { name: "Сотрудники", exact: true });
+  const employeePanel = page.getByRole("tabpanel", { name: "Сотрудники", exact: true });
+  const columns = page.getByRole("button", { name: "Настроить столбцы" });
+  const enterpriseColumn = page.getByRole("menuitemcheckbox", { name: "Предприятия" });
+  const phoneColumn = page.getByRole("menuitemcheckbox", { name: "Телефон" });
+  await columns.click();
+  await expect(enterpriseColumn).toBeChecked();
+  await phoneColumn.click();
+  await page.keyboard.press("Escape");
+
+  await page.goto(`/ecosystem/businesses/${enterprises[1].id}`);
+  await tab.press("Enter");
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await expect(tab).toBeFocused();
+  await expect(page.getByRole("heading", { name: enterprises[1].name })).toBeVisible();
+  await expect(page.locator('a[aria-current="page"]').filter({hasText: "Предприятия"})).toBeVisible();
+  await expect(employeePanel.getByRole("link", { name: ivan.fullName, exact: true })).toBeVisible();
+  await expect(employeePanel.getByRole("columnheader", { name: "Предприятия" })).toHaveCount(0);
+  await expect(employeePanel.getByRole("columnheader", { name: "Телефон" })).toHaveCount(1);
+  await expect(filter).toHaveCount(0);
+  await page.screenshot({path: testInfo.outputPath("enterprise-tab.png"), animations: "disabled"});
+  await columns.click();
+  await expect(enterpriseColumn).not.toBeChecked();
+  await enterpriseColumn.click();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(employeePanel.getByRole("columnheader", { name: "Предприятия" })).toHaveCount(1);
+  await search.fill("Проверочный");
+  await employeePanel.getByRole("link", { name: ivan.fullName, exact: true }).click();
   await returnLink.click();
   await expect(page).toHaveURL(url => url.pathname === workspacePath);
-  await expect(page.getByRole("link", { name: ivan.fullName, exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: anna.fullName, exact: true })).toHaveCount(0);
+  await expect(search).toHaveValue("Проверочный");
+  await expect(employeePanel.getByRole("link", { name: ivan.fullName, exact: true })).toBeVisible();
+  await expect(employeePanel.getByRole("link", { name: anna.fullName, exact: true })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Организации" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Организации" })).toBeVisible();
+  await tab.click();
+  await columns.click();
+  await enterpriseColumn.click();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Включить тёмную тему" }).click();
+  await expect(employeePanel.getByRole("link", { name: ivan.fullName, exact: true })).toBeVisible();
+  await expect(employeePanel.getByText(enterprises[1].name, {exact: true})).toHaveCount(0);
+  await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBe(390);
+  await page.screenshot({path: testInfo.outputPath("enterprise-tab-mobile.png"), animations: "disabled"});
+  await page.setViewportSize({width: 1280, height: 844});
+  await page.getByRole("button", { name: "Включить светлую тему" }).click();
+  await page.goto(directoryPath);
+  await columns.click();
+  await expect(enterpriseColumn).toBeChecked();
+  await expect(phoneColumn).not.toBeChecked();
+  await page.keyboard.press("Escape");
 
   await page.goto(cardPath);
   await expect(returnLink).toHaveAttribute("href", workspacePath);
