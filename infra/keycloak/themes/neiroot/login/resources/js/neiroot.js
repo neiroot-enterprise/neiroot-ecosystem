@@ -175,6 +175,78 @@ function showCreatedAccount(form) {
   }
 }
 
+function enableLoginValidation(login, clearPreviousError) {
+  const hints = document.querySelector('#neiroot-login-validation')?.dataset;
+  const username = login.querySelector('#username:not([type="hidden"]):not([readonly]):not(:disabled)');
+  const password = login.querySelector('#password');
+  if (!hints || !password) return;
+
+  const validate = field => {
+    if (field === password) return field.value ? '' : hints.password;
+    const value = field.value.trim();
+    if (!value) return hints.username;
+    if (/^[+\d\s()-]+$/.test(value)) {
+      const phone = window.NeirootPhone;
+      return phone && !phone.isCompletePhone(phone.normalizePhone(value)) ? hints.phone : '';
+    }
+    const [local, domain, extra] = value.split('@');
+    const valid = value.length <= 254 && extra === undefined &&
+      /^[^\s.]+(?:\.[^\s.]+)*$/.test(local) && domain?.includes('.') &&
+      domain.split('.').every(label => /^[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?$/u.test(label));
+    return valid ? '' : hints.email;
+  };
+
+  const fields = [username, password].filter(Boolean);
+  const errors = new Map();
+  let submitted = false;
+  function update(field) {
+    const message = validate(field);
+    let error = errors.get(field);
+    if (!message) {
+      if (error) {
+        field.removeAttribute('aria-invalid');
+        field.removeAttribute('aria-errormessage');
+        error.remove();
+        errors.delete(field);
+      }
+      return true;
+    }
+    if (!error) {
+      const container = login.querySelector('#input-error-container-' + field.id);
+      if (!container) return true;
+      error = document.createElement('div');
+      error.id = 'input-error-local-' + field.id;
+      error.setAttribute('role', 'alert');
+      const text = document.createElement('span');
+      text.className = 'kc-feedback-text';
+      error.append(text);
+      container.append(error);
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-errormessage', error.id);
+      errors.set(field, error);
+    }
+    if (error.textContent !== message) error.firstElementChild.textContent = message;
+    return false;
+  }
+
+  login.addEventListener('input', event => {
+    if (submitted && fields.includes(event.target)) update(event.target);
+  });
+  // Check before renewal and before Keycloak disables the submit button.
+  login.addEventListener('submit', event => {
+    submitted = true;
+    clearPreviousError();
+    const invalid = fields.filter(field => !update(field));
+    if (!invalid.length) {
+      if (username?.value.includes('@')) username.value = username.value.trim();
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    invalid[0].focus();
+  }, true);
+}
+
 // Only the form deadline is retained across Keycloak language changes and failed attempts.
 // Credentials stay in the original inputs and are sent once by the browser to Keycloak.
 function enableLoginRenewal(form) {
@@ -334,7 +406,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const login = document.querySelector('#kc-form-login');
   if (login) {
-    enableLoginRenewal(login);
+    let clearPreviousError;
     const error = login.querySelector('#input-error-username');
     if (error) {
       const message = document.querySelector('#neiroot-credential-message');
@@ -354,7 +426,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
       const clearError = event => {
-        if (!event.target.matches('#username, #password')) return;
+        if (event && !event.target.matches('#username, #password')) return;
+        clearPreviousError = undefined;
         login.removeEventListener('input', clearError);
         error.closest('[id^="input-error-container-"]')?.replaceChildren();
         for (const field of fields) {
@@ -369,8 +442,11 @@ document.addEventListener('DOMContentLoaded', () => {
           control?.classList.remove('pf-m-error');
         }
       };
+      clearPreviousError = clearError;
       login.addEventListener('input', clearError);
     }
+    enableLoginValidation(login, () => clearPreviousError?.());
+    enableLoginRenewal(login);
   }
 
   const form = document.querySelector('#kc-register-form');
