@@ -33,10 +33,7 @@ func (a AssignmentAccess) Sources(action string, departmentPath []string) []Assi
 	if a.Enterprise == "" {
 		return nil
 	}
-	var sources []AssignmentBasis
-	if a.Owner {
-		sources = append(sources, AssignmentBasis{Enterprise: a.Enterprise, SourceKind: "ownership", Permission: action})
-	}
+	sources := a.independentSources(action)
 	if !a.PeriodOpen || a.Suspended || !a.Role.Assignable() {
 		return sources
 	}
@@ -44,6 +41,16 @@ func (a AssignmentAccess) Sources(action string, departmentPath []string) []Assi
 		sources = append(sources, AssignmentBasis{Enterprise: a.Enterprise, SourceKind: "role", Permission: action})
 	}
 	return append(sources, assignmentSources(a.Enterprise, action, departmentPath, a.Bases)...)
+}
+
+// Independent grants survive the end of employment and individual work
+// restrictions (D78). Only ownership is connected. Future partner grants
+// require a verified revision for this action and scope, never a placement.
+func (a AssignmentAccess) independentSources(action string) []AssignmentBasis {
+	if !a.Owner {
+		return nil
+	}
+	return []AssignmentBasis{{Enterprise: a.Enterprise, SourceKind: "ownership", Permission: action}}
 }
 
 // assignmentSources returns every live basis covering the requested assignment.

@@ -48,6 +48,25 @@ func TestIndependentOwnershipAndPeriodRole(t *testing.T) {
 	}
 }
 
+func TestUnconnectedPartnerSourceCannotGrantAccess(t *testing.T) {
+	placement := AssignmentBasis{Enterprise: "A", Assignment: "one", Position: "hr", Object: "hr", SourceKind: "position", Permission: "dismiss"}
+	partner := placement
+	partner.SourceKind = "partner"
+	a := AssignmentAccess{Enterprise: "A", PeriodOpen: true, Role: User, Bases: []AssignmentBasis{placement, partner}}
+	if got := a.Sources("dismiss", nil); len(got) != 1 || got[0] != placement {
+		t.Fatalf("expected only the verified position, got %v", got)
+	}
+	a.Bases = []AssignmentBasis{partner}
+	if got := a.Sources("dismiss", nil); len(got) != 0 {
+		t.Fatalf("partner label survived removal of the last work grant: %v", got)
+	}
+	a.PeriodOpen = false
+	a.Owner = true
+	if got := a.Sources("dismiss", nil); len(got) != 1 || got[0].SourceKind != "ownership" {
+		t.Fatalf("expected only ownership after employment ended, got %v", got)
+	}
+}
+
 func TestLocalStructurePermissionRequiresSamePlacementDepartment(t *testing.T) {
 	for _, action := range []string{"edit_departments", "move_departments"} {
 		a := AssignmentAccess{Enterprise: "A", Role: User, PeriodOpen: true, Bases: []AssignmentBasis{{Enterprise: "A", Assignment: "one", Position: "leader", SourceKind: "position", Object: "leader", Permission: action}}}
